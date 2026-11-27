@@ -53,6 +53,7 @@ from .lsp_client import LspError
 from .remote_hosts import HostUnreachable
 from .server import Orchestrator, task_document_refusal
 from .voice import Voice, VoiceRefused, VoiceUnavailable
+from .waiting import waiting_on_user
 
 log = logging.getLogger(__name__)
 #: How often an idle notice stream sends a comment, so a proxy keeps it open.
@@ -174,6 +175,7 @@ def build_app(
     app.router.add_get("/api/agents/{id}/milestones", _milestones)
     app.router.add_get("/api/agents/{id}/stream", _transcript_stream)
     app.router.add_get("/api/attention", _attention)
+    app.router.add_get("/api/waiting", _waiting)
     app.router.add_get("/api/documents", _documents)
     app.router.add_get("/api/documents/{id}", _document)
     app.router.add_get("/api/desk", _desk)
@@ -939,6 +941,12 @@ async def _attention(request: web.Request) -> web.Response:
     if request.query.get("open"):
         items = [item for item in items if item["clearedAt"] is None]
     return web.json_response({"attention": items})
+
+
+async def _waiting(request: web.Request) -> web.Response:
+    """Everything that waits on the user, in every project. See ``waiting.py``."""
+    orch = await _ready(request)
+    return web.json_response(waiting_on_user(orch.world))
 
 
 async def _documents(request: web.Request) -> web.Response:
