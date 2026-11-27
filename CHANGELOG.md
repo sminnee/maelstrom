@@ -34,6 +34,10 @@ release while that section is empty, and retitles it to the version it is releas
   `<link uri="mael:task/maelstrom/j8zh">` in a message, and a card appears where it wrote it,
   with the item's state now and one action. The Foreman uses it to list what waits on you. See
   "Link cards" in `docs/dev/orchestrator-ui.md`.
+- **Create a linked task from a task node.** A hovered task node shows a (+) below each anchor.
+  The left (+) opens New work on a task that follows this one. The right (+) opens it on a task
+  that this one follows. New work's Advanced now has Follows and Followed by, and a folded
+  Advanced shows each field that is not a new task's default.
 - **The orchestrator server and the agent daemon keep an audit log.** Each state-changing
   `/api/` request appends one JSON line to `<notebook root>/audit.jsonl`, with the caller's IP,
   status and route. Each agent daemon command that changes an agent appends one to
