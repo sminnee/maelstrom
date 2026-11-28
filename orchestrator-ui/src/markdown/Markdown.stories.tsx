@@ -207,3 +207,45 @@ export const LinkCards: Story = () => {
     </ApiProvider>
   );
 };
+
+const flow = `The build flow, drawn as an \`svg\` fence.
+
+\`\`\`svg
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="120" viewBox="0 0 720 120" font-family="sans-serif" font-size="14">
+  <title>The build flow</title>
+  <style>
+    .ground { fill: #ffffff; } .box { fill: #eef2f7; stroke: #4a5568; } text { fill: #1a202c; }
+    line { stroke: #4a5568; stroke-width: 2; }
+    @media (prefers-color-scheme: dark) {
+      .ground { fill: #1a1d23; } .box { fill: #2d3340; stroke: #a0aec0; } text { fill: #e2e8f0; }
+      line { stroke: #a0aec0; }
+    }
+  </style>
+  <rect class="ground" width="720" height="120"/>
+  <rect class="box" x="20" y="35" width="160" height="50" rx="6"/>
+  <text x="100" y="65" text-anchor="middle">Plan</text>
+  <line x1="180" y1="60" x2="270" y2="60"/>
+  <rect class="box" x="270" y="35" width="160" height="50" rx="6"/>
+  <text x="350" y="65" text-anchor="middle">Build</text>
+  <line x1="430" y1="60" x2="520" y2="60"/>
+  <rect class="box" x="520" y="35" width="160" height="50" rx="6"/>
+  <text x="600" y="65" text-anchor="middle">Review</text>
+</svg>
+\`\`\`
+
+A broken fence stays a listing:
+
+\`\`\`svg
+<svg xmlns="http://www.w3.org/2000/svg"><rect width="10"
+\`\`\`
+`;
+
+/**
+ * A diagram wider than its 480px column shrinks to fit it, and a click opens
+ * it full size. Check it in the light and the dark OS theme.
+ */
+export const SvgDiagram: Story = () => (
+  <div style={{ maxWidth: 480, margin: '0 auto', padding: 24 }}>
+    <Markdown source={flow} />
+  </div>
+);

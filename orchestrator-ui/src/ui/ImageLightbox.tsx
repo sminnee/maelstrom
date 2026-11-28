@@ -23,9 +23,15 @@ export function ImageLightbox({
   alt,
   onLoad,
   onError,
+  variant = 'thumbnail',
 }: {
   src: string;
   alt: string;
+  /**
+   * `thumbnail` caps the height, for a screenshot. `diagram` shows the picture
+   * at its own width up to the column width: a diagram is read in place.
+   */
+  variant?: 'thumbnail' | 'diagram';
   /** The thumbnail loaded: its `naturalWidth` and `naturalHeight` are known. */
   onLoad?: (img: HTMLImageElement) => void;
   onError?: () => void;
@@ -40,7 +46,9 @@ export function ImageLightbox({
     <>
       <button
         type="button"
-        className={styles.thumb}
+        className={[styles.thumb, variant === 'diagram' && styles.diagram]
+          .filter(Boolean)
+          .join(' ')}
         onClick={() => setOpen(true)}
         aria-label={openLabel}
       >

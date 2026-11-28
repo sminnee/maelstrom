@@ -24,6 +24,10 @@
   width: auto;
   height: auto;
 }
+.diagram img {
+  /* Read in place, so no height cap: only the column bounds it. */
+  max-height: none;
+}
 .full {
   display: block;
   /* `Dialog`'s box is a flex column, and a stretched flex item takes the box's
