@@ -30,6 +30,7 @@ from mael_domain.project_host_check import (
     install_needs,
     run_bounded,
 )
+from mael_domain.secret_store import secrets_dir
 from mael_domain.shared_dir import get_shared_dir
 from mael_domain.worktree import find_all_projects
 from mael_domain.worktree_model import MAIN_WORKTREE_FOLDER
@@ -209,7 +210,8 @@ class SecretFiles(HostCheckItem):
     """The files under ``~/.maelstrom`` that hold secrets are private.
 
     The config holds API keys, and each spawn record holds the env its agent was
-    started with. The fix only narrows a mode, so it runs without a question.
+    started with. The Secret store's files are sealed, and private all the same.
+    The fix only narrows a mode, so it runs without a question.
     """
 
     section = "Secret files"
@@ -225,6 +227,11 @@ class SecretFiles(HostCheckItem):
         for agents in (mael / "agents", DaemonPaths(host.prod.daemon_root).spec_dir):
             targets.append((agents, 0o700))
             targets += [(r, 0o600) for r in sorted(agents.glob("*.json"))]
+        secrets = secrets_dir(host.prod.state)
+        targets.append((secrets, 0o700))
+        targets += [
+            (p, 0o700 if p.is_dir() else 0o600) for p in sorted(secrets.rglob("*"))
+        ]
         return [(p, m) for p, m in targets if p.exists()]
 
     def loose(self, host: "HostCheck") -> list[tuple[Path, int]]:
