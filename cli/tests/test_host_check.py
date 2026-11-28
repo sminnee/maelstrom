@@ -30,7 +30,7 @@ PLATFORMS = ["darwin", "linux"]
 #: A met host: every tool on the default list, and the package manager.
 BASE_TOOLS = {
     *("brew", "apt-get", "git", "gh", "uv", "claude", "lsof"),
-    *("codex", "tailscale", "tangier", "docker", "agent-browser"),
+    *("codex", "tailscale", "tangier", "docker", "agent-browser", "rsvg-convert"),
     *(s.command[0] for s in LANGUAGE_SERVERS),
 }
 SKILL_DIRS = (".claude/skills/agent-browser", ".agents/skills/agent-browser")
