@@ -994,6 +994,13 @@ a double-backtick span, and it does not match a target that holds a space or a `
 Video takes image syntax, so no new marker is needed. See `docs/dev/orchestrator-ui.md` for how
 the UI draws it.
 
+A stored **Task document** copies each target into the attachments with `save_media`. It keeps
+an image, a video, or an SVG: text whose root element is `<svg>`, after an optional XML
+declaration, comments and a doctype. `inline_media_type` serves a `.svg` inline as
+`image/svg+xml`, for a Task document and an upload alike. An SVG can carry script, but both
+attachment routes send the sandbox CSP in `_RAW_HEADERS`, so an SVG opened on its own runs no
+script and loads nothing. In an `<img>`, the browser runs no script in any case.
+
 ## Storing a Task document
 
 A document lives in the server's memory, and the media it names live in a worktree. A

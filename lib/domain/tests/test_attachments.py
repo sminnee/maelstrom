@@ -150,7 +150,7 @@ class TestFileLink:
 
 
 class TestInlineMediaType:
-    @pytest.mark.parametrize("name", ["page.html", "logo.svg", "tool.exe", "noext"])
+    @pytest.mark.parametrize("name", ["page.html", "tool.exe", "noext"])
     def test_a_type_that_can_run_script_or_is_unknown_is_a_download(self, name):
         assert attachments.inline_media_type(Path(name)) is None
 
@@ -161,6 +161,9 @@ class TestInlineMediaType:
 
     def test_an_image_is_inline_as_itself(self):
         assert attachments.inline_media_type(Path("shot.PNG")) == "image/png"
+
+    def test_an_svg_is_inline_as_svg(self):
+        assert attachments.inline_media_type(Path("flow.svg")) == "image/svg+xml"
 
 
 class TestMarkdownRef:
