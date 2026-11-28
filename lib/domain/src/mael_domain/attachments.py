@@ -168,9 +168,10 @@ _INLINE_TEXT = frozenset(
     (".txt", ".md", ".json", ".jsonl", ".csv", ".tsv", ".log", ".yaml", ".yml", ".toml")
 )
 
-#: Image and video extensions served inline, with their media types. No SVG:
-#: see :func:`inline_media_type`.
+#: Image and video extensions served inline, with their media types. SVG is
+#: one: see :func:`inline_media_type` for why it is safe.
 _INLINE_MEDIA = {
+    ".svg": "image/svg+xml",
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
@@ -185,9 +186,10 @@ _INLINE_MEDIA = {
 def inline_media_type(path: Path) -> str | None:
     """The media type to serve ``path`` inline as, or ``None`` to serve a download.
 
-    Only types that run no script are inline. HTML, SVG and any unknown type
-    are a download: the route answers on the UI's origin, so a page there
-    would run its script with the UI's rights.
+    HTML and any unknown type are a download: the route answers on the UI's
+    origin, so a page there would run its script with the UI's rights. SVG is
+    inline only because the attachment routes send the sandbox CSP in
+    ``_RAW_HEADERS``: see "Media in a document" in docs/dev/orchestrator-server.md.
     """
     ext = path.suffix.lower()
     if ext in _INLINE_TEXT:
@@ -224,12 +226,34 @@ def _video_extension(name: str, data: bytes) -> str | None:
     return None
 
 
+#: What can come before an SVG's root element: an XML declaration, a comment,
+#: a doctype, and whitespace.
+_SVG_PROLOGUE = re.compile(
+    rb"\s*(?:<\?xml[^>]*\?>|<!--.*?-->|<!DOCTYPE[^>]*>)", re.DOTALL
+)
+
+
+#: A byte that can end the ``svg`` element name, so ``<svgx>`` is not SVG.
+_AFTER_SVG_NAME = (b" ", b">", b"\t", b"\n", b"\r", b"/")
+
+
+def _svg_extension(data: bytes) -> str | None:
+    """``.svg`` when ``data`` is text whose root element is ``<svg>``, else ``None``."""
+    rest = data.removeprefix(b"\xef\xbb\xbf")
+    while prologue := _SVG_PROLOGUE.match(rest):
+        rest = rest[prologue.end() :]
+    rest = rest.lstrip()
+    if rest.startswith(b"<svg") and rest[4:5] in _AFTER_SVG_NAME:
+        return ".svg"
+    return None
+
+
 def save_media(project: str, bucket: str, source: Path) -> str:
     """Copy one image or video into the attachments directory and return its portable token.
 
     :func:`save_attachment` takes the bytes of an upload: an image, up to
-    5 MB. This takes a file a Task document names: an image or a video, up
-    to :data:`MAX_MEDIA_BYTES`.
+    5 MB. This takes a file a Task document names: an image, an SVG or a
+    video, up to :data:`MAX_MEDIA_BYTES`.
 
     The filename carries a digest of the bytes. A document is attached once per
     version, so an unchanged file is found under its name and stored once,
@@ -237,7 +261,7 @@ def save_media(project: str, bucket: str, source: Path) -> str:
     do not collide.
 
     Raises:
-        ValueError: the file is too large, or is neither an image nor a video.
+        ValueError: the file is too large, or is not an image, an SVG or a video.
         OSError: the file cannot be read.
     """
     from .task import MAEL_TASK_DIR_TOKEN
@@ -249,10 +273,10 @@ def save_media(project: str, bucket: str, source: Path) -> str:
     if is_image(data):
         ext = image_extension(source.name, data)
     else:
-        video = _video_extension(source.name, data)
-        if video is None:
-            raise ValueError("media is neither an image nor a video")
-        ext = video
+        found = _video_extension(source.name, data) or _svg_extension(data)
+        if found is None:
+            raise ValueError("media is not an image, an SVG or a video")
+        ext = found
 
     digest = hashlib.sha256(data).hexdigest()[:12]
     filename = f"{source.stem or 'media'}-{digest}{ext}"

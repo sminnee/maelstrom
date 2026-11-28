@@ -647,6 +647,33 @@ class TestWithAttachedMedia:
         [name] = bucket_names(tasks)
         assert name.startswith("clip-") and name.endswith(ext)
 
+    @pytest.mark.parametrize(
+        "text",
+        [
+            '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+            '\ufeff<?xml version="1.0"?>\n<!-- drawn by hand -->\n'
+            '<!DOCTYPE svg>\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+        ],
+        ids=["bare", "with-prologue"],
+    )
+    def test_an_svg_is_kept_as_svg(self, tasks, worktree, text):
+        (worktree / "docs" / "flow.svg").write_text(text)
+
+        body = attached(worktree, "![f](docs/flow.svg)\n")
+
+        [name] = bucket_names(tasks)
+        assert name.startswith("flow-") and name.endswith(".svg")
+        assert body == f"![f]({{{{MAEL_TASK_DIR}}}}/images/2026-09-22.1/{name})\n"
+        stored = tasks / "northwind" / "images" / "2026-09-22.1" / name
+        assert stored.read_bytes() == (worktree / "docs" / "flow.svg").read_bytes()
+
+    def test_xml_that_is_not_svg_is_refused(self, tasks, worktree):
+        (worktree / "docs" / "flow.svg").write_text("<?xml version='1.0'?><svgx/>")
+
+        body = attached(worktree, "![f](docs/flow.svg)\n")
+
+        assert body == "_`docs/flow.svg` could not be shown._\n"
+
     def test_a_file_that_is_not_media_is_refused(self, tasks, worktree):
         (worktree / "docs" / "notes.txt").write_text("just text")
 

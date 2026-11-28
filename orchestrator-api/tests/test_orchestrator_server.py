@@ -5765,6 +5765,28 @@ def test_an_uploaded_html_file_is_served_as_a_download(harness, images):
     assert headers["Content-Type"] == "application/octet-stream"
 
 
+def test_an_uploaded_svg_is_served_inline_in_a_sandbox(harness, images):
+    """An SVG can carry script: inline is safe only behind the sandbox CSP."""
+
+    async def scenario():
+        async with harness.client() as api:
+            form = _upload(
+                name="flow.svg",
+                data=b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+                content_type="image/svg+xml",
+            )
+            async with api.session.post("/api/attachments", data=form) as raw:
+                url = (await raw.json())["url"]
+            async with api.session.get(url) as got:
+                return got.headers
+
+    headers = run(scenario())
+
+    assert headers["Content-Type"] == "image/svg+xml"
+    assert "Content-Disposition" not in headers
+    assert headers["Content-Security-Policy"].startswith("sandbox; default-src 'none'")
+
+
 def test_an_uploaded_json_file_is_served_inline_as_plain_text(harness, images):
     async def scenario():
         async with harness.client() as api:
