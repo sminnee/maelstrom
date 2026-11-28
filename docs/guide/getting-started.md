@@ -19,6 +19,7 @@ Maelstrom runs on macOS and on Ubuntu Server 24.04. The installer needs only `cu
 | [agent-browser](https://github.com/vercel-labs/agent-browser) | Lets agents drive a browser. It installs through npm, so it needs Node. | No |
 | [Tailscale](https://tailscale.com/) | Reaches the orchestrator and the dev servers from other devices, over HTTPS. | No |
 | [tangier](https://pypi.org/project/tangier/) | Runs a project's gates. | No |
+| `rsvg-convert` | Lets agents rasterise an SVG diagram to check it. | No |
 | `pyright-langserver` | Follows a name in a Python file of the Changes tab to its definition. | No |
 | `typescript-language-server` | The same for a `.ts` or `.tsx` file. It installs through npm, so it needs Node. | No |
 | [cmux](https://github.com/sminnee/cmux) | Opens a worktree's terminal from the orchestrator UI. macOS only; install it from its README. | No |

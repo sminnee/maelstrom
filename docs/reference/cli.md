@@ -1609,7 +1609,7 @@ The check runs these steps in order:
 1. **Package manager.** `brew` on macOS, `apt-get` on Linux. Without Homebrew, it prints the
    Homebrew install line and skips every `brew` command.
 2. **Tools.** Required: `git`, `gh`, `uv`, `claude`, `lsof`. Optional: `docker`,
-   `agent-browser`, `codex`, `tailscale`, `tangier`, and the language servers
+   `agent-browser`, `codex`, `tailscale`, `tangier`, `rsvg-convert`, and the language servers
    `pyright-langserver` and `typescript-language-server`. For a missing tool, it prints the
    install command, and runs it after a yes. `agent-browser`, Codex and the TypeScript server
    install through npm, so a yes to any of them without Node installs Node first.

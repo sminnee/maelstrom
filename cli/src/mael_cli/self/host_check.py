@@ -827,6 +827,9 @@ HOST_TOOLS = (
         "curl -fsSL https://tailscale.com/install.sh | sh",
     ),
     Tool("tangier", "uv tool install tangier", "uv tool install tangier"),
+    Tool(
+        "rsvg-convert", "brew install librsvg", "sudo apt-get install -y librsvg2-bin"
+    ),
     # The orchestrator runs these against any project: a project need not supply one.
     *(
         Tool(s.command[0], s.install.darwin, s.install.linux, needs=s.install.needs)
