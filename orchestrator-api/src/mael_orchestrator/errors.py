@@ -30,6 +30,8 @@ STATUS_FOR_CODE = {
     "perf_unavailable": 409,
     "too_large": 413,
     "upstream_failed": 502,
+    "secret_store_locked": 409,
+    "wrong_passphrase": 403,
 }
 
 
