@@ -38,6 +38,10 @@ release while that section is empty, and retitles it to the version it is releas
   The left (+) opens New work on a task that follows this one. The right (+) opens it on a task
   that this one follows. New work's Advanced now has Follows and Followed by, and a folded
   Advanced shows each field that is not a new task's default.
+- **Markdown draws an `svg` fence as a picture.** Every surface that renders markdown draws a
+  fenced `svg` block as an image, and a click opens it full size. A stored Task document now
+  keeps a linked `.svg` file. `mael self check-host` offers `rsvg-convert`, which agents use to
+  rasterise a diagram and check it.
 - **The orchestrator server and the agent daemon keep an audit log.** Each state-changing
   `/api/` request appends one JSON line to `<notebook root>/audit.jsonl`, with the caller's IP,
   status and route. Each agent daemon command that changes an agent appends one to

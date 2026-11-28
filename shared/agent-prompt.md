@@ -41,7 +41,7 @@ its verdict. A free agent's documents are not stored.
 
 A document body shows an image or a video with a markdown image ref:
 `![The login flow](test-results/login/video.webm)`. The target is a worktree-relative path to a
-PNG, JPEG, GIF, WebP, `.webm`, `.mp4` or `.mov` file of 50 MB or less. The path resolves against
+PNG, JPEG, GIF, WebP, SVG, `.webm`, `.mp4` or `.mov` file of 50 MB or less. The path resolves against
 the worktree root, not against the document's directory. Use a `verification` document to show
 that the work is complete.
 
