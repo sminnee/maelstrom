@@ -1820,6 +1820,17 @@ or `.mov` draws `<video controls>`. Every other path draws `ui/ImageLightbox.tsx
 capped at 240px tall, and a click opens it full size in a `ui/Dialog`. Every surface that renders
 markdown gets this, not only the transcript.
 
+The same file gives `react-markdown` its own `pre`. A fenced block with the info string `svg`
+draws as `<img src="data:image/svg+xml,…">`, in an `ImageLightbox` with the `diagram` variant:
+no height cap, only the column width. Its alt text is the SVG's `<title>`, or `Diagram`. A fence
+that `DOMParser` does not read as SVG stays a code block: one that is still streaming, or one
+whose root has no SVG namespace, which an `<img>` cannot draw.
+
+An `<img>`, not inline `<svg>`, because an SVG in an `<img>` runs no script and loads nothing. So
+the fence needs no sanitiser. The cost: the SVG cannot read the app's CSS variables. A diagram
+sets its own background, and can use `@media (prefers-color-scheme: dark)`. The app follows the
+OS theme, so that query matches the app.
+
 A surface shows an attachment only if its markdown holds a URL the server serves. For this
 reason the node card renders the task's `displayContent`, not its `content`. A user message
 arrives with the URL already in it. See "Attachments" in `docs/dev/orchestrator-server.md`.

@@ -243,6 +243,11 @@
   background: var(--bg-sunken);
 }
 
+/* A drawn `svg` fence: a block, spaced as a paragraph is. */
+.diagram {
+  margin: 0 0 var(--prose-gap);
+}
+
 .video {
   /* Capped as a thumbnail is, so a recording cannot push the prose off the
      screen. Taller than a thumbnail: a video has no lightbox to open into. */

@@ -91,6 +91,57 @@ describe('an image in a message', () => {
   });
 });
 
+const DIAGRAM = [
+  '```svg',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">',
+  '<title>The build flow</title><rect width="200" height="80" fill="#fff"/>',
+  '</svg>',
+  '```',
+].join('\n');
+
+describe('an svg fence', () => {
+  it('renders as an image of its SVG, named by its title', () => {
+    render(<Markdown source={DIAGRAM} />);
+    const image = screen.getByAltText('The build flow');
+    const src = image.getAttribute('src') ?? '';
+    expect(src).toMatch(/^data:image\/svg\+xml,/);
+    expect(decodeURIComponent(src)).toContain('<title>The build flow</title>');
+    expect(screen.queryByRole('code')).not.toBeInTheDocument();
+    expect(document.querySelector('pre')).toBeNull();
+  });
+
+  it('is named Diagram when the SVG has no title', () => {
+    render(<Markdown source={'```svg\n<svg xmlns="http://www.w3.org/2000/svg"></svg>\n```'} />);
+    expect(screen.getByAltText('Diagram')).toBeInTheDocument();
+  });
+
+  it('opens full size when clicked', async () => {
+    const user = userEvent.setup();
+    render(<Markdown source={DIAGRAM} />);
+    await user.click(screen.getByRole('button', { name: /The build flow/ }));
+    expect(within(screen.getByRole('dialog')).getByAltText('The build flow')).toBeInTheDocument();
+  });
+
+  it('stays a code block of its text while it does not parse, as when it streams', () => {
+    const partial = '```svg\n<svg xmlns="http://www.w3.org/2000/svg"><rect width="10"\n```';
+    render(<Markdown source={partial} />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(document.querySelector('pre code')).toHaveTextContent('<rect width="10"');
+  });
+
+  it('stays a code block when its root is not in the SVG namespace, which an img cannot draw', () => {
+    render(<Markdown source={'```svg\n<svg width="10"></svg>\n```'} />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(document.querySelector('pre code')).toHaveTextContent('<svg width="10"></svg>');
+  });
+
+  it('leaves a fence of another language a code block', () => {
+    render(<Markdown source={'```xml\n<svg xmlns="http://www.w3.org/2000/svg"></svg>\n```'} />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(document.querySelector('pre code')).not.toBeNull();
+  });
+});
+
 describe('user attention in a message', () => {
   it('renders untagged prose at the reading rank', () => {
     render(<Markdown source={'Working commentary.'} />);

@@ -91,6 +91,64 @@ const linkComponent: Components['a'] = ({ node, ...anchor }) => {
   );
 };
 
+/** A hast node, read only as far as the `svg` fence needs. */
+type HastNode = {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: { className?: unknown };
+  children?: HastNode[];
+};
+
+function hastText(node: HastNode): string {
+  return node.value ?? (node.children ?? []).map(hastText).join('');
+}
+
+/** The text of a `pre` whose one child is `code.language-svg`, else null. */
+function svgFenceText(pre: HastNode | undefined): string | null {
+  const children = pre?.children ?? [];
+  const code = children.length === 1 ? children[0] : undefined;
+  if (code?.tagName !== 'code') return null;
+  const classes = code.properties?.className;
+  if (!Array.isArray(classes) || !classes.includes('language-svg')) return null;
+  return hastText(code);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * The SVG's `<title>`, or `Diagram`, as alt text. Null when the text is not
+ * SVG an `<img>` can draw: a fence that is still streaming, or a root with no
+ * SVG namespace.
+ */
+function svgAlt(text: string): string | null {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (root.localName !== 'svg' || root.namespaceURI !== SVG_NS) return null;
+  if (doc.getElementsByTagName('parsererror').length) return null;
+  const title = Array.from(root.children).find((el) => el.nodeName === 'title');
+  return title?.textContent?.trim() || 'Diagram';
+}
+
+/**
+ * A fenced `svg` block draws as its picture, in an `<img>` so it runs no
+ * script. See "Showing an image" in docs/dev/orchestrator-ui.md.
+ */
+const pre: Components['pre'] = ({ node, children }) => {
+  const text = svgFenceText(node as HastNode | undefined);
+  const alt = text === null ? null : svgAlt(text);
+  if (text === null || alt === null) return <pre>{children}</pre>;
+  return (
+    <div className={styles.diagram}>
+      <ImageLightbox
+        src={`data:image/svg+xml,${encodeURIComponent(text)}`}
+        alt={alt}
+        variant="diagram"
+      />
+    </div>
+  );
+};
+
 /** Maps an image ref in the source to the URL to load it from. */
 export type ResolveSrc = (src: string) => string;
 
@@ -131,6 +189,7 @@ const MarkdownContent = memo(function MarkdownContent({
           }
           return <ImageLightbox src={src} alt={alt ?? ''} />;
         },
+        pre,
         // `node` has no parent, so Markdown.module.css keeps a nested table in
         // its column.
         table: ({ children }) => (
