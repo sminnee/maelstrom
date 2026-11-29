@@ -1769,7 +1769,7 @@ function command(
           lines: [`Cloned ${gitUrl}.`],
           run: () => {
             server.change({ kind: 'project', ids: [name] }, (w) => {
-              w.projects[name] = { id: name, name, hasLinear: false, warnings: [] };
+              w.projects[name] = { id: name, name, hasLinear: false, warnings: [], taskSkills: [] };
             });
             // A clone makes the main checkout, as `mael project add` does.
             const mainId = `${name}-_main`;

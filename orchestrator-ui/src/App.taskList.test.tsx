@@ -247,6 +247,24 @@ describe('the task list', () => {
     expect(within(editor).getByRole('radio', { name: 'High' })).not.toBeChecked();
   });
 
+  it("offers the project's task skills, and reads a held skill pair as the skill", async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    await goToList(user);
+
+    // NORT-9 is a northwind task, and northwind names one task skill.
+    const editor = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    await user.click(within(editor).getByRole('radio', { name: 'Provision project' }));
+    await user.click(within(editor).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
+    expect(patch!.body).toMatchObject({ command: 'provision-project', mode: 'normal' });
+    const reopened = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    expect(within(reopened).getByRole('radio', { name: 'Provision project' })).toBeChecked();
+    expect(within(reopened).queryByRole('radio', { name: 'N/A' })).toBeNull();
+  });
+
   it('writes both fields when a planning level is chosen', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();

@@ -57,6 +57,13 @@ export const isPastBuild = (task: Pick<Task, 'status' | 'done'>) =>
 
 export type TaskMode = PermissionMode;
 
+/** A **Task skill**: one `task_skills:` entry of the project's `.maelstrom.yaml`. */
+export interface TaskSkill {
+  label: string;
+  command: string;
+  mode: PermissionMode;
+}
+
 export interface Project {
   id: ProjectId;
   name: string;
@@ -64,6 +71,8 @@ export interface Project {
   hasLinear: boolean;
   /** The **Project warning** list. See `CONTEXT.md`. */
   warnings: string[];
+  /** The project's task skills, in config order. */
+  taskSkills: TaskSkill[];
 }
 
 /** How close a pull request is to merging. Decided in Python — see **PR state** in `CONTEXT.md`. */

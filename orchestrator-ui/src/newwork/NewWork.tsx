@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { withoutRef, type Attachment } from '../api/attachments';
 import { AttachField } from '../ui/AttachField';
 import { useStartAgent } from '../api/agents';
-import { useProjects } from '../api/projects';
+import { useProject, useProjects, useTaskSkills } from '../api/projects';
 import { useCreateLinearTask } from '../api/linear';
 import { useComms } from '../api/comms';
 import { useCreateTask, useInferTask, useUpdateTask } from '../api/tasks';
@@ -23,6 +23,7 @@ import {
   TaskAdvancedFields,
   TaskTitleField,
 } from '../tasklist/TaskFields';
+import type { TaskSkill } from '../protocol/entities';
 import { useWorktrees } from '../api/worktrees';
 import { useAppStore } from '../store/store';
 import { useLoc } from '../nav/useNav';
@@ -247,7 +248,8 @@ export function NewWork() {
   const offered = inView.length > 0 ? inView : names;
   const chosen = project || offered[0] || '';
   // Only a project that names a Linear team can plan a Linear issue.
-  const hasLinear = projects.data?.projects.find((p) => p.name === chosen)?.hasLinear ?? false;
+  const hasLinear = useProject(chosen)?.hasLinear ?? false;
+  const skills = useTaskSkills(chosen);
   // A project change can take the chosen kind off the board, so the form falls
   // back to the one every project has rather than sitting on a dead kind.
   const showing: Kind = kind === 'linear' && !hasLinear ? 'task' : kind;
@@ -445,6 +447,7 @@ export function NewWork() {
         kind={showing}
         setKind={(next) => patch({ kind: next })}
         hasLinear={hasLinear}
+        skills={skills}
         issue={issue}
         setIssue={(next) => patch({ issue: next })}
         linearCommand={captured.linearCommand}
@@ -567,6 +570,7 @@ function Capture({
   kind,
   setKind,
   hasLinear,
+  skills,
   issue,
   setIssue,
   linearCommand,
@@ -605,6 +609,8 @@ function Capture({
   kind: Kind;
   setKind: (kind: Kind) => void;
   hasLinear: boolean;
+  /** The chosen project's task skills, which the Planning field offers. */
+  skills: readonly TaskSkill[];
   issue: string;
   setIssue: (issue: string) => void;
   linearCommand: string;
@@ -675,7 +681,12 @@ function Capture({
       {kind === 'linear' && (
         <>
           <LinearFields project={project} issue={issue} setIssue={setIssue} />
-          <PlanningLevelField command={linearCommand} mode={linearMode} onChange={setLinearLevel} />
+          <PlanningLevelField
+            command={linearCommand}
+            mode={linearMode}
+            skills={skills}
+            onChange={setLinearLevel}
+          />
         </>
       )}
 
@@ -793,12 +804,14 @@ function Capture({
           <PlanningLevelField
             command={task.command}
             mode={task.mode}
+            skills={skills}
             onChange={(fields) => patchTask(fields)}
           />
           <TaskAdvancedFields
             draft={task}
             onChange={patchTask}
             project={project}
+            skills={skills}
             followedBy={{ value: followedBy, onChange: setFollowedBy }}
           />
         </>

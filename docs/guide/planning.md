@@ -45,7 +45,8 @@ launches the session. The planning defaults — `plan-task`, normal mode, the `o
 flag.
 
 The New work dialog's Linear kind does the same. Its Planning radios set the command and the
-mode. They start at High: `plan-task` under `normal`.
+mode. They start at High: `plan-task` under `normal`. A project's **Task skills** add more radios
+after None — see `task_skills:` in `docs/reference/configuration.md`.
 
 Without a Linear issue, the same thing directly:
 
