@@ -8,7 +8,13 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import pytest
-from git_helpers import create_commit, run_git, setup_git_repo
+from git_helpers import (
+    create_commit,
+    push_to_origin_main,
+    rev_parse,
+    run_git,
+    setup_git_repo,
+)
 
 from mael_cli.project_check import (
     CheckStatus,
@@ -18,7 +24,7 @@ from mael_cli.project_check import (
     run_project_check,
 )
 from mael_domain.ports import load_port_allocations, record_port_allocation
-from mael_domain.worktree import WorktreeInfo, update_local_main
+from mael_domain.worktree import UpdateMainResult, WorktreeInfo, update_local_main
 
 
 def _create_project_repo(default_branch="main"):
@@ -84,6 +90,11 @@ def _create_project_repo(default_branch="main"):
     return tmpdir, project_path
 
 
+def _push_upstream(tmpdir, project_path: Path, name: str, content: str):
+    """Land a commit on the remote's main, then fetch it into the project."""
+    push_to_origin_main(project_path, Path(tmpdir.name) / "remote.git", name, content)
+
+
 class TestUpdateLocalMain:
     """Tests for update_local_main()."""
 
@@ -120,20 +131,138 @@ class TestUpdateLocalMain:
             new_local_sha = run_git(project_path, "rev-parse", "main").stdout.strip()
             assert new_local_sha == origin_sha
 
-    def test_warns_when_ahead(self):
-        """Returns warning when local main is ahead of origin/main."""
+    def test_rebases_patch_equal_commit_away(self):
+        """A local commit that merged upstream with a new SHA drops out."""
         tmpdir, project_path = _create_project_repo()
         with tmpdir:
-            # main is checked out in _main; commit there to get ahead of origin
             wt_path = project_path / "_main"
-            create_commit(wt_path, "local.txt", "local", "Local commit")
-
-            # Detach the worktree so main isn't checked out
-            run_git(wt_path, "checkout", "--detach", "HEAD")
+            create_commit(wt_path, "fix.txt", "fix", "Local fix")
+            _push_upstream(tmpdir, project_path, "fix.txt", "fix")
 
             result = update_local_main(project_path)
+
+            assert result == UpdateMainResult(
+                "updated",
+                "Rebased main onto origin/main in _main (0 kept, 1 already upstream)",
+            )
+            assert rev_parse(project_path, "main") == rev_parse(
+                project_path, "origin/main"
+            )
+            assert rev_parse(wt_path, "HEAD") == rev_parse(project_path, "origin/main")
+
+    def test_moves_detached_main_when_commits_are_upstream(self):
+        """With no worktree on main, a main whose commits are all upstream moves."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            wt_path = project_path / "_main"
+            create_commit(wt_path, "fix.txt", "fix", "Local fix")
+            run_git(wt_path, "checkout", "--detach", "HEAD")
+            _push_upstream(tmpdir, project_path, "fix.txt", "fix")
+
+            result = update_local_main(project_path)
+
+            assert result.status == "updated"
+            assert rev_parse(project_path, "main") == rev_parse(
+                project_path, "origin/main"
+            )
+
+    def test_warns_detached_main_with_local_work(self):
+        """With no worktree on main, a commit that is not upstream is a warning."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            wt_path = project_path / "_main"
+            create_commit(wt_path, "local.txt", "local", "Local commit")
+            run_git(wt_path, "checkout", "--detach", "HEAD")
+            before = rev_parse(project_path, "main")
+            _push_upstream(tmpdir, project_path, "new.txt", "new")
+
+            result = update_local_main(project_path)
+
             assert result.status == "warning"
-            assert "ahead" in result.message
+            assert "no worktree holds main" in result.message
+            assert rev_parse(project_path, "main") == before
+
+    def test_rebases_local_commit_onto_origin(self):
+        """A real local commit stays, on top of origin/main."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            wt_path = project_path / "_main"
+            create_commit(wt_path, "local.txt", "local", "Local commit")
+            _push_upstream(tmpdir, project_path, "new.txt", "new")
+
+            result = update_local_main(project_path)
+
+            assert result == UpdateMainResult(
+                "updated",
+                "Rebased main onto origin/main in _main (1 kept, 0 already upstream)",
+            )
+            assert rev_parse(project_path, "main^") == rev_parse(
+                project_path, "origin/main"
+            )
+            assert (wt_path / "local.txt").exists()
+            assert (wt_path / "new.txt").exists()
+
+    def test_warns_and_aborts_on_conflict(self):
+        """A conflicting local commit leaves main as it was, with no rebase open."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            wt_path = project_path / "_main"
+            create_commit(wt_path, "README.md", "# Local", "Local readme")
+            before = rev_parse(project_path, "main")
+            _push_upstream(tmpdir, project_path, "README.md", "# Up")
+
+            result = update_local_main(project_path)
+
+            assert result.status == "warning"
+            assert "Local readme" in result.message
+            assert "conflicts" in result.message
+            assert rev_parse(project_path, "main") == before
+            status = run_git(wt_path, "status").stdout
+            assert "rebase in progress" not in status
+
+    def test_warns_on_dirty_main_worktree(self):
+        """Uncommitted changes in _main stop the rebase before it starts."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            wt_path = project_path / "_main"
+            create_commit(wt_path, "local.txt", "local", "Local commit")
+            (wt_path / "README.md").write_text("# Edited")
+            before = rev_parse(project_path, "main")
+            _push_upstream(tmpdir, project_path, "new.txt", "new")
+
+            result = update_local_main(project_path)
+
+            assert result.status == "warning"
+            assert "uncommitted changes" in result.message
+            assert rev_parse(project_path, "main") == before
+            assert (wt_path / "README.md").read_text() == "# Edited"
+
+    def test_skips_when_only_ahead(self):
+        """A main that is only ahead holds local work and is up to date."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            create_commit(project_path / "_main", "local.txt", "local", "Local")
+            before = rev_parse(project_path, "main")
+
+            result = update_local_main(project_path)
+
+            assert result.status == "skipped"
+            assert rev_parse(project_path, "main") == before
+
+    def test_warns_with_gits_reason_when_fast_forward_fails(self):
+        """A behind main whose fast-forward would overwrite an edit names git's reason."""
+        tmpdir, project_path = _create_project_repo()
+        with tmpdir:
+            wt_path = project_path / "_main"
+            (wt_path / "README.md").write_text("# Edited")
+            before = rev_parse(project_path, "main")
+            _push_upstream(tmpdir, project_path, "README.md", "# Up")
+
+            result = update_local_main(project_path)
+
+            assert result.status == "warning"
+            assert "README.md" in result.message
+            assert rev_parse(project_path, "main") == before
 
     def test_skips_when_already_in_sync(self):
         """Skips when local main equals origin/main."""
@@ -374,20 +503,18 @@ class TestProjectCheck:
             assert check.message == "main upstream is origin/main"
             assert self._upstream_config(project_path) == ("origin", "refs/heads/main")
 
-    def test_warns_local_main_ahead(self):
-        """Warns when local main is ahead of origin/main."""
+    def test_fixes_local_main_by_rebase(self):
+        """A local main commit that merged upstream is rebased away, as a fix."""
         tmpdir, project_path = _create_project_repo()
         with tmpdir:
-            # main is checked out in _main; commit there, then detach
-            wt_path = project_path / "_main"
-            create_commit(wt_path, "local.txt", "local", "Local commit")
-            run_git(wt_path, "checkout", "--detach", "HEAD")
+            create_commit(project_path / "_main", "fix.txt", "fix", "Local fix")
+            _push_upstream(tmpdir, project_path, "fix.txt", "fix")
 
             result = run_project_check(project_path)
 
-            main_check = [c for c in result.checks if "ahead" in c.message]
+            main_check = [c for c in result.checks if "Rebased main" in c.message]
             assert len(main_check) == 1
-            assert main_check[0].status == CheckStatus.WARNING
+            assert main_check[0].status == CheckStatus.FIXED
 
 
 class TestCheckEditableInstall:

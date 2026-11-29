@@ -119,6 +119,27 @@ scope:
 3. It reads the stamp again. A caller that queued behind another fetch uses that fetch.
 4. It fetches, with a 60-second timeout, then runs `update_local_main`.
 
+`update_local_main` brings local `main` up to `origin/main`:
+
+| Local `main` | What it does |
+|---|---|
+| Behind only | `merge --ff-only` in the worktree that holds `main`, else `update-ref` |
+| Ahead only | Nothing. The local commits sit on top of `origin/main` already |
+| Ahead and behind, in a clean `_main` | `git rebase origin/main` in `_main`. A commit with an equal patch upstream drops out |
+| Ahead and behind, and no worktree holds `main` | `update-ref` to `origin/main` when `git cherry` finds every local commit upstream |
+
+A rebase merge lands a local commit upstream with a new SHA. Without the rebase, `main` stays
+behind for good. When a row cannot complete, `main` stays as it was, and the result is a warning
+that names the cause and the fix: a conflict (the rebase is aborted), a rebase already in
+progress, uncommitted changes in `_main`, a local commit with no worktree on `main` to rebase it,
+or git's error. `_main` is the user's own worktree, so a dirty `_main` gets no `--autostash`: a
+conflicted stash would be left in it. `mael sync`, `mael sync-all` and each work start print the
+result.
+
+The rebase runs under the repo scope that the fetch holds. It does not take `_main`'s worktree
+scope: a sync of `_main` already holds that scope when it fetches. `mael project check` calls
+`update_local_main_locked`, which takes the repo scope itself.
+
 The freshness stamp is the mtime of the project's own `.git/FETCH_HEAD`. The fetch runs from the
 project root, because a linked worktree has its own `FETCH_HEAD` that no other caller reads.
 `max_age` defaults to `FETCH_MAX_AGE`, 5 seconds, so an open's create and sync share one fetch.

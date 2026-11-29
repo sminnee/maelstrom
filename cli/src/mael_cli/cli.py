@@ -37,6 +37,7 @@ from mael_domain.state_db.types import StateDbError
 from mael_domain.worktree import (
     FETCH_ERRORS,
     SyncResult,
+    UpdateMainResult,
     add_project,
     create_worktree,
     ensure_fetched,
@@ -827,6 +828,15 @@ def cmd_ide(target):
         raise click.ClickException(str(e))
 
 
+def _echo_main_update(update: UpdateMainResult | None, indent: str = "") -> None:
+    """Print that a fetch moved local main, or, on stderr, why main could not move."""
+    if update is None:
+        return
+    notice = update.notice()
+    if notice:
+        click.echo(f"{indent}{notice}", err=update.status == "warning")
+
+
 @cli.command("sync")
 @click.argument("target", required=False, default=None)
 @click.option(
@@ -902,6 +912,12 @@ def cmd_sync(target, squash, abort, close, no_push, autorepair, skip_pre_push):
         )
     else:
         click.echo(f"Syncing {ctx.worktree} with {ORIGIN_MAIN}...")
+    # The sync's own fetch finds this one fresh, and skips. A failed fetch is
+    # the sync's to report.
+    try:
+        _echo_main_update(ensure_fetched(worktree_path.parent))
+    except FETCH_ERRORS:
+        pass
     if no_push:
         if autorepair:
             result = rebase_worktree_with_autorepair(
@@ -1205,10 +1221,7 @@ def cmd_sync_all(project, autorepair):
     except FETCH_ERRORS as e:
         raise click.ClickException(f"Failed to fetch from origin: {e}")
 
-    if main_result is not None and main_result.status == "updated":
-        click.echo(f"  {main_result.message}")
-    elif main_result is not None and main_result.status == "warning":
-        click.echo(f"  Warning: {main_result.message}", err=True)
+    _echo_main_update(main_result, indent="  ")
 
     click.echo(f"Syncing {len(worktrees)} worktree(s) with origin/main...")
     click.echo()

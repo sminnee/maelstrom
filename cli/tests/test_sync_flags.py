@@ -12,7 +12,12 @@ import pytest
 from click.testing import CliRunner
 
 from mael_cli.cli import cli
-from mael_domain.worktree import SyncResult, TidyBranchResult, WorktreeInfo
+from mael_domain.worktree import (
+    SyncResult,
+    TidyBranchResult,
+    UpdateMainResult,
+    WorktreeInfo,
+)
 
 # ---------------------------------------------------------------------------
 # CLI: cmd_sync via CliRunner (sync_worktree mocked)
@@ -30,10 +35,11 @@ class TestSyncCli:
         mock_ctx.worktree_path.exists.return_value = True
         return mock_ctx
 
-    def _run(self, args, sync_result):
+    def _run(self, args, sync_result, main_update=None):
         runner = CliRunner()
         with (
             patch("mael_cli.cli.resolve_context", return_value=self._ctx()),
+            patch("mael_cli.cli.ensure_fetched", return_value=main_update),
             patch("mael_cli.cli.sync_worktree", return_value=sync_result) as mock_sync,
         ):
             result = runner.invoke(cli, ["sync", "myproject.alpha", *args])
@@ -136,6 +142,22 @@ class TestSyncCli:
         assert "Push failed: Permission denied" in result.stderr
         assert mock_sync.call_args.kwargs.get("token") is None
 
+    @pytest.mark.parametrize(
+        "status,stream,line",
+        [
+            ("updated", "stdout", "main news"),
+            ("warning", "stderr", "Warning: main news"),
+        ],
+    )
+    def test_the_fetch_says_how_main_moved(self, status, stream, line):
+        """A move goes to stdout, a warning to stderr. Neither fails the sync."""
+        synced = SyncResult(success=True, branch="feature/work", message="Synced.")
+        update = UpdateMainResult(status, "main news")
+        result, _ = self._run([], synced, main_update=update)
+
+        assert result.exit_code == 0
+        assert line in getattr(result, stream)
+
     def test_abort_and_close_on_conflict_aborts_cleanly(self):
         """--abort --close: a conflict aborts; close/delete is never attempted."""
         sync_result = SyncResult(
@@ -177,6 +199,7 @@ class TestSyncNoPush:
         runner = CliRunner()
         with (
             patch("mael_cli.cli.resolve_context", return_value=self._ctx()),
+            patch("mael_cli.cli.ensure_fetched", return_value=None),
             patch("mael_cli.cli.sync_worktree", return_value=rebased) as sync,
             patch(
                 "mael_cli.cli.sync_worktree_with_autorepair", return_value=rebased

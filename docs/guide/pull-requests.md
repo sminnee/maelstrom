@@ -179,7 +179,7 @@ Review chooses its scope first. A branch whose PR is already open gets an **addi
 `--local`, reading only the commits that were never pushed. Any other branch, or a request for
 substantial rework, gets a **fresh** pass over the whole branch.
 
-That squash is also the sync: it fetches origin, fast-forwards local main and rebases, which is everything `mael sync --no-push` does. It refuses a dirty working tree, so
+That squash is also the sync: it fetches origin, brings local main up to origin/main and rebases, which is everything `mael sync --no-push` does. It refuses a dirty working tree, so
 the build must commit its work before review runs.
 
 Then it spawns **read-only sub-agents**, all running concurrently, so the diff never enters the
