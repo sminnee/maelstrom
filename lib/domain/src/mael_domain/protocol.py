@@ -31,6 +31,8 @@ class Project(TypedDict):
     name: str
     #: Whether ``linear.team_id`` is set in the project's ``.maelstrom.yaml``.
     hasLinear: bool
+    #: The **Project warning** list. See ``CONTEXT.md``.
+    warnings: list[str]
 
 
 #: The **Env state** in ``CONTEXT.md``.

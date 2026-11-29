@@ -1280,6 +1280,12 @@ also what tells the agent. These paths follow the rule:
 
 A raw `git push` an agent runs is not covered; the poll picks it up.
 
+**Each project costs one more git read.** The poll counts `main..origin/main` with
+`git rev-list --count` for each project. A count above 0 is a **Project warning** on the project
+row (`project_warnings` in `list_all.py`). Every maelstrom fetch moves local `main`, so a `main`
+still behind means the move failed or nothing fetched through maelstrom. The reason text is in
+the output of the command that fetched, and in `mael project check`, which the warning names.
+
 On a post, the server first reads the named branch's pull request with `after_write`, then the
 worktrees. `refresh_now` skips the freshness floor above: that floor guards against a flapping
 stream, and a write is not a reconnect. The

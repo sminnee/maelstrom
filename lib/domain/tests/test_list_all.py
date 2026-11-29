@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from git_helpers import push_to_origin_main
 
 import mael_domain.task
 from mael_domain.env import EnvState, ServiceState, save_env_state
@@ -101,6 +102,25 @@ def test_build_list_all_data_reads_the_project_and_its_worktree(
     assert row["head_oid"] == (
         run_git(["rev-parse", "HEAD"], cwd=worktree_path).stdout.strip()
     )
+
+
+def test_a_project_whose_main_is_behind_carries_a_project_warning(
+    project_with_worktree,
+):
+    """A raw fetch leaves local main behind origin/main, and the row says so."""
+    project_path, _worktree_path, remote_path = project_with_worktree
+    (project_path / ".mael").touch()
+    with patch(
+        "mael_domain.session_discovery.LiveSessionSet.count_for", return_value=0
+    ):
+        before = asyncio.run(build_list_all_data(project_path.parent))
+        push_to_origin_main(project_path, remote_path)
+        after = asyncio.run(build_list_all_data(project_path.parent))
+
+    assert before["projects"][0]["warnings"] == []
+    assert after["projects"][0]["warnings"] == [
+        "main is 1 commit behind origin/main — run `mael project check test-repo`"
+    ]
 
 
 @pytest.mark.parametrize(

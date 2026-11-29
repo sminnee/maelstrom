@@ -273,6 +273,7 @@ def project_entity(data: dict[str, Any]) -> Project:
         "id": data["name"],
         "name": data["name"],
         "hasLinear": bool(data.get("has_linear")),
+        "warnings": list(data.get("warnings") or []),
     }
 
 

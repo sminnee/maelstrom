@@ -54,7 +54,11 @@ from .worktree import (
     list_worktrees_async,
     run_git_async,
 )
-from .worktree_model import extract_worktree_name_from_folder, is_build_worktree
+from .worktree_model import (
+    MAIN_BRANCH,
+    extract_worktree_name_from_folder,
+    is_build_worktree,
+)
 
 log = logging.getLogger(__name__)
 
@@ -265,6 +269,8 @@ async def _project_data(
         closed_paths = await closed_worktrees_async(project_path, worktrees)
         # One repo lookup per project answers the PR URL for every row.
         repo_url = await project_repo_url(project_path)
+    async with limit:
+        main_behind = await _main_behind(project_path)
     # Reads `.maelstrom.yaml` from disk, so it goes to a thread rather than
     # blocking every other project's reads. Only the flag crosses to the UI:
     # the orchestrator offers the Linear kind on it, and the team id itself is
@@ -319,8 +325,41 @@ async def _project_data(
         "path": str(project_path),
         "repo_url": repo_url,
         "has_linear": has_linear,
+        "warnings": project_warnings(project_name, main_behind=main_behind),
         "worktrees": worktree_data,
     }
+
+
+async def _main_behind(project_path: Path) -> int:
+    """How many commits local main is behind origin/main. 0 when a ref is missing."""
+    result = await run_git_async(
+        [
+            "rev-list",
+            "--count",
+            f"refs/heads/{MAIN_BRANCH}..refs/remotes/origin/{MAIN_BRANCH}",
+        ],
+        cwd=project_path,
+        quiet=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return 0
+    try:
+        return int(result.stdout.strip())
+    except ValueError:
+        return 0
+
+
+def project_warnings(project_name: str, *, main_behind: int) -> list[str]:
+    """The project's **Project warning** list."""
+    warnings: list[str] = []
+    if main_behind > 0:
+        warnings.append(
+            f"main is {main_behind} commit{'' if main_behind == 1 else 's'} "
+            "behind origin/main — "
+            f"run `mael project check {project_name}`"
+        )
+    return warnings
 
 
 async def _worktree_row(wt: WorktreeInfo, ctx: _ProjectContext) -> dict[str, Any]:
