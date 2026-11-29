@@ -1,7 +1,7 @@
 """Configuration loading for maelstrom projects."""
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -447,22 +447,32 @@ def load_config_or_default(worktree_path: Path) -> MaelstromConfig:
         return MaelstromConfig()
 
 
-def linear_team_id(project_path: Path, worktrees: Iterable[Path]) -> str | None:
-    """The Linear team a project names, or ``None`` if it names none.
+def project_configs(
+    project_path: Path, worktrees: Iterable[Path]
+) -> Iterator[MaelstromConfig]:
+    """Each readable config of a project, worktrees first, read lazily.
 
     ``.maelstrom.yaml`` is tracked in the repo, so it lives in each worktree
-    rather than at the project root, which is bare. The first worktree that
-    answers settles it; the root is tried last, for a project laid out flat.
+    rather than at the project root, which is bare. The root comes last, for a
+    project laid out flat. A reader stops at the first config that answers it.
 
     One unreadable config costs its own path, not the whole read: a project with
-    a broken worktree still reports the team its other worktrees name.
+    a broken worktree still reports what its other worktrees name.
     """
     for path in [*worktrees, project_path]:
         try:
-            team_id = load_config_or_default(path).linear_team_id
+            yield load_config_or_default(path)
         except Exception as exc:  # noqa: BLE001 — one bad config is not the answer
             log.warning("could not read config at %s: %s", path, exc)
-            continue
-        if team_id:
-            return team_id
-    return None
+
+
+def linear_team_id(project_path: Path, worktrees: Iterable[Path]) -> str | None:
+    """The Linear team a project names, or ``None`` if it names none."""
+    return next(
+        (
+            c.linear_team_id
+            for c in project_configs(project_path, worktrees)
+            if c.linear_team_id
+        ),
+        None,
+    )
