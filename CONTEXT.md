@@ -1765,6 +1765,7 @@ _Avoid_: core skills, maelstrom skills (for the plugin)
 
 **minnstack**:
 The optional plugin in `shared/plugins/` that holds the development practices, such as
-`design-build-test`, `code-review` and `writing-for-humans`. A user installs it globally. A
-**Core plugin** skill that names a minnstack skill works without it.
+`design-build-test`, `code-review` and `writing-for-humans`. It is a more opinionated way of
+using maelstrom: maelstrom runs without minnstack, but minnstack requires maelstrom. A user
+installs it globally. A **Core plugin** skill that names a minnstack skill works without it.
 _Avoid_: optional skills
