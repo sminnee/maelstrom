@@ -343,13 +343,15 @@ def test_worktree_entity_without_a_pr_url_carries_an_empty_string():
     assert entity["prUrl"] == ""
 
 
-def test_project_entity_carries_whether_linear_is_set_up_and_its_warnings():
+def test_project_entity_carries_linear_its_warnings_and_the_task_skills():
+    skill = {"label": "Provision", "command": "provision-project", "mode": "normal"}
     entity = project_entity(
         {
             "name": "northwind",
             "path": "/p",
             "has_linear": True,
             "warnings": ["main is 3 commits behind origin/main"],
+            "task_skills": [skill],
         }
     )
     assert entity == {
@@ -357,14 +359,15 @@ def test_project_entity_carries_whether_linear_is_set_up_and_its_warnings():
         "name": "northwind",
         "hasLinear": True,
         "warnings": ["main is 3 commits behind origin/main"],
+        "taskSkills": [skill],
     }
 
 
-def test_project_entity_without_a_linear_team_id_says_so():
+def test_project_entity_without_a_config_read_says_so():
     # The UI offers the Linear kind on this flag alone, so a project that never
-    # read a config must read as False rather than absent.
+    # read a config must read as False and no skills, rather than absent.
     entity = project_entity({"name": "northwind", "path": "/p"})
-    assert entity["hasLinear"] is False
+    assert (entity["hasLinear"], entity["taskSkills"]) == (False, [])
 
 
 def replay(name: str) -> AgentState:

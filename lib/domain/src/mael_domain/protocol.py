@@ -26,6 +26,14 @@ AgentStateName = Literal[
 ]
 
 
+class TaskSkill(TypedDict):
+    """A **Task skill**: one ``task_skills:`` entry of ``.maelstrom.yaml``."""
+
+    label: str
+    command: str
+    mode: str
+
+
 class Project(TypedDict):
     id: str
     name: str
@@ -33,6 +41,8 @@ class Project(TypedDict):
     hasLinear: bool
     #: The **Project warning** list. See ``CONTEXT.md``.
     warnings: list[str]
+    #: The project's task skills, in config order.
+    taskSkills: list[TaskSkill]
 
 
 #: The **Env state** in ``CONTEXT.md``.

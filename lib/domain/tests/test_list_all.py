@@ -72,6 +72,25 @@ def test_build_list_all_data_reports_a_project_that_configures_a_linear_team(
     assert data["projects"][0]["has_linear"] is True
 
 
+def test_build_list_all_data_carries_the_task_skills_a_worktree_config_names(
+    project_with_worktree,
+):
+    project_path, worktree_path, _remote = project_with_worktree
+    (project_path / ".mael").touch()
+    (worktree_path / ".maelstrom.yaml").write_text(
+        "task_skills:\n"
+        "  - {label: Provision project, command: provision-project, mode: normal}\n"
+    )
+    with (
+        patch("mael_domain.session_discovery.LiveSessionSet.count_for", return_value=0),
+    ):
+        data = asyncio.run(build_list_all_data(project_path.parent))
+
+    assert data["projects"][0]["task_skills"] == [
+        {"label": "Provision project", "command": "provision-project", "mode": "normal"}
+    ]
+
+
 def test_build_list_all_data_reads_the_project_and_its_worktree(
     project_with_worktree,
 ):
@@ -87,8 +106,9 @@ def test_build_list_all_data_reads_the_project_and_its_worktree(
     assert [p["name"] for p in data["projects"]] == ["test-repo"]
     project = data["projects"][0]
     assert project["path"] == str(project_path)
-    # No `.maelstrom.yaml`, so no Linear team to plan against.
+    # No `.maelstrom.yaml`, so no Linear team to plan against, and no skills.
     assert project["has_linear"] is False
+    assert project["task_skills"] == []
     assert len(project["worktrees"]) == 1
     row = project["worktrees"][0]
     assert row["name"] == "alpha"
@@ -671,7 +691,7 @@ class _BlockingProbe:
 
 
 def test_the_project_config_read_does_not_block_the_other_projects(tmp_path):
-    """``linear_team_id`` reads ``.maelstrom.yaml``, so it must not run inline.
+    """``project_configs`` reads ``.maelstrom.yaml``, so it must not run inline.
 
     Run on the event loop it serialises every other project's reads behind
     it, which gives back the concurrency the gather above buys.
@@ -680,11 +700,11 @@ def test_the_project_config_read_does_not_block_the_other_projects(tmp_path):
         (tmp_path / f"project-{n}" / ".mael").mkdir(parents=True)
     probe = _BlockingProbe()
 
-    def slow_team_id(*args):
+    def slow_configs(*args):
         probe.read()
-        return None
+        return iter(())
 
-    with _quiet_worktree_reads(linear_team_id=slow_team_id):
+    with _quiet_worktree_reads(project_configs=slow_configs):
         data = asyncio.run(build_list_all_data(tmp_path))
 
     assert len(data["projects"]) == 4
