@@ -270,9 +270,11 @@ Then the same close-and-advance pair: `mael task status done`, `mael task next -
 
 ## Expanding a chain mid-way
 
-A task's plan mode can find more work than one session holds. The session then plans its own
-part, drafts the rest as plan-mode tasks, and promotes them with no follow flag. The new tasks
-**splice** in after it, ahead of the tasks that already followed it:
+A task's plan mode can find more work than one session holds. The plan then keeps its own part
+and names the extra tasks in a first build step. Approving the plan approves those tasks too. The
+build session creates them before it builds its own part, so the Task tracker keeps them if the
+session stops early. It drafts them as plan-mode tasks and promotes them with no follow flag. The
+new tasks **splice** in after the task, ahead of the tasks that already followed it:
 
 ```
 before:  A → P → C
@@ -291,7 +293,8 @@ context, worktree, gates, and test layers. The session that found the work has n
 The content of a cross-project task is brief bullets: the goal, the scope, the contract between
 the projects, and pointers to this project's task as a qualified id (`<project>/<id>`), its PR,
 or its ADR. Approving the task set, or approving the plan, also approves the cross-project tasks.
-There is no second approval.
+There is no second approval. A plan creates them in its first build step, with this project's
+extra tasks.
 
 ```bash
 mael task add -p <project> "<title>" \

@@ -36,8 +36,15 @@ Make the plan self-contained:
 
 Keep it terse. Leave out the alternatives you rejected, unless a reviewer would ask about them. Follow `writing-for-humans`, if the skill is available, for sentence length and vocabulary.
 
-When the work is more than one session can do, name the extra tasks in the plan. [task-chains.md](task-chains.md) says how to splice them in after approval.
+When the work is more than one session can do, name the extra tasks in the plan. When the work touches another project, name one task for each other project, and keep only this project's part in the plan. When "Out of scope" gives an item to a later task that is not yet in the Task tracker, name that task too. An out-of-scope item that names no later task stays out of scope, with no task.
 
-When the work touches another project, the plan names one task for each other project and keeps only this project's part. After approval, follow the "Cross-project work" section of [task-chains.md](task-chains.md).
+When the plan names tasks, "Detail" opens with a section `### First step: create the follow-up tasks`. The build session sees only the plan, so the section holds all it needs:
+
+- The line: "Do this step before any other build work. Plan approval approved these tasks: do not present them for a second approval."
+- For each task: its title, and its `## Content` bullets, as the "Drafts" section of [task-chains.md](task-chains.md) says. A cross-project task's content also holds the contract between the projects, as "Cross-project work" says.
+- The commands, in order:
+  1. For each extra task in this project: `mael task draft .drafts/<n>.md "<title>" --mode plan --pre-action linear.in-progress`, then write its content into the draft.
+  2. One `mael task promote .drafts/1.md .drafts/2.md …`, in chain order, with no follow flags.
+  3. For each cross-project task: `mael task add -p <project> "<title>" --mode plan --content-file - --run`, with its content on stdin. When that project has its own Linear issue, add `-P linear.<ID> --pre-action linear.in-progress`.
 
 When you draft, promote, or launch tasks, read [task-chains.md](task-chains.md).

@@ -64,7 +64,7 @@ The head follows the planning task, so close the planner before launching it. A 
 
 ## Splice from a plan-mode task
 
-When a plan-mode task's plan finds more than one session's work, the plan names the extra tasks. Plan approval approves them. After it, draft them as plan-mode tasks and promote them in one call, in chain order, with no follow flags. Do not present them for a second approval. Then build this session's part. They splice in after this task. Skip "Close, launch, end".
+When a plan-mode task's plan names extra tasks, the plan's "First step: create the follow-up tasks" section creates them, before any build work. [SKILL.md](SKILL.md) gives that section's shape. They splice in after this task. Then build this session's part. Skip "Close, launch, end".
 
 ## Cross-project work
 
@@ -73,7 +73,7 @@ When the work touches another project, do not diagnose, plan, or build that proj
 Approval:
 
 - In a planning session, list the cross-project tasks in chat, after the `<doc-file kind="tasks">` tag. Chat or UI approval of the chain approves them. On rejection, create none. Create them after the promote and before "Close, launch, end".
-- In a plan-mode task, the plan names them. Plan approval approves them. Do not present them for a second approval.
+- In a plan-mode task, the plan's "First step: create the follow-up tasks" section creates them, before any build work.
 
 Content is the same brief bullets as a draft's `## Content`, plus the contract between the projects: the interface, the data shape, the order. Write this project's task as a qualified id (`<project>/<id>`).
 
