@@ -8,6 +8,8 @@ import { renderApp } from './test/renderApp';
 /** The seed holds work of two projects, so its board draws lanes. One project draws none. */
 const ONE_PROJECT = '/desk/kanban?project=northwind';
 
+const WARNING = 'main is 3 commits behind origin/main — run `mael project check northwind`';
+
 const column = (name: string) => screen.getByRole('region', { name });
 const board = () => within(screen.getByTestId('desk-kanban'));
 const lane = (name: string) => board().getByRole('group', { name });
@@ -90,6 +92,23 @@ describe('the desk modes', () => {
       );
     }
     expect(within(cell('northwind', 'Next')).getAllByTestId('deck-row')).toHaveLength(1);
+  });
+
+  it('marks a lane head whose project has a Project warning, in the board and the list', async () => {
+    const { server, router } = await renderApp({ url: '/desk/kanban' });
+    expect(board().queryByTestId('project-warning')).not.toBeInTheDocument();
+    server.change({ kind: 'project', ids: ['northwind'] }, (w) => {
+      w.projects.northwind!.warnings = [WARNING];
+    });
+    const mark = await within(lane('northwind')).findByRole('img', { name: WARNING });
+    expect(mark).toHaveAttribute('title', WARNING);
+    expect(within(lane('maelstrom')).queryByTestId('project-warning')).not.toBeInTheDocument();
+
+    await act(() => router.navigate('/desk/list'));
+    const northwind = within(screen.getByTestId('deck-list')).getByRole('region', {
+      name: 'northwind',
+    });
+    expect(within(northwind).getByRole('img', { name: WARNING })).toBeInTheDocument();
   });
 
   it('refuses a drop in another project’s lane: a drop cannot move a task', async () => {

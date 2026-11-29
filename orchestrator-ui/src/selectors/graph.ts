@@ -59,6 +59,8 @@ export interface GraphGroup {
   /** The project's id: every lane is one project's strip. */
   id: string;
   label: string;
+  /** The project's **Project warnings**, for the mark beside the label. */
+  warnings: string[];
   nodeIds: TaskId[];
   /**
    * The open worktrees of the project that hold no node of the lane, in name
@@ -285,7 +287,8 @@ export function deriveGraph(world: WorldView, opts: GraphOptions): Graph {
     if (!lane) {
       // A free agent whose project is unknown draws in the '' lane.
       const label = project === '' ? 'No project' : (world.projects[project]?.name ?? project);
-      lane = { id: project, label, nodeIds: [], emptyWorktrees: [] };
+      const warnings = world.projects[project]?.warnings ?? [];
+      lane = { id: project, label, warnings, nodeIds: [], emptyWorktrees: [] };
       groups.set(project, lane);
     }
     return lane;

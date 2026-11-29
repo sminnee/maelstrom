@@ -26,6 +26,8 @@ export interface DeckLane {
   /** The project id: the nodes' `groupId`. */
   id: string;
   label: string;
+  /** The project's **Project warnings**. */
+  warnings: string[];
   /** The lane's nodes, in each zone's deck order. */
   zones: Record<Zone, GraphNode[]>;
   /** How many nodes the lane holds over all zones. */
@@ -70,6 +72,7 @@ function deriveLanes(groups: GraphGroup[], zones: Record<Zone, GraphNode[]>): De
     .map((g): DeckLane => ({
       id: g.id,
       label: g.label,
+      warnings: g.warnings,
       zones: zoneRecord(() => []),
       count: g.nodeIds.length,
     }));

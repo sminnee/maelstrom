@@ -214,6 +214,9 @@ the user chooses what the canvas draws. The worktree table, in the **Project dia
 the user manages one project's worktrees. The Comms view is where the user keeps track of what to
 tell people outside the team. The Projects view is where the user adds a project.
 
+A project with **Project warnings** draws a warning mark beside its name: the canvas lane label,
+the kanban lane head and the Deck list head. The mark's title and accessible name hold the text.
+
 The canvas draws a node when it is on the desk, or it has a live agent. The liveness half is
 what makes running work always visible: an agent shows the moment it starts, before the server's
 own desk entry arrives. It opens near-empty against the real server, because the world holds
