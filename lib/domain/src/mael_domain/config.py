@@ -8,6 +8,8 @@ from typing import Literal
 
 import yaml
 
+from mael_agent.agent_wire import MODES
+
 from .ports import (
     DYNAMIC_PORT_BASE_MAX,
     DYNAMIC_PORT_BASE_MIN,
@@ -263,6 +265,55 @@ def _parse_diff_groups(value: object) -> list[DiffGroup]:
     return groups
 
 
+@dataclass(frozen=True)
+class TaskSkill:
+    """A **Task skill**: a command and mode pair the Planning field offers."""
+
+    label: str
+    command: str
+    mode: str
+
+
+def _parse_task_skills(value: object) -> list[TaskSkill]:
+    """``task_skills:`` in config order; ``[]`` when unset.
+
+    Raises:
+        ValueError: If the value is not a list, or an entry has no ``label``
+            or ``command``, a ``mode`` outside ``MODES``, or the command and
+            mode of an earlier entry. Two radios with one pair could not both
+            be chosen: the Planning field reads a pair as its first choice.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValueError(f"task_skills must be a list, not {value!r}")
+    skills: list[TaskSkill] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            raise ValueError(f"task_skills entry must be a mapping, not {entry!r}")
+        label, command, mode = (
+            entry.get("label"),
+            entry.get("command"),
+            entry.get("mode"),
+        )
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"task_skills entry needs a label: {entry!r}")
+        if not isinstance(command, str) or not command:
+            raise ValueError(f"task_skills entry {label!r} needs a command")
+        if mode not in MODES:
+            raise ValueError(
+                f"task_skills entry {label!r} mode must be one of "
+                f"{', '.join(MODES)}, not {mode!r}"
+            )
+        if any(s.command == command and s.mode == mode for s in skills):
+            raise ValueError(
+                f"task_skills entry {label!r} repeats the command and mode "
+                "of an earlier entry"
+            )
+        skills.append(TaskSkill(label=label, command=command, mode=mode))
+    return skills
+
+
 @dataclass
 class MaelstromConfig:
     """Configuration for a maelstrom-managed project."""
@@ -298,6 +349,8 @@ class MaelstromConfig:
     merge: MergeMode = "github"
     # How many Build worktrees the Build queue runs at once.
     build_slots: int = 2
+    # The project's task skills, in the order the Planning field shows them.
+    task_skills: list[TaskSkill] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict) -> "MaelstromConfig":
@@ -344,6 +397,7 @@ class MaelstromConfig:
             diff_groups=_parse_diff_groups(data.get("diff_groups")),
             merge=_parse_merge(data.get("merge")),
             build_slots=_parse_build_slots(data.get("build_slots")),
+            task_skills=_parse_task_skills(data.get("task_skills")),
         )
 
 

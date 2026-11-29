@@ -39,6 +39,7 @@ Put this file in your repository root.
 | `diff_groups` | list of map | `[]` | The **Diff groups** the Changes tab sorts a diff's files into. See below. |
 | `merge` | string | `github` | How a task's work merges: `github` (a PR) or `local` (the **Build queue**). See below. |
 | `build_slots` | int | `2` | How many **Build worktrees** the Build queue runs at once, in a `merge: local` project. 1 or more. |
+| `task_skills` | list of map | `[]` | The **Task skills** the orchestrator UI's Planning field offers after its three levels. See below. |
 
 When `services:` is present it supersedes `port_names`, `shared_port_names`, the Procfile
 and `start_cmd`. Precedence is **`services:` → Procfile → `start_cmd`**.
@@ -310,6 +311,35 @@ diff_groups:
 - With no `diff_groups:`, or a config that does not load, every file is in Other. Then the tab
   draws no group heads.
 
+### `task_skills:`
+
+`task_skills:` names the project's **Task skills**. Each one is a skill command and the mode a
+task runs it under. The Planning field of new work and of the task editor shows one more radio
+for each skill, after None. The Command combobox in Advanced offers each skill's command under
+its label.
+
+```yaml
+task_skills:
+  - label: Provision project
+    command: provision-project
+    mode: normal
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `label` | string | The radio's text. Required, not empty. |
+| `command` | string | The skill the task runs, as the task's `command`. Required, not empty. |
+| `mode` | string | The task's `mode`: `plan`, `auto` or `normal`. Required. |
+
+- The radios keep the list order.
+- These fail the config load with an error: a value that is not a list, an entry with no `label`
+  or `command`, another `mode`, and the `command` and `mode` of an earlier entry. The error stops
+  each reader of that worktree's config, so the orchestrator drops the worktree's row too.
+- The UI reads the first worktree config that names skills, the same way it reads `linear.team_id`.
+- A skill with the `command` and `mode` of a planning level reads as that level.
+- `mael task add --command` does not read `task_skills:`. With no `--mode`, an unknown command
+  gets the default mode, `plan`.
+
 ### Full example
 
 ```yaml
@@ -332,6 +362,11 @@ diff_groups:
   - name: Lockfiles
     paths: [uv.lock]
     collapsed: true
+
+task_skills:
+  - label: Provision project
+    command: provision-project
+    mode: normal
 
 linear:
   team_id: "your-team-uuid"

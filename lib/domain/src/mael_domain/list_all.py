@@ -23,8 +23,8 @@ from typing import Any
 from . import session_discovery
 from .config import (
     ServiceDef,
-    linear_team_id,
     load_config_or_default,
+    project_configs,
     service_port_names,
 )
 from .env import (
@@ -271,13 +271,21 @@ async def _project_data(
         repo_url = await project_repo_url(project_path)
     async with limit:
         main_behind = await _main_behind(project_path)
+
     # Reads `.maelstrom.yaml` from disk, so it goes to a thread rather than
-    # blocking every other project's reads. Only the flag crosses to the UI:
-    # the orchestrator offers the Linear kind on it, and the team id itself is
-    # of no use to a browser.
-    has_linear = await asyncio.to_thread(
-        lambda: bool(linear_team_id(project_path, [wt.path for wt in worktrees]))
-    )
+    # blocking every other project's reads. Of Linear, only the flag crosses to
+    # the UI: the team id itself is of no use to a browser. One pass over the
+    # configs answers both keys, so each config is parsed at most once.
+    def read_project_config() -> tuple[bool, list[dict[str, str]]]:
+        has_linear, skills = False, []
+        for config in project_configs(project_path, [wt.path for wt in worktrees]):
+            has_linear = has_linear or bool(config.linear_team_id)
+            skills = skills or config.task_skills
+            if has_linear and skills:
+                break
+        return has_linear, [asdict(s) for s in skills]
+
+    has_linear, task_skills = await asyncio.to_thread(read_project_config)
 
     # Skip the project root (bare repo). Resolved, because git reports the
     # real path and a symlinked projects dir would never match. A Build
@@ -326,6 +334,7 @@ async def _project_data(
         "repo_url": repo_url,
         "has_linear": has_linear,
         "warnings": project_warnings(project_name, main_behind=main_behind),
+        "task_skills": task_skills,
         "worktrees": worktree_data,
     }
 

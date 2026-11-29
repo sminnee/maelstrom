@@ -10,6 +10,7 @@ from mael_domain.config import (
     DiffGroup,
     MaelstromConfig,
     PortSpec,
+    TaskSkill,
     find_config_file,
     linear_team_id,
     load_config,
@@ -196,6 +197,58 @@ class TestMergeConfig:
     def test_a_bad_slot_count_is_refused(self, slots):
         with pytest.raises(ValueError, match="build_slots"):
             MaelstromConfig.from_dict({"build_slots": slots})
+
+
+class TestTaskSkills:
+    """`task_skills:` names the extra choices of the Planning field."""
+
+    def _load(self, tmp_path, body):
+        (tmp_path / CONFIG_FILENAME).write_text(body)
+        return load_config(tmp_path)
+
+    def test_entries_are_read_in_file_order(self, tmp_path):
+        config = self._load(
+            tmp_path,
+            "task_skills:\n"
+            "  - label: Provision project\n"
+            "    command: provision-project\n"
+            "    mode: normal\n"
+            "  - label: Audit\n"
+            "    command: audit\n"
+            "    mode: auto\n",
+        )
+        assert config.task_skills == [
+            TaskSkill(
+                label="Provision project", command="provision-project", mode="normal"
+            ),
+            TaskSkill(label="Audit", command="audit", mode="auto"),
+        ]
+
+    def test_a_missing_key_gives_no_skills(self, tmp_path):
+        assert self._load(tmp_path, "start_cmd: x\n").task_skills == []
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            pytest.param("{command: c, mode: plan}", id="no-label"),
+            pytest.param("{label: '', command: c, mode: plan}", id="empty-label"),
+            pytest.param("{label: L, mode: plan}", id="no-command"),
+            pytest.param("{label: L, command: c}", id="no-mode"),
+            pytest.param("{label: L, command: c, mode: fast}", id="unknown-mode"),
+            pytest.param("just-a-string", id="not-a-mapping"),
+            pytest.param(
+                "{label: A, command: c, mode: plan}\n  - {label: B, command: c, mode: plan}",
+                id="repeated-pair",
+            ),
+        ],
+    )
+    def test_a_malformed_entry_is_refused(self, tmp_path, entry):
+        with pytest.raises(ValueError, match="task_skills"):
+            self._load(tmp_path, f"task_skills:\n  - {entry}\n")
+
+    def test_a_value_that_is_not_a_list_is_refused(self, tmp_path):
+        with pytest.raises(ValueError, match="task_skills"):
+            self._load(tmp_path, "task_skills: provision-project\n")
 
 
 class TestServicesConfig:
