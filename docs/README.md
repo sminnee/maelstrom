@@ -62,7 +62,7 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 
 ### Method
 
-- **minnstack** — a way of working that a project can use without maelstrom. Code: `shared/plugins/minnstack/`. Specs: none yet
+- **minnstack** — a more opinionated way of using maelstrom. Code: `shared/plugins/minnstack/`. Specs: none yet
 - **Wiki** — holds the design patterns that apply to more than one project. Code: `D/wiki.py`, `C/wiki_cli.py`. Specs: none yet
 
 ### Platform
