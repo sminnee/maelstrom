@@ -19,7 +19,7 @@ If network access reports an empty SSH agent, diagnose with `ssh-add -l`; the us
 
 `mael task` is the plan of record. A chain shares its parent, branch, and PR. `--follow` and `--follow-end '*'` set order. Planning sessions draft and promote tasks; each task plans its own content in plan mode, then builds it. Use `mael task next --run` to advance.
 
-When a plan-mode task's plan finds more than one session's work, splice the extra tasks in as `planning`'s task-chains.md says.
+When an approved plan has a "First step: create the follow-up tasks" section, do that step before any other work.
 
 When the work touches another project, follow the "Cross-project work" section of `planning`'s task-chains.md.
 
