@@ -30,6 +30,11 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Added
 
+- **minnstack runs infrastructure operations as ops tasks.** `ops-toolkit-design` builds a
+  project's permanent ops tools, whose verbs are marked `[read-only]` or `[mutating]` in
+  `--help`, and the ops index at `docs/ops.md`. `ops-runbook` plans an operation as an ops task
+  on `_main` and runs it stage by stage: the operator runs each mutation, and the agent runs
+  each check. minnstack now requires maelstrom.
 - **An agent can link you to a task, an agent, a document or another item.** It writes
   `<link uri="mael:task/maelstrom/j8zh">` in a message, and a card appears where it wrote it,
   with the item's state now and one action. The Foreman uses it to list what waits on you. See
