@@ -15,7 +15,7 @@ import type { PermissionRequestItem, PlanReviewItem, QuestionItem } from '../pro
 import { emptyFakeWorld, type FakeWorld } from './fakeServer';
 
 export function makeProject(over: Partial<Project> = {}): Project {
-  return { id: 'northwind', name: 'northwind', hasLinear: false, ...over };
+  return { id: 'northwind', name: 'northwind', hasLinear: false, warnings: [], ...over };
 }
 
 /** A branch's **Merge request** as its worktree node shows it: `passed`, with no Build running. */

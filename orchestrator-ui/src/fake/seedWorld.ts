@@ -57,7 +57,7 @@ function gateJob(
 }
 
 function project(id: string, hasLinear = false): Project {
-  return { id, name: id, hasLinear };
+  return { id, name: id, hasLinear, warnings: [] };
 }
 
 function worktree(

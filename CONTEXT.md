@@ -14,6 +14,12 @@ ids and session ids all derive from it. The `mael project` group holds the comma
 rename (`mv`) and list projects.
 _Avoid_: Repo, codebase
 
+**Project warning**:
+A short line of text that says something is wrong with a project as a whole, such as "main is
+N commits behind origin/main". Each project carries a list of them. The desk shows a warning
+mark beside the project's name when the list is not empty.
+_Avoid_: Project error, project alert
+
 **Project setup**:
 The `setup-project` skill's run on a project. First it makes the dev env start. Then it audits
 the project and turns the agreed gaps into a chain of tasks. The **Set up** button in the

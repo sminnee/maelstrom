@@ -343,18 +343,20 @@ def test_worktree_entity_without_a_pr_url_carries_an_empty_string():
     assert entity["prUrl"] == ""
 
 
-def test_project_entity_carries_whether_linear_is_set_up():
+def test_project_entity_carries_whether_linear_is_set_up_and_its_warnings():
     entity = project_entity(
         {
             "name": "northwind",
             "path": "/p",
             "has_linear": True,
+            "warnings": ["main is 3 commits behind origin/main"],
         }
     )
     assert entity == {
         "id": "northwind",
         "name": "northwind",
         "hasLinear": True,
+        "warnings": ["main is 3 commits behind origin/main"],
     }
 
 

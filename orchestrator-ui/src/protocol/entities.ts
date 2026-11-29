@@ -62,6 +62,8 @@ export interface Project {
   name: string;
   /** Whether the project names a Linear team in its `.maelstrom.yaml`. */
   hasLinear: boolean;
+  /** The **Project warning** list. See `CONTEXT.md`. */
+  warnings: string[];
 }
 
 /** How close a pull request is to merging. Decided in Python — see **PR state** in `CONTEXT.md`. */

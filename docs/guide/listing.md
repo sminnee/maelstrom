@@ -27,7 +27,7 @@ pipes it into a JSON parser fails at the parser rather than at the command.
 The JSON is the server's own wire shape, grouped by project:
 
 ```json
-{"projects": [{"id": "askastro", "name": "askastro", "hasLinear": false,
+{"projects": [{"id": "askastro", "name": "askastro", "hasLinear": false, "warnings": [],
   "worktrees": [{"id": "askastro-alpha", "nato": "alpha", "branch": "feat/x", "isClosed": false,
     "dirtyFiles": 0, "prNumber": 1635, "prState": "ready", "prStale": false, "...": "..."}]}]}
 ```

@@ -98,8 +98,8 @@ describe('deriveDeck lanes', () => {
   it('splits the zones into one lane per project, in id order, with work of two projects', () => {
     const world = drawnWorld({
       projects: [
-        { id: 'northwind', name: 'Northwind', hasLinear: false },
-        { id: 'aurora', name: 'Aurora', hasLinear: false },
+        { id: 'northwind', name: 'Northwind', hasLinear: false, warnings: [] },
+        { id: 'aurora', name: 'Aurora', hasLinear: false, warnings: [] },
       ],
       tasks: [
         makeTask({ id: 'N1', project: 'northwind', status: 'todo', actionable: true }),
