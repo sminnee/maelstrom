@@ -8,6 +8,7 @@ import { toHref, withLoc } from '../nav/location';
 import { useGo, useLoc } from '../nav/useNav';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import type { GraphNode } from '../selectors/graph';
 import { DeckRow } from './DeckRow';
 import styles from './DeckList.module.css';
@@ -89,6 +90,7 @@ export function DeckList() {
               <section key={lane.id} aria-label={lane.label} data-lane={lane.id}>
                 <h3 className={styles.laneHead}>
                   <span className="nowrap">{lane.label}</span>
+                  <ProjectWarningMark warnings={lane.warnings} />
                   <span className={styles.count}>{laneRows.length}</span>
                 </h3>
                 {/* A row under a subheading does not name its project: the subheading does. */}

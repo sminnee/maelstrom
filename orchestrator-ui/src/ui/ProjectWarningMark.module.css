@@ -1,0 +1,6 @@
+/* Sits in a label row beside the project name. */
+.mark {
+  display: inline-flex;
+  align-self: center;
+  color: var(--attention);
+}

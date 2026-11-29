@@ -12,6 +12,7 @@ import { toHref, withLoc } from '../nav/location';
 import { useLoc } from '../nav/useNav';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import { DeckRow } from './DeckRow';
 import { useDeck } from './useDeck';
 import listStyles from './DeckList.module.css';
@@ -150,6 +151,7 @@ export function DeskKanban() {
             >
               <h3 className={styles.laneHead}>
                 <span className="nowrap">{lane.label}</span>
+                <ProjectWarningMark warnings={lane.warnings} />
                 <span className={listStyles.count} data-testid="lane-count">
                   {lane.count}
                 </span>

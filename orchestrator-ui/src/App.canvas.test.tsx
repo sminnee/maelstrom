@@ -726,6 +726,25 @@ describe('change notices', () => {
     expect(chipCount()).toBe(4);
   });
 
+  it('marks the lane label of a project with a Project warning', async () => {
+    const { server } = await renderApp();
+    const group = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="group-node"][data-group-id="${id}"]`)!;
+    expect(within(group('northwind')).queryByTestId('project-warning')).not.toBeInTheDocument();
+    server.change({ kind: 'project', ids: ['northwind'] }, (w) => {
+      w.projects.northwind!.warnings = [
+        'main is 3 commits behind origin/main — run `mael project check northwind`',
+      ];
+    });
+    const mark = await within(group('northwind')).findByRole('img', {
+      name: 'main is 3 commits behind origin/main — run `mael project check northwind`',
+    });
+    expect(mark).toHaveAttribute(
+      'title',
+      'main is 3 commits behind origin/main — run `mael project check northwind`',
+    );
+  });
+
   it('a notice for a task the world no longer holds takes its node away', async () => {
     const { server } = await renderApp();
     expect(document.querySelector('[data-task-id="NORT-9.1"]')).toBeInTheDocument();
