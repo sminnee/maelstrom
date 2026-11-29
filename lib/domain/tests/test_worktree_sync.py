@@ -617,6 +617,25 @@ class TestSetupWorktreeSyncOnOpen:
         assert merged.returncode == 0
         assert result.sync.pushed is True
 
+    def test_an_open_announces_the_move_of_local_main(
+        self, project_with_worktree, quiet_finalize
+    ):
+        """The open's fetch moved local main, and the open says so."""
+        project_path, worktree_path, remote_path = project_with_worktree
+        branch = self._stale_branch(project_path, worktree_path, remote_path)
+        lines: list[str] = []
+
+        setup_worktree_for_branch(
+            project_path,
+            "test-repo",
+            branch,
+            no_recycle=True,
+            run_install=False,
+            announce=lines.append,
+        )
+
+        assert any("Fast-forwarded main" in line for line in lines), lines
+
     def test_recycled_worktree_is_rebased(self, project_with_worktree, quiet_finalize):
         project_path, worktree_path, remote_path = project_with_worktree
         branch = self._stale_branch(project_path, worktree_path, remote_path)

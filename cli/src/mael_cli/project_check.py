@@ -17,7 +17,7 @@ from mael_domain.worktree import (
     list_worktrees,
     run_check_host_cmd,
     run_git,
-    update_local_main,
+    update_local_main_locked,
 )
 from mael_domain.worktree_model import (
     ENV_SECTION_END,
@@ -171,8 +171,8 @@ def _check_standard_fetch_refspec(project_path: Path) -> CheckResult:
 
 
 def _check_local_main_sync(project_path: Path) -> CheckResult:
-    """Try to fast-forward local main to match origin/main."""
-    result = update_local_main(project_path)
+    """Bring local main up to origin/main with :func:`update_local_main`."""
+    result = update_local_main_locked(project_path)
     if result.status == "updated":
         return CheckResult(CheckStatus.FIXED, result.message)
     elif result.status == "warning":

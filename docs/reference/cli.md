@@ -215,6 +215,9 @@ on the rebased branch. A failed check leaves the branch rebased and unpushed.
 `No origin/<branch>; not pushed`. When GitHub refuses the push, the branch stays rebased,
 `mael sync` prints the refusal to stderr, and it exits 1.
 
+The fetch also brings local `main` up to `origin/main`. `mael sync` prints the move, or a
+warning on stderr when `main` cannot move. A warning does not change the exit status.
+
 ```bash
 mael sync --autorepair             # let a headless session resolve the conflict
 mael sync --squash --no-push       # tidy Land's fixup! commits, publish nothing

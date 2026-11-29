@@ -27,7 +27,7 @@ The check runs fifteen checks in order and fixes what it safely can. Each report
 | Something can read this repo's checks | No — names the Actions token permission. The one check that reaches the network; it reports OK when it could not find out. |
 | Remote default branch exists | No — try `git fetch origin`. |
 | Default branch tracks its remote | Yes — a bare clone sets no upstream, so `git pull` in `_main` fails. |
-| Local main against origin | Yes |
+| Local main against origin | Yes — fast-forwards `main`, or rebases its local commits onto `origin/main`. A commit already upstream drops out. A conflict, or uncommitted changes in `_main`, leaves `main` as it was, and the warning names the cause. |
 | Default branch is checked out in `_main` | No — moving it moves a checkout you may be working in. The check prints the commands. |
 | Stale worktree registrations | Yes |
 | Port allocations against worktrees | Yes |

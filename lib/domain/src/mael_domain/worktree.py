@@ -13,6 +13,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import yaml
 
@@ -133,21 +134,32 @@ async def run_git_async(
     )
 
 
+@dataclass(frozen=True)
 class UpdateMainResult:
     """Result of updating the local main branch."""
 
-    def __init__(self, status: str, message: str) -> None:
-        self.status = status  # "updated", "skipped", "warning"
-        self.message = message
+    status: Literal["updated", "skipped", "warning"]
+    message: str
+
+    def notice(self) -> str | None:
+        """The line to show a user: the move, or why main could not move."""
+        if self.status == "updated":
+            return self.message
+        if self.status == "warning":
+            return f"Warning: {self.message}"
+        return None
 
 
 def update_local_main(project_path: Path) -> UpdateMainResult:
-    """Fast-forward local main to match origin/main after a fetch.
+    """Bring local main up to origin/main after a fetch.
 
-    Uses ``git update-ref`` when main is not checked out in any worktree.
-    If main is checked out in a worktree, runs ``git merge --ff-only`` in
-    that worktree to update both the ref and the working tree.  If local
-    main is ahead of origin/main, returns a warning.
+    A main that is only behind fast-forwards: ``git merge --ff-only`` in the
+    worktree that holds it, otherwise ``git update-ref``. A main that is only
+    ahead stays. A main that is ahead and behind rebases onto origin/main in
+    the worktree that holds it, and commits already upstream drop out. With
+    no such worktree, main moves only when every local commit is upstream.
+    When main cannot move, the result is a ``warning`` whose message names
+    the cause and the fix.
 
     Args:
         project_path: Path to the project root (bare-ish repo).
@@ -155,7 +167,6 @@ def update_local_main(project_path: Path) -> UpdateMainResult:
     Returns:
         UpdateMainResult with status and message.
     """
-    # Check if local main exists
     result = run_cmd(
         ["git", "rev-parse", "--verify", f"refs/heads/{MAIN_BRANCH}"],
         cwd=project_path,
@@ -164,10 +175,8 @@ def update_local_main(project_path: Path) -> UpdateMainResult:
     )
     if result.returncode != 0:
         return UpdateMainResult("skipped", f"No local {MAIN_BRANCH} branch")
-
     local_sha = result.stdout.strip()
 
-    # Check if origin/main exists
     result = run_cmd(
         ["git", "rev-parse", "--verify", f"refs/remotes/origin/{MAIN_BRANCH}"],
         cwd=project_path,
@@ -176,55 +185,184 @@ def update_local_main(project_path: Path) -> UpdateMainResult:
     )
     if result.returncode != 0:
         return UpdateMainResult("skipped", f"No origin/{MAIN_BRANCH}")
-
     origin_sha = result.stdout.strip()
 
-    # Already in sync
     if local_sha == origin_sha:
         return UpdateMainResult("skipped", f"{MAIN_BRANCH} already up to date")
 
-    # Check if local main is ahead of origin/main
-    result = run_cmd(
-        ["git", "rev-list", "--count", f"origin/{MAIN_BRANCH}..{MAIN_BRANCH}"],
+    result = run_git(
+        ["rev-list", "--count", f"origin/{MAIN_BRANCH}..{MAIN_BRANCH}"],
         cwd=project_path,
         quiet=True,
         check=False,
     )
-    if result.returncode == 0:
-        ahead = int(result.stdout.strip())
-        if ahead > 0:
+    ahead = int(result.stdout.strip()) if result.returncode == 0 else 0
+    if (
+        ahead > 0
+        and run_git(
+            ["merge-base", "--is-ancestor", origin_sha, local_sha],
+            cwd=project_path,
+            quiet=True,
+            check=False,
+        ).returncode
+        == 0
+    ):
+        # Only ahead: main holds local work on top of origin/main.
+        return UpdateMainResult(
+            "skipped",
+            f"{MAIN_BRANCH} is up to date, with {ahead} local commit(s)",
+        )
+
+    holder = next(
+        (wt for wt in list_worktrees(project_path) if wt.branch == MAIN_BRANCH),
+        None,
+    )
+    if ahead == 0:
+        return _fast_forward_main(project_path, holder, local_sha, origin_sha)
+    return _rebase_main(project_path, holder, local_sha, origin_sha)
+
+
+def _fast_forward_main(
+    project_path: Path,
+    holder: WorktreeInfo | None,
+    local_sha: str,
+    origin_sha: str,
+) -> UpdateMainResult:
+    """Fast-forward a main that has no local commits."""
+    if holder is not None:
+        try:
+            run_git(
+                ["merge", "--ff-only", f"origin/{MAIN_BRANCH}"],
+                cwd=holder.path,
+                quiet=True,
+            )
+        except subprocess.CalledProcessError as e:
+            detail = (e.stderr or "").strip()
             return UpdateMainResult(
                 "warning",
-                f"Local {MAIN_BRANCH} is {ahead} commit(s) ahead of origin/{MAIN_BRANCH}",
+                f"Could not fast-forward {MAIN_BRANCH} in worktree "
+                f"{holder.path.name}" + (f": {detail}" if detail else ""),
             )
-
-    # If main is checked out in a worktree, fast-forward via merge there
-    worktrees = list_worktrees(project_path)
-    for wt in worktrees:
-        if wt.branch == MAIN_BRANCH:
-            try:
-                run_git(["merge", "--ff-only", f"origin/{MAIN_BRANCH}"], cwd=wt.path)
-                return UpdateMainResult(
-                    "updated",
-                    f"Fast-forwarded {MAIN_BRANCH} in worktree {wt.path.name}",
-                )
-            except subprocess.CalledProcessError:
-                return UpdateMainResult(
-                    "warning",
-                    f"Could not fast-forward {MAIN_BRANCH} in worktree {wt.path.name}",
-                )
-
-    # Safe to fast-forward via update-ref
+        return UpdateMainResult(
+            "updated",
+            f"Fast-forwarded {MAIN_BRANCH} in worktree {holder.path.name}",
+        )
     try:
         run_git(
             ["update-ref", f"refs/heads/{MAIN_BRANCH}", origin_sha, local_sha],
             cwd=project_path,
         )
-        return UpdateMainResult(
-            "updated", f"Fast-forwarded {MAIN_BRANCH} to origin/{MAIN_BRANCH}"
-        )
     except subprocess.CalledProcessError:
         return UpdateMainResult("skipped", f"Could not update {MAIN_BRANCH} ref")
+    return UpdateMainResult(
+        "updated", f"Fast-forwarded {MAIN_BRANCH} to origin/{MAIN_BRANCH}"
+    )
+
+
+def _rebase_main(
+    project_path: Path,
+    holder: WorktreeInfo | None,
+    local_sha: str,
+    origin_sha: str,
+) -> UpdateMainResult:
+    """Rebase main's local commits onto origin/main.
+
+    ``git cherry`` sorts the local commits: ``+`` is not upstream and is kept,
+    ``-`` has an equal patch upstream and drops out.
+    """
+    cherry = run_git(
+        ["cherry", f"origin/{MAIN_BRANCH}", local_sha],
+        cwd=project_path,
+        quiet=True,
+        check=False,
+    )
+    if cherry.returncode != 0:
+        return UpdateMainResult(
+            "warning",
+            f"Could not compare {MAIN_BRANCH} with origin/{MAIN_BRANCH}: "
+            f"{cherry.stderr.strip()}",
+        )
+    marks = [line[:1] for line in cherry.stdout.splitlines() if line.strip()]
+    kept = marks.count("+")
+    summary = f"{kept} kept, {marks.count('-')} already upstream"
+
+    if holder is None:
+        if kept > 0:
+            return UpdateMainResult(
+                "warning",
+                f"Local {MAIN_BRANCH} has {kept} commit(s) not on "
+                f"origin/{MAIN_BRANCH}, and no worktree holds {MAIN_BRANCH} to "
+                f"rebase them. Check out {MAIN_BRANCH} in _main and run "
+                "`mael project check`",
+            )
+        try:
+            run_git(
+                ["update-ref", f"refs/heads/{MAIN_BRANCH}", origin_sha, local_sha],
+                cwd=project_path,
+                quiet=True,
+            )
+        except subprocess.CalledProcessError as e:
+            return UpdateMainResult(
+                "warning", f"Could not move {MAIN_BRANCH}: {(e.stderr or '').strip()}"
+            )
+        return UpdateMainResult(
+            "updated", f"Moved {MAIN_BRANCH} to origin/{MAIN_BRANCH} ({summary})"
+        )
+
+    name = holder.path.name
+    if rebase_in_progress(holder.path):
+        return UpdateMainResult(
+            "warning",
+            f"Could not rebase {MAIN_BRANCH}: a rebase is already in progress "
+            f"in {name}. Finish or abort it, then run `mael project check`",
+        )
+    if get_worktree_dirty_files(holder.path):
+        return UpdateMainResult(
+            "warning",
+            f"Could not rebase {MAIN_BRANCH} onto origin/{MAIN_BRANCH}: "
+            f"{name} has uncommitted changes. Commit or discard them, "
+            "then run `mael project check`",
+        )
+
+    try:
+        run_git(["rebase", f"origin/{MAIN_BRANCH}"], cwd=holder.path, quiet=True)
+    except subprocess.CalledProcessError as e:
+        if not rebase_in_progress(holder.path):
+            # Refused before it started: a hook, or files it would overwrite.
+            return UpdateMainResult(
+                "warning",
+                f"Could not rebase {MAIN_BRANCH} onto origin/{MAIN_BRANCH} in "
+                f"{name}: {(e.stderr or '').strip()}",
+            )
+        conflict = run_git(
+            ["log", "-1", "--format=%h %s", "REBASE_HEAD"],
+            cwd=holder.path,
+            quiet=True,
+            check=False,
+        ).stdout.strip()
+        _abort_rebase(holder.path)
+        return UpdateMainResult(
+            "warning",
+            f"Could not rebase {MAIN_BRANCH} onto origin/{MAIN_BRANCH} in {name}: "
+            f"{conflict or 'a local commit'} conflicts. Rebase it by hand in {name}",
+        )
+    return UpdateMainResult(
+        "updated",
+        f"Rebased {MAIN_BRANCH} onto origin/{MAIN_BRANCH} in {name} ({summary})",
+    )
+
+
+def update_local_main_locked(project_path: Path) -> UpdateMainResult:
+    """:func:`update_local_main` under the repo scope, for a caller that did not fetch.
+
+    :func:`ensure_fetched` holds the scope already. Without it, two rebases of
+    ``_main`` could run at once, and one could abort the other.
+    """
+    try:
+        with scope_lock(project_path, Scope.REPO, None):
+            return update_local_main(project_path)
+    except TimeoutError as e:
+        return UpdateMainResult("warning", str(e))
 
 
 #: How old, in seconds, the last full fetch may be and still count as fresh.
@@ -251,7 +389,7 @@ def ensure_fetched(
     *,
     prune: bool = False,
 ) -> UpdateMainResult | None:
-    """Fetch origin and fast-forward local main, unless a fetch is fresh.
+    """Fetch origin and update local main, unless a fetch is fresh.
 
     Holds the repo scope, and re-reads the freshness stamp under it, so callers
     queued behind one fetch use it. See ``docs/dev/worktree-steps.md``.
@@ -3061,9 +3199,25 @@ def _rebase_reused_worktree(
             "skipping the rebase. Run `mael sync --no-push` there when it is idle."
         )
         return None
+    # The rebase's own fetch finds this one fresh, and skips.
+    _fetch_and_announce(worktree_path.parent, announce)
     return rebase_worktree_with_autorepair(
         worktree_path, squash=False, announce=announce
     )
+
+
+def _fetch_and_announce(project_path: Path, announce: Callable[[str], None]) -> None:
+    """Fetch, and say that local main moved, or why it could not move.
+
+    A failed fetch says nothing here: the sync after it reports the failure.
+    """
+    try:
+        update = ensure_fetched(project_path)
+    except FETCH_ERRORS:
+        return
+    notice = update.notice() if update else None
+    if notice:
+        announce(notice)
 
 
 @contextmanager
@@ -3125,10 +3279,7 @@ def setup_worktree_for_branch(
 
     # Fetch before the claim, which holds the repo scope that ensure_fetched
     # takes too, and before the reads of origin/* below.
-    try:
-        ensure_fetched(project_path)
-    except FETCH_ERRORS:
-        pass  # Continue offline; the sync reports a fetch failure.
+    _fetch_and_announce(project_path, announce)
 
     worktree_path: Path | None = None
     action = "created"
