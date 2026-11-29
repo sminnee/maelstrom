@@ -56,8 +56,8 @@ function gateJob(
   };
 }
 
-function project(id: string, hasLinear = false): Project {
-  return { id, name: id, hasLinear, warnings: [] };
+function project(id: string, hasLinear = false, taskSkills: Project['taskSkills'] = []): Project {
+  return { id, name: id, hasLinear, warnings: [], taskSkills };
 }
 
 function worktree(
@@ -324,7 +324,14 @@ export function seedWorld(): Seed {
   seq = 0;
   // Two projects name a Linear team and one does not, so the panel's Linear
   // kind has every case: shown, hidden, and carried across a project change.
-  const projects = [project('maelstrom', true), project('northwind', true), project('riverbend')];
+  // One names a task skill, so the Planning field has a radio past the levels.
+  const projects = [
+    project('maelstrom', true),
+    project('northwind', true, [
+      { label: 'Provision project', command: 'provision-project', mode: 'normal' },
+    ]),
+    project('riverbend'),
+  ];
 
   const worktrees = [
     worktree('maelstrom', '_main', { branch: 'main' }),

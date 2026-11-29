@@ -1,3 +1,4 @@
+import type { TaskSkill } from './entities';
 import type { PermissionMode } from './modes';
 
 /**
@@ -11,7 +12,7 @@ export const PLANNING_LEVELS = ['high', 'regular', 'none'] as const;
 
 export type PlanningLevel = (typeof PLANNING_LEVELS)[number];
 
-/** The two wire fields a level stands for. */
+/** The two wire fields a level or a task skill stands for. */
 export interface PlanningFields {
   command: string;
   mode: PermissionMode;
@@ -37,24 +38,53 @@ export function fieldsForLevel(level: PlanningLevel): PlanningFields {
   return FIELDS[level];
 }
 
+/** What each level is called on screen. */
+const LABELS: Record<PlanningLevel, string> = {
+  high: 'High',
+  regular: 'Regular',
+  none: 'None',
+};
+
 /**
- * The level a pair reads as, or `null` for a pair no level stands for.
- *
- * Total over every pair, which is what lets the Advanced fields stay free: a
- * task may legally carry a command and a mode this map has no name for — an
- * execute task under `normal`, or any command outside the table — and the
- * dialog says so rather than moving the fields to fit.
+ * One radio of the Planning field: a level, or one of the project's **Task
+ * skills**. `key` is the level itself, or `skill:<index>` for a skill.
  */
+export interface PlanningChoice {
+  key: string;
+  label: string;
+  fields: PlanningFields;
+}
+
+/** The three levels, then the project's task skills in config order. */
+export function choicesFor(skills: readonly TaskSkill[]): PlanningChoice[] {
+  return [
+    ...PLANNING_LEVELS.map((level) => ({
+      key: level,
+      label: LABELS[level],
+      fields: FIELDS[level],
+    })),
+    ...skills.map((skill, index) => ({
+      key: `skill:${index}`,
+      label: skill.label,
+      fields: { command: skill.command, mode: skill.mode },
+    })),
+  ];
+}
+
 /**
- * The level a pair reads as, or `null` for a pair no level stands for.
+ * The choice a pair reads as, or `null` for a pair no choice stands for.
  *
  * Total over every pair, which is what lets the Advanced fields stay free: the
- * dialog says N/A rather than moving the fields to fit.
+ * dialog says N/A rather than moving the fields to fit. The first match wins,
+ * so a pair a level names reads as the level before any skill that copies it.
  */
-export function levelForFields(fields: PlanningFields): PlanningLevel | null {
+export function choiceForFields(
+  fields: PlanningFields,
+  choices: readonly PlanningChoice[],
+): PlanningChoice | null {
   return (
-    PLANNING_LEVELS.find(
-      (level) => FIELDS[level].command === fields.command && FIELDS[level].mode === fields.mode,
+    choices.find(
+      (choice) => choice.fields.command === fields.command && choice.fields.mode === fields.mode,
     ) ?? null
   );
 }

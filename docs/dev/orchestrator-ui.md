@@ -1669,9 +1669,15 @@ nothing runs unattended. It is the level most tasks get, because it is the one n
 `protocol/planningLevel.ts` holds the mapping both ways, and carries why the level is a UI-side
 reading rather than a wire field.
 
-Advanced keeps the Command combobox and the Mode select. The level and the two fields are one value
-read two ways, so choosing a level writes both fields and editing either re-derives the level. A
-pair no level stands for reads as N/A — see `newwork/PlanningLevelField.tsx`.
+The project's **Task skills** follow None, one radio each, in config order. The `Project` entity
+carries them as `taskSkills`, read from `task_skills:` in `.maelstrom.yaml`. A skill radio writes
+the skill's own command and mode pair. `choicesFor(skills)` gives the levels, then the skills.
+`choiceForFields` reads a pair back.
+
+Advanced keeps the Command combobox and the Mode select. The Command combobox offers the known
+commands, then each skill's command under its label. The planning choice and the two fields are
+one value read two ways. Choosing a radio writes both fields, and editing either field re-derives
+the choice. A pair no choice stands for reads as N/A — see `tasklist/PlanningLevelField.tsx`.
 
 ### Naming a task from its prose
 

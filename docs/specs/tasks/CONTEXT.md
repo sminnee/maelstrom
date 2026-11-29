@@ -181,9 +181,9 @@ How much planning a new task gets before it is built: high, regular or none. The
 reading over the task's `command` and `mode`, never stored as a field of its own — high is
 `plan-task` under `normal`, regular is no command under `plan`, none is no command under `auto`.
 High and none mirror `mode_for_command`; regular has no equivalent in Python, where an empty
-command means `auto`. New work and the task editor both offer the three as radios and read them
-back off the two fields, so editing either field re-derives the level and a pair no level names
-reads as N/A.
+command means `auto`. New work and the task editor both offer the three as radios, then one
+radio for each **Task skill** of the project. They read the choice back off the two fields, so
+editing either field re-derives it. A pair no level or skill names reads as N/A.
 _Avoid_: Planning depth, plan mode (that is a permission mode), autonomy
 
 **Task metadata generator**:
@@ -199,9 +199,16 @@ node's expanded card offers the same toggle for every task its task follows or i
 The task list lists tasks only: a free agent has no row, and is taken **Off desk** from its node on the canvas.
 _Avoid_: Table view, index
 
+**Task skill**:
+A skill command and a mode that a project names under `task_skills:` in `.maelstrom.yaml`, with a
+label. The Planning field offers each one as a radio after the three planning levels, and choosing
+it writes its command and mode. The Command combobox offers its command under its label. A task
+skill is not a planning level: a pair that a level also names reads as the level.
+_Avoid_: Custom level, project command
+
 **Task editor**:
 The form that edits one task's fields: title, status, content and branch, with the planning level
-shown above Advanced, and command, mode, priority, model and follows folded away there.
+and the project's task skills shown above Advanced, and command, mode, priority, model and follows folded away there.
 Below the fields, a Comms section links and unlinks comms at once, not through Save. It
 opens from the task list or a task's node on the desk, and writes through `task.update`, except
 status, which writes through its own route. New work composes the same

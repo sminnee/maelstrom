@@ -1,7 +1,8 @@
 import { Fragment, useId, useState, type ReactNode } from 'react';
+import { useTaskSkills } from '../api/projects';
 import type { TaskEdit } from '../api/types';
 import { useWorld } from '../api/useWorld';
-import { isTerminal, TASK_STATUSES, type TaskStatus } from '../protocol/entities';
+import { isTerminal, TASK_STATUSES, type TaskSkill, type TaskStatus } from '../protocol/entities';
 import type { TaskId } from '../protocol/ids';
 import type { PermissionMode } from '../protocol/modes';
 import { MODES } from '../protocol/modes';
@@ -25,13 +26,29 @@ const DEFAULT_PRIORITY = 'medium';
 /** Every editable field of a task, as a form holds them. */
 export type TaskDraft = Required<TaskEdit>;
 
-/** The known commands, plus the empty one that means "run the task itself". */
-const COMMAND_OPTIONS: readonly ComboOption[] = [
-  // A bare `{ value: '' }` renders as a blank row with no accessible name, so
-  // the empty command says what choosing it means.
-  { value: '', label: 'Run the task itself' },
-  ...KNOWN_COMMANDS.map((value) => ({ value })),
-];
+/**
+ * The known commands, plus the empty one that means "run the task itself",
+ * then the project's task skills under their labels.
+ */
+function commandOptions(skills: readonly TaskSkill[]): ComboOption[] {
+  const known: readonly string[] = KNOWN_COMMANDS;
+  return [
+    // A bare `{ value: '' }` renders as a blank row with no accessible name, so
+    // the empty command says what choosing it means.
+    { value: '', label: 'Run the task itself' },
+    ...KNOWN_COMMANDS.map((value) => ({ value })),
+    // Each command is offered once: a known command under its own name, and a
+    // command two skills share under the first skill's label. ComboBox keys
+    // its rows on the value.
+    ...skills
+      .filter(
+        (skill, i) =>
+          !known.includes(skill.command) &&
+          skills.findIndex((s) => s.command === skill.command) === i,
+      )
+      .map((skill) => ({ value: skill.command, label: skill.label })),
+  ];
+}
 
 /**
  * A task's fields: Title, Content and Branch, with the rest folded into
@@ -63,6 +80,7 @@ export function TaskFields({
   /** Shows the task without offering to change it. */
   readOnly?: boolean;
 }) {
+  const skills = useTaskSkills(project);
   return (
     <>
       <TaskTitleField draft={draft} onChange={onChange} readOnly={readOnly} />
@@ -99,6 +117,7 @@ export function TaskFields({
       <PlanningLevelField
         command={draft.command}
         mode={draft.mode}
+        skills={skills}
         onChange={(fields) => onChange(fields)}
         readOnly={readOnly}
       />
@@ -106,6 +125,7 @@ export function TaskFields({
         draft={draft}
         onChange={onChange}
         project={project}
+        skills={skills}
         taskId={taskId}
         readOnly={readOnly}
       />
@@ -214,6 +234,7 @@ export function TaskAdvancedFields({
   draft,
   onChange,
   project,
+  skills,
   taskId,
   readOnly,
   followedBy,
@@ -221,6 +242,8 @@ export function TaskAdvancedFields({
   draft: TaskDraft;
   onChange: (patch: Partial<TaskDraft>) => void;
   project?: string;
+  /** The task skills of the task's project, which Command offers too. */
+  skills: readonly TaskSkill[];
   taskId?: TaskId;
   readOnly?: boolean;
   /** The tasks that will follow the new task. Only New work passes it. */
@@ -239,7 +262,7 @@ export function TaskAdvancedFields({
               keeps anything else typed. Empty runs the task itself. */}
           <ComboBox
             value={draft.command}
-            options={COMMAND_OPTIONS}
+            options={commandOptions(skills)}
             readOnly={readOnly}
             onChange={(command) => onChange({ command })}
           />

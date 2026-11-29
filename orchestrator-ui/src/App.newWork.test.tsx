@@ -831,6 +831,40 @@ describe('new work', () => {
       // POST body as both fields, which is the wiring this layer can break.
       expect(await saveAtLevel('High')).toMatchObject({ command: 'plan-task', mode: 'normal' });
     });
+
+    it("offers the chosen project's task skills after None, and sends the skill's pair", async () => {
+      const user = userEvent.setup();
+      const { server } = await renderApp();
+      const form = await openNewWork(user);
+      await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
+      // maelstrom names no task skill; northwind names one.
+      expect(within(form).queryByRole('radio', { name: 'Provision project' })).toBeNull();
+      await user.click(within(form).getByRole('radio', { name: 'northwind' }));
+      const planning = within(form).getByRole('group', { name: 'Planning' });
+      expect(
+        within(planning).getByRole('radio', { name: 'Provision project' }),
+      ).toBeInTheDocument();
+
+      await user.type(within(form).getByLabelText('What needs doing?'), 'Set up the account');
+      await user.click(within(planning).getByRole('radio', { name: 'Provision project' }));
+      await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
+      const create = server.requests.find((r) => r.method === 'POST' && r.path === '/api/tasks');
+      expect(create!.body).toMatchObject({ command: 'provision-project', mode: 'normal' });
+    });
+
+    it("offers the chosen project's task skills to the Linear kind too", async () => {
+      const user = userEvent.setup();
+      await renderApp();
+      const form = await openNewWork(user);
+      await user.click(within(form).getByRole('radio', { name: 'northwind' }));
+      await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+      const planning = within(form).getByRole('group', { name: 'Planning' });
+      expect(
+        within(planning).getByRole('radio', { name: 'Provision project' }),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('the advanced command and mode', () => {
@@ -877,6 +911,20 @@ describe('new work', () => {
       await user.type(within(form).getByLabelText('Command'), 'plan-task');
 
       await waitFor(() => expect(within(form).getByRole('radio', { name: 'High' })).toBeChecked());
+    });
+
+    it("offers each task skill's command under its label, and reads it back as the skill", async () => {
+      const user = userEvent.setup();
+      await renderApp();
+      const form = await openNewWork(user);
+      await user.click(within(form).getByRole('radio', { name: 'northwind' }));
+      await user.click(within(form).getByText('Advanced'));
+      await user.selectOptions(within(form).getByLabelText('Mode'), 'normal');
+      await user.click(within(form).getByLabelText('Command'));
+      await user.click(await screen.findByRole('option', { name: /Provision project/ }));
+
+      expect(within(form).getByLabelText('Command')).toHaveValue('provision-project');
+      expect(within(form).getByRole('radio', { name: 'Provision project' })).toBeChecked();
     });
 
     it('writes both fields when a level is chosen', async () => {
