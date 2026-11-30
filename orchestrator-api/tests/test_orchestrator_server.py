@@ -14269,10 +14269,11 @@ def test_a_comm_written_elsewhere_reaches_the_world_on_the_poll(harness):
 
 @pytest.fixture
 def web_root(tmp_path):
-    """A built UI: its index, one asset, and a file beside the root."""
+    """A built UI: its index, one asset, a root file, and a file beside the root."""
     root = tmp_path / "web"
     (root / "assets").mkdir(parents=True)
     (root / "index.html").write_text("<div id=root></div>")
+    (root / "manifest.webmanifest").write_text("{}")
     (root / "assets" / "x.js").write_text("console.log(1)")
     (tmp_path / "secret.txt").write_text("outside the web root")
     return root
@@ -14286,16 +14287,22 @@ def test_the_ui_and_its_deep_links_are_served_beside_the_api(harness, web_root):
             return [
                 await api.get("/"),
                 await api.get("/desk/maelstrom/2026-09-22.1"),
+                await api.get("/index.html"),
+                await api.get("/manifest.webmanifest"),
                 await api.get("/assets/x.js"),
                 await api.get("/api/projects"),
             ]
 
-    index, deep, asset, projects = run(scenario())
+    index, deep, by_name, manifest, asset, projects = run(scenario())
     assert (index.status, index.body) == (200, "<div id=root></div>")
     assert (deep.status, deep.body) == (200, "<div id=root></div>")
-    assert "no-cache" in index.headers["Cache-Control"]
+    assert (by_name.status, by_name.body) == (200, "<div id=root></div>")
+    assert manifest.status == 200
+    # A browser revalidates each file whose name has no content hash.
+    assert [
+        r.headers["Cache-Control"] for r in (index, deep, by_name, manifest, asset)
+    ] == ["no-cache"] * 4 + ["public, max-age=31536000, immutable"]
     assert (asset.status, asset.body) == (200, "console.log(1)")
-    assert "immutable" in asset.headers["Cache-Control"]
     assert projects.status == 200
     assert isinstance(projects.body, dict)
 

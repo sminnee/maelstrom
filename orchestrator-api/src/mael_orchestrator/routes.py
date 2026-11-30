@@ -279,20 +279,19 @@ def _web_handler(root: Path) -> Handler:
         if path == "api" or path.startswith("api/"):
             raise web.HTTPNotFound()
         found = (root / path).resolve()
-        if found.is_file() and found.is_relative_to(root):
-            response = web.FileResponse(found)
-            if found.is_relative_to(root / ASSETS_DIR):
-                response.headers["Cache-Control"] = (
-                    "public, max-age=31536000, immutable"
-                )
-            return response
-        if path.startswith(f"{ASSETS_DIR}/"):
-            # An old release's chunk: HTML in its place breaks the module load.
-            raise web.HTTPNotFound()
-        # The index names the hashed assets of this release, so a browser must
-        # not keep it past an update.
-        response = web.FileResponse(index)
-        response.headers["Cache-Control"] = "no-cache"
+        if not (found.is_file() and found.is_relative_to(root)):
+            if path.startswith(f"{ASSETS_DIR}/"):
+                # An old release's chunk: HTML in its place breaks the module load.
+                raise web.HTTPNotFound()
+            found = index
+        response = web.FileResponse(found)
+        # A file without a hash in its name, the index above all, can change
+        # with a release, so a browser must revalidate it.
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable"
+            if found.is_relative_to(root / ASSETS_DIR)
+            else "no-cache"
+        )
         return response
 
     return handler
