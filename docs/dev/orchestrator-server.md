@@ -52,7 +52,9 @@ one GET route after every `/api` route. For each path it answers in this order:
 
 1. A path under `/api` that no route matched is a JSON 404.
 2. A path that resolves to a file inside `web_root` gets that file. A file under `/assets/` is
-   named by its content hash, so it gets `Cache-Control: immutable`.
+   named by its content hash, so it gets `Cache-Control: immutable`. Any other file, such as
+   `/index.html` or `manifest.webmanifest`, can change with a release, so it gets
+   `Cache-Control: no-cache`.
 3. Any other path under `/assets/` is a 404. An open tab of an older release asks for its own
    chunks, and `index.html` in place of a module breaks the load.
 4. Any other path gets `index.html`, with `Cache-Control: no-cache`.
