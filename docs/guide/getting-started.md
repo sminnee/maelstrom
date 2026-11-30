@@ -68,7 +68,9 @@ the line to add.
 Run the same line again to upgrade, run `mael self update`, or press **Upgrade** in the
 Welcome dialog. With a remote host online that can update, **Upgrade** upgrades each such remote
 host first, then this server. Its menu also offers this server only. An upgrade runs `check-host --quiet`, which asks nothing on a met host. The
-installer asks for `projects_dir:` only when the key is unset.
+installer asks for `projects_dir:` only when the key is unset. After an upgrade, an open
+orchestrator UI shows "A new version of maelstrom is available" and a Reload button. Click
+Reload to load the new build.
 
 ### On Ubuntu Server
 

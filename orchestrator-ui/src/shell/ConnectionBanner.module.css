@@ -10,3 +10,9 @@
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
 }
+/* A link-styled button in the bar takes the bar's colour, not the accent. */
+.banner .action {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}

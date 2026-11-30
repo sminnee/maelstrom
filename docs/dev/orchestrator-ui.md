@@ -134,6 +134,24 @@ answering the banner says since when, that the agents on screen are the last kno
 which command brings the host back. The agents themselves stay as they were — the server never
 exits one for the host being away — so a daemon restart is a banner, not a canvas of exits.
 
+**The new-build check.** An open tab, or an iOS Home Screen app that iOS resumes from memory,
+does not load the shell again after an upgrade. `live/newBuild.ts` checks for a **New build**.
+It fetches `/` with `cache: 'no-store'` and `If-None-Match` set to the last ETag it saw. A `304`
+ends the check. On a `200`, the check compares the entry script of the fetched page with the
+entry script of the open page. The ETag alone does not decide: each release writes a new `index.html`, also when
+the UI did not change. When the two entry scripts are different, `shell/NewBuildBanner.tsx` shows
+"A new version of maelstrom is available" and a Reload button. The page never reloads without a
+click, so a reload never drops what is on the screen.
+
+| Trigger | Why |
+| --- | --- |
+| The page comes to the front (`visibilitychange`) | A resumed tab or Home Screen app |
+| The change stream goes from `reconnecting` to `live` | An upgrade restarts the server |
+| Every 10 minutes while the page is visible | A tab that stays in front |
+
+A page whose entry script is not under `/assets/` never checks: the Vite dev server serves
+`/src/main.tsx`. A failed fetch shows nothing, and the next trigger checks again.
+
 **Transcripts are sockets.** `live/agentStreams.ts` keeps one socket per agent however many
 views show it: a view acquires the agent through `useAgentStream`, the socket opens on the first
 acquire and closes five seconds after the last release, so a tab that closes and reopens keeps
