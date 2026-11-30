@@ -28,6 +28,7 @@ import { useAppStore } from '../store/store';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FilterBar } from './FilterBar';
 import { HostBanner } from './HostBanner';
+import { NewBuildBanner } from './NewBuildBanner';
 import { GatesOverlay } from './GatesDialog';
 import { UsageOverlay } from './UsageDialog';
 import { ProjectOverlays } from './ProjectOverlays';
@@ -100,6 +101,7 @@ export function MobileShell() {
         />
         <ConnectionBanner hasData={status === 'ready'} />
         <HostBanner />
+        <NewBuildBanner />
         <main className={styles.body}>
           {!sheetOpen && (
             <div

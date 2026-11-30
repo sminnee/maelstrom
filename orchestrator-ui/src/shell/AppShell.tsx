@@ -22,6 +22,7 @@ import { useConsoleKey } from '../console/useConsole';
 import { usePresence } from '../ui/usePresence';
 import { ConnectionBanner } from './ConnectionBanner';
 import { HostBanner } from './HostBanner';
+import { NewBuildBanner } from './NewBuildBanner';
 import { MobileShell } from './MobileShell';
 import { GatesOverlay } from './GatesDialog';
 import { UsageOverlay } from './UsageDialog';
@@ -93,6 +94,7 @@ function SlotShell() {
         <TopBar />
         <ConnectionBanner hasData={status === 'ready'} />
         <HostBanner />
+        <NewBuildBanner />
         <main className={styles.body}>
           {MAIN_VIEWS.filter((view) => showing.includes(view)).map((view) => (
             <section key={view} className={styles.slot} {...slot(view)}>

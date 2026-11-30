@@ -1003,6 +1003,12 @@ _Avoid_: Curate, reorganise, tidy
 
 ## Orchestrator UI
 
+**New build**:
+A build of the UI on the server that is not the build the open page runs. The UI finds
+one when the entry script of the server's `index.html` is not the entry script of its own page,
+and shows a bar with a Reload button. See `docs/dev/orchestrator-ui.md`, "The new-build check".
+_Avoid_: Update, new release (a release can leave the UI as it was)
+
 **Held text**:
 What the user typed into a surface of the orchestrator UI and has not submitted, kept in the
 browser so that closing a dialog, switching a tab or reloading the page does not lose it. Held
