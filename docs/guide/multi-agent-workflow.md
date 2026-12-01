@@ -131,7 +131,9 @@ Writing tests after the build lets the session see where the real risk is. Test-
 every small step its own test, so the suite grows with duplicates. A bug fix is the exception:
 its regression test is written first, and seen to fail, so it proves it catches the bug.
 
-The plan's **Contract changes** section lists each contract rule that the work adds, changes, or
+A plan has two parts. Its executive summary is for you: what changes, diagrams, change tables,
+key decisions and risks. Its detailed plan is for the build session. The detailed plan's
+**Contract changes** section lists each contract rule that the work adds, changes, or
 withdraws. A subsystem's feature files, at the `Specs:` path of its `docs/README.md` entry, are
 the durable record of its rules: the plan cites their rule ids, and the build edits the feature file before the test.
 That section is also the plan of the tests: a plan has no separate test plan. Each rule is

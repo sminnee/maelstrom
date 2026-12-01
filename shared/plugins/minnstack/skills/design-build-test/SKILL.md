@@ -39,7 +39,7 @@ A contract is the set of rules of one command or query. A rule is one clause: wh
    - Record each check and its result, and each reason for no test, in the PR's test plan: a `verification` document or `.drafts/pr.md`.
 6. **Iterate for large work.** Repeat steps 3–5 for each part. Redo step 1 only when the breakdown was wrong.
 
-In plan mode, do steps 1 and 2. Write the plan's **Contract changes**: each rule that the work adds, changes, or withdraws, with its caller. Name the primary seam of each when no feature file names it, and the existing tests to change or delete. The plan has no other test plan. A build session whose plan has Contract changes starts at step 3.
+In plan mode, do steps 1 and 2. Write the **Contract changes** section of the plan's `# Detailed plan`: each rule that the work adds, changes, or withdraws, with its caller. Name the primary seam of each when no feature file names it, and the existing tests to change or delete. The plan has no other test plan. A build session whose plan has Contract changes starts at step 3.
 
 ## Bugs
 
