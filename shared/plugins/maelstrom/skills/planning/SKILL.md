@@ -84,12 +84,13 @@ Write these sections in this order:
 2. `## Current code`, when the reader needs the current code to follow the plan and the summary
    does not say it.
 3. `## Contract changes`: the rules, as below.
-4. `## Other decisions`: each decision that is not a key decision, with its reason.
-5. `## Files`: each file, with each feature file that a contract change edits. Put the build
+4. `## Tests`: the primary seams and the existing tests to change, as below.
+5. `## Other decisions`: each decision that is not a key decision, with its reason.
+6. `## Files`: each file, with each feature file that a contract change edits. Put the build
    detail of a key decision with the file it concerns.
-6. `## Code to reuse`.
-7. `## Verification`: the gates, and each ephemeral check for work that no rule covers.
-8. Commands for the user and the handoff, as they apply.
+7. `## Code to reuse`.
+8. `## Verification`: the gates, and each ephemeral check for work that no rule covers.
+9. Commands for the user and the handoff, as they apply.
 
 ### Contract changes
 
@@ -97,33 +98,76 @@ A contract is the set of rules of one command or query. A rule is one clause: wh
 or query requires of its caller, what it ensures, or what always holds for its domain type.
 `domain-modeling` has the model behind these terms: read it first, if that skill is available.
 
-List each rule that the work adds, changes, or withdraws, one line each:
-`<command, query, or domain type> — adds | changes | withdraws: <rule id, when one exists> <what the caller observes>. Caller: <who>.`
+Before you write the section, find the current rules. When the subsystem's `Specs:` path in
+`docs/README.md` has feature files, read them: the format is in `domain-modeling`'s
+FEATURE-FORMAT.md, if that skill is available. Cite each rule by its id, and give a new rule the
+next unused id. When the subsystem has no feature file, write the rules from the purpose of the
+command or query, with no id, and say so in one line at the end of Tests. Do not add a
+feature file for them.
 
-- The list is also the plan of the tests. Each line gets its evidence at the primary seam of its
-  command or query, as `design-build-test` says, if that skill is available. Write no separate
-  test plan.
-- Before you write the list, find the current rules. When the subsystem's `Specs:` path in
-  `docs/README.md` has feature files, read them: the format is in `domain-modeling`'s
-  FEATURE-FORMAT.md, if that skill is available. Cite each rule as `<feature file stem>:<id>`,
-  and give a new rule the next unused id.
-- When the subsystem has no feature file, write the rules from the purpose of the command or
-  query. The lines then have no rule id. Do not add a feature file for them. End each line with
-  its primary seam: `Primary seam: <interface>.`
-- Read the suite outline of each module that the work touches: the test names of its owning
-  suite, not the bodies. For a large suite, read the names that concern the behaviour. Name the
-  tests that a line makes wrong, below the line:
-  `Tests to change or delete: <names>.`
+Give a `###` heading to each command, query or domain type that changes: its name, then the
+feature file stem in parentheses when it has one:
+`` ### `MemberStore` (`member-record-repository`) ``.
+Below the heading, write one sentence on what it is and does, for a reader who does not know the
+code. Then write "Called by <who>." Then write one bullet for each rule:
+
+```
+### `landing.sync`
+
+Records how far each tracked task's work has landed, and moves the task's status to match.
+Called by the orchestrator server.
+
+- **Changes:** a deploy step is reached when the environment's newest successful deploy was
+  created after the step before it ended.
+  - Before: when the deploy's SHA holds the merge.
+- **Adds:** a built or merged task whose landing reaches live moves to published.
+- **Withdraws:** a compare that GitHub cannot read keeps the last SHA.
+```
+
+- Start each bullet with **Adds**, **Changes** or **Withdraws**, then the rule id when one
+  exists. Write what the caller observes, in one or two sentences.
+- A **Changes** bullet has one sub-bullet that starts "Before:", with what the caller observes
+  today.
+- When one rule has a different caller, end its bullet with "Called by <who>."
 - List changes only. Leave out each rule that the work keeps.
-- A line is a rule only when a caller observes it. A field, a key, an argument, a default, a
+- A bullet is a rule only when a caller observes it. A field, a key, an argument, a default, a
   constant and a call order are facts about the code. Leave them out.
-- List a behaviour once, on the command or query where its caller observes it. Code that only
-  carries a value onward gets no line.
+- List a behaviour once, under the command or query where its caller observes it. Code that only
+  carries a value onward gets no heading.
 - Write "None" when the contract does not change. A refactor then gets no new or changed test.
-  For a bug fix, name the regression test and the rule that the fix restores.
-- When one command or query has more than five lines, join the lines that one caller observes as
-  one behaviour, or split the task.
-- When an outline does not read as a specification, write one line after the list:
+  For a bug fix, write the rule that the fix restores.
+- When one heading has more than five bullets, join the bullets that one caller observes as one
+  behaviour, or split the task.
+
+Keep seams and test names out of this section. They go in Tests.
+
+### Tests
+
+`## Tests` follows Contract changes. It is the plan of the tests: write no other test plan. Each
+bullet under Contract changes gets its evidence at the primary seam of its command or query, as
+`design-build-test` says, if that skill is available. Tests lists only what the build cannot
+take from Contract changes.
+
+Read the suite outline of each module that the work touches: the test names of its owning
+suite, not the bodies. For a large suite, read the names that concern the behaviour. Then give
+each command or query a `###` heading with its name only:
+
+```
+### `landing.sync`
+
+Primary seam: `mael_domain.landing.sync`, with a fake `LandingSignals`.
+
+- Rewrite as before or after the merge: `test_a_deploy_without_the_merge_is_not_yet`.
+- Delete: `test_an_unchanged_deploy_sha_skips_compare`.
+```
+
+- Write `Primary seam: <interface>.` under each heading, from the feature file when it names one.
+- Group the existing tests that the contract changes make wrong by what happens to them:
+  rewrite, extend, or delete. Say in a few words how a test changes.
+- For a bug fix, name the regression test.
+- Leave out a heading whose seam is in the feature file and whose tests do not change.
+- End with the line on rules with no id, when Contract changes has one, then each Outline
+  finding. When an outline does not read as a specification, write one line:
   `Outline finding: <module> — <suite path>: <what the names show>.` Do not reshape the suite in
   this plan.
 
@@ -155,5 +199,5 @@ When you draft, promote, or launch tasks, read [task-chains.md](task-chains.md).
 ## Worked example
 
 Read [examples/sqlite-plan.md](examples/sqlite-plan.md) before you write a plan with a diagram,
-a change table or follow-up tasks. It has a component diagram, a database diagram, all three
-change tables, and a task chain.
+a change table, contract changes or follow-up tasks. It has a component diagram, a database
+diagram, all three change tables, contract changes with and without rule ids, and a task chain.

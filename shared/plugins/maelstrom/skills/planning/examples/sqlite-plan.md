@@ -309,30 +309,51 @@ Commands:
 
 ## Contract changes
 
-- `MemberStore` — changes: `member-record-repository:I1` a record saved for a Member loads
-  back equal for that Member, in the SQLite store and the in-memory store. Caller:
-  `startWorkout`, `Workout.close`, `GET /api/member/summary`.
-  Tests to change or delete: `member-store.test.ts` "MemberStore, JSON file" becomes
-  "MemberStore, SQLite", on a temp-dir database file.
-- `MemberStore` — changes: `member-record-repository:I2` a Member with no saved record loads
-  an empty record. Caller: as above.
-- `MemberStore` — adds: `member-record-repository:I3` the record of one Member does not change
-  the record of another Member. Caller: as above (task 2 makes it matter).
-- `MemberStore` — adds: `member-record-repository:I4` a record saved before the database closes
-  loads back after it opens again (SQLite store only). Caller: the API process across a restart.
-- `openDatabase` — adds: a database at an older schema opens at the latest schema and keeps its
-  rows. Caller: `server.ts`, after a deploy with a new migration. Primary seam: `openDatabase`.
-- `openDatabase` — adds: a database that has a migration the code does not know refuses to
-  open, and changes nothing. Caller: `server.ts`, when old code runs on a newer database.
-  Primary seam: `openDatabase`.
-- `openDatabase` — adds: a statement in a transaction never interleaves with a statement from
-  outside it, and a transaction that throws leaves no change. Caller: the stores (task 2 writes
-  an account and its link token together). Primary seam: `openDatabase`.
+### `MemberStore` (`member-record-repository`)
 
-The database layer has no feature file, so the `openDatabase` lines have no rule id.
+The port that loads and saves each Member's progress record. Called by `startWorkout`,
+`Workout.close` and `GET /api/member/summary`.
 
-No other rule changes. The Workout, the summary route and the Origin check keep their
-rules. Their tests change only to await the store and to pass a Member id.
+- **Changes:** `I1` a record saved for a Member loads back equal for that Member, in the SQLite
+  store and the in-memory store.
+  - Before: one record for the whole app, in a JSON file.
+- **Changes:** `I2` a Member with no saved record loads an empty record.
+  - Before: the app loads an empty record when the JSON file is missing.
+- **Adds:** `I3` the record of one Member does not change the record of another Member. Task 2
+  makes it matter.
+- **Adds:** `I4` a record saved before the database closes loads back after it opens again
+  (SQLite store only). Called by the API process across a restart.
+
+### `openDatabase`
+
+Opens the SQLite database file, brings its schema to the latest migration, and gives the stores
+their Kysely handle. Called by `server.ts` at start.
+
+- **Adds:** a database at an older schema opens at the latest schema and keeps its rows.
+- **Adds:** a database that has a migration the code does not know refuses to open, and changes
+  nothing.
+- **Adds:** a statement in a transaction never interleaves with a statement from outside it, and
+  a transaction that throws leaves no change. Called by the stores: task 2 writes an account and
+  its link token together.
+
+## Tests
+
+### `MemberStore`
+
+Primary seam: the law suite in `api/src/member/member-store.test.ts`, run on each store.
+
+- Rewrite on a temp-dir database file: "MemberStore, JSON file" becomes "MemberStore, SQLite".
+- Extend "MemberStore, SQLite" and the in-memory store's run of the law suite: I1 and I2 per
+  Member, new I3 on both stores, new I4 on SQLite.
+
+### `openDatabase`
+
+Primary seam: `openDatabase`, in the new `api/src/database/database.test.ts`, on a temp-dir file.
+
+No other rule changes. The Workout, the summary route and the Origin check keep their rules.
+Their tests change only to await the store and to pass a Member id.
+
+The database layer has no feature file, so the `openDatabase` rules have no rule id.
 
 ## Other decisions
 
@@ -377,7 +398,7 @@ rules. Their tests change only to await the store and to pass a Member id.
   parent's `execArgv`, or a `.ts` URL that tsx resolves. Check both early.
 - `api/src/database/schema.ts`, `api/src/database/migrations/0001-member-record.ts` (new), and
   the migration list. A record that does not parse throws, as the JSON store does now.
-- `api/src/database/database.test.ts` (new): the three `openDatabase` lines, on a temp-dir file.
+- `api/src/database/database.test.ts` (new): the three `openDatabase` rules, on a temp-dir file.
 - `api/src/member/member-store.ts`: the async port with the Member id, and
   `SqliteMemberStore`. Delete `JsonFileMemberStore`. `api/test/in-memory-member-store.ts`:
   async, a `Map` of records by Member id.

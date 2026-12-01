@@ -60,7 +60,8 @@ tests from the contract changes, at the primary seam of each.
 
 Where the contract changes and their primary seams come from depends on how the work arrived:
 
-- **Planned work** — the **Contract changes** section in your plan or task content settles them.
+- **Planned work** — the **Contract changes** and **Tests** sections in your plan or task content
+  settle them.
   When it is missing, name the contract changes and the seams you chose, and why, in the commit
   body and the PR. Do not stop and wait.
 - **Unplanned or resumed work** — no plan agreed them, and the user is here. Agree the contract
