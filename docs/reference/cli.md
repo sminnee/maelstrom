@@ -1438,8 +1438,8 @@ mael comms landings                                # one row per tracked task
 mael comms landings --since 2026-10-07T00:00:00Z   # the steps recorded after this time
 ```
 
-A tracked task is a task with a registered PR. The orchestrator server writes the rows on its
-worktree poll, so the command shows what the last poll saw. An environment the server could
+A tracked task is a task with a registered PR or a merged Merge request. The orchestrator
+server writes the rows every 5 minutes, so the command shows what the last sync saw. An environment the server could
 not read shows `unknown`.
 
 | Option | Description |

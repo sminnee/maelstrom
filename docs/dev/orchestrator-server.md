@@ -1212,7 +1212,7 @@ snapshot and its first live one.
 | Tasks | Poll the task table's revision. On change, read every project's tasks and diff | 2 s |
 | Worktrees and projects | Re-read `build_list_all_data`, one read in flight at a time, and only while a client is watching or an agent waits on PR news | 60 s |
 | Agents | Reconcile the host's `list` against the world | 2 s |
-| Landings | Inside the worktree read, under the same lock: refresh each tracked task's PR, then record each **Landing** step it reached, and move each merged `built` task to `merged`. Each done tracked task is then read again, and the ones whose landing moved are pushed | with the worktree read |
+| Landings | `refresh_landings`, under its own lock: refresh each tracked task's PR, then record each **Landing** step it reached, and move each task to `merged` or `published`. Each done tracked task is then read again, and the ones whose landing moved are pushed | 300 s (`LANDING_POLL_SECS`), whether or not a client watches |
 | Comms | Read the `comms` rows written since the last read. A comm's `taskIds` are derived from the world's tasks | 2 s, on the task tick |
 | Desk | Read once at start, pruned on every task refresh, joined by every live agent, and written through on change | — |
 | Host | One entity, `agent-host`, saying whether the agent host answers. Set by every agent poll; published only when it changes | with the agent poll |
@@ -1382,11 +1382,12 @@ is the one a user can fix.
 
 ### What a landing read costs
 
-The landing sync runs at the end of each worktree read, after its rows are applied and before
-the lock is released. So it shares that read's cadence, its catch-up on arrival and
-`refresh_now`. The sync is skipped while `PrStateCache` stands off, because it spends the same
-GraphQL budget. A `RateLimited` from the sync's merge read stands the cache off. Any other
-failure is logged.
+The landing sync runs on its own 300-second poll, with no watcher gate: a task reaches
+`published` with no UI open, and Linear and comms read it. The server also runs it once at
+start, and at once when the PR cache sees a PR merge, so the move to `merged` does not wait for
+the next tick. The sync is skipped while `PrStateCache` stands off, because it spends the same GraphQL
+budget. A `RateLimited` from the sync's merge read stands the cache off. Any other failure is
+logged.
 
 The sync reads only the pull requests that can still move. A PR is settled when it was closed
 unmerged, or when it is merged and `landed` in every environment the project's `deploy:` block
@@ -1396,11 +1397,16 @@ project with an unsettled PR, one tick costs:
 | Read | Calls | When |
 |---|---|---|
 | Merge: `gh api graphql`, one alias per PR | 1 | Some PR is not merged |
-| Deploy: `deployments?environment=<env>&ref=main`, then each deployment's newest status until one is `success` | 2 per environment, usually; at most 6 | Some merged PR is not `landed` there |
-| Ancestry: `compare/<merge sha>...<deploy sha>` | 1 per PR and environment | The deploy sha is new, or the last state was `unknown` |
+| Deploy: `deployments?environment=<env>&ref=main`, then each deployment's newest status until one is `success` | 2 per environment, usually; at most 6 | Some merged PR or Merge request is not `landed` there |
 
-A `not_yet` on an unchanged deploy sha is kept without a compare. For the token the deploy reads
-need, see `deploy:` in `docs/reference/configuration.md`.
+One sync reads each environment once per project. The deploy check compares times, not SHAs:
+see **Landing** in `CONTEXT.md`. For the token the deploy reads need, see `deploy:` in
+`docs/reference/configuration.md`.
+
+A `merge: local` task has no PR row. Its landing is one entry built from the Merge request's
+merge time and the task's recorded steps. A landed deploy step is recorded once, at the landing
+deploy's success time, so the steps hold all the state the next deploy check needs. A step
+recorded before the newest merge belongs to an earlier merge, and does not count.
 
 ### The landing on a task
 
@@ -1408,20 +1414,23 @@ A wire task carries `landing`: `None` until the task is `built`, then `{status, 
 `Landings.landing_of` builds it from the cached `pull_requests` row, and reads nothing from
 GitHub. `status` is the highest step reached, through the same rule as `mael comms landings`.
 `envs` names each deploy step the project deploys to, with its state. A task with no
-Registered PR has empty `envs`, because it has nothing to land.
+Registered PR and no merged Merge request has empty `envs`, because it has nothing to land.
 
-The sync moves each `built` task whose landing has reached `merged` to Status `merged`, through
-`move_with_actions`. The check reads the state, as the step recording does, so a task that merged
-during a missed poll moves on the next one. A failed move is logged, and the other tasks still sync.
+The sync moves each `built` task whose landing has reached `merged` to Status `merged`, and each
+`built` or `merged` task whose landing has reached `live` to `published`, through
+`move_with_actions`. A task with **Post-merge work** stops at `merged`. Each move reads the task
+row again, and keeps a task that a user moved during the sync. The check reads the state, as the
+step recording does, so a task that landed during a missed poll moves on the next one. A failed
+move is logged, and the other tasks still sync.
 
 A landing step that moves no Status writes no task row, so the task poll would never see it. So after each sync
-`refresh_worktrees` reads every done tracked task again through `TaskSource.read_some`, and
+`refresh_landings` reads every done tracked task again through `TaskSource.read_some`, and
 pushes the ones whose entity moved. That covers an env state that changes with no new step, such
 as `unknown` to `not_yet`. The read is the table and the cached PR rows; it asks GitHub nothing.
 
 `landing_of` asks each project's config once per done task. The composition root caches that
 read for one worktree poll, so a whole task read parses each `.maelstrom.yaml` once. The sync
-shares the cache, so an edit to `deploy:` reaches it within one poll.
+shares the cache, so an edit to `deploy:` reaches it on the next landing sync.
 
 ### Comms
 
@@ -1461,7 +1470,7 @@ itself, because it is the one writer of steps and updates:
 | **Draft updates** (`comm.draftUpdates`) | Adds the updates `comms.draft_updates` wrote, then publishes their comms |
 | An edit or Mark sent (`comm.updateUpdate`) | Replaces the update, then publishes its comm |
 
-So `queued` moves on the worktree poll that records a step, not on a later comm poll.
+So `queued` moves on the landing sync that records a step, not on a later comm poll.
 `comm.updateUpdate` takes `content`, `sent: true`, or both. With both, one call saves the
 content and marks the update sent. A sent update refuses either field with `invalid`.
 

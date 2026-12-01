@@ -494,7 +494,7 @@ def _config_reader(
 
     A whole task read asks it once per done task, so an uncached read would
     parse a project's ``.maelstrom.yaml`` hundreds of times. An edit to the
-    ``deploy:`` block shows within one worktree poll.
+    ``deploy:`` block shows within ``ttl``.
     """
     cache: dict[str, tuple[float, MaelstromConfig]] = {}
 

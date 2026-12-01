@@ -297,6 +297,9 @@ TASK_POLL_SECS = 2.0
 #: enough to leave that budget for the work, and fast enough that a PR chip and
 #: a dev-env link still appear on their own.
 WORKTREE_POLL_SECS = 60.0
+#: How often the landing sync runs, whether or not a client watches. See
+#: docs/dev/orchestrator-server.md, "What a landing read costs".
+LANDING_POLL_SECS = 300.0
 #: How often the agent host's ``list`` is reconciled against the world.
 AGENT_POLL_SECS = 2.0
 #: How often the sweep archives every task's session logs. Claude deletes a
@@ -725,6 +728,7 @@ class Orchestrator:
         worktree_executor: Executor | None = None,
         task_poll: float = TASK_POLL_SECS,
         worktree_poll: float = WORKTREE_POLL_SECS,
+        landing_poll: float = LANDING_POLL_SECS,
         agent_poll: float = AGENT_POLL_SECS,
         gate_watch: Callable[[], AsyncGenerator[dict[str, Any]]] | None = None,
         gate_backoff: float = GATE_BACKOFF_SECS,
@@ -924,6 +928,7 @@ class Orchestrator:
         self._detaches: dict[str, asyncio.Task[None]] = {}
         self._task_poll = task_poll
         self._worktree_poll = worktree_poll
+        self._landing_poll = landing_poll
         self._agent_poll = agent_poll
         #: Starts tangier's gate watch; ``None`` keeps the world's gate jobs empty.
         self._gate_watch = gate_watch
@@ -974,6 +979,7 @@ class Orchestrator:
         #: read rather than on a cursor it cannot honour.
         self._task_cursor: int | None = None
         self._worktree_read = asyncio.Lock()
+        self._landing_read = asyncio.Lock()
         self._pollers: list[asyncio.Task[None]] = []
         self._started = asyncio.Event()
         self._watches: dict[str, AgentWatch] = {}
@@ -1012,6 +1018,7 @@ class Orchestrator:
         if self.worktrees.prs is not None:
             self.worktrees.prs.on_change = self._pr_changed
         await self.refresh_worktrees()
+        await self.refresh_landings()
         await self._restore_ended_agents()
         await self.refresh_agents()
         await self._drop_dead_agent_entries()
@@ -1030,6 +1037,7 @@ class Orchestrator:
                     when=self._worktree_read_wanted,
                 )
             ),
+            asyncio.create_task(self._poll(self._landing_poll, self.refresh_landings)),
             asyncio.create_task(self._poll(self._agent_poll, self.refresh_agents)),
             asyncio.create_task(self._fill_codenames()),
         ]
@@ -1579,7 +1587,7 @@ class Orchestrator:
         self._steps = await self.landings.steps.list()
         self._apply(self._rederived_comms(self._comm_rows))
 
-    async def _refresh_landings(self) -> None:
+    async def _push_landed_tasks(self) -> None:
         """Push each built tracked task whose landing moved in the sync.
 
         A landing is no task write; see orchestrator-server.md, "The landing on
@@ -1624,9 +1632,6 @@ class Orchestrator:
         on disk. A read that names some, or all, waits out one in flight, which
         chose its branches without them. ``force`` waits one out too, for a
         change on disk that the read in flight may have missed.
-
-        The landing sync reads GitHub too, so it is skipped while the PR cache
-        stands off, and a refusal it meets stands the cache off.
         """
         if (
             self._worktree_read.locked()
@@ -1681,20 +1686,29 @@ class Orchestrator:
                 self._set_host()
             if every_branch:
                 self._every_branch_read_at = asyncio.get_running_loop().time()
-            if not self.worktrees.rate_limited:
-                try:
-                    written = await self.landings.sync(self.clock())
-                except RateLimited:
-                    self.worktrees.stand_off()
-                except Exception:
-                    # A landing is not worth failing the worktree read over.
-                    log.exception("the landing sync failed")
-                    # It may have written steps before it failed, and the next
-                    # sync does not return them again.
-                    await self._reload_steps()
-                else:
-                    self._hold_steps(written)
-                    await self._refresh_landings()
+
+    async def refresh_landings(self) -> None:
+        """Run the landing sync, one at a time, whether or not a client watches.
+
+        The sync reads GitHub with the same GraphQL budget as the PR read, so
+        it is skipped while the PR cache stands off, and a refusal it meets
+        stands the cache off.
+        """
+        if self._landing_read.locked() or self.worktrees.rate_limited:
+            return
+        async with self._landing_read:
+            try:
+                written = await self.landings.sync(self.clock())
+            except RateLimited:
+                self.worktrees.stand_off()
+            except Exception:
+                log.exception("the landing sync failed")
+                # It may have written steps before it failed, and the next
+                # sync does not return them again.
+                await self._reload_steps()
+            else:
+                self._hold_steps(written)
+                await self._push_landed_tasks()
 
     def every_branch_read_within(self, max_age: float) -> bool:
         """Whether a read of every branch finished less than ``max_age`` ago."""
@@ -4368,6 +4382,11 @@ class Orchestrator:
             return
         self._closed_prs.discard(after.url)
         self._schedule_pr_watch(after)
+        if after.state == "merged" and (before is None or before.state != "merged"):
+            # The merge moves the task to ``merged`` now, not at the next landing tick.
+            sync = asyncio.create_task(self.refresh_landings())
+            self._pr_watches.add(sync)
+            sync.add_done_callback(self._pr_watches.discard)
 
     def _schedule_pr_watch(self, pr: PrStatus) -> None:
         task = asyncio.create_task(self._pr_watch(pr))
