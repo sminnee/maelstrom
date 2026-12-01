@@ -208,7 +208,8 @@ CLAUDE.md defines them:
 6. Push: `mael gh create-pr --squash`. The `--squash` autosquashes any fixups into
    their targets while rebasing onto `origin/main`, so the PR lands with clean history.
    The project's [pre-push check](pull-requests.md#the-pre-push-check) runs after that rebase.
-7. Close the task: `mael task status done`.
+7. Move the task to built: `mael task status built`. Maelstrom moves it to `merged` when the
+   PR merges.
 8. Run `/watch-pr` to take CI (continuous integration) to green.
 
 `/code-review` reviews one branch. To apply the same rules to code that already exists, run
@@ -252,12 +253,12 @@ To start the task again on a clean context, choose **New session** in the same m
 session gets the task prompt and the ids of the earlier sessions, and a done task reopens. The
 task card lists each agent of the task, oldest first, each with its own Session link.
 
-### Why the task closes at step 7, not step 8
+### Why the task moves to built at step 7, not step 8
 
 **The pull request is the completion signal.** Once it is raised, the work cannot be
 forgotten — an open PR is visible and gets chased. The task is the fragile half: a task
-left in `in-progress/` is invisible and **blocks the rest of its chain**. So close it as
-soon as the PR is pushed, while you reliably can, rather than after a CI watch that might
+left in `in-progress/` is invisible and **blocks the rest of its chain**. So move it to
+`built` as soon as the PR is pushed, while you reliably can, rather than after a CI watch that might
 drag on, time out, or lose its session.
 
 See [pull-requests.md](pull-requests.md) for the detail.
