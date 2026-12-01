@@ -49,9 +49,9 @@ know that users have the code. The user moves the task.
 Step work holds the automatic move until the task's agent records that the work is verified.
 The record is a step, not a checklist, and the agent's session stays open until it is written.
 
-**The landing sync runs with no watcher.** It runs on its own 300-second interval, and at once
-when the server sees a PR merge. One sync costs one merges query and one deploy read per
-environment per project.
+**The landing sync runs with no watcher.** It runs every 300 seconds while the sync can still
+move a task on the desk, every hour otherwise, and at once when the server sees a PR merge. One
+sync costs one merges query and one deploy read per environment per project.
 
 ## Consequences
 

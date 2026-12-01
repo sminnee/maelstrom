@@ -122,6 +122,26 @@ def status_of(
     return reached[-1] if reached else None
 
 
+def can_move(
+    status: str, tracked: bool, post_merge: str, config: MaelstromConfig
+) -> bool:
+    """Whether the landing sync can still move a task at ``status``.
+
+    ``tracked`` is whether the task is a :class:`TrackedTask`. A ``built``
+    task can reach ``merged``. A ``merged`` task can reach ``published`` only
+    when its project deploys to ``live`` and it has no Post-merge work.
+    """
+    if not tracked:
+        return False
+    if status == STATUS_BUILT:
+        return True
+    return (
+        status == STATUS_MERGED
+        and "live" in config.deploy_environments
+        and not post_merge.strip()
+    )
+
+
 def _reached(
     task: TrackedTask, prs: Sequence[PullRequest | None], config: MaelstromConfig
 ) -> list[str]:

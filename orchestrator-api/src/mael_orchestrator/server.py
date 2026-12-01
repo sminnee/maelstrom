@@ -103,7 +103,7 @@ from mael_domain.feedback import (
 from mael_domain.file_registry import FileRegistry
 from mael_domain.github_model import PrStatus, RateLimited, parse_pr_ref
 from mael_domain.integrations.errors import IntegrationError
-from mael_domain.landing import Landings
+from mael_domain.landing import Landings, can_move
 from mael_domain.landing_store import StepEvent
 from mael_domain.list_all import project_repo_url
 from mael_domain.merge_request import (
@@ -297,9 +297,12 @@ TASK_POLL_SECS = 2.0
 #: enough to leave that budget for the work, and fast enough that a PR chip and
 #: a dev-env link still appear on their own.
 WORKTREE_POLL_SECS = 60.0
-#: How often the landing sync runs, whether or not a client watches. See
+#: How often the landing sync runs while a task on the desk waits for its
+#: landing, whether or not a client watches. See
 #: docs/dev/orchestrator-server.md, "What a landing read costs".
 LANDING_POLL_SECS = 300.0
+#: How often the landing sync runs while no task on the desk waits for it.
+LANDING_IDLE_SECS = 3600.0
 #: How often the agent host's ``list`` is reconciled against the world.
 AGENT_POLL_SECS = 2.0
 #: How often the sweep archives every task's session logs. Claude deletes a
@@ -729,6 +732,7 @@ class Orchestrator:
         task_poll: float = TASK_POLL_SECS,
         worktree_poll: float = WORKTREE_POLL_SECS,
         landing_poll: float = LANDING_POLL_SECS,
+        landing_idle: float = LANDING_IDLE_SECS,
         agent_poll: float = AGENT_POLL_SECS,
         gate_watch: Callable[[], AsyncGenerator[dict[str, Any]]] | None = None,
         gate_backoff: float = GATE_BACKOFF_SECS,
@@ -929,6 +933,9 @@ class Orchestrator:
         self._task_poll = task_poll
         self._worktree_poll = worktree_poll
         self._landing_poll = landing_poll
+        self._landing_idle = landing_idle
+        #: When the last landing sync started, on the loop clock.
+        self._landing_synced_at: float | None = None
         self._agent_poll = agent_poll
         #: Starts tangier's gate watch; ``None`` keeps the world's gate jobs empty.
         self._gate_watch = gate_watch
@@ -1037,7 +1044,13 @@ class Orchestrator:
                     when=self._worktree_read_wanted,
                 )
             ),
-            asyncio.create_task(self._poll(self._landing_poll, self.refresh_landings)),
+            asyncio.create_task(
+                self._poll(
+                    self._landing_poll,
+                    self.refresh_landings,
+                    when=self._landing_wanted,
+                )
+            ),
             asyncio.create_task(self._poll(self._agent_poll, self.refresh_agents)),
             asyncio.create_task(self._fill_codenames()),
         ]
@@ -1198,9 +1211,9 @@ class Orchestrator:
         """
         while True:
             await asyncio.sleep(interval)
-            if when is not None and not when():
-                continue
             try:
+                if when is not None and not when():
+                    continue
                 await refresh()
             except Exception:  # noqa: BLE001 — a poller must outlive one bad read
                 log.exception("refresh failed")
@@ -1697,6 +1710,7 @@ class Orchestrator:
         if self._landing_read.locked() or self.worktrees.rate_limited:
             return
         async with self._landing_read:
+            started = asyncio.get_running_loop().time()
             try:
                 written = await self.landings.sync(self.clock())
             except RateLimited:
@@ -1707,8 +1721,32 @@ class Orchestrator:
                 # sync does not return them again.
                 await self._reload_steps()
             else:
+                self._landing_synced_at = started
                 self._hold_steps(written)
                 await self._push_landed_tasks()
+
+    def _landing_wanted(self) -> bool:
+        """Whether a landing poll tick syncs: a desk task the sync can still move,
+        or ``landing_idle`` since the last sync. See docs/dev/orchestrator-server.md,
+        "What a landing read costs".
+        """
+        for task_id in desk_model.task_ids(self.world["desk"]):
+            task = self.world["tasks"].get(task_id)
+            if task is None:
+                continue
+            # A task with no PR is tracked once its Merge request merged.
+            landed = (task["landing"] or {}).get("status", "done") != "done"
+            if can_move(
+                task["status"],
+                bool(task["prs"]) or landed,
+                task["postMerge"],
+                self.landings.config_for(task["project"]),
+            ):
+                return True
+        if self._landing_synced_at is None:
+            return True
+        elapsed = asyncio.get_running_loop().time() - self._landing_synced_at
+        return elapsed >= self._landing_idle
 
     def every_branch_read_within(self, max_age: float) -> bool:
         """Whether a read of every branch finished less than ``max_age`` ago."""

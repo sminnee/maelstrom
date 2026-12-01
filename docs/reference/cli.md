@@ -1439,7 +1439,8 @@ mael comms landings --since 2026-10-07T00:00:00Z   # the steps recorded after th
 ```
 
 A tracked task is a task with a registered PR or a merged Merge request. The orchestrator
-server writes the rows every 5 minutes, so the command shows what the last sync saw. An environment the server could
+server writes the rows every 5 minutes while a task on the desk waits for its landing to move,
+and every hour otherwise, so the command shows what the last sync saw. An environment the server could
 not read shows `unknown`.
 
 | Option | Description |

@@ -15,6 +15,7 @@ from mael_orchestrator.desk import (
     prune,
     remove,
     split_desk_id,
+    task_ids,
 )
 
 NOW = "2026-09-04T09:00:00Z"
@@ -289,3 +290,8 @@ class TestActiveBranches:
             tasks={"a/1": {"id": "a/1", "branch": "task/a.1"}},
         )
         assert branches == {"task/a.1", "feat/new"}
+
+
+def test_task_ids_names_each_task_on_the_desk_and_no_agent():
+    table = add(add(add({}, TASK_1, NOW), "agent:a1", NOW), TASK_2, NOW)
+    assert task_ids(table) == ["a/1", "a/2"]

@@ -13,6 +13,7 @@ from mael_domain.landing import (
     LandingSignals,
     Merge,
     TrackedTask,
+    can_move,
     env_state,
     project_config,
     status_of,
@@ -729,3 +730,21 @@ class TestProjectConfig:
         assert project_config(tmp_path, "p").deploy_environments == {
             "live": "production"
         }
+
+
+@pytest.mark.parametrize(
+    ("status", "tracked", "post_merge", "config", "moves"),
+    [
+        ("built", True, "", NO_DEPLOY, True),
+        ("built", False, "", UAT_AND_LIVE, False),
+        ("merged", True, "", UAT_AND_LIVE, True),
+        ("merged", True, "", NO_DEPLOY, False),
+        ("merged", True, "Run the backfill", UAT_AND_LIVE, False),
+        ("in-progress", True, "", UAT_AND_LIVE, False),
+        ("published", True, "", UAT_AND_LIVE, False),
+    ],
+)
+def test_can_move_names_a_task_the_sync_can_still_move(
+    status, tracked, post_merge, config, moves
+):
+    assert can_move(status, tracked, post_merge, config) is moves

@@ -169,6 +169,11 @@ def active_branches(
     return branches
 
 
+def task_ids(table: DeskTable) -> list[str]:
+    """The task ids the desk names, in desk order."""
+    return [task_id for desk_id in table if (task_id := _task_of(desk_id))]
+
+
 def _keeps_agent(desk_id: str, agent_ids: Container[str]) -> bool:
     """Whether an entry survives the load: any non-agent, or a known agent."""
     agent_id = _agent_of(desk_id)
