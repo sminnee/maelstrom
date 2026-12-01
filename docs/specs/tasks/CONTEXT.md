@@ -368,7 +368,8 @@ _Avoid_: Action bar, footer
 
 **Verification**:
 A **Document** of kind `verification`. It holds the evidence that the work is complete: prose,
-images and video. An agent writes it at `.drafts/verification.md` after the gates pass.
+images and video. An agent writes it at `.drafts/verification.md` after it commits the
+implementation.
 _Avoid_: Proof, evidence document, demo
 
 **Task draft**:

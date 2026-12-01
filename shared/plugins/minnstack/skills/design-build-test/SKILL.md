@@ -78,4 +78,4 @@ Production refactoring belongs in `/code-review`, not this loop. When a test or 
 
 When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn after a part that closes a build phase. Do not write it after each test.
 
-Write `<milestone>built</milestone>` when the tests are written and the project's gates pass.
+Write `<milestone>built</milestone>` when the tests are written and they pass.

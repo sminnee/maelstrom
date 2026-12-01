@@ -193,15 +193,16 @@ When an execute session's implementation is written, it runs the finishing seque
 asking**. The gates are the project's automated checks — tests, lint and type check, as
 CLAUDE.md defines them:
 
-1. Rebase onto the current `main`: `mael sync --no-push`.
-2. Commit the implementation, then run the gates on the clean tree. A gate job runs in the
-   background. The session ends its turn, and the orchestrator tells it when the job passes or
-   fails.
-3. Write `.drafts/pr.md` — the decisions and their rationale, which review reads first.
-4. Run `/code-review` — it uncommits the branch and reviews the working tree, applying findings
-   as plain edits and committing them.
+1. Commit the implementation, then run the tests and checks that the change touches.
+2. Write `.drafts/pr.md` — the decisions and their rationale, which review reads first.
+3. Run `/code-review` — it squashes the branch onto the current `main`, uncommits it and reviews
+   the working tree, applying findings as plain edits and committing them.
+4. Run the gates on the clean tree. Review changes the tree, so the gates run after it, one
+   time. A gate job runs in the background. The session ends its turn, and the orchestrator
+   tells it when the job passes or fails.
 5. Run `/present` — re-cut the reviewed tree into story commits, one per design decision, so the
-   reviewer reads the change as a story rather than as the order the work happened in.
+   reviewer reads the change as a story rather than as the order the work happened in. The tree
+   does not change, so the gate pass stays valid for the push and for CI.
 6. Push: `mael gh create-pr --squash`. The `--squash` autosquashes any fixups into
    their targets while rebasing onto `origin/main`, so the PR lands with clean history.
    The project's [pre-push check](pull-requests.md#the-pre-push-check) runs after that rebase.
@@ -236,7 +237,7 @@ agent's spend at each one, so `mael agent cost` answers which stage the tokens w
 stopped agent as well as a live one. The orchestrator UI shows the same reading: a bar in the session transcript where each stage
 closed, and the latest stage on the agent's expanded card.
 
-At the break points — a build phase closed, gates passed, review finished, PR pushed — the session writes a
+At the break points — a build phase closed, review finished, PR pushed — the session writes a
 `<compact-session min-tokens="200k">` marker. When the session holds 200k tokens or more,
 Maelstrom compacts it, so the build's context does not ride into review and the CI watch.
 Maelstrom holds what it tells the agent (gate, PR, jig and document results) until the compact
@@ -249,7 +250,7 @@ To start the task again on a clean context, choose **New session** in the same m
 session gets the task prompt and the ids of the earlier sessions, and a done task reopens. The
 task card lists each agent of the task, oldest first, each with its own Session link.
 
-### Why the task closes at step 6, not step 7
+### Why the task closes at step 7, not step 8
 
 **The pull request is the completion signal.** Once it is raised, the work cannot be
 forgotten — an open PR is visible and gets chased. The task is the fragile half: a task

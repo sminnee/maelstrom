@@ -13,7 +13,7 @@ If network access reports an empty SSH agent, diagnose with `ssh-add -l`; the us
 
 - Read [dev-env.md](dev-env.md) before you add or change a service, a port, a `.env` value, or a dev URL.
 - Read [jig.md](jig.md) before you add the jig to a project, or before you turn a confirmed Monkeypatch into source.
-- [verification.md](verification.md) is read from step 2 of "Completion".
+- [verification.md](verification.md) is read from step 1 of "Completion".
 
 ## Tasks and planning
 
@@ -45,7 +45,7 @@ The task stays `in-progress`. The user resumes it when the build of every follow
 
 ## Build and commit
 
-Build as `design-build-test` says, if the skill is available. Stop environments before heavy edits. Run the project gates from its instructions. Commit in small steps. Give each build commit a short body that says why the change was made: `/present` reads these bodies to find the design decisions. Working commits may use `wip:`. Do not use `--fixup` before review; commit the correction as its own step. Use `printf ... | git commit -F -` for commits. Final prefixes are `feat:`, `fix:`, `refactor:`, and `chore:`; include the Linear id when applicable.
+Build as `design-build-test` says, if the skill is available. Stop environments before heavy edits. Run the tests and checks that the change touches, as the project's instructions name them. Do not run the full project gates during the build: they run after `/code-review`. Commit in small steps. Give each build commit a short body that says why the change was made: `/present` reads these bodies to find the design decisions. Working commits may use `wip:`. Do not use `--fixup` before review; commit the correction as its own step. Use `printf ... | git commit -F -` for commits. Final prefixes are `feat:`, `fix:`, `refactor:`, and `chore:`; include the Linear id when applicable.
 
 During Land, use `--fixup=<sha>` for an earlier decision. Do not amend an earlier commit. Record test-shaping choices in a commit body.
 
@@ -55,10 +55,10 @@ Before a PR, use `mael gh show-code --uncommitted`; use `--committed` for the br
 
 When the implementation is written, run this unattended sequence:
 
-1. Run `mael sync --no-push`, so the gates run on the current `main`.
-2. Commit the implementation, then run the project gates on the clean tree. Continue when they pass. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn.
-3. Write `.drafts/pr.md`: the decisions, the rationale, diagrams, and the test plan. Review reads it. For a diagram, follow the Diagrams section of `writing-for-humans`.
-4. Run `/code-review`, if the skill is available. It squashes the branch, applies its fixes to the working tree, and commits them. A branch whose PR is already open gets an additive pass over the unpushed commits alone.
+1. Commit the implementation, then run the tests and checks that the change touches. Continue when they pass. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn.
+2. Write `.drafts/pr.md`: the decisions, the rationale, diagrams, and the test plan. Review reads it. For a diagram, follow the Diagrams section of `writing-for-humans`.
+3. Run `/code-review`, if the skill is available. It squashes the branch onto the current `main`, applies its fixes to the working tree, and commits them. A branch whose PR is already open gets an additive pass over the unpushed commits alone.
+4. Run the project gates on the clean tree. When a gate fails, fix it, commit the fix as `wip: gate fixes` with a body that names each fix, and run the gates again. Continue when they pass.
 5. Run `/present`, if the skill is available. It writes `<milestone>presented</milestone>`.
 6. Push with `mael gh create-pr --squash`, in the background. It rebases, runs the project's `pre_push_cmd`, then pushes. When the check fails, nothing is pushed: fix the failure and run step 6 again.
 7. Run `mael task status done`. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn. When it teaches `<end-session on="pr.merged">`, write that marker in the same message.
@@ -66,7 +66,7 @@ When the implementation is written, run this unattended sequence:
 
 When more work starts after step 6, run `mael gh withdraw-pr` first, then run the flow again from step 1. A CI fix inside `/watch-pr` does not withdraw.
 
-When the work has a result the user can see, write a verification after step 2. Read [verification.md](verification.md).
+When the work has a result the user can see, write a verification after step 1. Read [verification.md](verification.md).
 
 Use `--skip-pre-push` only when the user asks for an emergency push.
 

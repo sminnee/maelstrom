@@ -16,6 +16,6 @@ Review the whole branch as a working tree, split by concern. Judge against the s
 7. Commit any fixes you applied as one `wip: review fixes` commit. Its body names each applied finding and why: `/present` reads it. Skip this when no finding was applied: the branch is already committed from step 2, so there is nothing at risk. `/present` re-cuts these away.
 8. Ask the user once about collected scope work. Report applied fixes, discards, deferrals, and the history ref. Write `<milestone>reviewed</milestone>`. When the system prompt teaches `<compact-session>`, also write `<compact-session min-tokens="200k">` and end your turn.
 
-`/present` runs next and partitions the reviewed tree into story commits.
+The project gates run next on the reviewed tree, then `/present` partitions it into story commits.
 
 This is a universal skill. Keep project rules in project review documents. Do not add resolved-thread tracking, PR comment posting, severity tiers, or project-specific conventions here.

@@ -72,13 +72,13 @@ or deleted when changing behaviour.
 
 Use `codebase-design` for the vocabulary when the boundary itself is the open question.
 
-Refactoring is not part of the loop — it belongs to `/code-review`, step 4 of the task-completion
+Refactoring is not part of the loop — it belongs to `/code-review`, step 3 of the task-completion
 flow.
 
 ## Finishing a task — run automatically, do not wait to be asked
 
-When implementation work is written, run the **task-completion flow in `/mael`**: it syncs, runs
-the gates, reviews, pushes the PR, closes the task, and watches CI. Run it **without prompting
+When implementation work is written, run the **task-completion flow in `/mael`**: it reviews, runs
+the gates, pushes the PR, closes the task, and watches CI. Run it **without prompting
 the user**.
 This overrides the default "only commit when asked" rule for mael projects, and the whole sequence
 is unattended — the PR push, the task close, and the CI watch all run without confirmation.
