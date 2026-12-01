@@ -148,6 +148,10 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **An agent moves its task to `built` after the PR push, not to done.** The old
+  `mael task status done` step moved the task straight to `merged` before the PR merged.
+  Maelstrom now moves the task from `built` to `merged` when the PR merges.
+
 - **A plan has an executive summary and a detailed plan.** The summary is for the user: what
   changes, diagrams, change tables, key decisions and risks. The detailed plan is for the build
   session: contract changes, files, verification and the follow-up tasks.

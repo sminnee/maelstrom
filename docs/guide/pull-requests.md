@@ -17,8 +17,8 @@ them:
 5. Run `/present` to re-cut the reviewed tree into story commits. The tree does not change.
 6. Push: `mael gh create-pr --squash`. It rebases, runs the project's pre-push check, then
    pushes.
-7. **Close the task:** `mael task status done`. With no post-merge work, the task moves to
-   `merged`. With post-merge work, it moves to `published`.
+7. **Move the task to built:** `mael task status built`. The work is pushed and waits on its
+   merge. When the PR merges, Maelstrom moves the task to `merged`.
 8. Run `/watch-pr` to take CI (continuous integration) to green.
 
 A task card shows a PR only when the PR is one of the task's **Registered PRs**. Step 6 registers
@@ -283,7 +283,7 @@ mael gh create-pr --draft       # draft PR
 mael gh create-pr --wait        # block until CI finishes
 ```
 
-## Why the task closes before the CI watch
+## Why the task moves to built before the CI watch
 
 Step 7 comes before step 8 deliberately.
 
@@ -291,12 +291,13 @@ Step 7 comes before step 8 deliberately.
 forgotten: an open PR is visible on GitHub and gets chased.
 
 The task is the fragile half. A task left in `in-progress/` is **invisible, and it blocks
-the rest of its chain** — every task that follows it stays unactionable. So close it while
-you reliably can, rather than after a CI watch that might drag on, time out, or lose its
+the rest of its chain** — every task that follows it stays unactionable. A `built` task has
+ended its build, so its followers can start. So move it while you reliably can, rather than after a CI watch that might drag on, time out, or lose its
 session.
 
-A task does not close itself. Run `mael task status done`. If a session dies before it gets
-there, `mael task reconcile --fix` finds the task and closes it.
+Run `mael task status built`. When the PR merges, Maelstrom moves the task to `merged`. If a
+session dies before it gets there, `mael task reconcile --fix` finds the task and moves it to
+`built`.
 
 ## Taking CI to green
 

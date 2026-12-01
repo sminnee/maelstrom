@@ -78,13 +78,13 @@ flow.
 ## Finishing a task — run automatically, do not wait to be asked
 
 When implementation work is written, run the **task-completion flow in `/mael`**: it reviews, runs
-the gates, pushes the PR, closes the task, and watches CI. Run it **without prompting
+the gates, pushes the PR, moves the task to built, and watches CI. Run it **without prompting
 the user**.
 This overrides the default "only commit when asked" rule for mael projects, and the whole sequence
-is unattended — the PR push, the task close, and the CI watch all run without confirmation.
+is unattended — the PR push, the move to built, and the CI watch all run without confirmation.
 
 **The PR is the completion signal.** Once it is raised the work is visible and gets chased, so
-close the task as soon as the PR is pushed: `mael task status done`. `/mael` carries the steps
+move the task to built as soon as the PR is pushed: `mael task status built`. `/mael` carries the steps
 and the reasoning.
 
 ## End a session when work is complete

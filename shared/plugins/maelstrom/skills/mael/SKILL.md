@@ -61,7 +61,7 @@ When the implementation is written, run this unattended sequence:
 4. Run the project gates on the clean tree. When a gate fails, fix it, commit the fix as `wip: gate fixes` with a body that names each fix, and run the gates again. Continue when they pass.
 5. Run `/present`, if the skill is available. It writes `<milestone>presented</milestone>`.
 6. Push with `mael gh create-pr --squash`, in the background. It rebases, runs the project's `pre_push_cmd`, then pushes. When the check fails, nothing is pushed: fix the failure and run step 6 again.
-7. Run `mael task status done`. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn. When it teaches `<end-session on="pr.merged">`, write that marker in the same message.
+7. Run `mael task status built`. Maelstrom moves the task to `merged` when the PR merges. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn. When it teaches `<end-session on="pr.merged">`, write that marker in the same message.
 8. Run `/watch-pr` until CI passes or times out.
 
 When more work starts after step 6, run `mael gh withdraw-pr` first, then run the flow again from step 1. A CI fix inside `/watch-pr` does not withdraw.
