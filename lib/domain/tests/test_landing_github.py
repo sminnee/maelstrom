@@ -9,7 +9,7 @@ import pytest
 
 from mael_domain.github_model import RateLimited
 from mael_domain.landing import Deploy, Merge
-from mael_domain.landing_github import GhLandingSignals, parse_compare
+from mael_domain.landing_github import GhLandingSignals
 
 
 def _graphql(**prs):
@@ -76,21 +76,6 @@ class TestMerges:
         assert await _merges(_answer(1, payload)) == {}
 
 
-class TestCompare:
-    @pytest.mark.parametrize(
-        ("status", "landed"),
-        [("ahead", True), ("identical", True), ("behind", False), ("diverged", False)],
-    )
-    def test_the_compare_status_says_whether_the_deploy_holds_the_merge(
-        self, status, landed
-    ):
-        assert parse_compare(json.dumps({"status": status})) is landed
-
-    @pytest.mark.parametrize("payload", ['{"message": "Not Found"}', "not json"])
-    def test_any_other_answer_is_unknown(self, payload):
-        assert parse_compare(payload) is None
-
-
 class TestTransport:
     async def test_a_refused_deployments_read_is_unknown(self):
         refused = _answer(1, '{"message": "Resource not accessible", "status": "403"}')
@@ -101,10 +86,20 @@ class TestTransport:
 
     async def test_the_newest_successful_deploy_is_the_one_read(self):
         answers = [
-            _answer(0, json.dumps([{"id": 3, "sha": "d3"}, {"id": 2, "sha": "d2"}])),
+            _answer(
+                0,
+                json.dumps(
+                    [
+                        {"id": 3, "sha": "d3", "created_at": "C3"},
+                        {"id": 2, "sha": "d2", "created_at": "C2"},
+                    ]
+                ),
+            ),
             _answer(0, json.dumps([{"state": "in_progress", "created_at": "T3"}])),
             _answer(0, json.dumps([{"state": "success", "created_at": "T2"}])),
         ]
         signals = GhLandingSignals(Path("/projects"))
         with patch("mael_domain.github.run_cmd_async", side_effect=answers):
-            assert await signals.deploy("p", "uat") == Deploy(sha="d2", created_at="T2")
+            assert await signals.deploy("p", "uat") == Deploy(
+                sha="d2", created_at="C2", succeeded_at="T2"
+            )

@@ -211,7 +211,7 @@ CLAUDE.md defines them:
    their targets while rebasing onto `origin/main`, so the PR lands with clean history.
    The project's [pre-push check](pull-requests.md#the-pre-push-check) runs after that rebase.
 7. Move the task to built: `mael task status built`. Maelstrom moves it to `merged` when the
-   PR merges.
+   PR merges, and to `published` when the merge reaches `live`.
 8. Run `/watch-pr` to take CI (continuous integration) to green.
 
 `/code-review` reviews one branch. To apply the same rules to code that already exists, run

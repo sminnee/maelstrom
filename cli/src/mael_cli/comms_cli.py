@@ -1,7 +1,7 @@
 """``mael comms``: change comms, and read each tracked task's landing.
 
 See ``docs/specs/tasks/CONTEXT.md``, "Comm", and ``CONTEXT.md``, "Landing". The orchestrator server writes the
-landing rows on its worktree poll; ``comms landings`` only reads them.
+landing rows on its landing poll; ``comms landings`` only reads them.
 """
 
 from collections import Counter
@@ -302,6 +302,7 @@ async def cmd_landings(since: str | None) -> None:
 
         landings = Landings(
             prs=SqlitePullRequestStore(db),
+            steps=SqliteTaskStepStore(db),
             tracked=tracked,
             config_for=lambda project: project_config(projects_dir, project),
         )

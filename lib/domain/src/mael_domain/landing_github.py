@@ -1,11 +1,8 @@
-"""The GitHub reads behind a landing: merge, deploy and ancestry.
+"""The GitHub reads behind a landing: merge and deploy.
 
 The parsers are pure and take the raw payload. :class:`GhLandingSignals` is the
 transport: each read is ``gh api`` run in the project's ``_main``, so ``gh``
 fills ``:owner/:repo``.
-
-Merges are rebase merges, so a PR's head commit is never on main. The merge
-commit is: that is the sha the ancestry read compares.
 """
 
 import json
@@ -74,9 +71,11 @@ def parse_merges(payload: str, aliases: dict[str, int]) -> dict[int, Merge]:
     return merges
 
 
-def parse_deployments(payload: str) -> list[tuple[int, str]]:
-    """``(id, sha)`` of each deployment in the list, newest first as GitHub gives them."""
-    return [(int(d["id"]), str(d["sha"])) for d in json.loads(payload)]
+def parse_deployments(payload: str) -> list[tuple[int, str, str]]:
+    """``(id, sha, created_at)`` of each deployment, newest first as GitHub gives them."""
+    return [
+        (int(d["id"]), str(d["sha"]), str(d["created_at"])) for d in json.loads(payload)
+    ]
 
 
 def parse_success(payload: str) -> str | None:
@@ -84,23 +83,6 @@ def parse_success(payload: str) -> str | None:
     statuses = json.loads(payload)
     if statuses and statuses[0].get("state") == "success":
         return statuses[0].get("created_at") or None
-    return None
-
-
-def parse_compare(payload: str) -> bool | None:
-    """Whether ``compare/<merge>...<deploy>`` says the deploy holds the merge.
-
-    ``ahead`` or ``identical`` is yes, ``behind`` or ``diverged`` is no, and
-    anything else is unknown.
-    """
-    try:
-        status = json.loads(payload).get("status")
-    except (json.JSONDecodeError, AttributeError):
-        return None
-    if status in ("ahead", "identical"):
-        return True
-    if status in ("behind", "diverged"):
-        return False
     return None
 
 
@@ -154,7 +136,7 @@ class GhLandingSignals(LandingSignals):
             deployments = parse_deployments(listed)
         except (ValueError, KeyError, TypeError):
             return None
-        for deployment_id, sha in deployments:
+        for deployment_id, sha, created_at in deployments:
             statuses = await self._gh(
                 project,
                 f"repos/:owner/:repo/deployments/{deployment_id}/statuses?per_page=1",
@@ -162,17 +144,9 @@ class GhLandingSignals(LandingSignals):
             if statuses is None:
                 return None
             try:
-                created_at = parse_success(statuses)
+                succeeded_at = parse_success(statuses)
             except (ValueError, AttributeError):
                 return None
-            if created_at is not None:
-                return Deploy(sha=sha, created_at=created_at)
+            if succeeded_at is not None:
+                return Deploy(sha=sha, created_at=created_at, succeeded_at=succeeded_at)
         return None
-
-    async def contains(
-        self, project: str, merge_sha: str, deploy_sha: str
-    ) -> bool | None:
-        answer = await self._gh(
-            project, f"repos/:owner/:repo/compare/{merge_sha}...{deploy_sha}"
-        )
-        return parse_compare(answer) if answer is not None else None
