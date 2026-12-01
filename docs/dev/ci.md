@@ -55,7 +55,7 @@ do not fall back to the raw command.
 
 ## Local passes
 
-Commit your work, then run the pre-PR gate on the clean tree before you open a PR. Run it again
+Run the pre-PR gate on the clean tree after `/code-review`, before you open a PR. Run it again
 after any rebase:
 
 ```bash

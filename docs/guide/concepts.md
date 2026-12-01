@@ -263,7 +263,7 @@ mael task promote <draft>…  →  mael task status done  →  mael task next --
    │
    ▼
 Task session (plan mode, own worktree, own ports)
-   │  plan → implement → sync → commit + gates → /code-review → /present
+   │  plan → implement → commit + tests → /code-review → gates → /present
    ▼
 mael gh create-pr --squash            →   mael task status done   →   /watch-pr
    │

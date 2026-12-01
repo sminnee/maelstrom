@@ -8,12 +8,13 @@ When an execute session's implementation is written, it runs this sequence **wit
 The gates are the project's automated checks — tests, lint and type check, as CLAUDE.md defines
 them:
 
-1. Rebase onto the current `main`: `mael sync --no-push`.
-2. Commit the implementation, then run the gates on the clean tree.
-3. Write `.drafts/pr.md` — the decisions, the rationale, diagrams and the test plan. It is what
+1. Commit the implementation, then run the tests and checks that the change touches.
+2. Write `.drafts/pr.md` — the decisions, the rationale, diagrams and the test plan. It is what
    review reads first, and it becomes the PR body.
-4. Run `/code-review`. It uncommits the branch, reviews the working tree, and commits its fixes.
-5. Run `/present` to re-cut the reviewed tree into story commits.
+3. Run `/code-review`. It squashes the branch onto the current `main`, uncommits it, reviews the
+   working tree, and commits its fixes.
+4. Run the gates on the clean tree. Review changes the tree, so the gates run after it, one time.
+5. Run `/present` to re-cut the reviewed tree into story commits. The tree does not change.
 6. Push: `mael gh create-pr --squash`. It rebases, runs the project's pre-push check, then
    pushes.
 7. **Close the task:** `mael task status done`. With no post-merge work, the task moves to
@@ -224,7 +225,8 @@ glossary. If the project also
 supplies `docs/review/coding-standards.md` or its own `docs/review/review-guide.md`, those load
 too and take precedence.
 
-Review commits its fixes as one `wip: review fixes` commit, then `/present` runs.
+Review commits its fixes as one `wip: review fixes` commit. The gates then run on the reviewed
+tree, and `/present` runs after them.
 
 ### Fixups, not amends
 

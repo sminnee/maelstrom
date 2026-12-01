@@ -55,7 +55,7 @@ you have spent at that moment, so the user can see which stage the tokens went t
 
 Write one when you reach a stage, before you start the next. Use exactly one of these names:
 
-- `built` — the implementation is written and the gates pass.
+- `built` — the implementation is written and its tests pass.
 - `reviewed` — `/code-review` is finished.
 - `presented` — `/present` is finished.
 

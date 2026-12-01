@@ -148,6 +148,9 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **Agents run the full gates after code review, not before.** During the build, an agent runs
+  only the tests and checks that its change touches. Review changes the tree, so the full gates
+  now run one time, on the reviewed tree, before `/present`.
 - **A merge moves the task to `merged`.** When the orchestrator server sees that every Registered
   PR of a `built` task is merged, or its Merge request is merged, it moves the task to `merged`.
   You no longer run `mael task status merged`.
