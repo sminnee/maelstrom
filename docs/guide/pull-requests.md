@@ -18,7 +18,8 @@ them:
 6. Push: `mael gh create-pr --squash`. It rebases, runs the project's pre-push check, then
    pushes.
 7. **Move the task to built:** `mael task status built`. The work is pushed and waits on its
-   merge. When the PR merges, Maelstrom moves the task to `merged`.
+   merge. When the PR merges, Maelstrom moves the task to `merged`, and to `published` when the
+   merge reaches the `live` deploy (see `deploy:` in `docs/reference/configuration.md`).
 8. Run `/watch-pr` to take CI (continuous integration) to green.
 
 A task card shows a PR only when the PR is one of the task's **Registered PRs**. Step 6 registers
@@ -295,7 +296,8 @@ the rest of its chain** — every task that follows it stays unactionable. A `bu
 ended its build, so its followers can start. So move it while you reliably can, rather than after a CI watch that might drag on, time out, or lose its
 session.
 
-Run `mael task status built`. When the PR merges, Maelstrom moves the task to `merged`. If a
+Run `mael task status built`. When the PR merges, Maelstrom moves the task to `merged`, and to
+`published` when the merge reaches the `live` deploy. If a
 session dies before it gets there, `mael task reconcile --fix` finds the task and moves it to
 `built`.
 

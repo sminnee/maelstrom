@@ -6,8 +6,9 @@ See ``CONTEXT.md``, "Landing". :func:`status_of` derives the status;
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -26,7 +27,13 @@ from .landing_store import (
 from .merge_request import task_key
 from .merge_request_store import MergeRequestStore
 from .protocol import EnvLandingState, TaskLanding
-from .task import BUILD_ENDED_STATUSES, STATUS_BUILT, STATUS_MERGED, Task
+from .task import (
+    BUILD_ENDED_STATUSES,
+    STATUS_BUILT,
+    STATUS_MERGED,
+    STATUS_PUBLISHED,
+    Task,
+)
 from .task_actions import move_with_actions
 from .task_table import TaskTable
 
@@ -66,10 +73,15 @@ class Merge:
 
 @dataclass(frozen=True)
 class Deploy:
-    """The newest successful deploy to one environment."""
+    """The newest successful deploy to one environment.
+
+    ``created_at`` is when the deploy started. ``succeeded_at`` is the time of
+    its ``success`` status.
+    """
 
     sha: str
     created_at: str
+    succeeded_at: str
 
 
 class LandingSignals(ABC):
@@ -91,12 +103,6 @@ class LandingSignals(ABC):
     async def deploy(self, project: str, environment: str) -> Deploy | None:
         """The newest successful deploy to ``environment``, or ``None``."""
 
-    @abstractmethod
-    async def contains(
-        self, project: str, merge_sha: str, deploy_sha: str
-    ) -> bool | None:
-        """Whether ``deploy_sha`` holds ``merge_sha``, or ``None`` when unread."""
-
 
 class NoLandingSignals(LandingSignals):
     """Signals for a server with no GitHub: every read is unknown."""
@@ -107,14 +113,9 @@ class NoLandingSignals(LandingSignals):
     async def deploy(self, project: str, environment: str) -> Deploy | None:
         return None
 
-    async def contains(
-        self, project: str, merge_sha: str, deploy_sha: str
-    ) -> bool | None:
-        return None
-
 
 def status_of(
-    task: TrackedTask, prs: list[PullRequest | None], config: MaelstromConfig
+    task: TrackedTask, prs: Sequence[PullRequest | None], config: MaelstromConfig
 ) -> str | None:
     """The highest step ``task`` has reached, or ``None`` before it is built."""
     reached = _reached(task, prs, config)
@@ -122,7 +123,7 @@ def status_of(
 
 
 def _reached(
-    task: TrackedTask, prs: list[PullRequest | None], config: MaelstromConfig
+    task: TrackedTask, prs: Sequence[PullRequest | None], config: MaelstromConfig
 ) -> list[str]:
     """Each step ``task`` has reached, in order. ``prs`` is one entry per PR number.
 
@@ -131,20 +132,16 @@ def _reached(
     needs every PR landed there. A deploy step the project does not deploy to
     is passed over, so a project with no ``deploy:`` block stops at
     ``merged``. An ``unknown`` environment is not reached. A task with no PR
-    but a merged Merge request stops at ``merged``: a deploy check needs a PR.
+    but a merged Merge request has one entry in ``prs``: see :func:`_local_merge`.
     """
     if task.status not in BUILD_ENDED_STATUSES:
         return []
     reached = ["done"]
     merged = [pr for pr in prs if pr is not None and pr.merged_at]
     if not prs or len(merged) < len(prs):
-        if not prs and task.merged_at:
-            reached.append("merged")
         return reached
     reached.append("merged")
-    for step in STEPS[2:]:
-        if step not in config.deploy_environments:
-            continue
+    for step in _deploy_steps(config):
         if not all(
             (env := pr.envs.get(step)) is not None and env.state == LANDED
             for pr in merged
@@ -170,12 +167,15 @@ async def sync(
     step is written twice. Returns the steps written.
 
     With ``tasks``, a ``built`` task whose landing has reached ``merged`` also
-    moves to Status ``merged``.
+    moves to Status ``merged``. A ``built`` or ``merged`` task whose landing
+    has reached ``live`` moves to Status ``published``, unless it has
+    Post-merge work.
 
     Raises:
         RateLimited: If the GraphQL budget is spent.
     """
     tracked = list(tracked)
+    deploys = _DeployReads(signals)
     configs: dict[str, MaelstromConfig] = {}
     numbers: dict[str, set[int]] = {}
     for task in tracked:
@@ -186,14 +186,19 @@ async def sync(
         if not project_numbers:
             continue
         await _refresh(
-            prs, signals, project, sorted(project_numbers), configs[project], now
+            prs, deploys, project, sorted(project_numbers), configs[project], now
         )
 
     written: list[StepEvent] = []
     for task in tracked:
-        task_prs = await _read_all(prs, task)
+        config = configs[task.project]
+        task_prs = await _read_all(prs, steps, task)
+        local = task_prs[0] if not task.pr_numbers and task_prs else None
+        if local is not None and task.status in BUILD_ENDED_STATUSES:
+            task_prs = [await _judge_local(deploys, task, local, config)]
         have = {e.step for e in await steps.for_task(task.project, task.task_id)}
-        for step in _reached(task, task_prs, configs[task.project]):
+        reached = _reached(task, task_prs, config)
+        for step in reached:
             if step in have:
                 continue
             event = StepEvent(
@@ -206,39 +211,100 @@ async def sync(
             )
             await steps.add(event)
             written.append(event)
-        if tasks is not None and task.status == STATUS_BUILT:
-            if "merged" in _reached(task, task_prs, configs[task.project]):
-                await _move_merged(tasks, task)
+        if tasks is None:
+            continue
+        if "live" in reached and task.status in (STATUS_BUILT, STATUS_MERGED):
+            await _move(tasks, task, (STATUS_BUILT, STATUS_MERGED), STATUS_PUBLISHED)
+        elif "merged" in reached and task.status == STATUS_BUILT:
+            await _move(tasks, task, (STATUS_BUILT,), STATUS_MERGED)
     return written
 
 
-async def _move_merged(tasks: TaskTable, task: TrackedTask) -> None:
-    """Move ``task`` to Status ``merged``, and log a failure.
+async def _move(
+    tasks: TaskTable, task: TrackedTask, from_statuses: tuple[str, ...], to: str
+) -> None:
+    """Move ``task`` to Status ``to``, and log a failure.
 
     The tracked status was read before the GitHub calls. A user can move the
     task in that time, so the move reads the row again and keeps a task that is
-    no longer ``built``.
+    no longer at one of ``from_statuses``. A task with Post-merge work moves no
+    further than ``merged``: its agent does that work first.
     """
     try:
         current = await tasks.load(task.project, task.task_id)
-        if current is None or current.status != STATUS_BUILT:
+        if current is None or current.status not in from_statuses:
             return
-        await move_with_actions(
-            tasks, task.project, task.task_id, STATUS_MERGED, warn=log.warning
-        )
+        if to == STATUS_PUBLISHED and current.post_merge.strip():
+            if current.status == STATUS_BUILT:
+                to = STATUS_MERGED
+            else:
+                return
+        await move_with_actions(tasks, task.project, task.task_id, to, warn=log.warning)
     except Exception:
-        log.exception("cannot move %s/%s to merged", task.project, task.task_id)
+        log.exception("cannot move %s/%s to %s", task.project, task.task_id, to)
 
 
 async def _read_all(
-    prs: PullRequestStore, task: TrackedTask
+    prs: PullRequestStore, steps: TaskStepStore, task: TrackedTask
 ) -> list[PullRequest | None]:
-    """The stored pull request of each of ``task``'s PR numbers, in order."""
-    return [await prs.read(task.project, n) for n in task.pr_numbers]
+    """The stored pull request of each of ``task``'s PR numbers, in order.
+
+    A task with no PR but a merged Merge request has one entry: its
+    :func:`_local_merge`.
+    """
+    found: list[PullRequest | None] = []
+    if task.pr_numbers:
+        found = [await prs.read(task.project, n) for n in task.pr_numbers]
+    elif task.merged_at:
+        found.append(await _local_merge(steps, task))
+    return found
+
+
+async def _local_merge(steps: TaskStepStore, task: TrackedTask) -> PullRequest:
+    """``task``'s merged Merge request, as a pull request that is never stored.
+
+    Its deploy steps come from the task's recorded steps. A step recorded
+    before this merge belongs to an earlier merge of the task, and does not
+    count. A step with no record is ``not_yet``.
+    """
+    landed = {
+        e.step: e.at
+        for e in await steps.for_task(task.project, task.task_id)
+        if e.step in DEPLOY_STEPS and _later(e.at, task.merged_at)
+    }
+    return PullRequest(
+        project=task.project,
+        number=0,
+        merged_at=task.merged_at,
+        state="MERGED",
+        envs={
+            step: EnvLanding(LANDED, first_seen_at=landed[step])
+            if step in landed
+            else EnvLanding(NOT_YET)
+            for step in DEPLOY_STEPS
+        },
+    )
+
+
+async def _judge_local(
+    deploys: "_DeployReads",
+    task: TrackedTask,
+    merge: PullRequest,
+    config: MaelstromConfig,
+) -> PullRequest:
+    """``merge`` with each deploy step it has not landed in judged again."""
+    envs = dict(merge.envs)
+    for step in _deploy_steps(config):
+        if envs[step].state == LANDED:
+            continue
+        deploy = await deploys.read(task.project, config.deploy_environments[step])
+        after = _previous_at(merge.merged_at, envs, step, config)
+        envs[step] = _judge(None, deploy, after)
+    return replace(merge, envs=envs)
 
 
 def _step_at(
-    step: str, task: TrackedTask, prs: list[PullRequest | None], now: str
+    step: str, task: TrackedTask, prs: Sequence[PullRequest | None], now: str
 ) -> str:
     """When ``step`` happened: the newest of GitHub's times, or the Merge's, else ``now``."""
     known = [pr for pr in prs if pr is not None]
@@ -255,7 +321,7 @@ def _step_at(
 
 
 def _merged(pr: PullRequest | None) -> bool:
-    """Whether ``pr`` merged with a commit to compare. Until then the merge is re-read."""
+    """Whether ``pr`` merged with a merge commit. Until then the merge is re-read."""
     return pr is not None and bool(pr.merged_at) and bool(pr.merge_sha)
 
 
@@ -275,7 +341,7 @@ def _settled(pr: PullRequest | None, config: MaelstromConfig) -> bool:
 
 async def _refresh(
     prs: PullRequestStore,
-    signals: LandingSignals,
+    deploys: "_DeployReads",
     project: str,
     numbers: list[int],
     config: MaelstromConfig,
@@ -292,7 +358,7 @@ async def _refresh(
 
     unmerged = [n for n, pr in unsettled.items() if not _merged(pr)]
     if unmerged:
-        merges = await signals.merges(project, unmerged)
+        merges = await deploys.signals.merges(project, unmerged)
         for number in unmerged:
             if (merge := merges.get(number)) is None:
                 continue
@@ -307,7 +373,7 @@ async def _refresh(
             )
 
     refreshed = {n: pr for n, pr in unsettled.items() if pr is not None}
-    for step, environment in config.deploy_environments.items():
+    for step in _deploy_steps(config):
         waiting = [
             n
             for n, pr in refreshed.items()
@@ -315,38 +381,76 @@ async def _refresh(
         ]
         if not waiting:
             continue
-        deploy = await signals.deploy(project, environment)
+        deploy = await deploys.read(project, config.deploy_environments[step])
         for number in waiting:
             pr = refreshed[number]
-            env = await _judge(signals, project, pr, pr.envs.get(step), deploy)
+            after = _previous_at(pr.merged_at, pr.envs, step, config)
+            env = _judge(pr.envs.get(step), deploy, after)
             refreshed[number] = replace(pr, envs={**pr.envs, step: env})
 
     for pr in refreshed.values():
         await prs.write(replace(pr, fetched_at=now))
 
 
-async def _judge(
-    signals: LandingSignals,
-    project: str,
-    pr: PullRequest,
-    before: EnvLanding | None,
-    deploy: Deploy | None,
-) -> EnvLanding:
-    """Whether ``deploy`` holds ``pr``'s merge, reusing a ``not_yet`` on the same sha."""
+class _DeployReads:
+    """One sync's reads: each environment's deploy is read once per project."""
+
+    def __init__(self, signals: LandingSignals) -> None:
+        self.signals = signals
+        self._read: dict[tuple[str, str], Deploy | None] = {}
+
+    async def read(self, project: str, environment: str) -> Deploy | None:
+        key = (project, environment)
+        if key not in self._read:
+            self._read[key] = await self.signals.deploy(project, environment)
+        return self._read[key]
+
+
+def _deploy_steps(config: MaelstromConfig) -> list[str]:
+    """The deploy steps ``config`` deploys to, in step order."""
+    return [step for step in STEPS[2:] if step in config.deploy_environments]
+
+
+def _previous_at(
+    merged_at: str, envs: dict[str, EnvLanding], step: str, config: MaelstromConfig
+) -> str:
+    """When the step before ``step`` ended, or ``""`` when it has not.
+
+    The step before the first deploy step is the merge. A deploy step ends when
+    its landing deploy succeeds.
+    """
+    at = merged_at
+    for each in _deploy_steps(config):
+        if each == step:
+            return at
+        env = envs.get(each)
+        at = env.first_seen_at if env is not None and env.state == LANDED else ""
+    return at
+
+
+def _judge(before: EnvLanding | None, deploy: Deploy | None, after: str) -> EnvLanding:
+    """Whether ``deploy`` holds the merge: whether it was created after ``after``.
+
+    ``after`` is when the step before ended. See ``CONTEXT.md``, "Landing".
+    """
     if deploy is None:
         return EnvLanding(UNKNOWN, before.deploy_sha if before else "")
-    if (
-        before is not None
-        and before.state == NOT_YET
-        and before.deploy_sha == deploy.sha
-    ):
-        return before
-    landed = await signals.contains(project, pr.merge_sha, deploy.sha)
-    if landed is None:
+    if not after:
+        return EnvLanding(NOT_YET, deploy.sha)
+    later = _later(deploy.created_at, after)
+    if later is None:
         return EnvLanding(UNKNOWN, deploy.sha)
-    if landed:
-        return EnvLanding(LANDED, deploy.sha, deploy.created_at)
+    if later:
+        return EnvLanding(LANDED, deploy.sha, deploy.succeeded_at)
     return EnvLanding(NOT_YET, deploy.sha)
+
+
+def _later(a: str, b: str) -> bool | None:
+    """Whether time ``a`` is after time ``b``, or ``None`` when one is not a time."""
+    try:
+        return datetime.fromisoformat(a) > datetime.fromisoformat(b)
+    except (ValueError, TypeError):
+        return None
 
 
 async def merged_times(merges: MergeRequestStore | None) -> dict[str, str]:
@@ -431,7 +535,7 @@ class Landings:
     config_for: Callable[[str], MaelstromConfig] = lambda project: MaelstromConfig()
     #: The Merge requests, for the ``merged`` step of a ``merge: local`` task.
     merges: MergeRequestStore | None = None
-    #: The Task tracker, to move a merged ``built`` task to ``merged``. ``None`` only reads.
+    #: The Task tracker, to move a task to ``merged`` or ``published``. ``None`` only reads.
     tasks: TaskTable | None = None
 
     async def sync(self, now: str) -> list[StepEvent]:
@@ -456,7 +560,7 @@ class Landings:
             return None
         config = self.config_for(task.project)
         tracked = _tracked(task, await self._merged_at(task))
-        prs = await _read_all(self.prs, tracked)
+        prs = await _read_all(self.prs, self.steps, tracked)
         envs: dict[str, EnvLandingState] = {}
         if prs:
             for step in DEPLOY_STEPS:
@@ -478,7 +582,7 @@ class Landings:
         for task in await self.tracked():
             if task.project not in configs:
                 configs[task.project] = self.config_for(task.project)
-            prs = await _read_all(self.prs, task)
+            prs = await _read_all(self.prs, self.steps, task)
             rows.append(
                 LandingRow(task, prs, status_of(task, prs, configs[task.project]))
             )

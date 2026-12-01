@@ -248,7 +248,7 @@ Run `mael uptimerobot monitors` once to discover the ids.
 ### `deploy:`
 
 `deploy.environments` maps a **Landing** step to the GitHub environment whose deploys signal it.
-The orchestrator server reads the deploys on its worktree poll.
+The orchestrator server reads the deploys every 5 minutes, whether or not a client watches.
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -262,8 +262,13 @@ deploy:
 ```
 
 - Any key other than `uat` or `live` is dropped, and so is a value that is not a string.
+- A step is reached when the environment's newest successful deploy of `main` was created after
+  the step before it ended: the merge for the first step, the `uat` deploy's success for `live`.
+  The deploy's SHA is not compared.
 - A step with no environment is passed over. With no `deploy:` block, a task's landing stops at
   `merged`.
+- When the landing reaches `live`, the task moves to `published`, unless it has **Post-merge
+  work**.
 - The server's `gh` login needs `deployments: read` on the repository. Without it, every
   environment reads `unknown`.
 

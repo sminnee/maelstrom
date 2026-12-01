@@ -944,18 +944,22 @@ _Avoid_: wrapper tests
 A task's steps after the build: `done → merged → uat → live`. Each of these is a **Landing
 step**. The first step, `done`, is reached when the task is `built`; it is not **Done**. The
 landing is derived, never stored on the task. It joins the task's **Registered PRs** to GitHub's
-data about each PR, which the orchestrator server reads on its worktree poll. `merged` needs
-every PR merged, and a deploy step needs every PR landed there.
+data about each PR, which the orchestrator server reads. `merged` needs every PR merged, and a
+deploy step needs every PR landed there.
 - `merged` comes from the PR's merge commit. `uat` and `live` come from the deploys to the
   GitHub environment that `deploy.environments` names for each step.
+- A deploy step is reached when the environment's newest successful deploy was created after the
+  step before it ended: the merge for the first deploy step, the `uat` deploy's success for
+  `live`. The deploy's SHA does not count. See ADR 0007.
 - An environment's state is `landed`, `not_yet` or `unknown`. A failed read is `unknown`, and
   `unknown` never counts as reached.
 - In a `merge: local` project, `merged` comes from the **Build queue**'s record of the
-  **Merge request**'s merge, not from a PR.
+  **Merge request**'s merge, not from a PR. The deploy steps are timed from that merge.
 - A project with no `deploy:` block stops at `merged`.
 - The server records each landing step the first time a task reaches it, with the time it
   recorded it.
-- When a `built` task's landing reaches `merged`, the server moves the task to Status `merged`.
+- As the landing reaches `merged` and `live`, the server moves the task's Status: see
+  **Status** in `docs/specs/tasks/CONTEXT.md`.
 - A landing belongs to one task. There is no chain landing.
 _Avoid_: Follow-through (it clashes with Follows), ladder, pipeline, stage, phase, milestone
 

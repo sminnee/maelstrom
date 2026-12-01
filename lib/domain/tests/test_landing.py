@@ -1,6 +1,7 @@
 """Tests for mael_domain.landing — a task's steps past the build, and the sync that records it."""
 
 from dataclasses import replace
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -44,17 +45,30 @@ MERGE = Merge(
 )
 
 
-class FakeSignals(LandingSignals):
-    """GitHub as a test sets it: merges by number, deploys by env, and ancestry.
+#: Times around the merge, in order. A deploy succeeds ten minutes after it starts.
+BEFORE_MERGE = "2026-09-30T00:00:00Z"
+UAT_START = "2026-10-02T00:00:00Z"
+UAT_OK = "2026-10-02T00:10:00Z"
+LIVE_START = "2026-10-03T00:00:00Z"
+LIVE_OK = "2026-10-03T00:10:00Z"
 
-    ``None`` for a deploy, or a missing ``(merge, deploy)`` pair, is a read that
-    failed. Every call is counted, so a test can say what a tick spent.
+
+def deploy(sha: str, created_at: str) -> Deploy:
+    """A deploy that succeeds ten minutes after ``created_at``."""
+    succeeded = datetime.fromisoformat(created_at) + timedelta(minutes=10)
+    return Deploy(sha, created_at, succeeded.isoformat().replace("+00:00", "Z"))
+
+
+class FakeSignals(LandingSignals):
+    """GitHub as a test sets it: merges by number, and deploys by env.
+
+    ``None`` for a deploy is a read that failed. Every call is counted, so a
+    test can say what a tick spent.
     """
 
     def __init__(self) -> None:
         self.merged: dict[int, Merge] = {}
         self.deploys: dict[str, Deploy | None] = {}
-        self.landed: dict[tuple[str, str], bool] = {}
         self.calls: list[tuple] = []
 
     async def merges(self, project: str, numbers: list[int]) -> dict[int, Merge]:
@@ -64,12 +78,6 @@ class FakeSignals(LandingSignals):
     async def deploy(self, project: str, environment: str) -> Deploy | None:
         self.calls.append(("deploy", project, environment))
         return self.deploys.get(environment)
-
-    async def contains(
-        self, project: str, merge_sha: str, deploy_sha: str
-    ) -> bool | None:
-        self.calls.append(("contains", project, merge_sha, deploy_sha))
-        return self.landed.get((merge_sha, deploy_sha))
 
 
 def task(status: str = "built", pr_numbers: tuple[int, ...] = (7,)) -> TrackedTask:
@@ -178,18 +186,16 @@ class TestSync:
 
         signals.merged[7] = MERGE
         await run_sync(stores, signals, [task()], now="T2")
-        signals.deploys["uat"] = Deploy(sha="d1", created_at="T3")
-        signals.landed[("m7", "d1")] = True
+        signals.deploys["uat"] = deploy("d1", UAT_START)
         await run_sync(stores, signals, [task()], now="T4")
-        signals.deploys["prod"] = Deploy(sha="d2", created_at="T5")
-        signals.landed[("m7", "d2")] = True
+        signals.deploys["prod"] = deploy("d2", LIVE_START)
         await run_sync(stores, signals, [task()], now="T6")
 
         assert await stores[1].list() == [
             StepEvent("p", "t1", "done", 7, at="T1", recorded_at="T1"),
             StepEvent("p", "t1", "merged", 7, at=MERGE.merged_at, recorded_at="T2"),
-            StepEvent("p", "t1", "uat", 7, at="T3", recorded_at="T4"),
-            StepEvent("p", "t1", "live", 7, at="T5", recorded_at="T6"),
+            StepEvent("p", "t1", "uat", 7, at=UAT_OK, recorded_at="T4"),
+            StepEvent("p", "t1", "live", 7, at=LIVE_OK, recorded_at="T6"),
         ]
         assert await stores[0].read("p", 7) == PullRequest(
             project="p",
@@ -200,8 +206,8 @@ class TestSync:
             merge_sha="m7",
             state="MERGED",
             envs={
-                "uat": EnvLanding("landed", "d1", "T3"),
-                "live": EnvLanding("landed", "d2", "T5"),
+                "uat": EnvLanding("landed", "d1", UAT_OK),
+                "live": EnvLanding("landed", "d2", LIVE_OK),
             },
             fetched_at="T6",
         )
@@ -218,54 +224,74 @@ class TestSync:
         }
         assert [s for s, _ in await recorded(stores)] == ["done", "merged"]
 
-    async def test_a_deploy_without_the_merge_is_not_yet(self, stores):
+    async def test_a_deploy_created_before_the_merge_is_not_yet(self, stores):
         signals = FakeSignals()
         signals.merged[7] = MERGE
-        signals.deploys["uat"] = Deploy(sha="d0", created_at="T0")
-        signals.landed[("m7", "d0")] = False
+        signals.deploys["uat"] = deploy("d0", BEFORE_MERGE)
         await run_sync(stores, signals, [task()])
         stored = await stores[0].read("p", 7)
         assert stored is not None and stored.envs["uat"] == EnvLanding("not_yet", "d0")
 
-    async def test_a_new_deploy_holding_the_merge_lands_it(self, stores):
+    async def test_a_deploy_created_after_the_merge_lands_it_whatever_its_sha(
+        self, stores
+    ):
+        """A tag deploy ships a sha that is not the merge's; its time decides."""
         signals = FakeSignals()
         signals.merged[7] = MERGE
-        signals.deploys["uat"] = Deploy(sha="d0", created_at="T0")
-        signals.landed[("m7", "d0")] = False
+        signals.deploys["uat"] = deploy("d0", BEFORE_MERGE)
         await run_sync(stores, signals, [task()], now="T1")
-        signals.deploys["uat"] = Deploy(sha="d1", created_at="T2")
-        signals.landed[("m7", "d1")] = True
+        signals.deploys["uat"] = deploy("tag-sha", UAT_START)
         await run_sync(stores, signals, [task()], now="T3")
         stored = await stores[0].read("p", 7)
         assert stored is not None and stored.envs["uat"] == EnvLanding(
-            "landed", "d1", "T2"
+            "landed", "tag-sha", UAT_OK
         )
         assert [s for s, _ in await recorded(stores)] == ["done", "merged", "uat"]
 
-    async def test_an_unread_compare_is_unknown_and_keeps_the_sha(self, stores):
+    async def test_live_waits_for_a_deploy_created_after_uat_succeeded(self, stores):
+        """A prod deploy of the ``uat`` tag holds the merge only once the tag does."""
         signals = FakeSignals()
         signals.merged[7] = MERGE
-        signals.deploys["uat"] = Deploy(sha="d0", created_at="T0")
+        signals.deploys["uat"] = deploy("d1", UAT_START)
+        # Created after the merge, but before the uat deploy succeeded.
+        signals.deploys["prod"] = deploy("d1", "2026-10-02T00:05:00Z")
+        await run_sync(stores, signals, [task()], now="T1")
+        stored = await stores[0].read("p", 7)
+        assert stored is not None and stored.envs["live"].state == "not_yet"
+
+        signals.deploys["prod"] = deploy("d1", LIVE_START)
+        await run_sync(stores, signals, [task()], now="T2")
+        assert await recorded(stores) == [
+            ("done", "T1"),
+            ("merged", MERGE.merged_at),
+            ("uat", UAT_OK),
+            ("live", LIVE_OK),
+        ]
+
+    async def test_live_is_not_yet_while_uat_has_not_landed(self, stores):
+        signals = FakeSignals()
+        signals.merged[7] = MERGE
+        signals.deploys["uat"] = None
+        signals.deploys["prod"] = deploy("d1", LIVE_START)
         await run_sync(stores, signals, [task()])
         stored = await stores[0].read("p", 7)
-        assert stored is not None and stored.envs["uat"] == EnvLanding("unknown", "d0")
+        assert stored is not None and stored.envs["live"] == EnvLanding("not_yet", "d1")
 
-    async def test_an_unchanged_deploy_sha_skips_compare(self, stores):
+    async def test_a_deploy_time_that_is_not_a_time_is_unknown(self, stores):
         signals = FakeSignals()
         signals.merged[7] = MERGE
-        signals.deploys["uat"] = Deploy(sha="d0", created_at="T0")
-        signals.landed[("m7", "d0")] = False
+        signals.deploys["uat"] = Deploy("d1", "soon", "")
         await run_sync(stores, signals, [task()])
-        signals.calls.clear()
-        await run_sync(stores, signals, [task()])
-        # uat's sha is unchanged, so no compare; prod answers nothing to compare.
-        assert signals.calls == [("deploy", "p", "uat"), ("deploy", "p", "prod")]
+        stored = await stores[0].read("p", 7)
+        assert stored is not None and stored.envs["uat"] == EnvLanding("unknown", "d1")
 
     async def test_landed_is_final(self, stores):
         signals = FakeSignals()
         signals.merged[7] = MERGE
-        signals.deploys = {"uat": Deploy("d1", "T3"), "prod": Deploy("d1", "T3")}
-        signals.landed[("m7", "d1")] = True
+        signals.deploys = {
+            "uat": deploy("d1", UAT_START),
+            "prod": deploy("d1", LIVE_START),
+        }
         await run_sync(stores, signals, [task()])
         signals.calls.clear()
         signals.deploys = {"uat": None, "prod": None}
@@ -273,8 +299,8 @@ class TestSync:
         assert signals.calls == []
         stored = await stores[0].read("p", 7)
         assert stored is not None and stored.envs == {
-            "uat": EnvLanding("landed", "d1", "T3"),
-            "live": EnvLanding("landed", "d1", "T3"),
+            "uat": EnvLanding("landed", "d1", UAT_OK),
+            "live": EnvLanding("landed", "d1", LIVE_OK),
         }
 
     async def test_a_pr_closed_unmerged_is_never_read_again(self, stores):
@@ -319,14 +345,16 @@ class TestSync:
         """The server was down while the PR merged and reached both envs."""
         signals = FakeSignals()
         signals.merged[7] = MERGE
-        signals.deploys = {"uat": Deploy("d1", "T3"), "prod": Deploy("d1", "T5")}
-        signals.landed[("m7", "d1")] = True
+        signals.deploys = {
+            "uat": deploy("d1", UAT_START),
+            "prod": deploy("d1", LIVE_START),
+        }
         await run_sync(stores, signals, [task()], now="T9")
         assert await recorded(stores) == [
             ("done", "T9"),
             ("merged", "2026-10-01T00:00:00Z"),
-            ("uat", "T3"),
-            ("live", "T5"),
+            ("uat", UAT_OK),
+            ("live", LIVE_OK),
         ]
 
     async def test_a_task_not_done_writes_nothing(self, stores):
@@ -338,8 +366,7 @@ class TestSync:
     async def test_each_project_is_read_once_under_its_own_config(self, stores):
         signals = FakeSignals()
         signals.merged = {7: MERGE, 8: replace(MERGE, url="u/8", merge_sha="m8")}
-        signals.deploys["uat"] = Deploy(sha="d1", created_at="T3")
-        signals.landed = {("m7", "d1"): True, ("m8", "d1"): True}
+        signals.deploys["uat"] = deploy("d1", UAT_START)
         prs, steps = stores
         tracked = [
             TrackedTask("p", "t1", "built", (7,)),
@@ -378,7 +405,11 @@ class RefusesT1Table(InMemoryTaskTable):
 
 
 class TestStatusFollowsTheMerge:
-    """With the Task tracker, the sync moves a ``built`` task whose landing reached ``merged``."""
+    """With the Task tracker, the sync moves a task as its landing moves.
+
+    ``built`` goes to ``merged`` at the merge. ``built`` or ``merged`` goes to
+    ``published`` when the landing reaches ``live``.
+    """
 
     async def table_of(self, *rows: tuple[str, str, tuple[int, ...]], table=None):
         table = table if table is not None else InMemoryTaskTable()
@@ -390,7 +421,8 @@ class TestStatusFollowsTheMerge:
                     project="p",
                     status=status,
                     prs=[task_model.LinkedPr(n) for n in numbers],
-                    # Post-merge work does not stop the move: merged is not Done for it.
+                    # Post-merge work does not stop the move to merged: merged is
+                    # not Done for it. It does stop the move to published.
                     post_merge="Check the deploy." if task_id == "t3" else "",
                 )
             )
@@ -399,13 +431,60 @@ class TestStatusFollowsTheMerge:
     async def statuses(self, table) -> dict[str, str]:
         return {t.id: t.status for t in await table.list("p")}
 
-    def landings(self, table, signals, merges=None) -> Landings:
+    def landings(self, table, signals, merges=None, config=NO_DEPLOY) -> Landings:
         return Landings(
             signals=signals,
             tracked=lambda: tracked_tasks(table, ["p"], merges),
+            config_for=lambda project: config,
             merges=merges,
             tasks=table,
         )
+
+    def deployed(self) -> FakeSignals:
+        """PR 7 merged, and deploys to uat and prod since."""
+        signals = FakeSignals()
+        signals.merged[7] = MERGE
+        signals.deploys = {
+            "uat": deploy("d1", UAT_START),
+            "prod": deploy("d1", LIVE_START),
+        }
+        return signals
+
+    async def test_a_landing_that_reaches_live_publishes_the_task(self):
+        table = await self.table_of(
+            ("t1", "built", (7,)), ("t2", "merged", (7,)), ("t3", "built", (7,))
+        )
+        await self.landings(table, self.deployed(), config=UAT_AND_LIVE).sync("T1")
+        assert await self.statuses(table) == {
+            "t1": "published",
+            "t2": "published",
+            # Post-merge work holds the task at merged.
+            "t3": "merged",
+        }
+
+    async def test_a_landing_short_of_live_does_not_publish(self):
+        table = await self.table_of(("t1", "merged", (7,)))
+        signals = self.deployed()
+        signals.deploys["prod"] = None
+        await self.landings(table, signals, config=UAT_AND_LIVE).sync("T1")
+        assert await self.statuses(table) == {"t1": "merged"}
+
+    async def test_post_merge_work_holds_a_merged_task_at_merged(self):
+        table = await self.table_of(("t3", "merged", (7,)))
+        await self.landings(table, self.deployed(), config=UAT_AND_LIVE).sync("T1")
+        assert await self.statuses(table) == {"t3": "merged"}
+
+    async def test_a_task_moved_off_merged_during_the_sync_is_not_published(self):
+        table = await self.table_of(("t1", "merged", (7,)))
+        tracked = await tracked_tasks(table, ["p"])
+        await task_model.move(table, "p", "t1", "in-progress")
+
+        async def stale() -> list[TrackedTask]:
+            return tracked
+
+        landings = self.landings(table, self.deployed(), config=UAT_AND_LIVE)
+        await replace(landings, tracked=stale).sync("T1")
+        assert await self.statuses(table) == {"t1": "in-progress"}
 
     async def test_a_merged_pr_moves_built_to_merged_and_an_open_one_stays(self):
         table = await self.table_of(
@@ -477,8 +556,26 @@ class TestStatusFollowsTheMerge:
         await self.landings(table, FakeSignals(), merges).sync("T1")
         assert await self.statuses(table) == {"t1": "merged"}
 
+    async def test_a_merged_request_that_reaches_live_publishes_a_task_with_no_pr(
+        self,
+    ):
+        table = await self.table_of(("t1", "built", ()))
+        merges = InMemoryMergeRequestStore()
+        await merges.save(merged_request("t1"))
+        signals = FakeSignals()
+        signals.deploys = {
+            "uat": deploy("d1", AFTER_MR_UAT),
+            "prod": deploy("d1", AFTER_MR_LIVE),
+        }
+        await self.landings(table, signals, merges, UAT_AND_LIVE).sync("T1")
+        assert await self.statuses(table) == {"t1": "published"}
 
-MERGED_AT = "2026-11-12T08:00:00Z"
+
+#: In the form ``now_iso`` writes, which differs from GitHub's.
+MERGED_AT = "2026-11-12T08:00:00.123456+00:00"
+#: Deploys that start after the Merge request merged.
+AFTER_MR_UAT = "2026-11-12T09:00:00Z"
+AFTER_MR_LIVE = "2026-11-12T10:00:00Z"
 
 
 def merged_request(task_id: str, state: str = "merged") -> MergeRequest:
@@ -515,13 +612,56 @@ class TestMergedMergeRequest:
             TrackedTask("p", "t1", "built", (), MERGED_AT)
         ]
 
-    async def test_a_done_task_with_a_merged_request_reaches_merged_at_its_time(
+    async def test_a_merged_request_reaches_each_deploy_timed_from_its_merge(
         self, stores
     ):
         tracked = TrackedTask("p", "t1", "built", (), MERGED_AT)
-        await run_sync(stores, FakeSignals(), [tracked], now="T9")
-        # The deploy steps need a PR: the task stops at merged.
-        assert await recorded(stores) == [("done", "T9"), ("merged", MERGED_AT)]
+        signals = FakeSignals()
+        signals.deploys = {
+            "uat": deploy("d1", AFTER_MR_UAT),
+            "prod": deploy("d0", "2026-11-12T07:00:00Z"),
+        }
+        await run_sync(stores, signals, [tracked], now="T1")
+        assert await recorded(stores) == [
+            ("done", "T1"),
+            ("merged", MERGED_AT),
+            ("uat", "2026-11-12T09:10:00Z"),
+        ]
+        # The uat step is recorded, so it is not read again.
+        signals.calls.clear()
+        signals.deploys["prod"] = deploy("d1", AFTER_MR_LIVE)
+        await run_sync(stores, signals, [tracked], now="T2")
+        assert signals.calls == [("deploy", "p", "prod")]
+        assert (await recorded(stores))[-1] == ("live", "2026-11-12T10:10:00Z")
+
+    async def test_one_sync_reads_each_environment_once(self, stores):
+        signals = FakeSignals()
+        signals.merged[7] = MERGE
+        tracked = [
+            TrackedTask("p", "t1", "built", (7,)),
+            TrackedTask("p", "t2", "built", (), MERGED_AT),
+            TrackedTask("p", "t3", "built", (), MERGED_AT),
+        ]
+        await run_sync(stores, signals, tracked)
+        assert [c for c in signals.calls if c[0] == "deploy"] == [
+            ("deploy", "p", "uat"),
+            ("deploy", "p", "prod"),
+        ]
+
+    async def test_a_step_from_an_earlier_merge_does_not_count(self):
+        """The task merged, landed, and merged again: the new merge is not deployed."""
+        merges = InMemoryMergeRequestStore()
+        await merges.save(merged_request("t1"))
+        landings = Landings(config_for=lambda project: UAT_AND_LIVE, merges=merges)
+        for step in ("done", "merged", "uat", "live"):
+            await landings.steps.add(
+                StepEvent("p", "t1", step, 0, "2026-11-01T00:00:00Z", "T0")
+            )
+        done = task_model.Task(id="t1", title="t", project="p", status="built")
+        assert await landings.landing_of(done) == {
+            "status": "merged",
+            "envs": {"uat": "not_yet", "live": "not_yet"},
+        }
 
     async def test_landing_of_reads_the_merged_request(self):
         merges = InMemoryMergeRequestStore()
@@ -529,7 +669,10 @@ class TestMergedMergeRequest:
         landings = Landings(config_for=lambda project: UAT_AND_LIVE, merges=merges)
         done = task_model.Task(id="t1", title="t", project="p", status="built")
         bare = task_model.Task(id="t2", title="t", project="p", status="built")
-        assert await landings.landing_of(done) == {"status": "merged", "envs": {}}
+        assert await landings.landing_of(done) == {
+            "status": "merged",
+            "envs": {"uat": "not_yet", "live": "not_yet"},
+        }
         assert await landings.landing_of(bare) == {"status": "done", "envs": {}}
 
 
