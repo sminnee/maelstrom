@@ -148,6 +148,10 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **A plan has an executive summary and a detailed plan.** The summary is for the user: what
+  changes, diagrams, change tables, key decisions and risks. The detailed plan is for the build
+  session: contract changes, files, verification and the follow-up tasks.
+
 - **Agents run the full gates after code review, not before.** During the build, an agent runs
   only the tests and checks that its change touches. Review changes the tree, so the full gates
   now run one time, on the reviewed tree, before `/present`.
