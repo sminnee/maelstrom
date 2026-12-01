@@ -156,6 +156,11 @@ release while that section is empty, and retitles it to the version it is releas
   changes, diagrams, change tables, key decisions and risks. The detailed plan is for the build
   session: contract changes, files, verification and the follow-up tasks.
 
+- **A plan's contract changes are grouped by command, and the tests have their own section.**
+  Each changed command or query gets a heading, one sentence on what it is and who calls it, and
+  one bullet per rule: adds, changes (with a "Before:" sub-bullet) or withdraws. A new **Tests**
+  section below it holds the primary seams and the existing tests to rewrite, extend or delete.
+
 - **Agents run the full gates after code review, not before.** During the build, an agent runs
   only the tests and checks that its change touches. Review changes the tree, so the full gates
   now run one time, on the reviewed tree, before `/present`.

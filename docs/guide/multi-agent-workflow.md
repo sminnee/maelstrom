@@ -136,9 +136,11 @@ key decisions and risks. Its detailed plan is for the build session. The detaile
 **Contract changes** section lists each contract rule that the work adds, changes, or
 withdraws. A subsystem's feature files, at the `Specs:` path of its `docs/README.md` entry, are
 the durable record of its rules: the plan cites their rule ids, and the build edits the feature file before the test.
-That section is also the plan of the tests: a plan has no separate test plan. Each rule is
-tested at its primary seam, the one interface in the code where its contract holds in full. The
-feature file names the seam, or the plan's line does. Approving the plan agrees both. The session
+The **Tests** section below it names the primary seam of each command or query, and the
+existing tests to change or delete. The two sections are the plan of the tests: a plan has no
+separate test plan. Each rule is tested at its primary seam, the one interface in the code
+where its contract holds in full. The feature file names the seam, or the plan's Tests section
+does. Approving the plan agrees both. The session
 picks the test cases after the build. An execute session runs unattended, so it cannot ask you
 mid-build. Agreeing the rules and the seams at plan time lets it write tests without stopping,
 while you can still change the decision.

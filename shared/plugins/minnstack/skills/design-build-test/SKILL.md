@@ -13,7 +13,7 @@ A contract is the set of rules of one command or query. A rule is one clause: wh
 2. **Find the contract changes and the primary seam of each.** The contract changes say what to test. The primary seam says where.
    - When there is no plan, agree the contract changes with the user before the build: each rule that the work adds, changes, or withdraws, with its caller. To find them, read the subsystem's feature files, when it has them. Then read the suite outline: the test names of each touched module's owning suite, not the bodies.
    - When a plan has no **Contract changes** section, find them the same way and record them in the PR. Do not stop and wait.
-   - The primary seam of a rule is the one interface where its contract holds in full. Take it from the feature file's `Primary seam:` line, or from the plan's line. When neither names it, take it from the project's test-ownership doc, when its `CLAUDE.md` or `AGENTS.md` names one. When that does not settle it, agree it with the user, or in an unattended session choose it and say why in the PR.
+   - The primary seam of a rule is the one interface where its contract holds in full. Take it from the feature file's `Primary seam:` line, or from the plan's **Tests** section. When neither names it, take it from the project's test-ownership doc, when its `CLAUDE.md` or `AGENTS.md` names one. When that does not settle it, agree it with the user, or in an unattended session choose it and say why in the PR.
    - Test each rule at its primary seam only.
    - An outer seam, such as a handler, an API route, a CLI command or a page, gets a test only for what it adds: that it passes the request on, and that it shows a refusal. Such a test cites no rule id. Name it for the seam.
    - Code below the primary seam gets tests of its own only when it is a query with a contract: a deep module that several commands call, such as a parser or a store.
@@ -39,7 +39,7 @@ A contract is the set of rules of one command or query. A rule is one clause: wh
    - Record each check and its result, and each reason for no test, in the PR's test plan: a `verification` document or `.drafts/pr.md`.
 6. **Iterate for large work.** Repeat steps 3–5 for each part. Redo step 1 only when the breakdown was wrong.
 
-In plan mode, do steps 1 and 2. Write the **Contract changes** section of the plan's `# Detailed plan`: each rule that the work adds, changes, or withdraws, with its caller. Name the primary seam of each when no feature file names it, and the existing tests to change or delete. The plan has no other test plan. A build session whose plan has Contract changes starts at step 3.
+In plan mode, do steps 1 and 2. In the plan's `# Detailed plan`, write two sections. **Contract changes** gives each rule that the work adds, changes, or withdraws, with its caller. **Tests** gives the primary seam of each command or query, and the existing tests to change or delete. A build session whose plan has Contract changes starts at step 3.
 
 ## Bugs
 
