@@ -224,7 +224,13 @@ class Harness:
         self.tasks.infer = lambda draft: TaskNames(
             title="Export the orders", branch="feat/order-export", command=""
         )
-        options = {"task_poll": 0.02, "worktree_poll": 0.02, "agent_poll": 0.02}
+        options = {
+            "task_poll": 0.02,
+            "worktree_poll": 0.02,
+            # Long, so a test's own refresh_landings call is the one that syncs.
+            "landing_poll": 30.0,
+            "agent_poll": 0.02,
+        }
         options.update(over)
         self.orch = Orchestrator(
             self.tasks,
@@ -7756,7 +7762,7 @@ def test_a_stand_off_keeps_the_local_poll_and_skips_the_landing_sync(
     """
     signals = _CountingSignals()
     landings = Landings(signals=signals, tracked=_one_built_task)
-    harness = harness_factory(landings=landings)
+    harness = harness_factory(landings=landings, landing_poll=0.02)
     harness.worktrees.rate_limited = True
 
     async def scenario():
@@ -7769,13 +7775,6 @@ def test_a_stand_off_keeps_the_local_poll_and_skips_the_landing_sync(
 
     assert asyncio.run(scenario()) > 0
     assert signals.asked == 0
-
-
-class _MergedSignals(NoLandingSignals):
-    """GitHub says PR 7 merged, and knows nothing about any deploy."""
-
-    async def merges(self, project, numbers):
-        return {7: Merge(url="u/7", title="Add x", merged_at="T0", merge_sha="m7")}
 
 
 class _SpentSignals(NoLandingSignals):
@@ -7796,37 +7795,44 @@ async def _one_built_task():
     return [TrackedTask(PROJECT, "t1", "built", (7,))]
 
 
-def test_the_worktree_read_records_each_landing_step(harness_factory):
-    landings = Landings(signals=_MergedSignals(), tracked=_one_built_task)
-    harness = harness_factory(landings=landings)
+def test_the_landing_sync_runs_while_no_client_watches(harness_factory):
+    """A task reaches its next step with no UI open.
 
-    async def scenario():
-        await harness.orch.refresh_worktrees()
-        return [(e.step, e.at) for e in await landings.steps.list()]
-
-    assert asyncio.run(scenario()) == [("done", NOW), ("merged", "T0")]
-
-
-class _BrokenSignals(NoLandingSignals):
-    async def merges(self, project, numbers):
-        raise RuntimeError("gh is broken")
-
-
-def test_a_failed_landing_sync_still_applies_the_worktree_read(harness_factory):
-    landings = Landings(signals=_BrokenSignals(), tracked=_one_built_task)
-    harness = harness_factory(landings=landings)
+    The landing poll does not wake the worktree read, which keeps its watcher gate.
+    """
+    signals = _MergeLater()
+    landings = Landings(signals=signals, tracked=_one_built_task)
+    harness = harness_factory(landings=landings, landing_poll=0.02)
 
     async def scenario():
         await harness.orch.start()
         settled = harness.worktrees.reads
-        with harness.orch.notices.subscribe():
-            await asyncio.sleep(0.15)
+        signals.merged = True
+        await asyncio.sleep(0.1)
         await harness.orch.stop()
-        return harness.worktrees.reads - settled, set(harness.orch.world["worktrees"])
+        steps = [(e.step, e.at) for e in await landings.steps.list()]
+        return steps, harness.worktrees.reads - settled
 
-    reads, worktrees = asyncio.run(scenario())
-    assert reads > 0, "a landing failure must not stand the poll off"
-    assert worktrees == {"northwind-alpha"}
+    steps, reads = asyncio.run(scenario())
+    assert steps == [("done", NOW), ("merged", MERGED_AT)]
+    assert reads == 0
+
+
+def test_a_pr_merge_runs_the_landing_sync_at_once(harness_factory):
+    """The merge moves the task to ``merged`` now, not at the next landing tick."""
+    signals = _MergeLater()
+    landings = Landings(signals=signals, tracked=_one_built_task)
+    harness = harness_factory(landings=landings)
+
+    async def scenario():
+        signals.merged = True
+        harness.orch._pr_changed(
+            PROJECT, "feat/orders", a_pr("open"), a_pr("merged", number=7)
+        )
+        await asyncio.gather(*harness.orch._pr_watches)
+        return [e.step for e in await landings.steps.list()]
+
+    assert asyncio.run(scenario()) == ["done", "merged"]
 
 
 def test_a_rate_limited_landing_read_stands_the_pr_reads_off(harness_factory):
@@ -7834,7 +7840,7 @@ def test_a_rate_limited_landing_read_stands_the_pr_reads_off(harness_factory):
     landings = Landings(signals=_SpentSignals(), tracked=_one_built_task)
     harness = harness_factory(landings=landings)
 
-    asyncio.run(harness.orch.refresh_worktrees())
+    asyncio.run(harness.orch.refresh_landings())
 
     assert harness.worktrees.rate_limited is True
 
@@ -13820,7 +13826,11 @@ class _MergeLater(NoLandingSignals):
     async def merges(self, project, numbers):
         if not self.merged:
             return {}
-        return {7: Merge(url="u/7", title="Add x", merged_at="T0", merge_sha="m7")}
+        return {7: Merge(url="u/7", title="Add x", merged_at=MERGED_AT, merge_sha="m7")}
+
+
+#: When PR 7 merged.
+MERGED_AT = "2026-10-01T00:00:00Z"
 
 
 def test_a_sync_that_writes_a_step_pushes_the_task_with_its_new_status(
@@ -13839,7 +13849,7 @@ def test_a_sync_that_writes_a_step_pushes_the_task_with_its_new_status(
             async with api.events() as stream:
                 await stream.next("reset")
                 signals.merged = True
-                await harness.orch.refresh_worktrees()
+                await harness.orch.refresh_landings()
                 ids = await stream.change("task", "northwind/t1")
                 return before, ids, await api.get_json("/api/tasks/northwind/t1")
 
@@ -13850,7 +13860,10 @@ def test_a_sync_that_writes_a_step_pushes_the_task_with_its_new_status(
 
 
 class _UatLater(_MergeLater):
-    """PR 7 is merged; the UAT deploy read fails until a test says it answers."""
+    """PR 7 is merged; the UAT deploy read fails until a test says it answers.
+
+    The deploy it answers started before the merge.
+    """
 
     def __init__(self) -> None:
         super().__init__()
@@ -13858,10 +13871,13 @@ class _UatLater(_MergeLater):
         self.deploy_answers = False
 
     async def deploy(self, project, environment):
-        return Deploy(sha="d1", created_at="T1") if self.deploy_answers else None
-
-    async def contains(self, project, merge_sha, deploy_sha):
-        return False
+        if not self.deploy_answers:
+            return None
+        return Deploy(
+            sha="d1",
+            created_at="2026-09-30T00:00:00Z",
+            succeeded_at="2026-09-30T00:10:00Z",
+        )
 
 
 def test_an_env_change_that_writes_no_step_still_reaches_the_task(harness_factory):
@@ -13878,7 +13894,7 @@ def test_an_env_change_that_writes_no_step_still_reaches_the_task(harness_factor
         async with harness.client() as api:
             before = await api.get_json("/api/tasks/northwind/t1")
             signals.deploy_answers = True
-            await harness.orch.refresh_worktrees()
+            await harness.orch.refresh_landings()
             return before, await api.get_json("/api/tasks/northwind/t1")
 
     before, after = run(scenario())
@@ -13914,7 +13930,7 @@ def test_a_landing_sync_that_records_a_step_publishes_the_comm_s_queue(
             async with api.events() as stream:
                 await stream.next("reset")
                 signals.merged = True
-                await harness.orch.refresh_worktrees()
+                await harness.orch.refresh_landings()
                 await stream.change("comm", "c1")
             return before, await api.get_json("/api/comms/c1")
 
@@ -14003,7 +14019,7 @@ def test_a_sync_that_fails_after_writing_a_step_still_queues_it(harness_factory)
         async with harness.client() as api:
             await api.post("/api/comms", {"title": "Invoice export"})
             signals.merged = True
-            await harness.orch.refresh_worktrees()
+            await harness.orch.refresh_landings()
             return await api.get_json("/api/comms/c1")
 
     assert run(scenario())["queued"] == [DONE, MERGED]
@@ -14017,7 +14033,7 @@ def test_linking_a_task_with_steps_queues_them_for_the_comm(harness_factory):
     async def scenario():
         async with harness.client() as api:
             await api.post("/api/comms", {"title": "Invoice export"})
-            await harness.orch.refresh_worktrees()
+            await harness.orch.refresh_landings()
             unlinked = (await api.get_json("/api/comms/c1"))["queued"]
             await api.patch("/api/tasks/northwind/t1", {"comms": ["c1"]})
             return unlinked, (await api.get_json("/api/comms/c1"))["queued"]
@@ -14051,7 +14067,7 @@ def test_the_comm_update_route_refuses_what_it_cannot_do(
             await api.post("/api/comms", {"title": "Invoice export"})
             await api.post("/api/comms", {"title": "Release notes"})
             await api.patch("/api/tasks/northwind/t1", {"comms": ["c1", "c2"]})
-            await harness.orch.refresh_worktrees()
+            await harness.orch.refresh_landings()
             await api.post("/api/comms/updates", {})
             await api.patch("/api/comms/c1/updates/c1.1", {"sent": True})
             reply = await api.patch(path, body)
