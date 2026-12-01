@@ -148,6 +148,13 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **A task reaches `published` by itself.** The orchestrator server syncs each tracked task's
+  **Landing** with no UI open: every 5 minutes while the sync can still move a task on the desk,
+  else every hour, and at once when a PR merges. A deploy step is reached when the
+  environment's newest successful deploy was created after the step before it, so a tag deploy
+  counts. A task whose landing reaches `live` moves to `published`, unless it has **Post-merge
+  work**. A `merge: local` task reaches `uat` and `live` too.
+
 - **An agent moves its task to `built` after the PR push, not to done.** The old
   `mael task status done` step moved the task straight to `merged` before the PR merged.
   Maelstrom now moves the task from `built` to `merged` when the PR merges.
