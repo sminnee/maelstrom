@@ -1212,7 +1212,7 @@ snapshot and its first live one.
 | Tasks | Poll the task table's revision. On change, read every project's tasks and diff | 2 s |
 | Worktrees and projects | Re-read `build_list_all_data`, one read in flight at a time, and only while a client is watching or an agent waits on PR news | 60 s |
 | Agents | Reconcile the host's `list` against the world | 2 s |
-| Landings | `refresh_landings`, under its own lock: refresh each tracked task's PR, then record each **Landing** step it reached, and move each task to `merged` or `published`. Each done tracked task is then read again, and the ones whose landing moved are pushed | 300 s (`LANDING_POLL_SECS`), whether or not a client watches |
+| Landings | `refresh_landings`, under its own lock: refresh each tracked task's PR, then record each **Landing** step it reached, and move each task to `merged` or `published`. Each done tracked task is then read again, and the ones whose landing moved are pushed | 300 s (`LANDING_POLL_SECS`) while a desk task can still move, else 1 hour (`LANDING_IDLE_SECS`); whether or not a client watches |
 | Comms | Read the `comms` rows written since the last read. A comm's `taskIds` are derived from the world's tasks | 2 s, on the task tick |
 | Desk | Read once at start, pruned on every task refresh, joined by every live agent, and written through on change | — |
 | Host | One entity, `agent-host`, saying whether the agent host answers. Set by every agent poll; published only when it changes | with the agent poll |
@@ -1382,8 +1382,13 @@ is the one a user can fix.
 
 ### What a landing read costs
 
-The landing sync runs on its own 300-second poll, with no watcher gate: a task reaches
-`published` with no UI open, and Linear and comms read it. The server also runs it once at
+The landing sync runs on its own poll, with no watcher gate: a task reaches `published` with
+no UI open, and Linear and comms read it. The poll ticks every 300 seconds
+(`LANDING_POLL_SECS`). A tick syncs while a task on the desk can still move: a `built` task
+with a PR or a merged Merge request, or a `merged` task whose project deploys to `live` and
+that has no **Post-merge work**. The user waits for that task. With no such task, a tick syncs
+only when the last successful sync is an hour old (`LANDING_IDLE_SECS`), so a task off the desk
+still moves. The server also runs it once at
 start, and at once when the PR cache sees a PR merge, so the move to `merged` does not wait for
 the next tick. The sync is skipped while `PrStateCache` stands off, because it spends the same GraphQL
 budget. A `RateLimited` from the sync's merge read stands the cache off. Any other failure is

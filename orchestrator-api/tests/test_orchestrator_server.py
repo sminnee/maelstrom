@@ -7834,16 +7834,19 @@ async def _one_built_task():
 
 
 def test_the_landing_sync_runs_while_no_client_watches(harness_factory):
-    """A task reaches its next step with no UI open.
+    """A built task on the desk reaches its next step with no UI open.
 
     The landing poll does not wake the worktree read, which keeps its watcher gate.
     """
     signals = _MergeLater()
     landings = Landings(signals=signals, tracked=_one_built_task)
     harness = harness_factory(landings=landings, landing_poll=0.02)
+    harness.add_task("t1", status="built")
+    run(model.register_pr(harness.store, PROJECT, "t1", 7, "u/7"))
 
     async def scenario():
         await harness.orch.start()
+        await harness.orch._add_to_desk(f"task:{PROJECT}/t1")
         settled = harness.worktrees.reads
         signals.merged = True
         await asyncio.sleep(0.1)
@@ -7854,6 +7857,26 @@ def test_the_landing_sync_runs_while_no_client_watches(harness_factory):
     steps, reads = asyncio.run(scenario())
     assert steps == [("done", NOW), ("merged", MERGED_AT)]
     assert reads == 0
+
+
+def test_with_no_desk_task_waiting_the_landing_sync_waits_for_the_idle_interval(
+    harness_factory,
+):
+    """The fast poll is for a task the user waits on; the rest wait for the idle tick."""
+
+    async def asked(landing_idle: float) -> int:
+        signals = _CountingSignals()
+        landings = Landings(signals=signals, tracked=_one_built_task)
+        harness = harness_factory(
+            landings=landings, landing_poll=0.02, landing_idle=landing_idle
+        )
+        await harness.orch.start()
+        await asyncio.sleep(0.15)
+        await harness.orch.stop()
+        return signals.asked
+
+    assert asyncio.run(asked(3600.0)) == 1
+    assert asyncio.run(asked(0.05)) > 1
 
 
 def test_a_pr_merge_runs_the_landing_sync_at_once(harness_factory):

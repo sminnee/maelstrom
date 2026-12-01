@@ -248,7 +248,8 @@ Run `mael uptimerobot monitors` once to discover the ids.
 ### `deploy:`
 
 `deploy.environments` maps a **Landing** step to the GitHub environment whose deploys signal it.
-The orchestrator server reads the deploys every 5 minutes, whether or not a client watches.
+The orchestrator server reads the deploys every 5 minutes while a task on the desk waits for
+its landing to move, and every hour otherwise, whether or not a client watches.
 
 | Key | Type | Meaning |
 |---|---|---|
