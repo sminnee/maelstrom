@@ -42,8 +42,8 @@ export function ReviewActions({
       </div>
     );
   }
-  // Approve would drop the summary and unresolved comments — see
-  // `orchestrator-ui/DESIGN.md`, "Review Dock".
+  // Approve would drop the summary and unresolved comments, so the one
+  // button becomes the negative act.
   const declining = summary.trim() !== '' || unresolved > 0;
   return (
     <div className={styles.bar}>

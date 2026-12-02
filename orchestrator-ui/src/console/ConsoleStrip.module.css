@@ -25,7 +25,7 @@
 }
 
 /* A bar at the foot of the body: raised, a hairline on top. Side padding
-   only: DESIGN.md, "Console strip". */
+   only, so the strip is one control high. */
 .strip {
   min-height: 0;
   display: flex;

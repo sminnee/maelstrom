@@ -60,8 +60,8 @@
   color: var(--danger);
 }
 
-/* On the narrow layout the icon sits over a caption: see DESIGN.md
-   § The narrow caption. */
+/* On the narrow layout the icon sits over a caption. The width is only the
+   caption's, so five actions fit one row at 390px. */
 @media (--narrow) {
   .button[data-icon] {
     flex-direction: column;

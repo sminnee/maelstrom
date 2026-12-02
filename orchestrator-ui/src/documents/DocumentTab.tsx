@@ -68,8 +68,7 @@ export function DocumentTab({
   const agent = doc ? world.agents[doc.agentId] : undefined;
   const body = useRef<HTMLDivElement>(null);
   const narrow = useLayoutMode() === 'narrow';
-  // The dock stays in the body: it is the terminal act. See DESIGN.md, "The
-  // One Strip Rule".
+  // The dock stays in the body: it is the terminal act.
   const chrome = useScreenChrome();
   const { selection, pending, startComment, clear } = useSelectionComment(
     body,
@@ -240,8 +239,8 @@ export function DocumentTab({
         )}
       </div>
       {/* One dock, below the document, whoever is waiting. An agent's own wait
-          answers the agent, never the document — see `orchestrator-ui/DESIGN.md`, "Review
-          Dock", and `orchestrator-server.md`, "Commands". */}
+          answers the agent, never the document — see `orchestrator-server.md`,
+          "Commands". */}
       {!earlier && (
         <div className={styles.dock} data-waiting={waiting || undefined} data-testid="review-dock">
           {waiting ? (

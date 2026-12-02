@@ -5,7 +5,7 @@ import { lineOffences, SRC, sourceFiles } from '../test/sourceGate';
 
 /**
  * The spacing gate. A gap, a padding or a margin is a token of the chrome's
- * scale, a prose-grid token, or a hairline. See DESIGN.md § Layout.
+ * scale, a prose-grid token, or a hairline.
  */
 
 /** A hairline, and its negative for a border that overlaps one. */

@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 /**
  * What a pushed screen of the narrow layout puts in the shell's chrome: a
  * title and actions in the screen strip, and its secondary content in the side
- * sheet. See DESIGN.md, "The One Strip Rule".
+ * sheet.
  *
  * `MobileShell` owns the state and the two DOM targets. A screen reaches them
  * through `<ScreenStrip>` and `<ScreenSheet>` in `ScreenChrome.tsx`, which

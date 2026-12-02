@@ -114,7 +114,7 @@
  * easier. Capped and centred, the extra width becomes gutter instead.
  *
  * `.body` is the size container that `.prose`'s `--table-breakout: 100cqi`
- * measures (DESIGN.md § Measure).
+ * measures: a wide table grows past the measure, up to this width.
  */
 .body {
   container-type: inline-size;
@@ -216,7 +216,7 @@
   padding: var(--bar-pad);
   padding-bottom: max(var(--bar-pad), env(safe-area-inset-bottom));
 }
-/* Waiting. The Quiet List Rule gives it a rule and a wash, never a glow. */
+/* Waiting. It takes a rule and a wash, never a glow: a glow would light its neighbours. */
 .dock[data-waiting] {
   border-top-color: var(--attention);
   background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));

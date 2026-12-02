@@ -1,4 +1,5 @@
-/* Text utilities. Which to use where: DESIGN.md, "Text utilities". */
+/* Text utilities. `nowrap`: a pill, a chip, a short fixed label. `wrap`: a title for one item, on a
+   surface that grows. `truncate`: a field in a fixed-height row, chrome, an id. */
 
 .nowrap {
   white-space: nowrap;

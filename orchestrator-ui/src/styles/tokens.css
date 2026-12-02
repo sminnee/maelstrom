@@ -19,7 +19,7 @@
   --n5-text: #7a8495;
   --n6: #9aa3b5;
   /* The inline-literal tone. A register apart from `--n8`, not a rank below it
-     — the two move together. See DESIGN.md § Neutral. */
+     — the two move together. */
   --n7: #a8b2c7;
   /* Body prose. A step below the 15.42:1 this ramp used to end at, which is
      optimal for a glance and a glare over a long read. 13.63:1 on `--bg`. */
@@ -66,7 +66,7 @@
 
   /* Semantic: text. */
   --fg: var(--n8);
-  /* An inline literal in prose: a register, not a rank. See DESIGN.md § Neutral. */
+  /* An inline literal in prose: a register, not a rank. */
   --fg-literal: var(--n7);
   --fg-muted: var(--n6);
   --fg-faint: var(--n5-text);
@@ -115,11 +115,11 @@
   --phase-drain: 40%;
   /* The phase hue drained, for a stopped node. `base.css` re-derives it per
      phase; this declaration is the phase-less fallback, tracking `--phase`'s
-     own. See DESIGN.md, "Phase". */
+     own. */
   --phase-dormant: color-mix(in srgb, var(--phase) var(--phase-drain), var(--border));
 
   --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
-  /* The card lift cast upward: DESIGN.md, "Elevation". */
+  /* The card lift cast upward: a drawer rises from the foot, so a downward cast would show nothing. */
   --shadow-drawer: 0 -16px 40px rgba(0, 0, 0, 0.55), 0 -1px 3px rgba(0, 0, 0, 0.5);
   --z-card: 10;
   /* Over the main view, the panel and an open card. */
@@ -128,8 +128,8 @@
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /*
    * Markdown's headings only; nothing in the chrome takes it. A face change
-   * ranks a heading categorically, which is what the Rank Is Structural Rule
-   * asks for and what a size step alone cannot do. It falls through to
+   * ranks a heading categorically, which a size step alone cannot do: two
+   * registers on one surface need more than a size step between them. It falls through to
    * `--font` literally, rather than restating that stack: a second copy drifts
    * the first time one of them is edited, and the platform it drops would be
    * the one where the fallback is most likely to be taken.
@@ -144,8 +144,8 @@
   --radius-lg: 10px;
   --radius-pill: 999px;
 
-  /* Seven sizes, each with one job, and the code sizes: see DESIGN.md
-     § Hierarchy. The narrow layout re-points all of them below. */
+  /* Seven sizes, each with one job, and the code sizes. The narrow layout
+     re-points all of them below. */
   --text-sm: 12px;
   --text-ui: 13px;
   --text-control: 14px;
@@ -174,7 +174,7 @@
   /*
    * The prose grid: multiples of one line box, `--prose-row`. Whole pixels, so
    * a document and the transcript beside it share one rhythm. Never `--u-*`,
-   * which is the chrome's scale. See DESIGN.md § Rhythm.
+   * which is the chrome's scale.
    */
   --prose-row: 24px;
   --prose-gap: var(--prose-row);
@@ -184,7 +184,7 @@
   /* The row of quiet prose, at `--text-ui`: the transcript's second rank. */
   --quiet-row: 20px;
 
-  /* One measure for both reading surfaces. 72ch, not 80 — see DESIGN.md § Measure. */
+  /* One measure for both reading surfaces. 72ch, not 80: at 80ch the sweep back to the next line is too long. */
   --measure-prose: 72ch;
   --measure-panel: 72ch;
 
@@ -196,14 +196,13 @@
 
   /*
    * The chrome's scale: one unit, three steps from it, and one control height.
-   * A gap or a padding is one of the four and nothing between. See DESIGN.md
-   * § Layout.
+   * A gap or a padding is one of the four and nothing between.
    */
   --u: 8px;
   --u-half: calc(var(--u) / 2);
   --u-2: calc(var(--u) * 2);
   --u-3: calc(var(--u) * 3);
-  /* The padding of every bar — see DESIGN.md § Layout. */
+  /* The padding of every bar, so a new bar cannot drift from the rest. */
   --bar-pad: var(--u);
   /*
    * The height of each button, link row, field and tab. The narrow layout
@@ -215,7 +214,7 @@
    * with `--control`, so the narrow 48px pill keeps the same proportion (18px).
    */
   --control-pad: calc(var(--control) * 3 / 8);
-  /* The size of an action icon in a button: see DESIGN.md § Icons. */
+  /* The size of an action icon in a button. */
   --icon: var(--u-2);
   /*
    * The height of a chip: two units, not a control. The narrow layout
@@ -267,7 +266,7 @@
     --control: calc(var(--u) * 6);
     --chip: var(--u-3);
 
-    /* The Phone Type Rule: see DESIGN.md § The narrow layout. */
+    /* The Phone Type Rule: a phone is held far from the eye, so each size but the caption and code is 16px or more. */
     --text-sm: 16px;
     --text-ui: 20px;
     --text-control: 22px;
@@ -275,7 +274,7 @@
     --text-lg: 24px;
     --text-xl: 28px;
     --text-caption: 8px;
-    /* An exception to the Phone Type Rule: see DESIGN.md § The narrow layout. */
+    /* An exception to the Phone Type Rule: code is scanned, so its width is worth more than its size. */
     --text-code: 13px;
     --text-code-gutter: 10px;
     --icon: var(--u-3);

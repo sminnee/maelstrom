@@ -2,7 +2,7 @@ import type { Operation } from '../protocol/entities';
 import { stepsDone } from '../selectors/operations';
 import styles from './StepMeter.module.css';
 
-/** The **Step** meter: one segment per step. See DESIGN.md, "Console strip" and "The step meter (edge)". */
+/** The **Step** meter: one segment per step. The `edge` variant lies along the bottom edge of a node. */
 export function StepMeter({ op, variant }: { op: Operation; variant?: 'edge' }) {
   const label = `${stepsDone(op)} of ${op.steps.length} steps done`;
   return (

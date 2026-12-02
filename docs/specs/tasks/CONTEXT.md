@@ -369,8 +369,7 @@ comments back to the agent. For feedback on a diff, see **Change comment**.
 
 **Review dock**:
 The band under a document holding whatever waits on the user there: an agent's own wait, or the
-document's own review route. One dock, so a reader answers in one place whoever is asking. See
-`orchestrator-ui/DESIGN.md`, "Review Dock".
+document's own review route. One dock, so a reader answers in one place whoever is asking.
 _Avoid_: Action bar, footer
 
 **Verification**:

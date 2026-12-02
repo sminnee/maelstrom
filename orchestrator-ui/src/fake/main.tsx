@@ -11,7 +11,7 @@ import { FakeApp } from './FakeApp';
 import { ScenarioIndex } from './ScenarioIndex';
 import { isScenarioName, SCENARIOS, type Scenario } from './scenarios';
 
-/** The fake mode's entry. `/scenario/<name>` is the app's base: see DESIGN.md, "Seeing a change". */
+/** The fake mode's entry. `/scenario/<name>` is the app's base, so every URL of the app works under it. */
 trackVisualViewport(document.documentElement, window.visualViewport);
 
 const params = new URLSearchParams(window.location.search);

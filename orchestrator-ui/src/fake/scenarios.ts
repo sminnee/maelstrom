@@ -940,7 +940,7 @@ const LONG_BRANCH = 'feat/rotate-auth-tokens-for-every-service-and-keep-the-old-
 
 /**
  * The changes scenario with every title too long for a phone. No view may
- * scroll sideways on it. See DESIGN.md, "The Wide Content Rule".
+ * scroll sideways on it: only a table or a code block is wider than its view.
  */
 function longText(): Seed {
   const seed = changes();

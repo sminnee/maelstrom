@@ -5,8 +5,7 @@
  *
  * A soft keyboard shrinks the visual viewport, not `dvh` or the layout
  * viewport. CSS reads `var(--vvh, 100dvh)` and `var(--vvt, 0px)`, so a
- * browser with no visual viewport falls back. See DESIGN.md, "The Still
- * Screen Rule".
+ * browser with no visual viewport falls back.
  *
  * iOS can close the keyboard with no last viewport event, so the values clear
  * on the blur. The check waits for the frame, so a focus move between fields

@@ -438,7 +438,8 @@ describe('the narrow layout', () => {
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('button', { name: 'New' }));
     const dialog = screen.getByRole('dialog', { name: 'New work' });
-    // The one-element decision: see DESIGN.md, § Fields, on a textarea in a dialog.
+    // The focused textarea is the same element, never an overlay: iOS opens the
+    // keyboard only for a focus that a tap made.
     const draft = within(dialog).getByRole('textbox', { name: 'What needs doing?' });
     await user.click(draft);
     await user.type(draft, 'Fix the export');

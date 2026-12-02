@@ -24,7 +24,7 @@ html {
   position: relative;
   overflow: clip;
 }
-/* On a phone the page never moves. See DESIGN.md, "The Still Screen Rule".
+/* On a phone the page never moves: the app is the visible area.
    Not on the wide layout, where `none` would also stop a trackpad's back
    swipe. */
 @media (--narrow) {
@@ -35,7 +35,8 @@ html {
   }
   #root {
     position: fixed;
-    /* See DESIGN.md, "The Still Screen Rule". */
+    /* Fixed at the visual viewport, not at `bottom: 0`: on iOS a soft keyboard
+       shrinks the visual viewport, not the layout viewport. */
     top: var(--vvt, 0px);
     left: 0;
     right: 0;
@@ -98,7 +99,7 @@ button {
   /* One height for every control. A component sets a width, not a height. */
   min-height: var(--control);
   padding: 0 var(--control-pad);
-  /* No `white-space`: a pill adds `nowrap` itself. See DESIGN.md, Buttons, "One line". */
+  /* No `white-space`: a pill adds `nowrap` itself. A `<button>` means clickable, not a pill. */
   cursor: pointer;
 }
 /* `:where`, so a button whose class sets its own ground (a tab, a menu item)
@@ -137,8 +138,8 @@ button:disabled {
     font-size: var(--text-sm) !important;
   }
 }
-/* A read-only field. A module that styles its fields must leave this one alone: see
-   DESIGN.md § Fields. */
+/* A read-only field. A module that styles its fields must leave this one alone: a
+   module rule has the same specificity and loads later, so it would win the tie. */
 input[readonly],
 textarea[readonly],
 select:disabled {
@@ -167,7 +168,7 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-/* The hatch: a unit an operation runs on. See DESIGN.md, "The hatch". The global
+/* The hatch: a unit an operation runs on. The global
    reduced-motion rule stops the drift. */
 :where([data-operation='running']) {
   position: relative;
@@ -190,8 +191,8 @@ summary::-webkit-details-marker {
   }
 }
 
-/* A running gate, in the Gate jobs dialog and on a gate lozenge. The Reporting Rule (DESIGN.md,
-   "Gates chip"): it throbs in lightness, not hue. 1.6s is StepMeter's rhythm. The global
+/* A running gate, in the Gate jobs dialog and on a gate lozenge. It throbs in lightness, not
+   hue: amber is kept for attention and blue for affordance. 1.6s is StepMeter's rhythm. The global
    reduced-motion rule stops it. */
 [data-throb] {
   color: var(--fg);

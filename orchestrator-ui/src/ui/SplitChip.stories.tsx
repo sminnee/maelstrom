@@ -90,7 +90,7 @@ export const Tones: Story = () => (
 
 /**
  * Stale beside fresh. The question is whether the state survives without
- * colour: the outline dashes, which is the second channel DESIGN.md asks for.
+ * colour: the outline dashes, which is the second channel a state needs.
  */
 export const Stale: Story = () => (
   <Board>

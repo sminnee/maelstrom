@@ -7,7 +7,7 @@
   pointer-events: none;
 }
 /* The hatch, cut to a band inside the outline: the nodes in the box carry
-   their own marks, so the box marks only its edge. See DESIGN.md, "The hatch". */
+   their own marks, so the box marks only its edge. */
 .box[data-operation='running']::after {
   padding: var(--u);
   mask:

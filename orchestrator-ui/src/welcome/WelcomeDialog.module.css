@@ -49,7 +49,7 @@
 }
 
 /* On a phone the value column is too thin for a path: each label goes above
-   its value. See DESIGN.md, "The narrow layout". */
+   its value. */
 @media (--narrow) {
   .facts {
     grid-template-columns: 1fr;

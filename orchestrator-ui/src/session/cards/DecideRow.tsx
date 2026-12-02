@@ -11,8 +11,7 @@ import styles from './cards.module.css';
  * they ask it in the same shape. A permission the agent can remember adds a
  * third: approve and remember, labelled with what it remembers.
  *
- * A comment in the field turns Approve and remember into Deny, so the comment is never lost —
- * see `orchestrator-ui/DESIGN.md`, "Review Dock".
+ * A comment in the field turns Approve and remember into Deny, so the comment is never lost.
 
  */
 export function DecideRow({

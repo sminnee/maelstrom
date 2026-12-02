@@ -38,7 +38,7 @@ export interface StripState {
 
 /**
  * The top bar. On the narrow layout `strip` replaces it with the screen strip:
- * see DESIGN.md, "The One Strip Rule".
+ * a pushed screen has one row of chrome.
  */
 export function TopBar({
   strip,
@@ -91,7 +91,7 @@ export function TopBar({
     return (
       <header className={styles.bar} data-narrow data-testid="top-bar">
         <div className={styles.row}>
-          {/* The narrow type scale leaves no room for the word: DESIGN.md, "The Phone Type Rule". */}
+          {/* The narrow type scale leaves no room for the word. A screen reader keeps it. */}
           <Brand word={false} />
           {/* The one reading a phone's bar holds: the Welcome dialog holds the rest. */}
           <AgentsChip />

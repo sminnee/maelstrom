@@ -426,8 +426,6 @@ function WorkCardBody({
 /**
  * What an unanswered agent last said, and the reply to it. The reply goes to
  * the session from here, so the session need not be open.
- *
- * See `orchestrator-ui/DESIGN.md`, "Node Card".
  */
 function UnansweredBox({
   agent,

@@ -3,8 +3,9 @@ import { AppButton } from '../../ui/AppButton';
 import styles from './comments.module.css';
 
 /**
- * The band under the Changes tab while change comments are held. See
- * `orchestrator-ui/DESIGN.md`, "Comment Dock".
+ * The band under the Changes tab while change comments are held. It
+ * names the agents that the post reaches, because the post goes to every agent
+ * in the worktree.
  */
 export function CommentDock({
   count,

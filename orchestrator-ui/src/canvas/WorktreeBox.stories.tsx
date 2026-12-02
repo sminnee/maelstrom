@@ -39,7 +39,7 @@ function amend(seed: Seed) {
   seed.world.desk[deskId] = { id: deskId, addedAt: queued.created };
 }
 
-/** The real app on that world. See `orchestrator-ui/DESIGN.md`, "Seeing a change". */
+/** The real app on that world. */
 /**
  * `open` is the card's URL, moved to once the board has drawn: a node's, or a
  * worktree's. Every story is the real app, so a click on a box label or a node

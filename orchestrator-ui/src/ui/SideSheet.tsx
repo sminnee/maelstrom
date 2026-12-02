@@ -5,7 +5,7 @@ import styles from './SideSheet.module.css';
 
 /**
  * The narrow layout's side sheet: a dialog at the right edge, whose head row
- * starts with a bare × (DESIGN.md, The One Strip Rule). A drag right closes it.
+ * starts with a bare ×. A drag right closes it.
  */
 export function SideSheet({
   label,

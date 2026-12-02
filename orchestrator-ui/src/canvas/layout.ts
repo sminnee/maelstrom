@@ -69,7 +69,8 @@ const LOOSE = '';
  * Hand-rolled swimlanes. One band per group, stacked in group order. Inside a
  * band, x is the node's progress zone, then its depth along the follows edges
  * within that zone, counted from the zone's right edge. y is the row of the
- * node's track: a follower sits on the row of what it follows. See `orchestrator-ui/DESIGN.md` for why the zones align.
+ * node's track: a follower sits on the row of what it follows. A zone
+ * boundary sits at the same x in every lane, so the board reads as vertical stripes.
  */
 export function layoutSwimlanes(graph: Graph): Layout {
   const groups: Record<string, Box> = {};

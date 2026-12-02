@@ -700,8 +700,8 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'Rotate auth tokens' });
 
     // jsdom applies no `text-overflow`, so this passes on the old CSS too: it
-    // guards that every field reaches the line, not that the line wraps. The
-    // browser check is in orchestrator-ui/DESIGN.md, "Node Card".
+    // guards that every field reaches the line, not that the line wraps. Check
+    // the wrap in a browser.
     expect(within(card).getByTestId('node-meta')).toHaveTextContent(
       /^claude:opus · normal · \$0\.66$/,
     );

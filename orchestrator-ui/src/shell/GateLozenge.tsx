@@ -3,7 +3,8 @@ import { useAppStore } from '../store/store';
 import styles from './GateLozenge.module.css';
 
 /**
- * The **Gate lozenge**. See CONTEXT.md and DESIGN.md, "Gate lozenge".
+ * The **Gate lozenge**: see CONTEXT.md. An untoned pill that names the gate
+ * that runs now, or the queue place.
  */
 export function GateLozenge({
   gate,

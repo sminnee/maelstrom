@@ -118,8 +118,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   // The narrow layout draws no card under a session, so nothing there answers for it.
   const card = useCard().expandedNodeId;
   const expandedNodeId = useLayoutMode() === 'narrow' ? null : card;
-  // Stop is the one urgent control, so it takes the strip. See DESIGN.md, "The
-  // One Strip Rule".
+  // Stop is the one urgent control, so it takes the strip.
   const chrome = useScreenChrome();
   // A free agent draws under its own id, a task node under its task's.
   const deferred =

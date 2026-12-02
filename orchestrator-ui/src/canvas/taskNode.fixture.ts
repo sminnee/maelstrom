@@ -14,8 +14,8 @@ import type { GraphNode } from '../selectors/graph';
  * cannot answer them. These nodes let a story draw the real component in every
  * state, side by side, in both colour schemes.
  *
- * Every node is built through `progressOf`, never a hand-written `Progress`
- * — see DESIGN.md, "Seeing a change".
+ * Every node is built through `progressOf`, never a hand-written `Progress`:
+ * a hand-written one could draw a state the code cannot produce.
  */
 
 function task(over: Partial<Task> = {}): Task {
