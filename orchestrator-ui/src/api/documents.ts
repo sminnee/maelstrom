@@ -94,6 +94,13 @@ export function useRequestChanges() {
   );
 }
 
+/** End the review of the document's group with no verdict: it goes `stale`. */
+export function useDismissReview() {
+  return useDocumentMutation((api, vars: { documentId: DocumentId }) =>
+    api.post(`/api/documents/${vars.documentId}/dismiss-review`),
+  );
+}
+
 /** Link `taskId` to the document, or to one heading of it. */
 export function useLinkDocument() {
   return useDocumentMutation(

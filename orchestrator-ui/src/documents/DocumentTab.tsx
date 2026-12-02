@@ -4,6 +4,7 @@ import {
   useAddComment,
   useApproveDocument,
   useArchiveDocument,
+  useDismissReview,
   useDocument,
   useRequestChanges,
   useResolveComment,
@@ -59,6 +60,7 @@ export function DocumentTab({
   const resolveComment = useResolveComment();
   const approveDocument = useApproveDocument();
   const requestChanges = useRequestChanges();
+  const dismissReview = useDismissReview();
   const archiveDocument = useArchiveDocument();
   const go = useGo();
   const { world } = useWorld();
@@ -247,6 +249,8 @@ export function DocumentTab({
             <DecisionCard agent={waiting} variant="dock" inDocumentId={documentId} />
           ) : (
             <ReviewActions
+              // A new version is a new review: a failure on the last one offers no Dismiss.
+              key={`${doc.id}:${doc.version}`}
               doc={doc}
               members={Math.max(members.length, 1)}
               unresolved={0}
@@ -254,6 +258,7 @@ export function DocumentTab({
               onRequestChanges={(summary) =>
                 requestChanges.mutateAsync({ documentId, version: doc.version, summary })
               }
+              onDismiss={() => dismissReview.mutateAsync({ documentId })}
             />
           )}
         </div>

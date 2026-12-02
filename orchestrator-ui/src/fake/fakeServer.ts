@@ -1487,6 +1487,33 @@ function command(
     return ok({});
   }
 
+  // Mirrors Orchestrator._dismiss_review: no version, and the agent hears nothing.
+  m = pathname.match(/^\/api\/documents\/([^/]+)\/dismiss-review$/);
+  if (m && method === 'POST') {
+    const doc = world.documents[m[1]!];
+    if (!doc) return notFound(`document ${m[1]}`);
+    const members = groupMembers(Object.values(world.documents), doc.group.id);
+    const group = members.length ? members : [doc];
+    const ids = new Set(group.map((d) => d.id));
+    const awaiting = group.filter((d) => d.status === 'awaiting-review');
+    for (const member of awaiting) world.documents[member.id] = { ...member, status: 'stale' };
+    if (awaiting.length) server.change({ kind: 'document', ids: awaiting.map((d) => d.id) });
+    const retired: string[] = [];
+    for (const item of Object.values(world.attention)) {
+      if (
+        item.kind === 'document_review' &&
+        item.documentId &&
+        ids.has(item.documentId) &&
+        item.clearedAt === null
+      ) {
+        world.attention[item.id] = { ...item, clearedAt: now() };
+        retired.push(item.id);
+      }
+    }
+    if (retired.length) server.change({ kind: 'attention', ids: retired });
+    return ok({});
+  }
+
   m = pathname.match(/^\/api\/documents\/([^/]+)\/(approve|request-changes)$/);
   if (m && method === 'POST') {
     const doc = world.documents[m[1]!];

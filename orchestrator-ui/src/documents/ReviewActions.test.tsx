@@ -16,6 +16,7 @@ function bar(
       unresolved={0}
       onApprove={vi.fn()}
       onRequestChanges={vi.fn()}
+      onDismiss={vi.fn()}
       {...props}
     />,
   );
