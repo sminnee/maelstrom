@@ -248,9 +248,9 @@ def generate_branch_name(
 #: anything else the model invents falls back to ``""``.
 #:
 #: Deliberately different from the web app's ``KNOWN_COMMANDS``
-#: (``orchestrator-ui/src/protocol/phase.ts``): ``shape`` names no skill file, ``watch-pr``
-#: needs a pushed PR, and every ``impeccable`` command needs a target. None
-#: suits a task the user has only just described. ``setup-project`` is here
+#: (``orchestrator-ui/src/protocol/phase.ts``): ``shape`` names no skill file, and
+#: ``watch-pr`` needs a pushed PR. Neither suits a task the user has only just
+#: described. ``setup-project`` is here
 #: but not in the web list: a draft such as "set up this repo" names it, and
 #: the editor's shortlist stays the phase commands.
 KNOWN_COMMANDS = ("plan-task", "plan-next-step", "setup-project")

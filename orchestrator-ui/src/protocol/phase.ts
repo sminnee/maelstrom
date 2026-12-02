@@ -3,54 +3,25 @@ import { buildEnded } from './entities';
 import type { TaskId } from './ids';
 
 /**
- * The phase each command puts a task in. An `impeccable` job that hands back a
- * plan or a review is shape; one that changes the UI is build. A command that
- * sets a session or a document up, rather than moving a task through a phase,
- * is not a key.
- *
- * The `impeccable` keys mirror that skill's own Commands table, which lives
- * outside this repo -- nothing here tells you when the skill has moved on.
+ * The phase each command puts a task in. A command that sets a session or a
+ * document up, rather than moving a task through a phase, is not a key.
  */
 const PHASES = {
   shape: 'shape',
   'plan-task': 'shape',
   'plan-next-step': 'plan',
   'watch-pr': 'land',
-  'impeccable shape': 'shape',
-  'impeccable critique': 'shape',
-  'impeccable audit': 'shape',
-  'impeccable extract': 'build',
-  'impeccable polish': 'build',
-  'impeccable bolder': 'build',
-  'impeccable quieter': 'build',
-  'impeccable distill': 'build',
-  'impeccable harden': 'build',
-  'impeccable onboard': 'build',
-  'impeccable animate': 'build',
-  'impeccable colorize': 'build',
-  'impeccable typeset': 'build',
-  'impeccable layout': 'build',
-  'impeccable delight': 'build',
-  'impeccable overdrive': 'build',
-  'impeccable clarify': 'build',
-  'impeccable adapt': 'build',
-  'impeccable optimize': 'build',
 } as const satisfies Record<string, Phase>;
 
 /**
- * The commands the editor suggests: a shortlist, not every key of `PHASES`.
- * The field is free text, so any command may be typed in full, and one that
- * `PHASES` holds still draws its phase.
+ * The commands the editor suggests. The field is free text, so any command
+ * may be typed in full.
  */
 export const KNOWN_COMMANDS = [
   'shape',
   'plan-task',
   'plan-next-step',
   'watch-pr',
-  'impeccable shape',
-  'impeccable critique',
-  'impeccable audit',
-  'impeccable layout',
 ] as const satisfies readonly (keyof typeof PHASES)[];
 
 /**

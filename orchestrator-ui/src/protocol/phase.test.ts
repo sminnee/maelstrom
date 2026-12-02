@@ -8,31 +8,18 @@ describe('phaseForCommand', () => {
     ['plan-task', 'shape'],
     ['plan-next-step', 'plan'],
     ['watch-pr', 'land'],
-    ['impeccable shape', 'shape'],
-    ['impeccable critique', 'shape'],
-    ['impeccable audit', 'shape'],
-    ['impeccable polish', 'build'],
-    ['impeccable animate', 'build'],
-    ['impeccable optimize', 'build'],
-    // Suggested by the editor, so its phase is pinned, not just its presence.
-    ['impeccable layout', 'build'],
     // An execute task runs no skill, so an empty command is the ordinary build case.
     ['', 'build'],
   ])('%j → %s', (command, phase) => {
     expect(phaseForCommand(command)).toBe(phase);
   });
 
-  it.each([
-    'some-other-skill',
-    'watch-prs',
-    'comand',
-    'impeccable',
-    'impeccable nonsense',
-    'impeccable init',
-    'impeccable live',
-  ])('%j has no phase', (command) => {
-    expect(phaseForCommand(command)).toBeNull();
-  });
+  it.each(['some-other-skill', 'watch-prs', 'comand', 'impeccable shape'])(
+    '%j has no phase',
+    (command) => {
+      expect(phaseForCommand(command)).toBeNull();
+    },
+  );
 
   it('gives every suggested command a phase', () => {
     // Asserted, or an emptied shortlist would pass on an empty loop.
@@ -67,7 +54,7 @@ describe('phaseForTask', () => {
   });
 
   it.each([
-    ['impeccable critique', 'shape'],
+    ['plan-task', 'shape'],
     ['watch-pr', 'land'],
     ['some-other-skill', null],
   ])("keeps %j's own phase in plan mode", (command, phase) => {
