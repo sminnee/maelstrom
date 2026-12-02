@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" class="scheme-light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Maelstrom mobile mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500;700&family=Schibsted+Grotesk:wght@400;500;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap"
+    />
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="./desk.css" />
+    <link rel="stylesheet" href="./views.css" />
+  </head>
+  <body>
+    <!-- A mockup of the app on a phone, in the brand: the list by zone, the mobile graph, the
+     things that need the user, and a session. It is a design page, not app code. mobile.js draws
+     the four screens from desk-data.js. The rules are in docs/design/brand-guide.md. -->
+
+    <!-- The rig is mockup chrome. It is not part of the proposed app. -->
+    <header class="rig" id="rig">
+      <span class="rig-name">Mockup rig</span>
+      <span class="rig-group">
+        <span>Page</span>
+        <a href="./desk.html">Desk</a>
+        <a href="./views.html">Views</a>
+        <a class="on" href="./mobile.html">Mobile</a>
+      </span>
+      <span class="rig-group" data-key="scheme">
+        <span>Scheme</span>
+        <a href="#" data-value="light">Light</a>
+        <a href="#" data-value="dark">Dark</a>
+      </span>
+      <span class="rig-group" data-key="session">
+        <span>Session</span>
+        <a href="#" data-value="works">Works</a>
+        <a href="#" data-value="asks">Needs you</a>
+        <a href="#" data-value="later">Dismissed</a>
+      </span>
+      <span class="rig-spacer"></span>
+      <a class="rig-link" href="#choices">Choices ↓</a>
+    </header>
+
+    <main class="phones">
+      <figure class="phone-fig">
+        <div class="phone" id="m-zones"></div>
+        <figcaption>The list, by zone</figcaption>
+      </figure>
+      <figure class="phone-fig">
+        <div class="phone" id="m-list"></div>
+        <figcaption>The mobile graph</figcaption>
+      </figure>
+      <figure class="phone-fig">
+        <div class="phone" id="m-needs"></div>
+        <figcaption>Needs you</figcaption>
+      </figure>
+      <figure class="phone-fig">
+        <div class="phone" id="m-session"></div>
+        <figcaption>A session</figcaption>
+      </figure>
+    </main>
+
+    <section class="choices" id="choices">
+      <h2 class="title">Choices the brand guide does not cover</h2>
+      <p class="lede">
+        Each row is a choice this page makes. Accept or refuse each one: the guide does not change
+        until you do.
+      </p>
+      <table class="choice-table">
+        <thead>
+          <tr>
+            <th>Choice</th>
+            <th>Where</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>The list has one tab for each zone</td>
+            <td>List</td>
+            <td>
+              This is the list of the app today, in the brand. A row starts with the node of its
+              task, and an attention item has a Seal rule on its left.
+            </td>
+          </tr>
+          <tr>
+            <td>The mobile graph is a second mode of the list</td>
+            <td>Mobile graph</td>
+            <td>
+              A project is one line that runs down the screen, with the nodes of its tasks on it. It
+              shows what lives, then three built tasks, then counts. The switch is at the top of the
+              list.
+            </td>
+          </tr>
+          <tr>
+            <td>A bar at the foot has the four places and the New button</td>
+            <td>All</td>
+            <td>
+              The thumb reaches the foot. The count on "Needs you" is the attention items and the
+              unanswered agents.
+            </td>
+          </tr>
+          <tr>
+            <td>"Needs you" has three groups</td>
+            <td>Needs you</td>
+            <td>
+              Attention items, unanswered agents, then the PRs that need clean-up. The user can
+              reply to an unanswered agent from its card.
+            </td>
+          </tr>
+          <tr>
+            <td>Only the first attention item has the primary button</td>
+            <td>Needs you</td>
+            <td>The guide permits one primary button in a view. Each other Review is a ghost.</td>
+          </tr>
+          <tr>
+            <td>The Decision shows one line of what the agent said</td>
+            <td>Session</td>
+            <td>The desktop shows three. A phone has no room, and the transcript is above it.</td>
+          </tr>
+          <tr>
+            <td>The worktree actions are in one menu</td>
+            <td>Session</td>
+            <td>Changes is a tab with its count. Sync and each other action are in the menu.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <script type="module" src="./mobile.js"></script>
+  </body>
+</html>
