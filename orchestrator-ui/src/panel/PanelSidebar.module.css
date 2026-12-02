@@ -1,5 +1,5 @@
 /* The upper tab level. It shares the strip's tinted ground, so the two levels
-   read as one frame around the body — see DESIGN.md, "Panel Tabs". */
+   read as one frame around the body. */
 .sidebar {
   flex: none;
   width: 150px;

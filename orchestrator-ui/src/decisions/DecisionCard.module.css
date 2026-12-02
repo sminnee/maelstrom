@@ -40,8 +40,8 @@
   padding: 0 var(--u-2) var(--u);
   max-height: 11em;
   overflow: hidden;
-  /* A mask reads only alpha, so any opaque token serves; naming a hex here
-     would break the One Source Rule. */
+  /* A mask reads only alpha, so any opaque token serves; no file outside
+     `tokens.css` names a colour. */
   -webkit-mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 1.5em), transparent);
   mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 1.5em), transparent);
 }
@@ -67,8 +67,8 @@
 }
 /*
  * The query reads `.document`, the nearest container, so the band follows the
- * panel's dragged width rather than the viewport's — see `orchestrator-ui/DESIGN.md`,
- * "Review Dock". 30rem measures `.document`'s content box, so the band itself
+ * panel's dragged width rather than the viewport's.
+ * 30rem measures `.document`'s content box, so the band itself
  * has `.dock`'s gutters less than that when the rule flips.
  */
 @container (max-width: 30rem) {
@@ -78,7 +78,7 @@
     justify-content: flex-end;
   }
 }
-/* Docked, the prompt stops being a card — see `orchestrator-ui/DESIGN.md`, "Review Dock". */
+/* Docked, the prompt stops being a card: the band already has the rule and the wash. */
 .decision[data-variant='dock'][data-binary] > div:not(.docked) {
   flex: 1;
   min-width: 0;
@@ -93,7 +93,7 @@
 .decision[data-variant='dock'][data-binary] [data-role='prompt-head'] {
   display: none;
 }
-/* The dock drops the tool input — see `orchestrator-ui/DESIGN.md`, "Review Dock". */
+/* The dock drops the tool input: a band is no place to read a block of JSON. */
 .decision[data-variant='dock'][data-binary] [data-role='prompt-detail'] {
   display: none;
 }

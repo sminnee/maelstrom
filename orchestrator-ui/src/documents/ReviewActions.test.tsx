@@ -34,7 +34,7 @@ describe('ReviewActions', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
-  // DOM order is the tab order, and DESIGN.md wants it to match what the eye reads.
+  // DOM order is the tab order, and it must match what the eye reads.
   it('puts the field first, with the one button under it', () => {
     bar('awaiting-review');
     const approve = screen.getByRole('button', { name: 'Approve' });

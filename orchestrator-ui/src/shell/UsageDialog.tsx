@@ -18,7 +18,7 @@ const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
 
 /**
  * The **Budget chart** of one account's seven-day window: the budget schedule,
- * the spend now, and the two gaps between them. See DESIGN.md, "Budget chart".
+ * the spend now, and the two gaps between them.
  */
 export function UsageDialog({
   usage,

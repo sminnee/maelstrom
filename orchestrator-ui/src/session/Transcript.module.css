@@ -112,7 +112,7 @@
   flex: 1;
   border-top: 1px solid var(--border);
 }
-/* The `.compact` rule's shape, in `--ok`. See `orchestrator-ui/DESIGN.md`, "Milestone bar". */
+/* The `.compact` rule's shape, in `--ok`: a closed stage is done work. Never amber, and never a glow. */
 .milestone {
   display: flex;
   align-items: center;

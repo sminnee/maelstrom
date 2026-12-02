@@ -54,8 +54,8 @@ describe('the session header', () => {
     await openFreeAgentSession(user);
 
     // One row, so a wide panel spends its width rather than its height. The
-    // fallback to two rows is a container query, which jsdom cannot compute —
-    // see the verification note in orchestrator-ui/DESIGN.md, "Session header".
+    // fallback to two rows is a container query, which jsdom cannot compute.
+    // Check it in a browser, with the panel at its 320px minimum.
     const rows = head().querySelectorAll('[data-testid="session-head-row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent('f2c6a9d4');

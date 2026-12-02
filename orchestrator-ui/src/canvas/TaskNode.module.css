@@ -42,8 +42,8 @@
 .node[data-state='idle'] {
   opacity: 0.8;
 }
-/* The ask's ring and glow, in Reply Yellow: the two differ by hue alone. See
-   DESIGN.md, the Two Calls Rule. */
+/* The ask's ring and glow, in Reply Yellow: the two differ by hue alone. Only
+   these two states glow, because only they call the operator. */
 .node[data-state='unanswered'] {
   border-color: var(--unanswered);
   box-shadow:
@@ -53,7 +53,7 @@
 .node[data-state='unanswered'] .status {
   color: var(--unanswered);
 }
-/* Parked. Recedes by sinking, not fading — see DESIGN.md, "Stopped". */
+/* Parked. Recedes by sinking, not fading: a stopped session is resumable, so it is not history. */
 .node[data-state='stopped'] {
   opacity: 0.9;
   background: var(--bg-sunken);
@@ -170,7 +170,7 @@
 .ended {
   color: var(--danger);
 }
-/* Drift mark. See DESIGN.md, Task Node. */
+/* Drift mark. A caret, never a border or a glow: a note on the state, not a state of its own. */
 .drift {
   flex: none;
   color: var(--attention);
@@ -230,7 +230,7 @@
 }
 /*
  * The two anchors a wire is dragged from. A dot clear of the phase bar, not a
- * second border — see "The anchor is a dot, not an edge" in DESIGN.md.
+ * second border: the left border carries the phase and only the phase.
  */
 .handle {
   width: 7px;

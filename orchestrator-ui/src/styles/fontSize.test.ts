@@ -6,7 +6,7 @@ import { lineOffences, SRC, sourceFiles } from '../test/sourceGate';
 /**
  * The font-size gate. A font size outside `tokens.css` is one of the type
  * tokens, an `em` value relative to its parent, or `inherit`. A literal does
- * not follow the narrow layout's scale. See DESIGN.md § Hierarchy.
+ * not follow the narrow layout's scale.
  */
 const TOKENS = ['sm', 'ui', 'control', 'md', 'lg', 'xl', 'caption', 'code', 'code-gutter'];
 

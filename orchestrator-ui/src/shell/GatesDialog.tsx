@@ -28,7 +28,7 @@ function splitGateJobs(jobs: GateJob[]): { running: GateJob[]; queued: GateJob[]
 
 /**
  * The gate jobs on the machine: what runs in tangier's slots, and what waits
- * for one. See DESIGN.md, "Gates chip". `markedJobId` is the job a gate
+ * for one. `markedJobId` is the job a gate
  * lozenge opened it on.
  */
 function GatesDialog({

@@ -210,8 +210,8 @@ comment and review controls call their mutations, get the server's 501, and read
 "Not implemented yet".
 
 An action's icon comes from `ui/actionIcons.ts`: a call site names a verb and never imports
-lucide. `AppButton` and `SplitButton` take it as `icon`. See
-`orchestrator-ui/DESIGN.md` § Buttons.
+lucide. `AppButton` and `SplitButton` take it as `icon`. The
+desk icons and the GitHub mark stay hand-drawn.
 
 **Loading and errors.** `useWorld` is `loading` until the six tables the canvas draws from have
 data, so the canvas never draws nodes without lanes: it shows "Loading the world…" and the task
@@ -564,8 +564,8 @@ title cell carries a real button, because a table row reaches no keyboard. The d
 read-only, with Close and Delete on the left and Edit on the right. Edit unlocks the fields:
 Cancel takes Close's place and Save takes Edit's, and Delete stays put. The expanded card's
 **Edit task** opens the dialog in edit mode, and Prev/Next keep the mode. A read-only or disabled
-field has a transparent fill and a dotted border, from one rule in `base.css` (see `DESIGN.md`
-§ Fields). A read-only dialog has nothing
+field has a transparent fill and a dotted border, from one rule in `base.css`. A module that
+styles its fields scopes its fill and border to editable fields. A read-only dialog has nothing
 unsaved, so it always closes at once. Delete asks first, from the dialog and from the row alike.
 Save patches the changed fields, and a changed status goes out through the same route the list's
 own picker uses rather than the batched PATCH, since status is folder-derived. The header also
@@ -652,8 +652,8 @@ its own key, because both can be mounted for one agent. A reply starts a turn, s
 `working` and the box goes.
 
 Under the status band the card shows the stage the agent last reached, its cost, and how long ago it
-closed. The latest stage only, and nothing when the agent has reached none. See
-`orchestrator-ui/DESIGN.md`, "Node Card".
+closed. The latest stage only, and nothing when the agent has reached none. The
+line reads `built · 19k · $0.24 · 6m ago`, with the stage in `--ok`.
 
 The band reads `GET /api/agents/{id}/milestones`, not the transcript's bars. A restarted server
 keeps the ledger and drops the transcript, and the host's window rolls the older bars away in a
@@ -710,14 +710,15 @@ Every desk act draws a desk icon before its label (`shell/OnDeskIcon.tsx`,
 `shell/OffDeskIcon.tsx`):
 
 - The arrow points down for On desk and up for Off desk.
-- The arrow takes a hue by direction. See the Reporting Rule in `orchestrator-ui/DESIGN.md`.
+- The arrow takes a hue by direction: `--accent` onto the desk and `--tone-archival` off it. It
+  reports the direction of the act, not state.
 - A disabled menu item mutes the arrow with its text.
 - In the menu, each item that takes the node off the desk draws the Off desk icon. Plain
   Terminate draws none.
 - Exception: the On desk toggle in a task list row or a follows row shows a state. It draws the
   desk with no arrow, and a square on the desk when the task is on the desk
   (`shell/DeskStateIcon.tsx`). On hover it draws the On desk or Off desk icon instead: the act
-  a click takes. See the Reporting Rule in `orchestrator-ui/DESIGN.md`.
+  a click takes. The square is `--accent`: it reports state in the affordance hue.
 
 The four worktree items are left out when the worktree is `_main`, is closed, or does not exist.
 With one item left, the control is a plain button. The worktree items are disabled while
@@ -893,8 +894,8 @@ holds where a rule falls on every call. A compact happens a handful of times in 
 boundary is the one thing a rule is for.
 
 A milestone takes the same rule, in `--ok`: `built · 95k · $2.10`. The figures are the stage's
-own delta, and a name the flow does not declare keeps the compact register and gains `(?)`. See
-`orchestrator-ui/DESIGN.md`, "Milestone bar".
+own delta, and a name the flow does not declare keeps the compact register and gains `(?)`. The
+rule is `--ok` at 40%, the stage name is `--ok` at full strength, and the figures stay muted.
 
 Two turns the harness injects follow that rule. The summary it writes to carry the conversation on
 folds under "carried over", the way a loaded skill body does: it runs to thousands of characters,
@@ -943,12 +944,11 @@ the reason as the agent's tool result, and the
 agent carries on with it. The expanded node and the document tab render the same
 `DecisionCard`, so the two agree. A `variant` prop says which surface it draws on: `block` is the
 card, where the decision is read and the context rail is inline and open; `dock` is the band
-under a document, where the context becomes a control and the prompt loses its own border. See
-`orchestrator-ui/DESIGN.md`, "Review Dock".
+under a document, where the context becomes a control and the prompt loses its own border.
 
 A prompt reads one of three ways: open, answered, or stale — see `CONTEXT.md`, "Stale prompt". A
-question has a fourth, declined, which reads as answered — see `orchestrator-ui/DESIGN.md`,
-"Question". The transcript keeps a stale prompt, showing what was asked and reading "no longer pending", with no
+question has a fourth, declined, which reads as answered: it takes the same wash, and the
+word "Declined" takes the answer's line. The transcript keeps a stale prompt, showing what was asked and reading "no longer pending", with no
 buttons. The expanded node and the document tab drop it, because both draw from the agent's
 pending request and that is now clear. A plan document's review bar is the exception: it reads
 the document, so a stale plan review takes the document to the `stale` status to close it. The UI
@@ -1089,7 +1089,16 @@ item to say why, and the remove stops any agent itself. The control is absent on
 ### The console
 
 The **Console** shows every **Operation**: what runs now, what is **Unseen**, and the log of each
-by **Step**. `console/` holds it. DESIGN.md, "Console", has the look and the keys.
+by **Step**. `console/` holds it. It is a drawer over the foot of the body, and it opens at
+40% of the body's height.
+
+| Key | Act |
+| --- | --- |
+| Ctrl-` | Open or close the console, from any focus but a text field |
+| Esc | Close the console |
+| ↑ / ↓ | Move through the list |
+| Enter | Go to the worktree's card, or the worktrees view on a phone. The console closes. |
+| R | Retry a refused or failed operation, from its first unfinished step |
 
 | Part | File | Reads |
 | --- | --- | --- |
@@ -1393,7 +1402,7 @@ as context.
 - A wholly added or removed file, rule or scenario is one tinted block. The rows inside it drop
   their own tints.
 - A step table or an Examples table wider than the measure grows past it, centred, up to the
-  width of the article. Past that, it scrolls in its own region (DESIGN.md § Measure).
+  width of the article. Past that, it scrolls in its own region.
 - Displays: Formatted draws the whole document. Per scenario draws one scenario under its
   Backgrounds, with Previous and Next on the feature's row; a contents link shows its scenario.
 
@@ -1567,7 +1576,9 @@ the rule.
 
 All nodes of a lane share one row grid. `layout.ts` derives each box from the cells of its
 nodes, and sets the gap between two rows from what meets there. The widest need of any column
-sets the gap for the whole lane. `orchestrator-ui/DESIGN.md` gives the figures. Columns stay lane-wide, so the
+sets the gap for the whole lane. The gap is 14px between two nodes, 32px where a
+box meets a node with no box, and 48px where two boxes meet. One 16px gap separates a box from its
+nodes and from the lane border. Columns stay lane-wide, so the
 zones still align. The empty worktrees form a strip of boxes below the lowest node and box. Each
 is one node wide and one label high. The strip holds one box per column, so each starts where a
 box that holds a node in that column starts.
@@ -1786,7 +1797,7 @@ wrapping label would leave the field with no accessible name.
 Colour comes from `styles/tokens.css`, which holds both the primitive and the semantic layer
 and documents the rule: no file outside it names a hex colour. One `[data-phase]` rule in
 `styles/base.css` sets `--phase` from a phase attribute. `styles/text.css` holds the text
-utilities `nowrap`, `wrap` and `truncate`; see DESIGN.md, "Text utilities".
+utilities `nowrap`, `wrap` and `truncate`, and its head comment says which to use where.
 
 ## Holding what was typed
 
@@ -1921,8 +1932,9 @@ The app draws one of three layouts, chosen by the viewport.
 | Medium | 840px to 1599px | One slot |
 | Narrow | below 840px, or a touch screen below 960px wide and 540px high | The deck list, one screen at a time |
 
-A phone in landscape is the short touch screen: it stays narrow. `orchestrator-ui/DESIGN.md` says
-why each break sits there. The CSS names a layout by custom media: `@media (--narrow)`,
+A phone in landscape is the short touch screen: it stays narrow. Below 840px the canvas
+has no room for a node and a card beside it. Below 1600px a main view and the panel do not both fit
+at a width each can be read at. The CSS names a layout by custom media: `@media (--narrow)`,
 `(--not-narrow)` for a rule the narrow layout must not get, and `(--medium-not-narrow)`.
 `styles/media.css` defines them, and `vite.config.ts` gives every CSS file those definitions
 through `@csstools/postcss-global-data` and `postcss-custom-media`. `layout/useLayoutMode.ts`
@@ -1995,8 +2007,16 @@ the open state and two DOM targets: the strip's action slot and the sheet's body
 so a panel tab draws its own head. The screen decides in TypeScript, not CSS, because the suite
 runs with no CSS. The open state holds the screen it was opened for, so a screen change closes the
 sheet. The two target setters stay out of the context value: the React compiler lint reads an
-object that holds a callback ref as a ref. `orchestrator-ui/DESIGN.md`, "The One Strip Rule", says
-what each screen puts where. `ui/SideSheet.tsx` draws every side sheet: the dialog at the right
+object that holds a callback ref as a ref. Each screen puts these in the strip and
+in the side sheet:
+
+| Screen | Strip | Side sheet |
+| --- | --- | --- |
+| Changes | the rev; `‹` `›` for a commit | the branch and Refresh, the rev list, the file tree |
+| Session | the agent; Stop | the state, the mode, the meta line, Compact, the subagents |
+| Document | the title | the task, phase, version, status, Session link, siblings |
+
+`ui/SideSheet.tsx` draws every side sheet: the dialog at the right
 edge, and a head row that starts with a bare × named Close. The More sheet and the Filters sheet both use it.
 
 **Gestures.** The narrow layout has three gestures. No gesture library is used: each is plain
@@ -2031,7 +2051,7 @@ shell around it was ever canvas-bound — the viewport portal, the absolute tran
 width and the grow animation.
 
 Three things differ on the narrow layout beyond layout. The document tab draws no comment margin. Dialogs are full-bleed and
-fixed to the visible area, as `#root` is; see DESIGN.md, "The Still Screen Rule". And Enter makes a newline in the message input, since
+fixed to the visible area, as `#root` is: a soft keyboard shrinks the app from the bottom, and the page does not move. And Enter makes a newline in the message input, since
 a soft keyboard sends no other key; the Send button sends.
 
 ## The URL
@@ -2394,9 +2414,9 @@ suite until a scenario shows the member. The same test mounts each scenario on t
 medium layout and fails on a logged error.
 
 `styles/spacing.test.ts` reads each CSS file under `src/`. It fails on a px literal in `padding`,
-`margin` or `gap`. See `orchestrator-ui/DESIGN.md`, "Layout". `styles/fontSize.test.ts` reads each
+`margin` or `gap`. Only a hairline (`1px`) passes. `styles/fontSize.test.ts` reads each
 CSS and TSX file. It fails on a font size that is not a `--text-*` token, an `em` value or
-`inherit`. See "Hierarchy". Both gates share `test/sourceGate.ts`.
+`inherit`. Both gates share `test/sourceGate.ts`.
 
 The jig's package has two vitest projects: `plugin` in Node and `overlay` in jsdom. `plugin.test.ts` starts a real
 Vite dev server and drives `/__mael/drafts/<name>`, the HMR event and Send against a fake orchestrator.

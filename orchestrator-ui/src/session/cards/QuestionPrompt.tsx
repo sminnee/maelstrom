@@ -268,7 +268,7 @@ export function QuestionPrompt({
   );
 }
 
-/** A settled question takes the operator's wash, not the `.prompt` chassis — see `orchestrator-ui/DESIGN.md`, § Components, "Question". */
+/** A settled question takes the operator's wash, not the `.prompt` chassis: the answer is the operator's voice. */
 function Answered({ item }: { item: QuestionItem }) {
   return (
     <div className={styles.settled} data-testid="question-answered">

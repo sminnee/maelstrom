@@ -28,7 +28,7 @@ interface Account {
  * window still resets. Without a tick the tone would hold a morning pace all
  * afternoon.
  *
- * A click on a seven-day chip opens the Budget chart. See DESIGN.md, "Budget chart".
+ * A click on a seven-day chip opens the Budget chart.
  */
 export function UsageChips() {
   const { data } = useHost();

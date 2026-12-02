@@ -10,7 +10,7 @@ function precedes(a: Element, b: Element) {
 const field = () => screen.getByRole('textbox', { name: 'Deny reason' });
 
 describe('DecideRow', () => {
-  // DOM order is the tab order, and DESIGN.md wants it to match what the eye reads.
+  // DOM order is the tab order, and it must match what the eye reads.
   it('puts the field first, with the one button under it', () => {
     render(<DecideRow onDecide={vi.fn()} />);
     const approve = screen.getByRole('button', { name: 'Approve' });

@@ -69,8 +69,8 @@ export function Dialog({
   }, []);
 
   // Blur the focused field while it is still attached: a removed field fires
-  // no blur, and iOS then keeps the keyboard's height. See DESIGN.md, "The
-  // Still Screen Rule". A layout-effect cleanup runs before React removes the node.
+  // no blur, and iOS then keeps the keyboard's height.
+  // A layout-effect cleanup runs before React removes the node.
   useLayoutEffect(
     () => () => {
       const focused = document.activeElement;
@@ -250,7 +250,7 @@ export function DialogHeader({
 
 /**
  * The button row a dialog ends with: `aside` on the left, `children` on the
- * right. A comment box ends with it too. See DESIGN.md § Dialog footers.
+ * right. A comment box ends with it too.
  */
 export function DialogFooter({
   aside,

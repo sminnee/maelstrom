@@ -8,7 +8,7 @@ import styles from './TableScroll.module.css';
  * a keyboard can scroll it.
  *
  * A surface that sets `--table-breakout` lets the table grow past its column,
- * centred on it (DESIGN.md § Measure).
+ * centred on it.
  */
 export function TableScroll({ children, className }: { children: ReactNode; className?: string }) {
   return (

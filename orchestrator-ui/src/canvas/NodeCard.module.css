@@ -59,7 +59,8 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-/* Wraps rather than truncates — see DESIGN.md, "Node Card". `anywhere` breaks a
+/* Wraps rather than truncates: an ellipsis takes the end of the line, where
+ * the cost sits. `anywhere` breaks a
  * branch with no break opportunity, which `.card`'s overflow would clip. */
 .meta {
   font-family: var(--mono);
@@ -119,7 +120,6 @@
   flex: none;
   font-weight: 500;
 }
-/* The stage last reached. See DESIGN.md, "Node Card". */
 /* The comms the task feeds: one line each, the chip then the title. */
 .comms {
   display: flex;
@@ -140,6 +140,7 @@
   flex: 1 1 auto;
   color: var(--fg-muted);
 }
+/* The stage last reached. It has no hairline: the band gap separates it. */
 .stage {
   font-size: var(--text-sm);
   color: var(--fg-muted);
@@ -150,7 +151,7 @@
 .stage[data-recognised='false'] .stageName {
   color: inherit;
 }
-/* Drift band. See DESIGN.md, Node Card. */
+/* Drift band. The sentence is muted and only the caret is amber: drift is a note, not a call. */
 .drift {
   display: flex;
   align-items: baseline;
@@ -282,7 +283,7 @@
   color: var(--fg);
 }
 /* What an unanswered agent last said, and the reply field. A decision's
-   prompt chassis, in Reply Yellow. See DESIGN.md, "Node Card". */
+   prompt chassis, in Reply Yellow: a 1px border and an 8% wash. */
 .unanswered {
   display: flex;
   flex-direction: column;
@@ -436,8 +437,7 @@
 /*
  * The narrow layout draws the body as a screen, not a card. A link is a row
  * of its own, `--control` high, and the commands are a bar at the bottom of
- * the screen, so each one is under a thumb and none is off the screen. See
- * DESIGN.md, "The narrow layout".
+ * the screen, so each one is under a thumb and none is off the screen.
  */
 @media (--narrow) {
   /* The footer's three parts become children of the screen, so the command

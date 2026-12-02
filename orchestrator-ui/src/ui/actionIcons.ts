@@ -54,7 +54,7 @@ import {
 
 /**
  * The app's icon vocabulary: one verb, one icon. A call site names the verb
- * and never imports lucide. See DESIGN.md § Icons for the hand-drawn exceptions.
+ * and never imports lucide. The desk icons and the GitHub mark stay hand-drawn.
  */
 const ICONS = {
   approve: Check,

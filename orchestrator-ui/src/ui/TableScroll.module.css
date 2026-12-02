@@ -2,8 +2,8 @@
  * `max-content` keeps a table at its own width between the bounds.
  * `min-width: 100%` keeps a narrow table at the column's left edge.
  *
- * A surface sets `--table-breakout` to let a wide table outgrow its column
- * (DESIGN.md § Measure); without it, the bounds meet and the table keeps to
+ * A surface sets `--table-breakout` to let a wide table outgrow its column;
+ * without it, the bounds meet and the table keeps to
  * the column. The relative shift centres a wide one: a margin cannot refer to
  * the element's own width.
  *

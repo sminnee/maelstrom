@@ -1367,8 +1367,8 @@ _Avoid_: Desk view, layout (a layout is narrow, medium or wide)
 **Swipe action**:
 A deck row's left swipe. A row in the Next zone swipes to Launch. A row in the done,
 cancelled, stopped or exited state swipes to **Dismiss**, which runs the same chain as the node
-card's Dismiss. Other rows have no swipe action. `orchestrator-ui/DESIGN.md`, "The Swipe Reveal
-Rule", gives the threshold.
+card's Dismiss. Other rows have no swipe action. Only a release past the threshold
+acts: a release before it springs the row back.
 _Avoid_: Swipe to delete, quick action
 
 **Fake mode**:
@@ -1445,8 +1445,7 @@ _Avoid_: Tablet layout, laptop layout
 
 **Screen strip**:
 The one row of chrome on a pushed screen of the narrow layout: Back, the screen's title, the
-screen's actions, and More, which opens the **Side sheet**. See `orchestrator-ui/DESIGN.md`, "The
-One Strip Rule".
+screen's actions, and More, which opens the **Side sheet**.
 _Avoid_: Header, title bar, back row
 
 **Side sheet**:

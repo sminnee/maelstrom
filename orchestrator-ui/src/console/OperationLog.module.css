@@ -103,8 +103,8 @@
   color: var(--fg-faint);
   font-variant-numeric: tabular-nums;
 }
-/* What the step printed, as it printed it. A long line scrolls in its own box
-   (the Wide Content Rule). It sits on the sunken ground, so it reads
+/* What the step printed, as it printed it. A long line scrolls in its own box,
+   so the view does not scroll sideways. It sits on the sunken ground, so it reads
    --fg-muted: --fg-faint is under 4.5:1 there in light. */
 .lines {
   margin: 0 0 var(--u);

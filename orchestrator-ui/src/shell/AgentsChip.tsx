@@ -32,7 +32,7 @@ const nextStatus = (status: AgentStatusFilter): CycleStatus => {
  * day and dull the amber that means the operator is needed.
  *
  * While the Desk shows, it is also the quick control for the Desk's agent
- * status filter. See DESIGN.md, "Agents chip".
+ * status filter: a click steps it through `CYCLE`.
  */
 export function AgentsChip() {
   const { world } = useWorld();

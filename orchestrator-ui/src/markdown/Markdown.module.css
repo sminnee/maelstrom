@@ -5,8 +5,8 @@
  *
  * Vertical rhythm is a grid of `--prose-row`: at `--text-md` with
  * `--leading-prose` the line box is exactly one row. Prose spacing comes from `--prose-gap*`, never
- * `--space-*`, which is the chrome's scale. See DESIGN.md § Rhythm for the
- * arithmetic and the two deliberate exceptions.
+ * `--space-*`, which is the chrome's scale. Two blocks sit off the grid on
+ * purpose: a list item takes a half row, and a table row is 32px.
  */
 .markdown {
   font-size: var(--text-md);
@@ -105,7 +105,7 @@
 
 /*
  * The padding is half a row less the 1px border, so a block is (lines + 1)
- * rows: see DESIGN.md § Rhythm. The size is relative because `base.css`'s
+ * rows. The size is relative because `base.css`'s
  * `--text-sm` is too small for code that is read, not scanned.
  */
 .markdown pre {
@@ -119,7 +119,8 @@
   line-height: var(--prose-row);
 }
 /*
- * Face and tone, no container — see DESIGN.md § Mono Means Literal. The size
+ * Face and tone, no container: a plan has several literals in a paragraph, and
+ * a box round each would break up the sentence. The size
  * stays relative: mono runs large against sans at the same nominal size.
  */
 .markdown code {
@@ -156,8 +157,8 @@
 /*
  * Quiet self-talk is prose, not a listing, so it takes none of the `pre` chrome
  * it replaces — no ground, no border, no box. Low attention is the
- * transcript's second prose rank, and machinery besides — see the Two Ranks
- * of Prose Rule and the Register Is One Value Rule in DESIGN.md.
+ * transcript's second prose rank, and machinery besides: it is scanned past,
+ * not read in full.
  */
 .quiet {
   margin: 0 0 var(--prose-gap);

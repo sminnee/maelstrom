@@ -37,7 +37,7 @@
   flex-direction: column;
   padding-top: var(--u-half);
 }
-/* Micro, as a section head is — see DESIGN.md § Hierarchy. */
+/* Micro, as a section head is: upper case and tracked, so it reads as a category. */
 .heading {
   padding: var(--u-half) var(--u);
   color: var(--fg-faint);

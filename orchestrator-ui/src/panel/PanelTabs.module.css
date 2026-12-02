@@ -1,9 +1,9 @@
-/* Active rank is structural, not decorative — see DESIGN.md, "Panel Tabs". */
+/* Active rank is structural, not decorative: the tab in view takes the body's ground and an outline. */
 /* The tabs, then the **Tab picker**'s `+` just past the last of them. */
 .band {
   display: flex;
   /* The band is the one tinted surface here. The tab in view leaves it for
-     the body's own ground — see DESIGN.md, "Panel Tabs". */
+     the body's own ground. */
   background: var(--bg-raised);
   min-height: 32px;
   /* Room above the tabs, so the tab in view is a shape standing in the band
@@ -83,7 +83,7 @@
   background: var(--bg-hover);
   color: var(--fg-muted);
 }
-/* Redrawn inset: a ring at -2px erases the phase border — see DESIGN.md. */
+/* Redrawn inset: a ring at -2px erases the phase border. */
 .tab:focus-visible {
   outline: none;
 }
@@ -115,8 +115,7 @@
   border-radius: var(--radius) var(--radius) 0 0;
   /* Open into what it heads: this tab leaves its own line segment out. The
      line is drawn per tab rather than across the strip and masked, because
-     `.strip` has `overflow-x: auto` and so clips on both axes — see
-     DESIGN.md, "Panel Tabs". */
+     `.strip` has `overflow-x: auto` and so clips on both axes. */
   border-bottom-color: transparent;
   --tab-id-color: var(--fg-muted);
 }
@@ -169,7 +168,7 @@
   margin-right: calc(var(--u-half) * -1);
 }
 /* An inactive tab reveals its cross under the cross itself, not anywhere on
-   the tab — see DESIGN.md, "Panel Tabs". */
+   the tab: a whole row that lights up reads as a row of controls. */
 .tab[data-active] .close,
 .close:hover,
 .close:focus-visible {

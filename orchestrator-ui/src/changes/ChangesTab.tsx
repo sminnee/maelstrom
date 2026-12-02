@@ -136,7 +136,7 @@ export function ChangesTab({ worktreeId }: { worktreeId: WorktreeId }) {
   const rev = changes.data ? revToShow(changes.data, picked) : null;
   const diff = useWorktreeDiff(worktreeId, rev);
   const worktree = world.worktrees[worktreeId];
-  // See DESIGN.md, "The One Strip Rule".
+  // The screen strip takes the rev. The side sheet takes the branch, the rev list and the file tree.
   const chrome = useScreenChrome();
 
   // The folds live here, not beside the lines they fold: the scroll is keyed

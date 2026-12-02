@@ -126,7 +126,7 @@ function OneDecision({
 /**
  * Which surface the decision is drawn on. `block` is the expanded node card,
  * where the context explains the ask on sight. `dock` is the band under a
- * document, where the context is a control. See `orchestrator-ui/DESIGN.md`, "Review Dock".
+ * document, where the context is a control.
  */
 type Variant = 'block' | 'dock';
 
@@ -134,8 +134,8 @@ type Variant = 'block' | 'dock';
  * The context before a wait: the last things the agent said.
  *
  * `recentMessages` caps this at three items, but an item may be a whole message,
- * so three items can still fill the pane. Each surface bounds that differently
- * — see `orchestrator-ui/DESIGN.md`, "Decision" and "Review Dock".
+ * so three items can still fill the pane. Each surface bounds that differently:
+ * the block clamps the rail to about ten lines, and the dock opens it as a sheet.
  *
  * Neither state is persisted, for the reason the panel's tabs and filters are
  * not: view state is not held. Unsent input is — see `docs/dev/orchestrator-ui.md`,

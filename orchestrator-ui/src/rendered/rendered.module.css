@@ -124,8 +124,8 @@
    does not move between scenarios. --spine, --gutter and --chip place every
    heading's letter on the spine's axis, left of the text.
 
-   The article is the size container its tables break out to (DESIGN.md
-   § Measure). A table never widens it: past the article's width, it scrolls. */
+   The article is the size container its tables break out to.
+   A table never widens it: past the article's width, it scrolls. */
 .feature {
   --spine: 2px;
   --gutter: calc(var(--u) * 2.5);

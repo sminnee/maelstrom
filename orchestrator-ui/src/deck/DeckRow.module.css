@@ -67,7 +67,7 @@
     background 0.15s,
     color 0.15s;
 }
-/* Past the threshold (DESIGN.md, The Swipe Reveal Rule). */
+/* Past the threshold: the reveal fills with the accent, and a release acts. */
 .reveal[data-armed='true'] {
   color: var(--fg-on-hue);
   background: var(--accent);
@@ -190,7 +190,7 @@
 .row[data-state='needs-attention'] .dot {
   background: var(--attention);
 }
-/* The Quiet List Rule: a wash and an amber rule, not the board's glow. */
+/* A wash and an amber rule, not the board's glow: a row cannot glow without lighting its neighbours. */
 .row[data-state='needs-attention'] {
   background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));
   border-bottom-color: color-mix(in srgb, var(--attention) 40%, var(--border));
@@ -233,8 +233,8 @@
   opacity: 0.5;
 }
 
-/* Under an operation. A running one hatches the band (see DESIGN.md, "The
-   hatch"); one that ended badly takes the danger rule and words. The left
+/* Under an operation. A running one hatches the band;
+   one that ended badly takes the danger rule and words. The left
    edge stays the phase alone. */
 .row[data-operation='refused'],
 .row[data-operation='failed'] {

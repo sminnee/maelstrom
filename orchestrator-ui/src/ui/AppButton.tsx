@@ -59,7 +59,7 @@ export function AppButton({
   };
 
   // A label that wraps makes a pill a blob: the row wraps, not the label. A link
-  // is text and follows the Wide Content Rule (DESIGN.md).
+  // is text, so it wraps.
   const pill = variant !== 'link';
   const label = (content: ReactNode) =>
     pill && textOf(content) !== undefined ? <span className="truncate">{content}</span> : content;

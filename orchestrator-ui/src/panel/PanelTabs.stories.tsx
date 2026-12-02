@@ -197,6 +197,7 @@ export const NarrowPanel: Story = () => <Strip strip={fourPhases} width={320} />
  *
  * This is where the close control is judged: hover an inactive tab's cross and
  * watch what it covers. The id does not ellipsise under it — a known conflict
- * with the Mono Means Literal Rule, recorded rather than settled.
+ * with the rule that a mono string is cut only with an ellipsis, recorded
+ * rather than settled.
  */
 export const RealWidths: Story = () => <Strip strip={realWidths} />;

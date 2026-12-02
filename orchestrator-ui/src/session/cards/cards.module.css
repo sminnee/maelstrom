@@ -1,5 +1,5 @@
-/* No container: prose is the transcript's baseline — see the Rank Is
-   Structural Rule in DESIGN.md. */
+/* No container: prose is the transcript's baseline, and the machinery takes
+   the chrome. */
 .message {
   padding: 0 0;
   max-width: var(--measure-panel);
@@ -166,7 +166,6 @@
  * A settled question is a structured user message — the operator's voice, so
  * it shares the user turn's wash rather than the amber `.prompt` chassis. The
  * question is a caption; the answer is on its own line at the reading rank.
- * See `orchestrator-ui/DESIGN.md`, § Components, "Question".
  */
 .settledQuestion {
   font-size: var(--text-sm);
