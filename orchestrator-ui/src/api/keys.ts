@@ -18,6 +18,8 @@ export const keys = {
   /** Whether voice mode can work. Not part of the world: no notice names it. */
   voice: () => ['voice'] as const,
   attention: () => ['attention'] as const,
+  /** A file an agent read, by its `/api/files/{id}` URL and the hash it saw. Not part of the world. */
+  readImage: (url: string, sha256: string | null) => ['file', url, sha256] as const,
   tasks: {
     all: () => ['tasks'] as const,
     list: () => ['tasks', 'list'] as const,

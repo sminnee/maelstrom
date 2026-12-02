@@ -37,6 +37,14 @@ export interface ToolCallItem extends Base {
   status: ToolCallStatus;
   output?: string;
   diff?: string;
+  /**
+   * The picture a `Read` returned. `url` serves the file from disk, or is
+   * `null` when the file registry refused the path. `sha256` is the hash of
+   * the bytes the agent saw, so the card can tell when the file has changed.
+   * It is `null` when the host resized the picture: those bytes are not the
+   * file's, so no hash could match.
+   */
+  image?: { url: string | null; sha256: string | null };
 }
 
 export interface QuestionOption {

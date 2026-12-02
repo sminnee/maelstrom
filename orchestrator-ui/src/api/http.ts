@@ -46,6 +46,8 @@ export interface RequestOptions {
 
 export interface ApiClient {
   get<T>(path: string, opts?: RequestOptions): Promise<T>;
+  /** A GET whose success is bytes, not JSON: a file. A refusal is JSON as ever. */
+  getBlob(path: string, opts?: RequestOptions): Promise<Blob>;
   post<T>(path: string, body?: unknown, opts?: RequestOptions): Promise<T>;
   /** A POST whose success is bytes, not JSON: synthesized speech. A refusal is JSON as ever. */
   postBlob(path: string, body?: unknown, opts?: RequestOptions): Promise<Blob>;
@@ -139,6 +141,7 @@ export function createApiClient(opts: ApiClientOptions = {}): ApiClient {
 
   return {
     get: (path, opts = {}) => request('GET', path, undefined, opts),
+    getBlob: (path, opts = {}) => request<Blob>('GET', path, undefined, opts, true),
     post: (path, body = {}, opts = {}) => request('POST', path, body, opts),
     postBlob: (path, body = {}, opts = {}) => request<Blob>('POST', path, body, opts, true),
     patch: (path, body = {}, opts = {}) => request('PATCH', path, body, opts),
