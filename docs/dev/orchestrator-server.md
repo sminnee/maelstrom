@@ -903,10 +903,10 @@ disk and only a pointer goes in the world.
 
 The pointer is an **id**, never a path.
 
-One rule covers every file an agent names, whichever tag named it: the path is validated once, and
-the registry is the only way that file's bytes reach the client. `<doc-file>` registers its file
-too. One place answers "may this file be shown", so a later fix to that answer cannot reach one tag
-and miss the other.
+One rule covers every file an agent names, whichever tag or tool named it: the path is validated
+once, and the registry is the only way that file's bytes reach the client. `<doc-file>` and an image
+`Read` register their files too. One place answers "may this file be shown", so a later fix to that
+answer cannot reach one tag and miss the other.
 
 A URL that carried a path would be a capability to read any file, and its safety would rest on
 re-deriving the guard correctly on every fetch — for every `..`, symlink and absolute path, now and
@@ -938,6 +938,36 @@ not depend on the registry: its media are served from the Task tracker.
 
 The lookup is the whole authorisation step: the handler parses no path and joins no string. A file
 since deleted reads as `unknown_id` too — the id was real, the bytes are not.
+
+## A read image
+
+When an agent `Read`s an image, the `tool_result` holds the picture as a base64 `image` block. The
+normaliser does not keep the bytes, for the reason in "A shown image". It keeps two things on the
+tool call item, as `image`:
+
+- `url`: the path the `Read` named, registered in the file registry as `/api/files/{id}`. A path
+  the registry refuses gives `null`. That is a path outside the worktree, or a file that is gone
+  when a replay registers it again.
+- `sha256`: the hex SHA-256 of the bytes the agent saw. This is the only trace of those bytes.
+
+Claude Code resizes or re-encodes a large image before the agent sees it. The event's
+`tool_use_result.file` then shows display dimensions or an `originalSize` that differ from the
+bytes. Those bytes cannot hash to the file, so `sha256` is `null`, and the card gives no verdict.
+
+The card fetches `url` only when the user opens it. A folded card fetches nothing. `useReadImage`
+in `api/files.ts` fetches the file, hashes it with `crypto.subtle` and returns it as a data URL, so
+the bytes it hashes are the bytes the card shows. When the hash is not `sha256`, the card says
+"Changed since the agent read it." and still shows the file: the use is a quick look at work in
+progress, not an exact record.
+
+A data URL drops the `sandbox` policy that `/api/files` serves with, so the hook accepts only PNG,
+JPEG, GIF and WebP. An SVG could run script.
+
+| Case | The card shows |
+| --- | --- |
+| `url` is `null` | "This image is outside the worktree or no longer on disk, so it cannot be shown." |
+| The route answers `unknown_id` | "This image is no longer on disk." |
+| Any other failure | "This image could not be shown." |
 
 ## A link card
 

@@ -280,3 +280,23 @@ Working detail reads at the smaller rank. It holds \`--text-ui\` and a
 | \`--text-md\` | 16px |
 | \`--measure-prose\` | 80ch |
 `;
+
+/**
+ * A picture the stories can fetch without a server: a grey PNG as a data URL.
+ * Its hash is not the one the first read carries, so that read shows the
+ * changed note.
+ */
+const SHOT =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAnUlEQVR42u3RAQEAAAjCMPpnIxQ9dI/wpTpdLAAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAQYswAIswAIswAIMWIAFWIAFWIAFWIABC7AAC7AAC7AAAxZgARZgARZgAQYswAIswAIswAIswIAFWIAFWIAFWIABC7AAC7AAC7AACzBgARZgARZgARbgXw2nq4DbEUESMgAAAABJRU5ErkJggg==';
+
+/** Image reads: a file changed since the read, and one outside the worktree. */
+export const imageReads: TranscriptItem[] = [
+  {
+    ...ran('Read', { file_path: 'test-results/login/shot.png' }, 12, ''),
+    image: { url: SHOT, sha256: 'not-the-hash-of-shot' },
+  },
+  {
+    ...ran('Read', { file_path: '/tmp/screenshot.png' }, 13, ''),
+    image: { url: null, sha256: null },
+  },
+];

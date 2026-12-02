@@ -1,16 +1,25 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ToolCallItem } from '../../protocol/transcript';
 import { classifyToolCall, toolCallTitle } from '../toolCards';
 import { BashCard } from './BashCard';
 import { EditCard } from './EditCard';
+import { ReadImage } from './ReadImage';
 import styles from './cards.module.css';
 
 /** One tool call, folded for every kind. The summary line names the tool, its title and its status. */
 export function ToolCallCard({ item }: { item: ToolCallItem }) {
   const kind = classifyToolCall(item);
   const title = toolCallTitle(item);
+  // Opened once, kept: a read image is fetched on the first open only, and a
+  // folded card fetches nothing.
+  const [opened, setOpened] = useState(false);
   return (
-    <details className={styles.tool} data-tool-kind={kind} data-status={item.status}>
+    <details
+      className={styles.tool}
+      data-tool-kind={kind}
+      data-status={item.status}
+      onToggle={(e) => e.currentTarget.open && setOpened(true)}
+    >
       <summary className={styles.toolHead}>
         <span className={styles.toolName}>{item.tool}</span>
         <span className={`${styles.toolTitle} truncate`} title={title}>
@@ -19,6 +28,12 @@ export function ToolCallCard({ item }: { item: ToolCallItem }) {
         <span className={styles.status}>{item.status}</span>
       </summary>
       <ToolBody item={item} kind={kind} />
+      {opened && item.image && (
+        <ReadImage
+          image={item.image}
+          path={typeof item.input.file_path === 'string' ? item.input.file_path : ''}
+        />
+      )}
     </details>
   );
 }
