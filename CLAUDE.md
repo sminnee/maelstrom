@@ -65,6 +65,9 @@ See `docs/dev/` for architecture and design docs:
   parent, `TaskHomes`, the id prefix, the merge and the forward, and the CLI's two targets.
 - `docs/dev/cli-over-api.md` — moving `mael` commands onto the orchestrator API: the
   Orchestrator client, the command classes, the API gaps, and the migration order.
+- `docs/design/brand-guide.md` — the look of the orchestrator UI: principles, colour, type, the
+  mark, and the rules for each element. Its live reference is `orchestrator-ui/brand/index.html`.
+- `docs/design/product.md` — the product brief: the users, the purpose, the principles.
 - `docs/adr/` — architecture decision records: each choice, the options rejected, and why.
   `0001-task-documents.md` covers Task documents. `0006-feature-files-hold-the-contracts.md`
   covers feature files, and lists the subsystems that have them.

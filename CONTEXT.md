@@ -1318,6 +1318,11 @@ each worktree. It draws one node per task and one per free agent. A node is draw
 the desk, or it has a live agent, so running work is always visible.
 _Avoid_: board
 
+**Lane**:
+One project's strip on the **Canvas**. The nodes of the project sit in it, and the zones cross
+each lane at the same place. The brand guide draws a lane as one line in one colour.
+_Avoid_: Swimlane, track, row
+
 **Zone**:
 One of the five stages of progress the desk lays out left to right: queued, next, running,
 built, done. New work is on the left. Queued work waits on other work: it follows a task whose build has not ended. A

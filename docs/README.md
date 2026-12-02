@@ -71,7 +71,7 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 - **Orchestrator server** — builds the world and serves it. Code: `O/server.py`, `O/routes.py`, `O/world.py`, `O/world_build.py`, `O/sources.py`, `O/validate.py`, `O/notices.py`, `O/hubs.py`, `O/cli.py`, `D/protocol.py`. Specs: none yet
 - **Operations and console** — records each slow change to the world, step by step. Code: `D/operations.py`, `D/operation_store.py`, `O/operations.py`, `U/console/`. Specs: none yet
 - **CLI** — the frame of the `mael` command, and the shell and table helpers. Code: `lib/common/`, `C/cli.py`, `C/orchestrator_client.py`, `C/json_flag.py`, `C/table_cli.py`, `C/templates/`, `D/config.py`, `D/context.py`. Specs: none yet
-- **UI shell** — the frame of the orchestrator UI: slots, the panel, layouts and tokens. Code: `U/shell/`, `U/layout/`, `U/panel/`, `U/nav/`, `U/ui/`, `U/store/`, `U/styles/`, `U/markdown/`, `U/live/`, `U/fake/`, `U/test/`, `U/api/`, `U/selectors/`, `U/protocol/`, `U/App.tsx`, `U/main.tsx`, `U/eventsUrl.ts`. Specs: none yet
+- **UI shell** — the frame of the orchestrator UI: slots, the panel, layouts and tokens. Code: `U/shell/`, `U/layout/`, `U/panel/`, `U/nav/`, `U/ui/`, `U/store/`, `U/styles/`, `U/markdown/`, `U/live/`, `U/fake/`, `U/test/`, `U/api/`, `U/selectors/`, `U/protocol/`, `U/App.tsx`, `U/main.tsx`, `U/eventsUrl.ts`. The brand's tokens and its live reference: `orchestrator-ui/brand/`. Specs: none yet
 - **Integrations** — the clients of the outside services: Linear, Sentry, Slack, UptimeRobot and OpenAI. Code: `D/integrations/`, `C/integrations/`, `O/linear_source.py`. Specs: none yet
 - **Install** — puts maelstrom on a host and keeps it up to date. Code: `D/release_bundle/`, `D/install_status.py`, `D/system_info.py`, `D/shared_dir.py`, `C/self/`, `bin/`, `U/welcome/`. Specs: none yet
 
@@ -86,6 +86,7 @@ Gherkin runner: none
 | The contract of a command or a query | `docs/specs/<subdomain>/<subsystem>/<name>.feature` |
 | A decision and its rollout | `docs/adr/` |
 | How the code works | `docs/dev/` |
+| The look of the orchestrator UI, and the product brief | `docs/design/` |
 | How to use maelstrom | `docs/guide/`, `docs/reference/` |
 
 The Tasks subdomain has a glossary. The terms of each other subdomain are in the root
