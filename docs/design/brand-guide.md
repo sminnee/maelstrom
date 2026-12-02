@@ -8,18 +8,27 @@ UI.
 The app does not have this look yet. Four redesign tasks apply it, and until then
 `orchestrator-ui/src/styles/tokens.css` holds the provisional look.
 
-The kit has four parts:
+The kit has five parts:
 
 | Part           | Path                               | Use                                                            |
 | -------------- | ---------------------------------- | -------------------------------------------------------------- |
 | Tokens         | `orchestrator-ui/brand/tokens.css` | The colours, faces, rhythm and shape, as CSS custom properties |
 | Mark           | `orchestrator-ui/brand/mark.svg`   | The three cuts of the mark, as one SVG sprite                  |
 | Live reference | `orchestrator-ui/brand/index.html` | A static page that shows each rule in use, in both schemes     |
+| Mockups        | `orchestrator-ui/brand/mockups/`   | Static pages that show the brand on a full app view            |
 | Product brief  | `docs/design/product.md`           | The users, the purpose and the product principles              |
 
 To see the live reference, run `mael env start web` and open `/brand/index.html` on the app URL.
 The `web-fake` service does not serve the page, and the production build does not include it. The
 page has no pickers: it shows the choices that were made.
+
+The desk mockup is at `/brand/mockups/desk.html`. It draws one copy of a real desk two ways:
+the graph and the kanban. Each choice it makes that this guide does not cover is in a
+table below the app frame. Such a choice is a proposal, not a rule.
+
+Two more pages are beside it. `/brand/mockups/views.html` draws the task list, a plan in review, a
+changeset and the About box. `/brand/mockups/mobile.html` draws four screens of a phone: the list
+by zone, the mobile graph, the things that need the user, and a session. Each has its own table of choices.
 
 ## Principles
 

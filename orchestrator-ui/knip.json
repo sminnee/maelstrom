@@ -1,5 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/**/*.stories.tsx", "src/fake/main.tsx", "brand/rhythm.js"],
+  "entry": [
+    "src/**/*.stories.tsx",
+    "src/fake/main.tsx",
+    "brand/rhythm.js",
+    "brand/mockups/desk.js",
+    "brand/mockups/mobile.js",
+    "brand/mockups/views.js"
+  ],
   "ignoreExportsUsedInFile": true
 }
