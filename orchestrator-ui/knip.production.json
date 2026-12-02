@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/**/*.stories.tsx"],
+  "entry": ["src/**/*.stories.tsx", "brand/rhythm.js"],
   "ignore": [
     "src/test/**",
     "src/fake/**",

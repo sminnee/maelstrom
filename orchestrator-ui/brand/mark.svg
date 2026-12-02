@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <title>The Maelstrom mark</title>
+  <!-- Three cuts of one drawing. Ink is currentColor. The red arc takes the seal custom property.
+       #mark: 48 px and up. #mark-32: 20 to 47 px. #mark-16: below 20 px.
+       The rules are in docs/design/brand-guide.md. -->
+  <symbol id="mark" viewBox="-50 -50 100 100">
+    <g fill="none" stroke-linecap="round" stroke-width="5.83">
+      <path style="stroke: var(--seal, #d63f2b)" d="M-39.86 -13.01 A44.00 38.72 -18.0 0 1 -21.55 -32.55" />
+      <path stroke="currentColor" d="M-10.32 -37.33 A44.00 38.72 -18.0 0 1 40.39 -17.33 M43.43 -5.51 A44.00 38.72 -18.0 0 1 32.50 23.83 M23.09 31.61 A44.00 38.72 -18.0 0 1 -6.72 39.13 M-18.66 36.63 A44.00 38.72 -18.0 0 1 -43.27 -1.29 M-0.53 -25.53 A32.33 27.59 -6.0 0 1 33.57 2.59 M29.84 14.16 A32.33 27.59 -6.0 0 1 -7.25 28.88 M-18.54 24.34 A32.33 27.59 -6.0 0 1 -12.36 -22.64 M-9.49 -10.23 A20.67 17.08 6.0 0 1 23.20 6.34 M17.13 16.68 A20.67 17.08 6.0 0 1 -17.26 -1.10 M-3.60 8.91 A9.00 7.20 18.0 0 1 5.07 -1.16 M12.84 6.85 A9.00 7.20 18.0 0 1 6.87 13.24" />
+    </g>
+    <circle fill="currentColor" cx="4" cy="6" r="3" />
+  </symbol>
+  <symbol id="mark-32" viewBox="-50 -50 100 100">
+    <g fill="none" stroke-linecap="round" stroke-width="7">
+      <path style="stroke: var(--seal, #d63f2b)" d="M-39.86 -13.01 A44.00 38.72 -18.0 0 1 -23.02 -31.66" />
+      <path stroke="currentColor" d="M-9.62 -37.52 A44.00 38.72 -18.0 0 1 39.13 -19.80 M43.41 -5.82 A44.00 38.72 -18.0 0 1 34.09 22.02 M23.07 31.63 A44.00 38.72 -18.0 0 1 -4.85 39.23 M-19.20 36.43 A44.00 38.72 -18.0 0 1 -43.48 1.15 M2.36 -20.94 A28.50 23.94 0.0 0 1 8.19 26.37 M-6.34 25.89 A28.50 23.94 0.0 0 1 -11.85 -17.92 M2.00 -4.67 A13.00 10.40 18.0 0 1 16.20 10.47 M4.16 16.60 A13.00 10.40 18.0 0 1 -8.71 3.53" />
+    </g>
+    <circle fill="currentColor" cx="4" cy="6" r="4.2" />
+  </symbol>
+  <symbol id="mark-16" viewBox="-50 -50 100 100">
+    <g fill="none" stroke-linecap="round" stroke-width="11">
+      <path style="stroke: var(--seal, #d63f2b)" d="M-39.86 -13.01 A44.00 38.72 -18.0 0 1 1.84 -39.23" />
+      <path stroke="currentColor" d="M27.11 -32.46 A44.00 38.72 -18.0 1 1 -43.42 5.68" />
+      <path stroke="currentColor" stroke-width="9.5" d="M23.07 12.37 A23.00 19.14 3.6 1 1 20.69 -7.65" />
+    </g>
+    <circle fill="currentColor" cx="2.4" cy="3.6" r="7.5" />
+  </symbol>
+</svg>
