@@ -1,0 +1,1435 @@
+/*
+ * The styles of the desk mockup. Every colour, face and radius comes from ../tokens.css.
+ * The rules are in docs/design/brand-guide.md. The page has its own sheet: a rule is the
+ * same as in ../kit.css only where the kit's rule fits a full view.
+ */
+:root {
+  /* The dots of the canvas grid. A mix of existing tokens. */
+  --grid-dot: color-mix(in srgb, var(--ink) 20%, transparent);
+  --scroll-thumb: color-mix(in srgb, var(--slate) 45%, transparent);
+  --rig-height: 36px;
+  /* The corner rule, at the foot of this file. */
+  --radius-box: 24px;
+  --edge: 8px;
+  --edge-small: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 15px / var(--line) var(--font-ui);
+}
+
+.spacer,
+.rig-spacer {
+  flex: 1;
+}
+
+/* ---- Type and controls ---- */
+
+.title {
+  font: 800 28px/36px var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+.heading {
+  font: 700 18px / var(--line) var(--font-ui);
+}
+
+/* A small heading above a group. It is in the UI face: mono is for ids, branches and code. */
+.eyebrow,
+.pop-group {
+  font: 700 11px/18px var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+.needs,
+.eyebrow.needs {
+  color: var(--seal-text);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--seal);
+  color: var(--on-seal);
+  font: 700 13px/18px var(--font-ui);
+  cursor: default;
+}
+
+.btn.ink {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.btn.ghost {
+  background: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  font: 500 12px/18px var(--font-ui);
+  white-space: nowrap;
+}
+
+.tag.attention {
+  border-color: var(--seal);
+  color: var(--seal-text);
+}
+
+/* An icon is a line drawing in the text colour. */
+.glyph {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph .dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* A quiet action: an icon and a word. A view has one Ink button, so each other action is quiet. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 13px/18px var(--font-ui);
+  color: var(--slate);
+  cursor: default;
+  white-space: nowrap;
+}
+
+.act b {
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.act:hover,
+.tool-btn:hover {
+  color: var(--ink);
+}
+
+/* An action with an icon only. */
+.tool-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--slate);
+  cursor: default;
+}
+
+.tool-btn:hover {
+  background: var(--ground);
+}
+
+.tool-btn.round {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  color: var(--ink);
+}
+
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A popout: a block that floats below the control that opens it. */
+.popover {
+  position: absolute;
+  top: calc(100% - 4px);
+  z-index: 10;
+  min-width: 210px;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.pop-group {
+  padding: 6px 10px 2px;
+}
+
+.pop-item {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.pop-item:hover {
+  background: var(--ground);
+}
+
+.pop-more {
+  right: 12px;
+}
+
+.pop-tabs {
+  left: 268px;
+}
+
+.pop-filter {
+  left: 112px;
+}
+
+/* ---- The metadata key: each kind of fact has one look ---- */
+
+/* A task id. */
+.task-id {
+  font: 500 11px/18px var(--font-mono);
+  color: var(--code-number);
+  white-space: nowrap;
+}
+
+/* A worktree: a chip with the dashed outline of the worktree box. */
+.wt-chip {
+  display: inline-block;
+  flex: none;
+  padding: 0 6px;
+  border: 1px dashed var(--slate);
+  border-radius: var(--radius-chip);
+  font: 500 11.5px/16px var(--font-ui);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.wt-chip .host {
+  color: var(--slate);
+}
+
+.wt-chip .host::after {
+  content: ' / ';
+}
+
+/* A branch. */
+.branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  font: 400 11.5px/18px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch .glyph {
+  color: var(--slate);
+}
+
+/* A comm: its Comm codename, in the one comm colour. */
+.comm {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font: 500 12px/16px var(--font-ui);
+  color: var(--code-string);
+  white-space: nowrap;
+}
+
+/* A PR, and the clean-up it needs. */
+.pr-ref,
+.trouble {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  font: 500 12px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+  white-space: nowrap;
+}
+
+.trouble {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* A row of facts about one thing. */
+.facts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  font: 400 12px/18px var(--font-ui);
+  color: var(--slate);
+  white-space: nowrap;
+}
+
+.facts .soft {
+  margin-left: auto;
+}
+
+/* ---- The rig: mockup chrome, outside the app ---- */
+
+.rig {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: var(--rig-height);
+  padding: 0 20px;
+  border-bottom: 1px dashed var(--slate);
+  font: 500 10.5px/18px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--slate);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rig-name {
+  font-weight: 700;
+}
+
+.rig-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rig a {
+  padding: 1px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--slate);
+  text-decoration: none;
+}
+
+.rig a.on,
+.rig b {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---- The app frame ---- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--rig-height));
+  min-height: 640px;
+  padding: 0 12px 12px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 52px;
+  flex: none;
+  padding: 0 8px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font: 800 18px/1 var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+/* The pane items: plain text, and a 3 px Ink rule below the open one. */
+.panes {
+  display: flex;
+  align-self: stretch;
+  gap: 22px;
+  margin-left: 12px;
+}
+
+.panes span {
+  display: flex;
+  align-items: center;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  font: 500 13px/18px var(--font-ui);
+  color: var(--slate);
+}
+
+.panes .on {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(440px, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.desk,
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+/* ---- The desk tools: the mode switch, the filter and the zoom ---- */
+
+.desk-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+}
+
+.seg {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  color: var(--slate);
+  cursor: default;
+}
+
+.seg.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.zoomer {
+  display: inline-flex;
+  align-items: center;
+}
+
+.zoom-value {
+  width: 40px;
+  font: 500 12px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--slate);
+}
+
+/* ---- The canvas ---- */
+
+.desk-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--hairline);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+.desk-body.view-graph {
+  cursor: grab;
+}
+
+.desk-body.view-kanban {
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+.zone-heads {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  height: 32px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+.zone-col {
+  flex: none;
+}
+
+/* The head of a zone stays in view while a part of the zone is in view. */
+.zone-heads .zone-head {
+  position: sticky;
+  left: 14px;
+  display: inline-block;
+  margin: 7px 14px 0;
+}
+
+.zone-head {
+  font: 500 10.5px/18px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+/* The count of a zone is a quiet fact. */
+.zone-head b {
+  margin-left: 8px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+
+/* The canvas grid: faint dots, 40 px apart. A node sits on a dot. */
+.plane {
+  position: relative;
+  background-image: radial-gradient(circle, var(--grid-dot) 1.1px, transparent 1.7px);
+  background-size: 40px 40px;
+  background-position: -20px -20px;
+}
+
+.plane > svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+}
+
+.zone-rule {
+  stroke: var(--hairline);
+}
+
+.lane {
+  fill: none;
+  stroke-width: var(--lane-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A sixth project starts again at the first lane colour, with a dashed line. */
+.lane.dashed {
+  stroke-dasharray: 20 16;
+}
+
+/* ---- The node ---- */
+
+.node > *,
+.node .ring > * {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: var(--sw);
+  stroke-linejoin: round;
+}
+
+/* A node with no live agent is Slate: queued, stopped or done. */
+.node.quiet > * {
+  stroke: var(--slate);
+}
+
+.node .pip {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.node .solid {
+  fill: var(--slate);
+  stroke: none;
+}
+
+.node .bar {
+  fill: none;
+  stroke-width: calc(var(--sw) * 0.8);
+  stroke-linecap: round;
+}
+
+/* The ring: the node waits on the user. Ink for an unanswered agent, Seal for an attention item. */
+.node .ring,
+.node .ring > * {
+  fill: var(--panel);
+  stroke-width: 2px;
+}
+
+.node.s-attention .ring > * {
+  stroke: var(--seal);
+  stroke-width: 2.5px;
+}
+
+/* One worktree box round the tasks of one worktree. */
+.worktree-box {
+  fill: none;
+  stroke: var(--slate);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 5;
+  opacity: 0.75;
+}
+
+.wt-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  font: 400 11.5px/16px var(--font-ui);
+  white-space: nowrap;
+  color: var(--slate);
+}
+
+.wt-label b {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.wt-label .host::after {
+  content: ' / ';
+}
+
+.wt-label .host {
+  font-weight: 400;
+  color: var(--slate);
+}
+
+/* The selected node has an Ink fill. */
+.node.sel > :not(.ring) {
+  fill: var(--ink);
+}
+
+.node.sel .pip {
+  fill: var(--panel);
+}
+
+.node.sel .bar {
+  stroke: var(--panel);
+}
+
+.hit,
+.stop,
+.kb-item {
+  cursor: pointer;
+}
+
+.ico {
+  flex: none;
+  overflow: visible;
+}
+
+/* ---- The text of a node ---- */
+
+.lab {
+  position: absolute;
+}
+
+/* A node that works or waits on the user is a card. */
+.card {
+  border: 1px solid transparent;
+  border-radius: var(--radius-code);
+  background: var(--ground);
+}
+
+.stop.card {
+  width: 140px;
+  padding: 6px 10px 7px;
+}
+
+.card.s-unanswered,
+.card.sel {
+  border-color: var(--ink);
+}
+
+.card.s-attention {
+  border-color: var(--seal);
+  background: var(--panel);
+}
+
+.card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 700 13px/16px var(--font-ui);
+}
+
+.card-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 400 12px/15px var(--font-ui);
+  color: var(--slate);
+}
+
+/* Each other node is one quiet title. */
+.stop.quiet {
+  width: 128px;
+}
+
+.quiet-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 400 12.5px/16px var(--font-ui);
+  color: var(--slate);
+}
+
+.z-built .quiet-title {
+  color: var(--ink);
+}
+
+.quiet-title .trouble {
+  display: inline;
+  margin-right: 5px;
+}
+
+.quiet-title .trouble .glyph {
+  margin: 0 2px -2px 0;
+}
+
+/* The lane head: a block of the lane colour. The name is inside it on Lamp and Spray only. */
+.lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.lane-block {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-chip);
+}
+
+.lane-block.named {
+  width: auto;
+  padding: 0 8px;
+  font: 700 10.5px/18px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--prussian);
+}
+
+.lane-name {
+  font: 700 10.5px/18px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* The worktrees that can close: one row of chips below the lane. */
+.close-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font: 400 12px/18px var(--font-ui);
+  color: var(--slate);
+}
+
+.close-lead {
+  font-weight: 700;
+}
+
+.close-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* ---- Kanban ---- */
+
+.kb {
+  position: relative;
+  padding-bottom: 24px;
+}
+
+.kb-heads {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 7px 12px 6px 22px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+.kb-lane {
+  padding: 14px 12px 4px;
+}
+
+.kb-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The lane colour runs across the row's head as the 9 px line. */
+.kb-line {
+  flex: 1;
+  height: var(--lane-width);
+  border-radius: var(--radius-pill);
+  background: var(--lane);
+}
+
+.kb-line.dashed {
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--lane) 0 20px, transparent 20px 30px);
+}
+
+.kb-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+  margin-top: 8px;
+}
+
+.kb-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kb-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.kb-item.card {
+  align-items: flex-start;
+  margin: 3px 0;
+  padding: 6px 10px 7px 0;
+}
+
+.kb-item.card .ico {
+  margin: -4px 2px 0;
+}
+
+.kb-item.card .facts {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.kb-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.kb-item .ico {
+  margin: -3px -2px;
+}
+
+.kb-item .quiet-title {
+  display: block;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-item .pr-ref {
+  margin: 0 6px 0 4px;
+}
+
+.kb-item .trouble {
+  margin-left: 4px;
+}
+
+.kb-more {
+  padding-left: 22px;
+  font: 400 12px/20px var(--font-ui);
+  color: var(--slate);
+}
+
+/* ---- A block that floats: the expanded node and the small map ---- */
+
+.expanded {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 340px;
+  border: 1px solid var(--hairline);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  cursor: default;
+}
+
+.expanded.attention {
+  border-color: var(--seal);
+}
+
+.expanded .heading {
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.minimap {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+  padding: 5px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.minimap svg {
+  display: block;
+}
+
+.minimap .lane {
+  stroke-width: 22px;
+  stroke-dasharray: none;
+}
+
+.minimap circle.live {
+  fill: var(--ink);
+}
+
+.minimap circle.needs {
+  fill: var(--seal);
+}
+
+.minimap .frame {
+  fill: color-mix(in srgb, var(--ink) 7%, transparent);
+  stroke: var(--ink);
+  stroke-width: 16px;
+}
+
+/* ---- The panel: a session ---- */
+
+.wt-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 0 var(--edge-small) 0 20px;
+}
+
+.lane-tick {
+  flex: none;
+  width: 26px;
+  height: var(--lane-width);
+  border-radius: var(--radius-pill);
+}
+
+.tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex: none;
+  padding: 0 20px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 7px;
+  border-bottom: 3px solid transparent;
+  font: 500 13px/18px var(--font-ui);
+  color: var(--slate);
+}
+
+.tab.on {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sess-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: none;
+  padding: 14px 20px 12px 9px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.sess-head .ico {
+  margin: -5px -10px 0 0;
+}
+
+.sess-title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sess-head .act {
+  padding-top: 3px;
+}
+
+.transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+.transcript > * {
+  flex: none;
+}
+
+.said-user {
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 14px;
+  border-radius: var(--radius-panel);
+  background: var(--ground);
+}
+
+/* The two ranks of agent prose. High is for the user to read. Low is working detail. */
+.prose-high {
+  max-width: 78ch;
+}
+
+.prose-low {
+  max-width: 78ch;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* A tool call: an icon and the command. Only a failed result shows. */
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  font: 400 12px/18px var(--font-mono);
+}
+
+.tool .glyph {
+  color: var(--slate);
+}
+
+.tool .cmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-result {
+  font: 500 12px/18px var(--font-ui);
+  color: var(--seal-text);
+}
+
+/* Two tool rows in a row share one hairline. */
+.tool + .tool {
+  margin-top: -13px;
+}
+
+.code {
+  padding: var(--unit) 16px;
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  font: 400 12px/18px var(--font-mono);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.code .f {
+  display: block;
+  margin: calc(var(--unit) * -1) -16px 9px;
+  padding: 5px 16px 4px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--slate);
+}
+
+.k {
+  color: var(--code-keyword);
+  font-weight: 500;
+}
+
+.s {
+  color: var(--code-string);
+}
+
+.n {
+  color: var(--code-number);
+}
+
+.c {
+  color: var(--slate);
+  font-style: italic;
+}
+
+/* A changed line is in Ink: a syntax colour is too weak on a tint. */
+.code .a,
+.code .d {
+  display: block;
+  margin: 0 -16px;
+  padding: 0 16px;
+  color: var(--ink);
+}
+
+.code .a {
+  background: var(--diff-added);
+}
+
+.code .d {
+  background: var(--diff-removed);
+}
+
+.ref-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ref-card .glyph {
+  color: var(--slate);
+}
+
+.ref-card .ico {
+  margin: -6px -8px -6px -10px;
+}
+
+.ref-card b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ref-meta {
+  font-size: 12px;
+  color: var(--slate);
+  white-space: nowrap;
+}
+
+.note {
+  padding-left: 10px;
+  border-left: 3px solid var(--spray);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* One of the last three things the agent said or did. */
+.said {
+  padding-left: 10px;
+  border-left: 3px solid var(--spray);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* The head of a block that the user can dismiss: its name, then the close button. */
+.x-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-head .tool-btn {
+  flex: none;
+}
+
+.btn .glyph {
+  margin: 0 6px -3px -2px;
+}
+
+.clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A reply to an unanswered agent, from its card. */
+.reply {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--hairline);
+  background: var(--ground);
+}
+
+.reply .field {
+  flex: 1;
+  min-height: 0;
+}
+
+/* A Decision the user dismissed: one row above the composer. */
+.waits-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  border: 1px solid var(--seal);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* The Decision takes the place of the composer, with the same edges. */
+.decision {
+  display: grid;
+  gap: 10px;
+  flex: none;
+  border: 1px solid var(--seal);
+}
+
+.prompt {
+  font: 700 16px / var(--line) var(--font-ui);
+}
+
+.composer {
+  display: grid;
+  gap: 6px;
+  flex: none;
+  border: 1px solid var(--hairline);
+  background: var(--ground);
+}
+
+.field {
+  min-height: 36px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--slate);
+}
+
+.composer .acts {
+  gap: 2px;
+  margin-left: -6px;
+}
+
+.composer .tool-btn:hover {
+  background: var(--panel);
+}
+
+/* ---- Below the app: the choices and the legend ---- */
+
+.choices {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 72px 24px 96px;
+}
+
+.choices .heading {
+  margin-top: 36px;
+}
+
+.lede {
+  max-width: 78ch;
+  margin-top: 12px;
+}
+
+.lede.small {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin-top: 12px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.legend-item .ico {
+  margin: 0 -6px;
+}
+
+.choice-table {
+  width: 100%;
+  margin-top: 36px;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.choice-table th {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1.5px solid var(--ink);
+  font: 700 11px / var(--line) var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--slate);
+}
+
+.choice-table td {
+  padding: 8px 14px 9px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.choice-table td:first-child {
+  width: 32%;
+  font-weight: 700;
+}
+
+.choice-table td:nth-child(2) {
+  width: 14%;
+  white-space: nowrap;
+  color: var(--slate);
+}
+
+.tools-table {
+  margin-bottom: 40px;
+}
+
+.tools-table td:first-child {
+  white-space: nowrap;
+}
+
+.tools-table .ico {
+  margin: -8px 4px -11px -6px;
+}
+
+.expanded .btn {
+  white-space: nowrap;
+}
+
+.kb-text > .comm {
+  display: flex;
+}
+
+/* ---- The corner rule ----
+ * A control at the corner of a box has the centre of its curve at the centre of the curve of
+ * the corner. So a box that holds a control has a radius of 24 px. A 32 px control is 8 px from
+ * each edge, and a 28 px control is 10 px from each edge. */
+
+.desk,
+.slot,
+.expanded,
+.decision,
+.composer {
+  border-radius: var(--radius-box);
+}
+
+.tool-btn {
+  border-radius: 50%;
+}
+
+.desk-tools {
+  height: 48px;
+  padding: 0 var(--edge-small) 0 9px;
+}
+
+/* The bar of a worktree has the same height as the desk tools. */
+.wt-bar {
+  height: 48px;
+}
+
+/* A block with a close button at its top corner and its actions at its foot. */
+.decision,
+.expanded {
+  padding: var(--edge-small) var(--edge) var(--edge);
+}
+
+.decision > *,
+.expanded > * {
+  margin-inline: 8px;
+}
+
+.decision > .x-head,
+.expanded > .x-head {
+  align-items: center;
+  margin-right: 2px;
+}
+
+.expanded > .x-head {
+  align-items: flex-start;
+}
+
+.expanded .heading {
+  padding-top: 4px;
+}
+
+.decision > .acts,
+.expanded > .acts {
+  margin-inline: 0;
+  padding-top: 4px;
+}
+
+.expanded > .acts > .tool-btn {
+  margin-right: 2px;
+}
+
+.decision,
+.composer {
+  margin: 0 var(--edge) var(--edge);
+}
+
+.composer {
+  padding: 12px var(--edge) var(--edge) 16px;
+}
+
+.waits-bar {
+  margin: 0 var(--edge) var(--edge);
+  padding: 6px 16px;
+  border-radius: var(--radius-pill);
+}
+
+.reply {
+  padding: 4px 4px 4px 16px;
+  border-radius: var(--radius-pill);
+}
