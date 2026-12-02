@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 web
@@ -103,18 +101,15 @@ Undecided: whether cancelling a task should release or block the tasks that foll
 
 The real-time strategy metaphor is binding.
 
-Nothing else is. The current palette, the hue-per-phase scheme, Inter and JetBrains Mono, and
-the token set in `orchestrator-ui/src/styles/tokens.css` are all provisional and may be replaced.
+The look is in `docs/design/brand-guide.md`: the principles, the colours, the faces, the mark and
+the rules for each element. `orchestrator-ui/brand/` holds its tokens and its live reference.
 
-Two structural rules survive any redesign. No file outside `tokens.css` names a hex colour.
-And light and dark are both first-class: the app follows the operating system preference, so
-every design must hold contrast and read well in both. Dark is not the default and light is not
-an afterthought — the primary user runs a night-time dark schedule, so the same surface is seen
-in both schemes on the same day.
+The rules for colour, the two schemes and the token files are in the brand guide.
 
 ## Evidence on Hand
 
 - `CONTEXT.md` — the domain glossary. Authoritative for every term.
+- `docs/design/brand-guide.md` — the rules of the look.
 - `docs/dev/orchestrator-ui.md` — the four layers, the event and command protocol, the canvas,
   the panel, the fake mode.
 - `docs/dev/orchestrator-server.md` — the server behind it and the wire protocol.
