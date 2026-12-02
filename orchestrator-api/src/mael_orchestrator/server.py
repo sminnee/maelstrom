@@ -3532,6 +3532,7 @@ class Orchestrator:
             "project.add": self._operate,
             "document.approve": self._approve_document,
             "document.requestChanges": self._request_changes,
+            "document.dismissReview": self._dismiss_review,
             "worktree.close": self._operate,
             "worktree.forceClose": self._operate,
             "worktree.trash": self._operate,
@@ -4070,6 +4071,18 @@ class Orchestrator:
         except Exception as exc:  # noqa: BLE001 — the user sees the refusal
             log.exception("storing the changes request of %s failed", document["id"])
             return _verdict_refusal(exc)
+        return {"ok": True, "result": {}}
+
+    async def _dismiss_review(self, command: dict[str, Any]) -> dict[str, Any]:
+        """End the review group's review with no verdict: see **Dismiss a review**.
+
+        A store that refuses is logged and does not refuse the command. See
+        "Commands" in ``docs/dev/orchestrator-server.md``.
+        """
+        document = self.world["documents"][command["documentId"]]
+        members = self._group_members(document) or [document]
+        awaiting = [d for d in members if d["status"] == "awaiting-review"]
+        await self._settle_group(awaiting, "stale", lenient=True)
         return {"ok": True, "result": {}}
 
     async def _comment_on_changes(self, command: dict[str, Any]) -> dict[str, Any]:
@@ -4672,7 +4685,9 @@ class Orchestrator:
             self._pr_watches.add(task)
             task.add_done_callback(self._pr_watches.discard)
 
-    async def _settle_group(self, members: list[Document], status: str) -> None:
+    async def _settle_group(
+        self, members: list[Document], status: str, *, lenient: bool = False
+    ) -> None:
         """Move every member, and retire the items that asked for the review.
 
         The document is the server's own table, not the host's, so the change
@@ -4681,13 +4696,21 @@ class Orchestrator:
         take changes nothing in the world. In a group, the members stored
         before a failure stay settled. A retry stores the rest.
 
+        ``lenient``: a store failure is logged, and the world moves anyway.
+
         Raises:
-            Exception: The store failed: see :func:`_verdict_refusal`.
+            Exception: The store failed, and not ``lenient``: see
+                :func:`_verdict_refusal`.
         """
         for d in members:
-            await self._store_document(
-                {**d, "status": status}, replay=False, verdict=True
-            )
+            try:
+                await self._store_document(
+                    {**d, "status": status}, replay=False, verdict=True
+                )
+            except Exception:
+                if not lenient:
+                    raise
+                log.exception("storing %s as %s failed", d["id"], status)
         documents = self.world["documents"]
         ids = {d["id"] for d in members}
         events: list[ServerEvent] = [
@@ -4707,7 +4730,8 @@ class Orchestrator:
                         "entity": {**item, "clearedAt": self.clock()},
                     }
                 )
-        self._apply(events)
+        if events:
+            self._apply(events)
 
     # -- operations --
 

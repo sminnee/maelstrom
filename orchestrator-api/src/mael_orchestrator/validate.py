@@ -881,6 +881,12 @@ def validate_command(
             return _err("unknown_id", f"{desk_id} is not on the desk")
         return None
 
+    if kind == "document.dismissReview":
+        document_id = cmd.get("documentId", "")
+        if document_id not in world["documents"]:
+            return _err("unknown_id", f"No document {document_id}")
+        return None
+
     if kind in ("document.approve", "document.requestChanges", "comment.add"):
         document_id = cmd.get("documentId", "")
         doc = world["documents"].get(document_id)

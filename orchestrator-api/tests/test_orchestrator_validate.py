@@ -288,6 +288,13 @@ def test_invalid_for_approving_a_document_not_awaiting_review():
     assert code(validate_command(world, cmd)) == "invalid"
 
 
+def test_unknown_id_for_dismissing_the_review_of_a_document_not_in_the_world():
+    cmd = {"type": "document.dismissReview", "documentId": "doc-1"}
+    assert code(validate_command(empty_world(), cmd)) == "unknown_id"
+    world = world_with(documents=[make_document(status="approved")])
+    assert validate_command(world, cmd) is None
+
+
 @pytest.mark.parametrize("verdict", ["document.approve", "document.requestChanges"])
 def test_invalid_for_a_verdict_on_a_stored_plan(verdict):
     """A stored plan has no wait to answer: only the agent's own review settles it."""

@@ -258,6 +258,7 @@ def build_app(
     app.router.add_post("/api/documents/{id}/archive", _archive_document)
     app.router.add_post("/api/documents/{id}/unarchive", _unarchive_document)
     app.router.add_post("/api/documents/{id}/request-changes", _request_changes)
+    app.router.add_post("/api/documents/{id}/dismiss-review", _dismiss_review)
     for method, path in _NOT_IMPLEMENTED:
         app.router.add_route(method, path, _not_implemented)
     if web_root is not None:
@@ -1912,6 +1913,15 @@ async def _request_changes(request: web.Request) -> web.StreamResponse:
             "version": body.get("version"),
             "summary": body.get("summary", ""),
         },
+    )
+
+
+async def _dismiss_review(request: web.Request) -> web.StreamResponse:
+    """End a document's review with no verdict. It needs no version."""
+    document_id = request.match_info["id"]
+    return await _command(
+        request,
+        lambda _body: {"type": "document.dismissReview", "documentId": document_id},
     )
 
 
