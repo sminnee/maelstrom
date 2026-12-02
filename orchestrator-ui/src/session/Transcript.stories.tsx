@@ -1,7 +1,12 @@
 import type { Story } from '@ladle/react';
+import { QueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ApiProvider } from '../api/ApiProvider';
+import { createApiClient } from '../api/http';
 import { MemoryNav } from '../nav/MemoryNav';
 import { Markdown } from '../markdown/Markdown';
 import {
+  imageReads,
   quietTranscript,
   quietShort,
   quietBlockElements,
@@ -45,6 +50,25 @@ export const Mixed: Story = () => (
     <Transcript items={mixedTranscript} truncatedBefore={false} />
   </Panel>
 );
+
+/**
+ * Image `Read` cards. Open each: the first shows the picture under a "changed"
+ * note (the data URL does not match its hash), the second says why it has none.
+ */
+export const ImageReads: Story = () => {
+  // The fixture's URL is a data URL, so the real client fetches it with no server.
+  const [{ api, queryClient }] = useState(() => ({
+    api: createApiClient(),
+    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  }));
+  return (
+    <ApiProvider api={api} queryClient={queryClient}>
+      <Panel>
+        <Transcript items={imageReads} truncatedBefore={false} />
+      </Panel>
+    </ApiProvider>
+  );
+};
 
 /**
  * A partial message at the tail.

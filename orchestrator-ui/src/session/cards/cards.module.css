@@ -138,6 +138,26 @@
 .diff {
   border-top: 1px solid var(--border);
 }
+/* The picture an image `Read` returned, under the card's body. */
+.readImage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--u-half);
+  padding: var(--u);
+  border-top: 1px solid var(--border);
+}
+/* Why the picture is missing or differs: the transcript's note register. */
+.imageNote {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-family: var(--mono);
+  color: var(--fg-faint);
+}
+.tool > .imageNote {
+  padding: var(--u);
+  border-top: 1px solid var(--border);
+}
 .prompt {
   padding: var(--u) var(--u);
   border: 1px solid var(--attention);

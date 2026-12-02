@@ -1,6 +1,9 @@
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { ApiProvider } from '../api/ApiProvider';
+import { createApiClient } from '../api/http';
 import { Transcript } from './Transcript';
 import type * as AgentMessageModule from './cards/AgentMessage';
 import { askReason } from './cards/decision';
@@ -467,6 +470,95 @@ describe('Transcript', () => {
     // The prose either side of the picture is kept, and no tag syntax shows.
     expect(within(card).getByText(/Here is the failing dialog/)).toBeInTheDocument();
     expect(card.textContent).not.toContain('<image');
+  });
+
+  describe('an image read', () => {
+    const PNG = new TextEncoder().encode('png-bytes');
+    const hashOf = async (bytes: Uint8Array<ArrayBuffer>) =>
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('');
+    const readItem = (image: { url: string | null; sha256: string | null }): TranscriptItem => ({
+      id: 'read-1' as TranscriptItem['id'],
+      ts: '2026-09-01T10:00:00Z',
+      type: 'tool_call',
+      toolUseId: 'tu-read',
+      tool: 'Read',
+      input: { file_path: '/w/docs/shot.png' },
+      status: 'done',
+      output: '',
+      image,
+    });
+    /** The transcript, with `/api/files` answering `reply`. */
+    const renderRead = (item: TranscriptItem, reply: () => Response) => {
+      const fetchMock = vi.fn(async () => reply());
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <ApiProvider api={createApiClient({ fetch: fetchMock })} queryClient={queryClient}>
+          <Transcript items={[item]} truncatedBefore={false} />
+        </ApiProvider>,
+      );
+      return fetchMock;
+    };
+    const png = (bytes: Uint8Array<ArrayBuffer>) => () =>
+      new Response(bytes, { headers: { 'content-type': 'image/png' } });
+    const open = () => {
+      const details = screen.getByText('Read').closest('details')!;
+      details.open = true;
+      fireEvent(details, new Event('toggle'));
+      return details;
+    };
+
+    it('a folded image read fetches nothing; opening it shows the file', async () => {
+      const fetchMock = renderRead(
+        readItem({ url: '/api/files/f1', sha256: await hashOf(PNG) }),
+        png(PNG),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+      const card = open();
+      const img = await within(card).findByAltText('shot.png');
+      expect(img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+      expect(fetchMock).toHaveBeenCalledWith('/api/files/f1', expect.anything());
+      expect(card.textContent).not.toContain('Changed since');
+    });
+
+    it('an image read whose file changed says so above the picture', async () => {
+      renderRead(
+        readItem({ url: '/api/files/f1', sha256: await hashOf(PNG) }),
+        png(new TextEncoder().encode('other-bytes')),
+      );
+      const card = open();
+      const note = await within(card).findByText('Changed since the agent read it.');
+      const img = within(card).getByAltText('shot.png');
+      expect(note.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('an image the host resized has no hash, so it is never called changed', async () => {
+      renderRead(readItem({ url: '/api/files/f1', sha256: null }), png(PNG));
+      const card = open();
+      await within(card).findByAltText('shot.png');
+      expect(card.textContent).not.toContain('Changed since');
+    });
+
+    it('an image read the registry refused says why there is no picture', async () => {
+      const fetchMock = renderRead(readItem({ url: null, sha256: await hashOf(PNG) }), png(PNG));
+      const card = open();
+      expect(card.textContent).toContain('outside the worktree or no longer on disk');
+      expect(within(card).queryByRole('img')).not.toBeInTheDocument();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('an image read whose file is gone says so', async () => {
+      renderRead(
+        readItem({ url: '/api/files/f1', sha256: await hashOf(PNG) }),
+        () =>
+          new Response(JSON.stringify({ error: { code: 'unknown_id', message: 'No file f1' } }), {
+            status: 404,
+          }),
+      );
+      const card = open();
+      expect(await within(card).findByText('This image is no longer on disk.')).toBeInTheDocument();
+    });
   });
 
   it('an image the agent may not show says so instead of breaking', () => {
