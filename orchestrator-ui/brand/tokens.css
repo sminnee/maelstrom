@@ -1,7 +1,7 @@
 /*
  * The Maelstrom brand tokens. The rules are in docs/design/brand-guide.md.
  *
- * Only the live reference (index.html) reads this file. The app reads
+ * Only the live reference (index.html) and the mockups read this file. The app reads
  * src/styles/tokens.css until the redesign replaces that file with these values.
  *
  * Light is the default scheme, and the dark scheme follows the operating system.

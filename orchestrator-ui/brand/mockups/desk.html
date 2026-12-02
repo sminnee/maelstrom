@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" class="scheme-light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Maelstrom desk mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500;700&family=Schibsted+Grotesk:wght@400;500;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap"
+    />
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="./desk.css" />
+  </head>
+  <body>
+    <!-- A mockup of the core view in the brand: the desk on the left, a session on the right.
+     It is a design page, not app code. desk.js draws the desk two ways from desk-data.js.
+     The rules are in docs/design/brand-guide.md. Like the live reference, this page loads its
+     faces from Google Fonts. The app must not. -->
+
+    <!-- The rig is mockup chrome. It is not part of the proposed app. -->
+    <header class="rig" id="rig">
+      <span class="rig-name">Mockup rig</span>
+      <span class="rig-group">
+        <span>Page</span>
+        <a class="on" href="./desk.html">Desk</a>
+        <a href="./views.html">Views</a>
+        <a href="./mobile.html">Mobile</a>
+      </span>
+      <span class="rig-group" data-key="view">
+        <span>Desk</span>
+        <a href="#" data-value="graph">Graph</a>
+        <a href="#" data-value="kanban">Kanban</a>
+      </span>
+      <span class="rig-group" data-key="scheme">
+        <span>Scheme</span>
+        <a href="#" data-value="light">Light</a>
+        <a href="#" data-value="dark">Dark</a>
+      </span>
+      <span class="rig-group" data-key="session">
+        <span>Session</span>
+        <a href="#" data-value="works">Works</a>
+        <a href="#" data-value="asks">Needs you</a>
+        <a href="#" data-value="later">Dismissed</a>
+      </span>
+      <span class="rig-group" data-key="pop">
+        <span>Popout</span>
+        <a href="#" data-value="">None</a>
+        <a href="#" data-value="tabs">Tabs</a>
+        <a href="#" data-value="more">Actions</a>
+        <a href="#" data-value="filter">Filter</a>
+      </span>
+      <span class="rig-spacer"></span>
+      <span>Overlaps <b id="overlaps">–</b></span>
+      <a class="rig-link" href="#choices">Choices ↓</a>
+    </header>
+
+    <div class="app">
+      <header class="topbar">
+        <span class="wordmark"
+          ><svg class="mark" width="25" height="25" aria-hidden="true">
+            <use href="../mark.svg#mark-32" /></svg
+          ><span>maelstrom</span></span
+        >
+        <nav class="panes">
+          <span class="on">Desk</span><span>Tasks</span><span>Comms</span><span>Projects</span
+          ><span>Chat</span>
+        </nav>
+        <span class="spacer"></span>
+        <span class="act" id="usage"></span>
+        <span class="tag attention" id="attention-count"></span>
+        <span class="btn ink">New</span>
+      </header>
+
+      <main class="split">
+        <section class="desk">
+          <div class="desk-tools" id="desk-tools"></div>
+          <div class="desk-body" id="desk"></div>
+          <div class="minimap" id="minimap" hidden></div>
+        </section>
+        <section class="slot" id="panel"></section>
+      </main>
+    </div>
+
+    <section class="choices" id="choices">
+      <h2 class="title">Choices the brand guide does not cover</h2>
+      <p class="lede">
+        Each row is a choice this page makes. The guide has no rule for it, or it has a different
+        rule. Accept or refuse each one: the guide and the tokens do not change until you do.
+      </p>
+      <h3 class="heading">The shape of a node</h3>
+      <p class="lede small">
+        The outline is the stage: a circle before the PR, a square after it. The mark inside is the
+        agent: none, a dot when it lives, a bar when it stopped. A ring round the node waits on you:
+        Ink for an unanswered agent, Seal for an attention item. A node that works or waits is large
+        and Ink, with a card. Each other node is small.
+      </p>
+      <div class="legend" id="legend"></div>
+      <h3 class="heading">The key for metadata</h3>
+      <p class="lede small">Each kind of fact has one look, in each place it shows.</p>
+      <div class="legend" id="key"></div>
+      <h3 class="heading">The tools of the expanded card</h3>
+      <p class="lede small">
+        The card of a node shows the tools of its stage. The first tool is the one the user most
+        often needs then. It is a button. The tools beside it are links, and the rest are in the
+        menu.
+      </p>
+      <table class="choice-table tools-table">
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>First tool</th>
+            <th>Beside it</th>
+            <th>In the menu</th>
+          </tr>
+        </thead>
+        <tbody id="tools"></tbody>
+      </table>
+      <table class="choice-table">
+        <thead>
+          <tr>
+            <th>Choice</th>
+            <th>Where</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>A control at the corner of a box has the centre of the corner</td>
+            <td>All</td>
+            <td>
+              A box that holds a control has a radius of 24 px, not 12 px. A 32 px control is 8 px
+              from each edge, and a 28 px control is 10 px from each edge. A control with an icon
+              only is round.
+            </td>
+          </tr>
+          <tr>
+            <td>A project is one line, and a zone packs its tasks in rows</td>
+            <td>Graph</td>
+            <td>
+              The first row is on the line. Each next row branches back from a turn at the end of
+              the zone. The canvas stays small: 2340 × 2610 px for 87 tasks.
+            </td>
+          </tr>
+          <tr>
+            <td>The follows order is the order in a row, not a line of its own</td>
+            <td>Graph</td>
+            <td>
+              A line for each chain makes the canvas about twice as high. The expanded card names
+              the task that a task follows.
+            </td>
+          </tr>
+          <tr>
+            <td>A ring with a dot waits on you</td>
+            <td>Graph, kanban</td>
+            <td>
+              The ring is Ink for an unanswered agent and Seal for an attention item. The dot says
+              that the agent lives.
+            </td>
+          </tr>
+          <tr>
+            <td>Three levels of prominence</td>
+            <td>Graph, kanban</td>
+            <td>
+              A node that works or waits on you is a card with its note. A built node is a small Ink
+              title. A queued, stopped or done node is a small Slate title.
+            </td>
+          </tr>
+          <tr>
+            <td>A conflict or a CI failure is a flag in the text, not a shape</td>
+            <td>Graph, kanban</td>
+            <td>
+              Many kinds of clean-up exist. The shape says if an agent works on it: dot, bar or
+              empty.
+            </td>
+          </tr>
+          <tr>
+            <td>A worktree name in a dashed chip, where no box is</td>
+            <td>Kanban, panel, cards</td>
+            <td>
+              The graph has the dashed worktree box of the guide. Each other place shows the name in
+              a chip with the same outline.
+            </td>
+          </tr>
+          <tr>
+            <td>A Comm shows as its Comm codename, in the code-string colour</td>
+            <td>All</td>
+            <td>
+              The glossary gives a comm one colour. The guide has none for it. This colour is a text
+              colour that the guide has measured.
+            </td>
+          </tr>
+          <tr>
+            <td>The user can dismiss a Decision</td>
+            <td>Session</td>
+            <td>
+              The composer comes back, below one row that says the Decision waits. The node stays an
+              attention item.
+            </td>
+          </tr>
+          <tr>
+            <td>A task id is mono, in the code-number colour</td>
+            <td>All</td>
+            <td>
+              The colour is a text colour that the guide has measured. No lane colour is text.
+            </td>
+          </tr>
+          <tr>
+            <td>The "can close" row</td>
+            <td>Graph</td>
+            <td>
+              A worktree with a merged PR, no task or a detached head is one chip below its lane.
+            </td>
+          </tr>
+          <tr>
+            <td>Two named actions, then a "more" menu</td>
+            <td>Worktree bar</td>
+            <td>The actions of each day have a name. Each other action is in the menu.</td>
+          </tr>
+          <tr>
+            <td>The "+" of the tab strip is a picker</td>
+            <td>Tab strip</td>
+            <td>
+              A worktree can have eight documents and three old sessions. Only the tabs the user
+              opened are in the strip.
+            </td>
+          </tr>
+          <tr>
+            <td>Filter is one button with a popout</td>
+            <td>Desk tools</td>
+            <td>
+              A filter the user adds shows as a chip beside the button. No filter is the rule.
+            </td>
+          </tr>
+          <tr>
+            <td>The Decision takes the place of the composer</td>
+            <td>Session</td>
+            <td>The Decision is the next thing to do. The close button gives the composer back.</td>
+          </tr>
+          <tr>
+            <td>One reading in the top bar</td>
+            <td>Top bar</td>
+            <td>
+              The usage of the 5 h window. The week, the agents and the gates are in its popout.
+            </td>
+          </tr>
+          <tr>
+            <td>A tool row has an icon and no result when it passed</td>
+            <td>Transcript</td>
+            <td>Only a failed result is news.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <script type="module" src="./desk.js"></script>
+  </body>
+</html>
