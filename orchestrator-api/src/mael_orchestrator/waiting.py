@@ -34,14 +34,17 @@ def waiting_on_user(world: World) -> WaitingReport:
     then id.
 
     An item on a task that is history is left out, as the UI leaves it out.
-    An ``agent_exited`` item stays, though the node of a faulted agent draws
+    A dormant item is left out too: no live agent runs in its task. An
+    ``agent_exited`` item stays, though the node of a faulted agent draws
     ``exited``: the user can resume the agent.
     """
     agents = _agent_by_task(world["agents"].values())
     open_items = [
         item
         for item in world["attention"].values()
-        if item["clearedAt"] is None and not _is_history_item(world, agents, item)
+        if item["clearedAt"] is None
+        and not _is_history_item(world, agents, item)
+        and not _is_dormant(world, agents, item)
     ]
     unanswered: list[UnansweredAgent] = []
     awaiting: list[AwaitingMergeTask] = []
@@ -136,6 +139,21 @@ def _is_history(task: Task, agent: Agent | None) -> bool:
 def _is_history_item(world: World, agents: dict[str, Agent], item: Attention) -> bool:
     task = world["tasks"].get(item["taskId"] or "")
     return task is not None and _is_history(task, agents.get(task["id"]))
+
+
+def _is_dormant(world: World, agents: dict[str, Agent], item: Attention) -> bool:
+    """No live agent runs in the item's task, or, with no task, its agent stopped.
+
+    An ``agent_exited`` item is never dormant. Mirrors ``isShown`` in
+    ``orchestrator-ui/src/protocol/attention.ts``.
+    """
+    if item["kind"] == "agent_exited":
+        return False
+    if item["taskId"]:
+        agent = agents.get(item["taskId"])
+    else:
+        agent = world["agents"].get(item["agentId"] or "")
+    return agent is None or agent["state"] == "exited"
 
 
 def _worktree(world: World, task: Task, agent: Agent) -> Worktree | None:
