@@ -2293,6 +2293,7 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/desk/{deskId}/dismiss` | `{chain, worktreeId?}` | `desk.dismiss` | `202 {operationId}` |
 | `POST /api/documents/{id}/approve` | `{version}` | `document.approve` | `{taskIds}` |
 | `POST /api/documents/{id}/request-changes` | `{version, summary}` | `document.requestChanges` | `{}` |
+| `POST /api/documents/{id}/dismiss-review` | | `document.dismissReview` | `{}`. **Dismiss a review**: needs no version, and tells the agent nothing. A store that refuses the `stale` status is logged, and the items clear all the same: a store failure is often why the verdict failed |
 | `POST /api/documents/{id}/link` | `{taskId, fragment?}` | `taskDocument.link` with `documentId` | `{}`. A fragment the latest version lacks is `invalid` |
 | `POST /api/documents/{id}/unlink` | `{taskId, fragment?}` | `taskDocument.unlink` with `documentId` | `{}` |
 | `POST /api/documents/{id}/archive` | `{by?}` | `taskDocument.archive` with `documentId` | `{archived}`. With no `by`, any document may be archived: see ADR 0001 |

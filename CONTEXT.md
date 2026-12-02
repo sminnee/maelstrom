@@ -444,7 +444,8 @@ request and sends no `control_response`. The user can also interrupt the wait, o
 stop, before any answer arrives. A wait also ends when the agent host stops reporting it. The
 normaliser marks the item stale when the wait ends. A stale prompt shows what was asked. It
 never offers a decision. A declined question is not stale — see "Decline". A stale plan review takes its plan document to the `stale` status, so
-the document's review bar stops offering one too. Stale means
+the document's review bar stops offering one too. A document whose review the user ended with
+**Dismiss a review** is `stale` too. Stale means
 the outcome is unknown, not that the answer was no: a tool approved in the cmux pane went ahead,
 and the orchestrator only knows it never saw the answer.
 _Avoid_: Abandoned, orphaned, expired
@@ -1204,6 +1205,13 @@ An open item is **dormant** while no live agent runs in its task, or, with no ta
 agent is stopped. No surface shows a dormant item: not the node, the attention chip, nor
 `mael attention`. When an agent starts or resumes in the task, the item shows again, with no new
 item raised. An `agent_exited` item is never dormant: it reports the stop.
+
+**Dismiss a review**:
+Ending a document's review with no verdict. The review bar offers it only after an approve or a
+decline fails. It clears the group's review items and moves each member still awaiting review to
+`stale`, so a restart does not raise the items again. When the store refuses `stale`, the items
+still clear, and a restart can raise them again. The agent is not told.
+_Avoid_: Dismiss, which ends work on a node
 
 **Desk**:
 The sticky record of what the canvas draws: tasks, and free agents. The server adds an entry for

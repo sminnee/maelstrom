@@ -3334,6 +3334,44 @@ def test_a_superseded_member_is_left_alone(doc_harness):
     assert status == {"a.md": "approved", "b.md": "superseded", "c.md": "approved"}
 
 
+def test_dismissing_one_member_ends_the_review_of_the_whole_group(doc_harness):
+    """Each current member goes stale, a superseded one is left alone, and no item stays."""
+    harness = doc_harness
+    fewer = GROUP_TAG.replace("a.md, b.md, c.md", "a.md, c.md")
+
+    async def scenario():
+        async with harness.client() as api:
+            async with api.events() as stream:
+                await stream.next("reset")
+                await tagged_documents(stream, api, harness, GROUP_TAG)
+                harness.daemon.push("ag1", tag_event(fewer))
+                body = await settled(
+                    stream,
+                    api,
+                    "document",
+                    "/api/documents",
+                    lambda b: any(d["status"] == "superseded" for d in b["documents"]),
+                )
+                [clicked] = [
+                    d for d in body["documents"] if d["source"]["filename"] == "c.md"
+                ]
+                reply = await api.post(
+                    f"/api/documents/{clicked['id']}/dismiss-review", {}
+                )
+                return (
+                    reply,
+                    await api.get_json("/api/documents"),
+                    await open_reviews(api),
+                )
+
+    reply, docs, reviews = run(scenario())
+    assert reply.status == 200
+    status = {d["source"]["filename"]: d["status"] for d in docs["documents"]}
+    assert status == {"a.md": "stale", "b.md": "superseded", "c.md": "stale"}
+    assert reviews == []
+    assert said(harness) == []
+
+
 # --- reads -------------------------------------------------------------------
 
 
@@ -12483,20 +12521,31 @@ def test_a_verdict_after_a_restart_reaches_the_agent_and_the_store(attach_harnes
     assert version.review_status == "approved"
 
 
-def test_a_settled_review_raises_no_item_after_a_restart(attach_harness):
-    """The replayed tag asks for a review the store already holds as settled."""
+@pytest.mark.parametrize(
+    ("verdict", "status"), [("approve", "approved"), ("dismiss-review", "stale")]
+)
+def test_a_settled_review_raises_no_item_after_a_restart(
+    attach_harness, verdict, status
+):
+    """The replayed tag asks for a review the store already holds as settled.
+
+    A dismissed review is settled as ``stale``.
+    """
     first = attach_harness()
 
-    async def approve():
+    async def settle():
         async with first.client() as api:
             first.daemon.push("ag1", tag_event(REVIEW_TAG))
             await attach_settled(api, first)
             [row] = (await api.get_json("/api/documents"))["documents"]
-            await api.post(
-                f"/api/documents/{row['id']}/approve", {"version": row["version"]}
+            reply = await api.post(
+                f"/api/documents/{row['id']}/{verdict}", {"version": row["version"]}
             )
+            return reply, await open_reviews(api)
 
-    run(approve())
+    reply, reviews = run(settle())
+    assert reply.status == 200
+    assert reviews == []
     second = attach_harness()
     second.daemon.backlog["ag1"] = [tag_event(REVIEW_TAG)]
 
@@ -12508,8 +12557,34 @@ def test_a_settled_review_raises_no_item_after_a_restart(attach_harness):
 
     documents, reviews = run(scenario())
 
-    assert [d["status"] for d in documents] == ["approved"]
+    assert [d["status"] for d in documents] == [status]
     assert reviews == []
+
+
+def test_a_dismiss_the_store_refuses_still_clears_the_review(
+    attach_harness, monkeypatch
+):
+    harness = attach_harness()
+
+    async def refuse(self, presented, **kwargs):
+        raise ValueError("the table is read-only")
+
+    async def scenario():
+        async with harness.client() as api:
+            harness.daemon.push("ag1", tag_event(REVIEW_TAG))
+            await attach_settled(api, harness)
+            [row] = (await api.get_json("/api/documents"))["documents"]
+            monkeypatch.setattr(NotebookTaskSource, "store_document", refuse)
+            reply = await api.post(f"/api/documents/{row['id']}/dismiss-review", {})
+            shown = await api.get_json(f"/api/documents/{row['id']}")
+            return reply, shown, await open_reviews(api)
+
+    reply, shown, reviews = run(scenario())
+
+    assert reply.status == 200
+    assert shown["status"] == "stale"
+    assert reviews == []
+    assert said(harness) == []
 
 
 @pytest.mark.parametrize(
