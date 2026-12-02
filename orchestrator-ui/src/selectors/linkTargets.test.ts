@@ -74,6 +74,7 @@ describe('resolveLinkTarget: the title and the state', () => {
   it('reads a task by its title and id, and its open attention as the state', () => {
     const asked = worldWith({
       tasks: [task],
+      agents: [makeAgent({ id: 'ag1', taskId: TASK_ID, state: 'awaiting-plan-review' })],
       attention: [makeAttention({ taskId: TASK_ID, summary: 'Plan awaiting review' })],
     });
     expect(reading(foundLink('mael:task/northwind/NORT-7', asked))).toEqual({

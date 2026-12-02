@@ -1,7 +1,7 @@
 import type { TaskRow } from '../api/types';
 import { parseLinkUri, type LinkUri } from '../protocol/linkUri';
 import type { Card } from '../nav/location';
-import { isOpen, type Attention } from '../protocol/attention';
+import { isShown, type Attention } from '../protocol/attention';
 import type { Agent, Comm, Phase, Worktree, WorktreeGate } from '../protocol/entities';
 import { phaseForTask } from '../protocol/phase';
 import { progressOf, type NodeState } from '../protocol/progress';
@@ -51,12 +51,13 @@ const MISSING: LinkResolution = { kind: 'missing' };
 function openAttention(
   world: WorldView,
   taskId: string | null,
-  agentId: string | undefined,
+  agent: Agent | undefined,
 ): Attention[] {
+  const agentId = agent?.id;
   return Object.values(world.attention)
     .filter(
       (item) =>
-        isOpen(item) &&
+        isShown(item, agent) &&
         ((!!taskId && item.taskId === taskId) || (!!agentId && item.agentId === agentId)),
     )
     .sort((a, b) => a.raisedAt.localeCompare(b.raisedAt));
@@ -80,7 +81,7 @@ const found = (
 
 function taskLink(world: WorldView, task: TaskRow): FoundLink {
   const agent = agentsByTask(world).get(task.id);
-  const attention = openAttention(world, task.id, agent?.id);
+  const attention = openAttention(world, task.id, agent);
   const progress = progressOf(task, agent, attention, gateOf(world, agent));
   return found({
     kind: 'task',
@@ -95,7 +96,7 @@ function taskLink(world: WorldView, task: TaskRow): FoundLink {
 
 function sessionLink(world: WorldView, agent: Agent): FoundLink {
   const task = agent.taskId ? world.tasks[agent.taskId] : undefined;
-  const attention = openAttention(world, null, agent.id);
+  const attention = openAttention(world, null, agent);
   const progress = progressOf(undefined, agent, attention, gateOf(world, agent));
   const waits = agent.pendingRequestIds.length > 0;
   return found({

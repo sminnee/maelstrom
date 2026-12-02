@@ -1,6 +1,6 @@
 import type { Attention } from '../protocol/attention';
 import { deskIdForAgent, deskIdForTask, splitDeskId } from '../protocol/deskId';
-import { isOpen } from '../protocol/attention';
+import { isOpen, isShown } from '../protocol/attention';
 import type { TaskRow } from '../api/types';
 import type {
   Agent,
@@ -207,7 +207,9 @@ function attentionFrom(
   const items = new Map<string, Attention>();
   for (const item of task ? (index.byTask.get(task.id) ?? []) : []) items.set(item.id, item);
   for (const item of agent ? (index.byAgent.get(agent.id) ?? []) : []) items.set(item.id, item);
-  return [...items.values()].sort((a, b) => a.raisedAt.localeCompare(b.raisedAt));
+  return [...items.values()]
+    .filter((item) => isShown(item, agent))
+    .sort((a, b) => a.raisedAt.localeCompare(b.raisedAt));
 }
 
 /** The tasks the canvas filters allow, whether or not they are on the desk. */

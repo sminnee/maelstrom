@@ -201,6 +201,51 @@ describe('deriveGraph', () => {
     });
   });
 
+  // A dormant item: see CONTEXT.md, Attention item.
+  it('a review raised by a stopped agent gives the node no attention', () => {
+    const world = drawnWorld({
+      tasks: [makeTask({ id: 'T2', status: 'in-progress' })],
+      agents: [makeAgent({ id: 'a2', taskId: 'T2', state: 'exited', exitCode: 0 })],
+      attention: [
+        makeAttention({ kind: 'document_review', agentId: 'a2', taskId: 'T2', summary: 'Plan' }),
+      ],
+    });
+    const node = deriveGraph(world, unfiltered).nodes[0];
+    expect(node?.attention).toEqual([]);
+    expect(node?.reason).toBeFalsy();
+  });
+
+  it('an exit item of a faulted agent stays on the node', () => {
+    const world = drawnWorld({
+      tasks: [makeTask({ id: 'T2', status: 'in-progress' })],
+      agents: [makeAgent({ id: 'a2', taskId: 'T2', state: 'exited', exitCode: 1 })],
+      attention: [
+        makeAttention({ kind: 'agent_exited', agentId: 'a2', taskId: 'T2', summary: 'Exited' }),
+      ],
+    });
+    expect(deriveGraph(world, unfiltered).nodes[0]).toMatchObject({
+      attention: [expect.objectContaining({ kind: 'agent_exited' })],
+      reason: 'Exited',
+    });
+  });
+
+  it('a review raised by a stopped agent shows again when a live agent runs in the task', () => {
+    const world = drawnWorld({
+      tasks: [makeTask({ id: 'T2', status: 'in-progress' })],
+      agents: [
+        makeAgent({ id: 'a2', taskId: 'T2', state: 'exited', exitCode: 0 }),
+        makeAgent({ id: 'a3', taskId: 'T2', state: 'processing' }),
+      ],
+      attention: [
+        makeAttention({ kind: 'document_review', agentId: 'a2', taskId: 'T2', summary: 'Plan' }),
+      ],
+    });
+    expect(deriveGraph(world, unfiltered).nodes[0]).toMatchObject({
+      attention: [expect.objectContaining({ kind: 'document_review' })],
+      reason: 'Plan',
+    });
+  });
+
   it('groups by project with one group per project', () => {
     const world = drawnWorld({
       tasks: [

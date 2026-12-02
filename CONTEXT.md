@@ -1200,6 +1200,10 @@ properties. The values are kept in `.drafts/jig-values.json`, so every page shar
 **Attention item**:
 One thing waiting on the user: a wait kind, a document awaiting review, an exited agent. Raised
 and cleared by the backend, never inferred by the UI. An **Unanswered agent** is not one.
+An open item is **dormant** while no live agent runs in its task, or, with no task, while its
+agent is stopped. No surface shows a dormant item: not the node, the attention chip, nor
+`mael attention`. When an agent starts or resumes in the task, the item shows again, with no new
+item raised. An `agent_exited` item is never dormant: it reports the stop.
 
 **Desk**:
 The sticky record of what the canvas draws: tasks, and free agents. The server adds an entry for
