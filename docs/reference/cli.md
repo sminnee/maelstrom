@@ -1352,7 +1352,7 @@ once. A SARIF document does not show on the card.
 
 | Section | What waits | The command that answers it |
 |---|---|---|
-| Attention | Each open **Attention item**: a question, a plan review, a permission, a document review, an exited agent, a CI failure. Plan reviews come first, then document reviews, questions, permissions and the rest; the oldest comes first within a kind. An item on a Done or `cancelled` task with no live agent is left out. | `mael agent answer`, `mael agent approve` or `deny`, each with `--request`; `mael doc approve` or `request-changes <id>`; `mael agent resume`; else `mael agent show` |
+| Attention | Each open **Attention item**: a question, a plan review, a permission, a document review, an exited agent, a CI failure. Plan reviews come first, then document reviews, questions, permissions and the rest; the oldest comes first within a kind. An item on a Done or `cancelled` task with no live agent is left out. A **dormant** item is left out too: no live agent runs in its task. | `mael agent answer`, `mael agent approve` or `deny`, each with `--request`; `mael doc approve` or `request-changes <id>`; `mael agent resume`; else `mael agent show` |
 | Unanswered agents | Each **Unanswered agent**, with its last message, oldest message first. | `mael agent say` |
 | Awaiting merge | Each task that is **Awaiting merge**, with its newest Registered PR. | The PR URL |
 

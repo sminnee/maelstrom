@@ -180,7 +180,7 @@ def test_open_items_come_by_kind_then_oldest_first_and_cleared_ones_are_left_out
         make_item("perm", "permission"),
         make_item("doc", "document_review"),
     ]
-    report = waiting_on_user(world_of(attention=items))
+    report = waiting_on_user(world_of(agents=[idle_agent()], attention=items))
 
     assert [item["id"] for item in report["attention"]] == [
         "plan",
@@ -198,7 +198,7 @@ def test_an_item_carries_its_project_task_title_and_document_title():
     report = waiting_on_user(
         world_of(
             tasks=[make_task()],
-            agents=[free],
+            agents=[idle_agent(), free],
             documents=[document],
             attention=[
                 make_item("doc", "document_review", documentId="doc-1"),
@@ -304,3 +304,37 @@ def test_an_item_on_a_task_that_is_history_is_left_out_but_an_exit_stays():
     )
 
     assert [item["id"] for item in report["attention"]] == ["exit"]
+
+
+def test_an_item_no_live_agent_waits_on_is_left_out_but_an_exit_stays():
+    report = waiting_on_user(
+        world_of(
+            tasks=[make_task()],
+            agents=[
+                idle_agent(state="exited", exitCode=0),
+                make_agent(id="ag9", taskId="", state="exited", exitCode=0),
+            ],
+            attention=[
+                make_item("review", "document_review"),
+                make_item("free", "question", agentId="ag9", taskId=None),
+                make_item("exit", "agent_exited"),
+            ],
+        )
+    )
+
+    assert [item["id"] for item in report["attention"]] == ["exit"]
+
+
+def test_an_item_shows_when_another_live_agent_runs_in_its_task():
+    report = waiting_on_user(
+        world_of(
+            tasks=[make_task()],
+            agents=[
+                idle_agent(state="exited", exitCode=0),
+                idle_agent(id="ag2", state="processing"),
+            ],
+            attention=[make_item("review", "document_review")],
+        )
+    )
+
+    assert [item["id"] for item in report["attention"]] == ["review"]
