@@ -111,8 +111,9 @@ dominate: a constant used only in the file that exports it, and a member of a un
 import through the union. Without it the `TranscriptItem` members report as dead, and the build
 needs them.
 
-Knip finds the vite, vitest and eslint entry points by itself. The config names only
-`src/**/*.stories.tsx`, because Ladle reaches a story and nothing else does.
+Knip finds the vite, vitest and eslint entry points by itself. The config names
+`src/**/*.stories.tsx`, because Ladle reaches a story and nothing else does. It also names
+`brand/rhythm.js`: the brand's live reference loads it from a static page, which knip does not read.
 
 `bin/knip-check` covers `orchestrator-ui/`. `vite-plugin-mael-jig/` runs knip once, in its `pnpm lint`, which is the `web.jig-lint` gate. Its `ignoreBinaries` lists `openssl`: a test makes a certificate with it, and knip cannot find a
 system binary in `package.json`. `tools/mael-session-channel` has no tsconfig and

@@ -1,0 +1,901 @@
+/*
+ * The styles of the live reference. Every colour, face and radius comes from
+ * tokens.css. The rules are in docs/design/brand-guide.md.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 15px / var(--line) var(--font-ui);
+}
+
+/* ---- The frame of the page ---- */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 48px;
+  background: var(--ground);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.nav a {
+  color: var(--slate);
+  text-decoration: none;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.wrap {
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 0 48px 96px;
+}
+
+.hero {
+  padding: 48px 0 24px;
+}
+
+.lede {
+  max-width: 78ch;
+  font-size: 18px;
+  margin-top: 12px;
+}
+
+section {
+  padding: 48px 0 0;
+}
+
+.sec-head {
+  margin-bottom: 24px;
+}
+
+.sec-head p {
+  max-width: 78ch;
+  margin-top: 12px;
+}
+
+/* A stage shows one specimen in one scheme. The page shows both at once. */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 1500px) {
+  .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.stage {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.stage > .label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.caption {
+  max-width: 78ch;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* ---- Type ---- */
+
+.display {
+  font: 800 46px/48px var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+.title {
+  font: 800 28px/36px var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+.heading {
+  font: 700 18px / var(--line) var(--font-ui);
+}
+
+.small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.soft {
+  color: var(--slate);
+}
+
+/* A label is as on a faceplate: small, mono, upper case, beside the thing it names. */
+.label {
+  font: 500 11px/18px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+.label.attention {
+  color: var(--seal-text);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font: 800 20px/1 var(--font-ui);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.wordmark .mark {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+/* ---- Panel, and the one shadow ---- */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  padding: 24px;
+}
+
+.panel.attention {
+  border-color: var(--seal);
+}
+
+.float {
+  box-shadow: var(--shadow-float);
+}
+
+/* ---- Controls ---- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--seal);
+  color: var(--on-seal);
+  font: 700 13px/18px var(--font-ui);
+  cursor: default;
+}
+
+.btn.ink {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.btn.ghost {
+  background: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.btn.danger {
+  background: transparent;
+  border-color: var(--seal);
+  color: var(--seal-text);
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  font: 400 11px/18px var(--font-mono);
+  color: var(--ink);
+}
+
+.tag.attention {
+  border-color: var(--seal);
+  color: var(--seal-text);
+}
+
+.tag.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--hairline);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-chip);
+  background: var(--panel);
+  font: 500 11px/18px var(--font-mono);
+  text-align: center;
+}
+
+.field,
+.select {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 13px/18px var(--font-ui);
+}
+
+.field::placeholder {
+  color: var(--slate);
+}
+
+.field:focus-visible,
+.select:focus-visible,
+.btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.control {
+  display: grid;
+  gap: 6px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+
+.knob {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: var(--ground);
+  box-shadow: var(--shadow-knob);
+}
+
+.knob::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--knob-line, var(--ink));
+  transform-origin: 50% 16px;
+  transform: translateX(-50%) rotate(var(--knob-turn, 0deg));
+}
+
+.knob.attention {
+  --knob-line: var(--seal);
+}
+
+/* The desk toggle: a pill with a small knob. */
+.toggle {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  vertical-align: middle;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.toggle.on {
+  background: var(--ink);
+}
+
+.toggle.on::after {
+  left: 18px;
+  background: var(--ground);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.topbar .spacer {
+  flex: 1;
+}
+
+/* ---- The mark ---- */
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 36px;
+}
+
+.sizes figure {
+  text-align: center;
+}
+
+.sizes figure .mark {
+  margin: 0 auto 6px;
+}
+
+.lockup {
+  font-size: 42px;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--tile-light);
+  color: var(--prussian);
+  box-shadow: var(--shadow-knob);
+}
+
+.tile.prussian {
+  background: var(--prussian);
+  color: var(--tile-light);
+  --seal: var(--seal-on-prussian);
+}
+
+/* A browser tab, to show the favicon in place. It keeps the browser's own colours. */
+.browser-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 9px;
+  border-radius: 8px 8px 0 0;
+  background: var(--tile-light);
+  color: var(--prussian);
+  font: 400 12px/18px system-ui;
+}
+
+.raster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.raster img,
+.raster svg {
+  width: 192px;
+  height: 192px;
+  border: 1px solid var(--hairline);
+  background: var(--tile-light);
+  color: var(--prussian);
+}
+
+.raster img {
+  image-rendering: pixelated;
+}
+
+/* ---- Colour ---- */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.swatch-colour {
+  height: 48px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+}
+
+.swatch b {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.swatch small {
+  display: block;
+  font: 400 10.5px/18px var(--font-mono);
+  color: var(--slate);
+}
+
+.type-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.type-table td {
+  padding: 11px 12px 12px 0;
+  border-top: 1px solid var(--hairline);
+  vertical-align: baseline;
+}
+
+.type-table td:last-child {
+  width: 30%;
+  padding-right: 0;
+}
+
+/* ---- Canvas ---- */
+
+.canvas {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.canvas svg {
+  display: block;
+  width: 100%;
+}
+
+.canvas .grid-dot {
+  fill: var(--ink);
+  opacity: 0.22;
+}
+
+.canvas .lane {
+  fill: none;
+  stroke-width: var(--lane-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The shape of a node is its state. The outline is Ink, or Seal for an attention item. */
+.canvas .node {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: var(--node-stroke);
+  stroke-linejoin: round;
+}
+
+.canvas .node.attention {
+  stroke: var(--seal);
+}
+
+.canvas .node-dot {
+  fill: var(--ink);
+}
+
+.canvas .worktree-box {
+  fill: none;
+  stroke: var(--slate);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.canvas text {
+  font: 700 13.5px var(--font-ui);
+  fill: var(--ink);
+}
+
+.canvas text.m {
+  font: 400 10.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  fill: var(--slate);
+}
+
+.canvas text.m.attention {
+  fill: var(--seal-text);
+}
+
+.expanded {
+  position: absolute;
+  left: 34%;
+  top: 40%;
+  width: 380px;
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px;
+  border-color: var(--seal);
+}
+
+.expanded .said {
+  margin-top: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 12px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.legend svg {
+  width: 30px;
+  height: 30px;
+  overflow: visible;
+}
+
+/* ---- Decision ---- */
+
+.decision {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+/* One of the last three things the agent said or did. */
+.said {
+  padding-left: 10px;
+  border-left: 3px solid var(--spray);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.prompt {
+  font: 700 16px / var(--line) var(--font-ui);
+}
+
+.call {
+  padding: 9px 12px;
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  font: 400 12.5px/18px var(--font-mono);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* ---- Panel: the tab strip, a document, a comment, the review dock ---- */
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tabs span {
+  padding: 12px 0 9px;
+  border-bottom: 3px solid transparent;
+  font: 500 13px/18px var(--font-ui);
+  color: var(--slate);
+}
+
+.tabs .on {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.reader {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A plan or a document. Each block sits on the 12 px unit: see rhythm.js. */
+.doc {
+  padding: 36px 48px;
+  font: 400 16.5px / var(--line) var(--font-reading);
+}
+
+.doc h3 {
+  font: 800 28px/36px var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+.doc h4 {
+  margin-top: var(--line);
+  font: 700 18px / var(--line) var(--font-ui);
+}
+
+.doc .meta {
+  font: 400 11.5px / var(--unit) var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--slate);
+}
+
+.doc p,
+.doc ul,
+.doc ol {
+  max-width: 78ch;
+  margin-top: var(--unit);
+}
+
+.doc ul,
+.doc ol {
+  padding-left: 22px;
+}
+
+.doc blockquote {
+  max-width: 64ch;
+  margin-top: var(--unit);
+  padding-left: 14px;
+  border-left: 3px solid var(--spray);
+  color: var(--slate);
+}
+
+.doc code {
+  padding: 1px 5px;
+  border-radius: var(--radius-chip);
+  background: var(--ground);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+.doc pre,
+.code {
+  margin-top: var(--unit);
+  padding: var(--unit) 16px;
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  font: 400 12.5px/18px var(--font-mono);
+  overflow-x: auto;
+}
+
+/* Syntax and diff. A changed line is in Ink: a syntax colour is too weak on a tint. */
+.k {
+  color: var(--code-keyword);
+  font-weight: 500;
+}
+
+.s {
+  color: var(--code-string);
+}
+
+.n {
+  color: var(--code-number);
+}
+
+.c {
+  color: var(--slate);
+  font-style: italic;
+}
+
+.a,
+.d {
+  display: block;
+  margin: 0 -16px;
+  padding: 0 16px;
+  color: var(--ink);
+}
+
+.a {
+  background: var(--diff-added);
+}
+
+.d {
+  background: var(--diff-removed);
+}
+
+/* The file name above a code block. */
+.f {
+  display: block;
+  margin: calc(var(--unit) * -1) -16px var(--unit);
+  padding: 3px 16px 2px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--slate);
+}
+
+.doc table {
+  max-width: 72ch;
+  margin-top: var(--unit);
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+
+.doc th {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1.5px solid var(--ink);
+  font: 500 11px / var(--line) var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--slate);
+}
+
+.doc td {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.doc mark {
+  padding: 1px 0;
+  border-bottom: 2px solid var(--lamp);
+  background: var(--highlight);
+  color: inherit;
+}
+
+.comment {
+  margin: 0 48px 24px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--lamp);
+}
+
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.dock .spacer {
+  flex: 1;
+}
+
+/* ---- Transcript ---- */
+
+.transcript {
+  display: grid;
+  gap: 12px;
+}
+
+/* The two ranks of agent prose. High is for the user to read. Low is working detail. */
+.prose-high {
+  max-width: 78ch;
+}
+
+.prose-low {
+  max-width: 78ch;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.tool {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 3px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  font: 400 12.5px/18px var(--font-mono);
+}
+
+.tool .cmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transcript .code {
+  margin-top: 0;
+}
+
+/* ---- Task list ---- */
+
+.tasklist {
+  padding: 0;
+  overflow: hidden;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.filters .field {
+  width: 200px;
+}
+
+.filters .select {
+  width: 150px;
+}
+
+.rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.rows td {
+  padding: 8px 16px 9px;
+  border-top: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+
+.rows td.wide {
+  width: 100%;
+  white-space: normal;
+}
+
+.rows .id {
+  font: 400 11.5px/18px var(--font-mono);
+  color: var(--slate);
+}
+
+/* The lane colour of a project, always beside the project's name. */
+.lane-chip {
+  display: inline-block;
+  width: 18px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 3px;
+  vertical-align: middle;
+}

@@ -1,0 +1,89 @@
+/*
+ * The Maelstrom brand tokens. The rules are in docs/design/brand-guide.md.
+ *
+ * Only the live reference (index.html) reads this file. The app reads
+ * src/styles/tokens.css until the redesign replaces that file with these values.
+ *
+ * Light is the default scheme, and the dark scheme follows the operating system.
+ * Each colour is `light-dark(light, dark)`, so `color-scheme` alone selects the
+ * scheme: a `.scheme-light` or `.scheme-dark` wrapper sets one scheme for its
+ * content. No other file names a hex colour.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Grounds and inks. */
+  --ground: light-dark(#eaeceb, #101e33); /* Porcelain, Night */
+  --panel: light-dark(#f5f6f5, #182b47);
+  --ink: light-dark(#14325a, #eceae4); /* Prussian, Enamel */
+  --slate: light-dark(#586a82, #9fb0c6); /* secondary text */
+  --hairline: light-dark(
+    color-mix(in srgb, #14325a 13%, transparent),
+    color-mix(in srgb, #ffffff 13%, transparent)
+  );
+
+  /* Seal is for the user only: an attention item, and the action that answers it. */
+  --seal: #d63f2b;
+  --seal-text: light-dark(#c2331f, #ff8a75); /* red text. Seal itself is never small text. */
+  --on-seal: #ffffff;
+
+  /* Lane colours, in the order the desk gives them to projects. Illustration only. */
+  --swell: light-dark(#4776a6, #5687ba);
+  --lamp: #edb84a;
+  --moss: #5f9a77;
+  --clay: #c77b58;
+  --spray: #b8cbd5;
+  --lane-1: var(--swell);
+  --lane-2: var(--lamp);
+  --lane-3: var(--moss);
+  --lane-4: var(--clay);
+  --lane-5: var(--spray);
+
+  /* A comment on a span. */
+  --highlight: light-dark(
+    color-mix(in srgb, var(--lamp) 45%, var(--panel)),
+    color-mix(in srgb, var(--lamp) 30%, var(--panel))
+  );
+
+  /* Code. */
+  --code-keyword: light-dark(#2f5f96, #8fb8e6);
+  --code-string: light-dark(#39754f, #8ccba4);
+  --code-number: light-dark(#a4532e, #e7a07c);
+  --diff-added: color-mix(in srgb, var(--moss) 20%, transparent);
+  --diff-removed: color-mix(in srgb, var(--seal) 15%, transparent);
+
+  /* Depth: one soft shadow for a block that floats, and the knob. */
+  --shadow-float: 0 6px 18px light-dark(color-mix(in srgb, #14325a 15%, transparent), #00000059);
+  --shadow-knob:
+    0 2px 3px light-dark(#00000033, #00000088), inset 0 1px 0 light-dark(#ffffff99, #ffffff22);
+
+  /* Colours that do not change with the scheme: the tiles of the mark. */
+  --prussian: #14325a;
+  --tile-light: #f5f6f5;
+  --seal-on-prussian: #ff6a55;
+
+  /* Faces. */
+  --font-ui: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-mono: 'Martian Mono', ui-monospace, monospace;
+  --font-reading: 'Source Serif 4', Georgia, serif;
+
+  /* Rhythm: a 24 px line and a 12 px vertical unit. */
+  --line: 24px;
+  --unit: 12px;
+
+  /* Shape. */
+  --radius-panel: 12px;
+  --radius-code: 8px;
+  --radius-chip: 4px;
+  --radius-pill: 999px;
+  --lane-width: 9px;
+  --node-stroke: 4.5px;
+}
+
+.scheme-light {
+  color-scheme: light;
+}
+
+.scheme-dark {
+  color-scheme: dark;
+}
