@@ -309,6 +309,23 @@ describe('a document an agent tagged in its own message', () => {
     expect(failed).toHaveAttribute('title', 'draft-iter2.md: Draft has no title.');
     // Nothing was created, so the document still awaits its verdict.
     expect(screen.getByTestId('document-tab')).toHaveTextContent('awaiting review');
+    // The verdict cannot go through, so the user can end the review instead.
+    const badge = () =>
+      document.querySelector('[data-task-id="NORT-12"] [aria-label^="needs attention"]');
+    expect(badge()).not.toBeNull();
+    await user.click(within(tab).getByRole('button', { name: 'Dismiss' }));
+    expect(await within(tab).findByText('This version is stale.')).toBeInTheDocument();
+    await waitFor(() => expect(badge()).toBeNull());
+  });
+
+  it('a document awaiting review offers no Dismiss before a verdict fails', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    clickNode('NORT-12');
+    await user.click(within(expanded()).getByRole('link', { name: /Iteration 2 v1/ }));
+    const tab = await screen.findByTestId('document-tab');
+    await within(tab).findByRole('button', { name: 'Approve and create tasks' });
+    expect(within(tab).queryByRole('button', { name: 'Dismiss' })).toBeNull();
   });
 
   it('a review group lists its members under one title on the card', async () => {

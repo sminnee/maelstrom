@@ -24,6 +24,7 @@ export function ReviewActions({
   unresolved,
   onApprove,
   onRequestChanges,
+  onDismiss,
 }: {
   doc: Document;
   /** How many current members `doc`'s review group has, `doc` among them. */
@@ -31,8 +32,12 @@ export function ReviewActions({
   unresolved: number;
   onApprove: () => void | Promise<unknown>;
   onRequestChanges: (summary: string) => void | Promise<unknown>;
+  /** Ends the review with no verdict. Offered only after a verdict fails. */
+  onDismiss: () => void | Promise<unknown>;
 }) {
   const [summary, setSummary] = useState('');
+  // Set once a verdict fails: see **Dismiss a review** in CONTEXT.md.
+  const [failed, setFailed] = useState(false);
   // A draft blocks nothing, so it gets no review bar.
   if (doc.status === 'draft') return null;
   if (doc.status !== 'awaiting-review') {
@@ -64,6 +69,7 @@ export function ReviewActions({
             icon={actionIcon('decline')}
             variant="danger"
             errorChildren={describeError}
+            onError={() => setFailed(true)}
             onClick={() => onRequestChanges(summary.trim())}
           >
             {members > 1 ? `Decline all ${members}` : 'Decline'}
@@ -74,9 +80,22 @@ export function ReviewActions({
             icon={actionIcon('approve')}
             variant="primary"
             errorChildren={describeError}
+            onError={() => setFailed(true)}
             onClick={() => onApprove()}
           >
             {approveLabel(doc, members)}
+          </AppButton>
+        )}
+        {failed && (
+          <AppButton
+            key="dismiss"
+            icon={actionIcon('dismiss')}
+            variant="quiet"
+            errorChildren={describeError}
+            title="End this review with no verdict. The agent is not told."
+            onClick={() => onDismiss()}
+          >
+            Dismiss
           </AppButton>
         )}
       </div>
