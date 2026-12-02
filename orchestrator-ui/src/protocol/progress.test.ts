@@ -438,7 +438,22 @@ describe('progressOf', () => {
     const task = makeTask({ status: 'built' });
     const item = makeAttention({ kind: 'ci_failed', taskId: task.id });
     expect(progressOf(task, AGENTS.idle, [item], null).state).toBe('needs-attention');
-    expect(progressOf(task, undefined, [item], null).state).toBe('needs-attention');
+  });
+
+  // A dormant item: no live agent waits for the verdict. See CONTEXT.md, Attention item.
+  it('reads an open item on a task with no agent by the task', () => {
+    const item = makeAttention({ kind: 'document_review' });
+    const task = makeTask({ status: 'in-progress', actionable: true });
+    expect(progressOf(task, undefined, [item], null).state).toBe('ready');
+    const built = makeTask({ status: 'built' });
+    expect(progressOf(built, undefined, [item], null).state).toBe('awaiting-merge');
+  });
+
+  it('reads an open item with a stopped agent as stopped', () => {
+    const item = makeAttention({ kind: 'document_review' });
+    const task = makeTask({ status: 'in-progress', actionable: true });
+    expect(progressOf(task, AGENTS.finished, [item], null).state).toBe('stopped');
+    expect(progressOf(undefined, AGENTS.finished, [item], null).state).toBe('stopped');
   });
 
   it('names the wait an awaiting agent is on, when attention is open', () => {

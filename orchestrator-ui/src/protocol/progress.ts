@@ -1,5 +1,5 @@
 import type { Attention } from './attention';
-import { isOpen } from './attention';
+import { isShown } from './attention';
 import {
   isPastBuild,
   isTerminal,
@@ -103,7 +103,8 @@ function nodeState(
   if (agent?.state === 'exited' && agent.exitCode !== 0 && agent.exitCode !== null) return 'exited';
   const open = attention.some(
     (item) =>
-      isOpen(item) && ((task && item.taskId === task.id) || (agent && item.agentId === agent.id)),
+      isShown(item, agent) &&
+      ((task && item.taskId === task.id) || (agent && item.agentId === agent.id)),
   );
   // A running agent asking for the user reaches them however the task is filed.
   if (open) return 'needs-attention';
