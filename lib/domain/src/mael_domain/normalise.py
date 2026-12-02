@@ -11,6 +11,9 @@ The TypeScript module is the reference; see "Normaliser parity" in
 ``docs/dev/orchestrator-server.md``.
 """
 
+import base64
+import binascii
+import hashlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -134,6 +137,9 @@ class NormaliseContext:
     agent_id: str
     next_id: int = 1
     open_tool_calls: dict[str, str] = field(default_factory=dict)
+    #: The path of each open ``Read`` call, by ``tool_use_id``. An image read
+    #: registers it when its result comes back.
+    read_paths: dict[str, str] = field(default_factory=dict)
     #: Every ask the agent is blocked on, by request id, oldest first.
     #: Claude Code does not serialise them. See
     #: ``docs/dev/agent-daemon.md``, "A subagent's permission ask".
@@ -482,7 +488,7 @@ def normalise_stream_event(
             if block.get("type") == "text" and _str(block.get("text")):
                 _user_text(out, _str(block["text"]), show_refs)
             elif block.get("type") == "tool_result":
-                out.tool_result(block)
+                out.tool_result(block, _dict(raw.get("tool_use_result")))
             elif block.get("type") == "image":
                 # Deliberately dropped, not overlooked. The block carries
                 # base64 and no path, so rendering it here would mean inlining
@@ -532,6 +538,12 @@ def normalise_stream_event(
                         tool_use_id: tool_use_id,
                     },
                 )
+                read_path = _str(_dict(block.get("input")).get("file_path"))
+                if block.get("name") == "Read" and read_path:
+                    out.ctx = replace(
+                        out.ctx,
+                        read_paths={**out.ctx.read_paths, tool_use_id: read_path},
+                    )
         # An agent that speaks after an approval was not cleared, so no
         # handover is coming. The host's own reply to `/model` is not the
         # agent speaking.
@@ -1546,7 +1558,7 @@ class _Emitter:
         self.agent_entity = {**self.agent_entity, **patch}  # type: ignore[typeddict-item]
         self.agent_dirty = True
 
-    def tool_result(self, block: Dict) -> None:
+    def tool_result(self, block: Dict, tool_use_result: Dict | None = None) -> None:
         tool_use_id = _str(block.get("tool_use_id"))
         item_id = self.ctx.open_tool_calls.get(tool_use_id)
         if not item_id:
@@ -1560,12 +1572,27 @@ class _Emitter:
                 ),
             )
         status = "denied" if denied else ("error" if block.get("is_error") else "done")
-        self.update(
-            item_id, {"status": status, "output": _result_text(block.get("content"))}
-        )
+        patch: Dict = {"status": status, "output": _result_text(block.get("content"))}
+        read_paths = dict(self.ctx.read_paths)
+        read_path = read_paths.pop(tool_use_id, None)
+        image = _result_image(block.get("content"))
+        if read_path and image is not None:
+            patch["image"] = {
+                "url": self.file_url(read_path),
+                "sha256": _comparable_sha256(image, tool_use_result or {}),
+            }
+        self.update(item_id, patch)
         open_calls = dict(self.ctx.open_tool_calls)
         open_calls.pop(tool_use_id, None)
-        self.ctx = replace(self.ctx, open_tool_calls=open_calls)
+        self.ctx = replace(self.ctx, open_tool_calls=open_calls, read_paths=read_paths)
+
+    def file_url(self, path: str) -> str | None:
+        """The ``/api/files`` URL of a file the agent named, or ``None`` when refused.
+
+        See "The file registry" in ``docs/dev/orchestrator-server.md``.
+        """
+        file_id = self.files.register(self.new_id(), self.agent_entity["cwd"], path)
+        return None if file_id is None else f"/api/files/{file_id}"
 
     def previous_version(self, kind: str, title: str) -> Document | None:
         """The plan this one is the next version of, if there is one.
@@ -1708,12 +1735,8 @@ class _Emitter:
         The bytes are not read here: an image's body must stay out of the
         world, so only a pointer to it goes in.
         """
-        file_id = self.files.register(
-            self.new_id(), self.agent_entity["cwd"], image.src
-        )
-        if file_id is None:
-            return None
-        return markdown_ref(image.alt, f"/api/files/{file_id}")
+        url = self.file_url(image.src)
+        return None if url is None else markdown_ref(image.alt, url)
 
     def show_link(self, link: CardLink) -> str:
         """The markdown link that shows one link card.
@@ -1729,12 +1752,8 @@ class _Emitter:
         A document's path resolves against the worktree root, as an
         ``<image src>`` does, and a refused one leaves the same prose.
         """
-        file_id = self.files.register(
-            self.new_id(), self.agent_entity["cwd"], ref.target
-        )
-        if file_id is None:
-            return not_shown(ref.target)
-        return markdown_ref(ref.alt, f"/api/files/{file_id}")
+        url = self.file_url(ref.target)
+        return not_shown(ref.target) if url is None else markdown_ref(ref.alt, url)
 
     def _file_body(self, filename: str, read_file: ReadFile) -> str:
         """``filename``'s content, or prose saying why the user is not reading it."""
@@ -2192,6 +2211,42 @@ def _result_text(content: Any) -> str:
         ]
         return "\n".join(p for p in parts if p)
     return ""
+
+
+def _result_image(content: Any) -> bytes | None:
+    """The decoded bytes of the first base64 image in a tool result, if any."""
+    if not isinstance(content, list):
+        return None
+    for b in content:
+        if not isinstance(b, dict) or b.get("type") != "image":
+            continue
+        source = _dict(b.get("source"))
+        if source.get("type") != "base64":
+            continue
+        try:
+            return base64.b64decode(_str(source.get("data")), validate=True)
+        except (binascii.Error, ValueError):
+            return None
+    return None
+
+
+def _comparable_sha256(image: bytes, tool_use_result: Dict) -> str | None:
+    """The hex SHA-256 of ``image``, or ``None`` when it is not the file's bytes.
+
+    Claude Code resizes or re-encodes a large image before the agent sees it.
+    Those bytes cannot hash to the file on disk, so a hash would mark every
+    such read as changed. ``tool_use_result.file`` says when this happened.
+    """
+    file = _dict(tool_use_result.get("file"))
+    dims = _dict(file.get("dimensions"))
+    resized = (dims.get("displayWidth"), dims.get("displayHeight")) != (
+        dims.get("originalWidth"),
+        dims.get("originalHeight"),
+    )
+    size = file.get("originalSize")
+    if resized or (isinstance(size, int) and size != len(image)):
+        return None
+    return hashlib.sha256(image).hexdigest()
 
 
 def _questions_of(inp: Dict) -> list[Dict]:

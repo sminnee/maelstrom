@@ -8,6 +8,8 @@ record what each fixture replays to; this file owns them, and
 re-records. The TypeScript normaliser is held to the same files until it goes.
 """
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -2849,6 +2851,119 @@ def test_an_image_tag_becomes_a_picture_in_the_message_it_was_written_in():
     assert message["markdown"].index("![The failing dialog]") < message[
         "markdown"
     ].index("The button is cut off")
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\nnot-really-a-png"
+
+
+def read_call(
+    file_path: str, content, tool_use_result: dict | None = None
+) -> list[dict]:
+    """One ``Read`` tool call and its result, as Claude Code frames them."""
+    return [
+        {
+            "type": "assistant",
+            "message": {
+                "id": "msg-1",
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "tu-read",
+                        "name": "Read",
+                        "input": {"file_path": file_path},
+                    }
+                ],
+            },
+        },
+        {
+            "type": "user",
+            "tool_use_result": tool_use_result or {},
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "tu-read",
+                        "content": content,
+                    }
+                ]
+            },
+        },
+    ]
+
+
+def image_content(data: bytes = PNG_BYTES) -> list[dict]:
+    return [
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": "image/png",
+                "data": base64.b64encode(data).decode(),
+            },
+        }
+    ]
+
+
+def test_an_image_read_patches_its_call_with_the_files_url_and_the_hash_it_saw():
+    """The card shows the file from disk and compares it with what the agent saw."""
+    cwd = make_agent()["cwd"]
+    files = fake_registry()
+    state = replay(read_call(f"{cwd}/docs/shot.png", image_content()), files=files)
+    [call] = items_of(state, "tool_call")
+    file_id = files.register("again", cwd, "docs/shot.png")
+    assert call["image"] == {
+        "url": f"/api/files/{file_id}",
+        "sha256": hashlib.sha256(PNG_BYTES).hexdigest(),
+    }
+    # The bytes stay out of the world: only the hash of them is kept.
+    encoded = base64.b64encode(PNG_BYTES).decode()
+    assert all(encoded not in json.dumps(out.events) for out in state.outs)
+
+
+def test_an_image_the_host_resized_has_a_url_and_no_hash():
+    """Resized bytes cannot hash to the file, so no hash marks it as changed."""
+    cwd = make_agent()["cwd"]
+    resized = {
+        "type": "image",
+        "file": {
+            "originalSize": 900_000,
+            "dimensions": {
+                "originalWidth": 2560,
+                "originalHeight": 1080,
+                "displayWidth": 2000,
+                "displayHeight": 844,
+            },
+        },
+    }
+    state = replay(read_call(f"{cwd}/docs/shot.png", image_content(), resized))
+    [call] = items_of(state, "tool_call")
+    assert call["image"]["url"] is not None
+    assert call["image"]["sha256"] is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/tmp/shot.png",
+        # Inside the worktree, and since deleted: a replay after a restart.
+        make_agent()["cwd"] + "/docs/gone.png",
+    ],
+)
+def test_an_image_read_the_registry_refuses_has_a_hash_and_no_url(path):
+    state = replay(read_call(path, image_content()))
+    [call] = items_of(state, "tool_call")
+    assert call["image"] == {
+        "url": None,
+        "sha256": hashlib.sha256(PNG_BYTES).hexdigest(),
+    }
+
+
+def test_a_text_read_adds_no_image():
+    cwd = make_agent()["cwd"]
+    state = replay(read_call(f"{cwd}/draft-iter1.md", "# Iteration 1"))
+    [call] = items_of(state, "tool_call")
+    assert "image" not in call
+    assert call["output"] == "# Iteration 1"
 
 
 TOKEN_REF = "Look: ![shot]({{MAEL_TASK_DIR}}/images/t1/shot.png)"

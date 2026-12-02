@@ -400,8 +400,8 @@ to the PR, then deletes it. A missing draft leaves an existing PR's body alone.
 _Avoid_: PR description file, body file, draft PR (which is GitHub's own unready-for-review state)
 
 **File registry**:
-The ids that stand for the files agents named, and the only route to a file's bytes. A `<doc-file>`
-or an `<image>` registers its file, and the URL carries the id and never a path, so a file nobody
+The ids that stand for the files agents named, and the only route to a file's bytes. A `<doc-file>`,
+an `<image>` or an image `Read` registers its file, and the URL carries the id and never a path, so a file nobody
 registered cannot be reached. An id is not a secret — it is guessable, and what it cannot do is
 name a file nobody registered. Not persisted, as a document is not.
 _Avoid_: File table, allow-list, handle
