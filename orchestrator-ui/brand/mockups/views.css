@@ -1,0 +1,1340 @@
+/*
+ * The styles of the mobile mockup and of the desktop views mockup. They add to desk.css.
+ * Every colour, face and radius comes from ../tokens.css.
+ */
+
+/* ---- The phones ---- */
+
+.phones {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  padding: 32px 24px 8px;
+  overflow-x: auto;
+}
+
+.phone-fig {
+  display: grid;
+  gap: 12px;
+  flex: none;
+}
+
+.phone-fig figcaption {
+  font: 700 11px/18px var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--slate);
+}
+
+.phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  height: 844px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: 36px;
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.m-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  height: 60px;
+  padding: 12px 16px 0;
+}
+
+.m-title {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.m-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+  scrollbar-width: none;
+}
+
+.m-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The bar at the foot: the four places, then the button that makes new work. */
+.m-nav {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 73px;
+  padding: 0 14px 14px 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.m-nav-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  flex: 1;
+  font: 500 11px/14px var(--font-ui);
+  color: var(--slate);
+}
+
+.m-nav-item.on {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.m-count {
+  position: absolute;
+  top: -6px;
+  left: calc(50% + 6px);
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--seal);
+  font: 700 10px/16px var(--font-ui);
+  text-align: center;
+  color: var(--on-seal);
+}
+
+.m-new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* ---- The mobile graph: a lane runs down the screen ---- */
+
+.m-lane {
+  padding: 18px 16px 0;
+}
+
+.m-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-stops {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 6px;
+}
+
+.m-stops::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: 0;
+  left: 4.5px;
+  width: var(--lane-width);
+  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
+  background: var(--lane);
+}
+
+.m-lane.dashed .m-stops::before {
+  background: repeating-linear-gradient(var(--lane) 0 20px, transparent 20px 36px);
+}
+
+.m-stop {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* The node is on the line: each size has its centre at the centre of the line. */
+.m-stop .ico {
+  margin: -6px 0 0 -8px;
+}
+
+.m-stop.quiet .ico {
+  margin: -5px 3px 0 -5px;
+}
+
+.m-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-text.card {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px 9px;
+}
+
+.m-text .card-title {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.m-text .quiet-title {
+  -webkit-line-clamp: 1;
+  font-size: 13.5px;
+  line-height: 18px;
+}
+
+.m-stop .pr-ref {
+  padding-left: 8px;
+}
+
+/* The tasks of a lane that the list does not show: one row of counts that opens. */
+.m-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 30px;
+  font: 400 12.5px/18px var(--font-ui);
+  color: var(--slate);
+}
+
+/* ---- Needs you ---- */
+
+.m-group {
+  padding: 20px 16px 8px;
+}
+
+.m-need {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 10px;
+  padding: 12px 14px 14px;
+}
+
+.m-need-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.m-need-head .ico {
+  margin: -6px 0 0 -10px;
+}
+
+.m-need-title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.m-need .card-title {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.m-need .lane-tick {
+  width: 14px;
+}
+
+.m-need .facts {
+  gap: 8px;
+}
+
+.m-need .reply {
+  background: var(--panel);
+}
+
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.m-row .ico {
+  margin: 0 -2px 0 -6px;
+}
+
+.m-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-row .quiet-title {
+  -webkit-line-clamp: 1;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+/* ---- The session on a phone ---- */
+
+.m-sess-top {
+  gap: 6px;
+  padding: 12px 8px 0;
+}
+
+.m-sess-title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.m-sess-title .lane-tick {
+  width: 14px;
+}
+
+.m-tabs {
+  margin-top: 6px;
+  padding: 0 8px 0 16px;
+  border-top: 0;
+}
+
+.m-tabs .tab b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 8px 16px 8px 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.m-status .facts {
+  flex: 1;
+}
+
+.m-status .ico {
+  margin: -4px -4px -4px 0;
+}
+
+.phone .transcript {
+  padding: 14px 16px;
+}
+
+.phone .code {
+  font-size: 11px;
+}
+
+/* The corner of the phone has a radius of 36 px, so a box of 24 px is 12 px from its edges. */
+.phone .decision,
+.phone .composer {
+  margin: 0 12px 12px;
+}
+
+.phone .waits-bar {
+  margin: 0 12px 8px;
+}
+
+.phone .transcript,
+.phone .code {
+  scrollbar-width: none;
+}
+
+/* ---- The desktop views ---- */
+
+.view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.view > .split,
+.full {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.split-tasks {
+  grid-template-columns: minmax(0, 1.9fr) minmax(400px, 1fr);
+}
+
+.soft-count,
+.soft-title {
+  font: 400 12px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+  white-space: nowrap;
+}
+
+.soft-title {
+  font-size: 13px;
+}
+
+.lane-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.lane-ref .lane-tick {
+  width: 14px;
+}
+
+/* The desk toggle of the guide. */
+.toggle {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 16px;
+  border: 1px solid var(--slate);
+  border-radius: var(--radius-pill);
+  vertical-align: middle;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--slate);
+}
+
+.toggle.on {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.toggle.on::after {
+  left: 16px;
+  background: var(--ground);
+}
+
+.check {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-chip);
+  vertical-align: middle;
+}
+
+/* The foot of a panel: a note on the left, the actions on the right. */
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  min-height: 48px;
+  padding: var(--edge) var(--edge) var(--edge) 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.dock-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.dock-note b {
+  color: var(--ink);
+}
+
+/* The review dock: the feedback is often long, so its field is wide and grows with the text. */
+.review-dock {
+  align-items: flex-end;
+  padding-left: var(--edge);
+}
+
+.review-field {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 16px 7px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--ground);
+}
+
+.review-field:focus-within {
+  border-color: var(--ink);
+}
+
+.review-field textarea {
+  width: 100%;
+  min-height: 20px;
+  max-height: 38vh;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 14px/20px var(--font-ui);
+  resize: none;
+  field-sizing: content;
+  scrollbar-width: thin;
+}
+
+.review-field textarea::placeholder {
+  color: var(--slate);
+}
+
+.review-dock .act {
+  height: 32px;
+}
+
+/* ---- The task list ---- */
+
+.tl-tools {
+  gap: 16px;
+  padding-left: var(--edge-small);
+}
+
+.search-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  padding: 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--ground);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--slate);
+}
+
+/* A switch of two options: the labels are inside it, and a knob is below the open one. */
+.slider {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+.slider span {
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  font: 500 12px/24px var(--font-ui);
+  color: var(--slate);
+}
+
+.slider .on {
+  background: var(--panel);
+  box-shadow: var(--shadow-knob);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.tl th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 14px 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+  font: 700 11px/18px var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--slate);
+}
+
+.tl td {
+  height: 40px;
+  padding: 0 14px 0 0;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+  color: var(--slate);
+}
+
+/* The node of a row is its checkbox: the box shows in its place on hover and on focus. */
+.tl .t-node {
+  width: 52px;
+  padding: 0;
+  text-align: center;
+}
+
+.tl .t-node .ico {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.tl .t-node .check,
+.tl tr:hover .t-node .ico,
+.tl tr.focus .t-node .ico {
+  display: none;
+}
+
+.tl tr:hover .t-node .check,
+.tl tr.focus .t-node .check {
+  display: inline-block;
+}
+
+.tl tr:hover td,
+.tl tr.focus td {
+  background: color-mix(in srgb, var(--ground) 50%, transparent);
+}
+
+.tl .t-title {
+  width: 40%;
+  max-width: 0;
+  color: var(--ink);
+}
+
+.t-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The title of a task on the desk is 700. */
+.tl .on-desk .t-title {
+  font-weight: 700;
+}
+
+.tl .t-branch {
+  max-width: 190px;
+  overflow: hidden;
+}
+
+.tl .t-branch .branch {
+  display: flex;
+}
+
+.tl .t-branch > * {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+/* The status, then the state of the agent, in one column. */
+.tl .t-status .tag {
+  margin-right: 10px;
+}
+
+.tl .t-status {
+  font-size: 12px;
+}
+
+.tl .t-desk {
+  width: 56px;
+}
+
+.tl tr.open td {
+  background: var(--ground);
+}
+
+.tl tr.open td:first-child {
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+/* The open task. */
+.editor .ed-head {
+  display: grid;
+  gap: 6px;
+  flex: none;
+  padding: var(--edge-small) var(--edge-small) 12px 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.editor .ed-head .heading {
+  padding-top: 6px;
+}
+
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ed-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.fields dt {
+  color: var(--slate);
+}
+
+.fields dd {
+  min-width: 0;
+}
+
+.fields .mono {
+  font: 400 12px/18px var(--font-mono);
+}
+
+/* ---- A plan or a document ---- */
+
+.reader {
+  min-width: 0;
+}
+
+.read-cols {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 860px) 320px;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+}
+
+.outline,
+.margin,
+.chg-rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.outline {
+  gap: 4px;
+  padding: 40px 12px 24px 20px;
+}
+
+.outline .eyebrow {
+  margin-bottom: 6px;
+}
+
+.ol-item {
+  padding-left: 10px;
+  border-left: 3px solid transparent;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--slate);
+}
+
+.ol-item.d1 {
+  padding-left: 24px;
+}
+
+.ol-item.on {
+  border-left-color: var(--ink);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.doc {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 36px 48px 48px;
+  font: 400 16.5px / var(--line) var(--font-reading);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+.doc > * {
+  max-width: 78ch;
+}
+
+.doc .title {
+  max-width: 24ch;
+}
+
+.doc .meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font: 400 11.5px/18px var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--slate);
+}
+
+.picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink);
+}
+
+.doc h3 {
+  margin-top: 36px;
+  font: 700 18px / var(--line) var(--font-ui);
+}
+
+.doc h4 {
+  margin-top: var(--line);
+  font: 700 15px / var(--line) var(--font-ui);
+}
+
+.doc p,
+.doc ul,
+.doc blockquote,
+.doc .code,
+.doc-table,
+.refs {
+  margin-top: var(--unit);
+}
+
+.doc ul {
+  padding-left: 22px;
+}
+
+.doc blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--spray);
+  color: var(--slate);
+}
+
+.doc code {
+  padding: 1px 5px;
+  border-radius: var(--radius-chip);
+  background: var(--ground);
+  font: 400 0.82em var(--font-mono);
+}
+
+.doc mark {
+  padding: 1px 0;
+  border-bottom: 2px solid var(--lamp);
+  background: var(--highlight);
+  color: inherit;
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.doc-table th {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1.5px solid var(--ink);
+  font: 500 11px / var(--line) var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--slate);
+}
+
+.doc-table td {
+  padding: 6px 14px 5px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.refs {
+  display: grid;
+  gap: 8px;
+  font-family: var(--font-ui);
+}
+
+/* A task in a panel is short: its text is smaller than a plan. */
+.small-doc {
+  padding: 4px 20px 24px;
+  font-size: 15px;
+  overflow: visible;
+}
+
+.margin {
+  gap: 14px;
+  padding: 40px 20px 24px 8px;
+}
+
+/* A comment: a block with a Lamp rule on its left. */
+.comment,
+.held {
+  display: grid;
+  gap: 6px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--lamp);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.comment.resolved {
+  border-left-color: var(--spray);
+  color: var(--slate);
+}
+
+.quoted {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--slate);
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* ---- A changeset ---- */
+
+.chg-cols {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.chg-rail {
+  gap: 1px;
+  padding: 16px 8px 16px 12px;
+  border-right: 1px solid var(--hairline);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.chg-rail .eyebrow {
+  padding: 0 8px 4px;
+}
+
+.rev,
+.tree-file,
+.tree-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--slate);
+}
+
+.rev.on {
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.rev .soft-count {
+  margin-left: auto;
+}
+
+.sha {
+  flex: none;
+  font: 400 11px/18px var(--font-mono);
+  color: var(--code-number);
+}
+
+.tree-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-top: 14px;
+  padding: 10px 2px 4px 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.segmented.text .seg {
+  width: auto;
+  padding: 0 10px;
+  font: 500 12px/22px var(--font-ui);
+}
+
+.tree-group {
+  margin-top: 6px;
+  font: 700 11px/18px var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tree-file {
+  padding-left: 14px;
+  font-size: 12.5px;
+}
+
+.tree-file.shown {
+  color: var(--ink);
+}
+
+.letter {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  font: 700 11px/18px var(--font-mono);
+  color: var(--slate);
+}
+
+.plus,
+.minus {
+  flex: none;
+  font: 500 12px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.plus {
+  color: var(--code-string);
+}
+
+.minus {
+  color: var(--seal-text);
+}
+
+.chg-main {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 20px 32px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+.chg-head {
+  display: grid;
+  gap: 2px;
+  padding: 16px 0 4px;
+}
+
+.chg-head .facts b {
+  color: var(--ink);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding-bottom: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.group-head .glyph {
+  color: var(--slate);
+}
+
+.file-card {
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+}
+
+.file-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.path {
+  font: 500 12px/18px var(--font-mono);
+}
+
+.diff {
+  background: var(--ground);
+  font: 400 12px/20px var(--font-mono);
+}
+
+.diff .row {
+  display: flex;
+}
+
+.diff .row.a {
+  background: var(--diff-added);
+}
+
+.diff .row.d {
+  background: var(--diff-removed);
+}
+
+.diff .row.picked {
+  background: var(--highlight);
+  box-shadow: inset 0 -2px 0 var(--lamp);
+}
+
+.ln {
+  flex: none;
+  width: 44px;
+  padding-right: 10px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--slate);
+  user-select: none;
+}
+
+.sign {
+  flex: none;
+  width: 18px;
+  color: var(--slate);
+}
+
+.src {
+  white-space: pre;
+}
+
+.hunk,
+.gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px;
+  font: 400 11px/20px var(--font-mono);
+  color: var(--slate);
+}
+
+.hunk {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+.gap {
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+.held {
+  margin: 8px 16px 10px 106px;
+  max-width: 520px;
+  font-family: var(--font-ui);
+}
+
+/* ---- The About box ---- */
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-box);
+  background: color-mix(in srgb, var(--ground) 72%, transparent);
+}
+
+.about {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 560px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  translate: -50% -52%;
+}
+
+.about-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 28px 20px 20px 28px;
+}
+
+.about-head > div {
+  flex: 1;
+}
+
+.about-head .tool-btn {
+  position: absolute;
+  top: var(--edge-small);
+  right: var(--edge-small);
+}
+
+.about-name {
+  font-size: 30px;
+  line-height: 36px;
+}
+
+.about-lede {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.about-version,
+.about-block {
+  display: grid;
+  gap: 6px;
+  padding: 16px 28px;
+  border-top: 1px solid var(--hairline);
+}
+
+.version-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.version-line b {
+  font: 800 28px/32px var(--font-ui);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.release {
+  flex: none;
+  font: 400 12px/18px var(--font-mono);
+  white-space: nowrap;
+  color: var(--slate);
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.part b {
+  font: 400 11px/18px var(--font-mono);
+  color: var(--code-number);
+}
+
+.host-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.host-name {
+  display: grid;
+  flex: 1;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.host-name span {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--slate);
+}
+
+.spark {
+  flex: none;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.host-row .soft-count {
+  width: 58px;
+  text-align: right;
+}
+
+.about-facts {
+  padding: 16px 28px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 0;
+}
+
+.about .dock {
+  padding-left: 28px;
+}
+
+/* ---- The list on a phone: one tab for each zone ---- */
+
+.phones {
+  justify-content: flex-start;
+}
+
+.m-zone-tabs {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.m-zone-tabs .tab {
+  gap: 5px;
+}
+
+.m-zone-tabs .tab b {
+  font: 500 11px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+}
+
+.m-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 4px;
+}
+
+.m-sub .soft-count {
+  margin-left: auto;
+}
+
+.m-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0 16px;
+  padding: 9px 0 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.m-item .ico {
+  margin: -6px 0 0 -10px;
+}
+
+.m-item.quiet .ico {
+  margin: -4px 3px 0 -7px;
+}
+
+.m-item-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.m-item-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 700 14px/18px var(--font-ui);
+}
+
+.m-item.quiet .m-item-title {
+  font-weight: 400;
+}
+
+.m-item .facts {
+  gap: 8px;
+}
+
+.m-item.s-attention {
+  box-shadow: inset 3px 0 0 var(--seal);
+  margin-left: 0;
+  padding-left: 16px;
+}

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" class="scheme-light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Maelstrom views mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500;700&family=Schibsted+Grotesk:wght@400;500;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap"
+    />
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="./desk.css" />
+    <link rel="stylesheet" href="./views.css" />
+  </head>
+  <body>
+    <!-- A mockup of four more views in the brand: the task list, a plan in review, a changeset
+     and the About box. It is a design page, not app code. views.js draws each view from
+     desk-data.js and views-data.js. The rules are in docs/design/brand-guide.md. -->
+
+    <!-- The rig is mockup chrome. It is not part of the proposed app. -->
+    <header class="rig" id="rig">
+      <span class="rig-name">Mockup rig</span>
+      <span class="rig-group">
+        <span>Page</span>
+        <a href="./desk.html">Desk</a>
+        <a class="on" href="./views.html">Views</a>
+        <a href="./mobile.html">Mobile</a>
+      </span>
+      <span class="rig-group" data-key="view">
+        <span>View</span>
+        <a href="#" data-value="tasks">Task list</a>
+        <a href="#" data-value="doc">Plan</a>
+        <a href="#" data-value="changes">Changes</a>
+        <a href="#" data-value="about">About</a>
+      </span>
+      <span class="rig-group" data-key="fb">
+        <span>Feedback</span>
+        <a href="#" data-value="empty">Empty</a>
+        <a href="#" data-value="written">Written</a>
+      </span>
+      <span class="rig-group" data-key="scheme">
+        <span>Scheme</span>
+        <a href="#" data-value="light">Light</a>
+        <a href="#" data-value="dark">Dark</a>
+      </span>
+      <span class="rig-spacer"></span>
+      <a class="rig-link" href="#choices">Choices ↓</a>
+    </header>
+
+    <div class="app">
+      <header class="topbar">
+        <span class="wordmark"
+          ><svg class="mark" width="25" height="25" aria-hidden="true">
+            <use href="../mark.svg#mark-32" /></svg
+          ><span>maelstrom</span></span
+        >
+        <nav class="panes" id="panes">
+          <span>Desk</span><span>Tasks</span><span>Comms</span><span>Projects</span
+          ><span>Chat</span>
+        </nav>
+        <span class="spacer"></span>
+        <span class="act" id="usage"></span>
+        <span class="tag attention" id="attention-count"></span>
+        <span class="btn ink">New</span>
+      </header>
+      <div class="view" id="view"></div>
+    </div>
+
+    <section class="choices" id="choices">
+      <h2 class="title">Choices the brand guide does not cover</h2>
+      <p class="lede">
+        Each row is a choice this page makes. Accept or refuse each one: the guide does not change
+        until you do.
+      </p>
+      <table class="choice-table">
+        <thead>
+          <tr>
+            <th>Choice</th>
+            <th>Where</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>One switch: Open or All</td>
+            <td>Task list</td>
+            <td>
+              Open is todo, in progress and built. The labels are inside the switch, and a knob is
+              below the open one. The filter has each more specific choice.
+            </td>
+          </tr>
+          <tr>
+            <td>The node of a row is its checkbox</td>
+            <td>Task list</td>
+            <td>
+              The box takes the place of the node on hover and on focus. The row of
+              <code>mwyg.3</code> shows this. No column is used for the box.
+            </td>
+          </tr>
+          <tr>
+            <td>The status and the state are one column</td>
+            <td>Task list</td>
+            <td>The status is the tag. The state of the agent is the words after it.</td>
+          </tr>
+          <tr>
+            <td>The review field is wide, and it grows with the text</td>
+            <td>Plan</td>
+            <td>
+              The feedback on a plan is often long. With no text the button approves. With text it
+              asks for changes. Dismiss gives the answer a later time.
+            </td>
+          </tr>
+          <tr>
+            <td>A row starts with the node of its task</td>
+            <td>Task list</td>
+            <td>
+              The shape is the same as on the desk, so the State column needs few words. A task off
+              the desk has the queued shape.
+            </td>
+          </tr>
+          <tr>
+            <td>The open task is a panel beside the list</td>
+            <td>Task list</td>
+            <td>
+              The list stays in view while the user reads a task. Start is the Ink button of the
+              view.
+            </td>
+          </tr>
+          <tr>
+            <td>One column has the worktree, or the branch when no worktree is</td>
+            <td>Task list</td>
+            <td>A task with a worktree shows the dashed chip. A PR follows it when one is open.</td>
+          </tr>
+          <tr>
+            <td>The panel takes the full width to read</td>
+            <td>Plan, Changes</td>
+            <td>
+              A plan has a measure of 78ch, an outline on its left and the comments on its right.
+              "Show the desk" gives the split back.
+            </td>
+          </tr>
+          <tr>
+            <td>The outline of a plan</td>
+            <td>Plan</td>
+            <td>A plan is long. The outline names the part in view with an Ink rule.</td>
+          </tr>
+          <tr>
+            <td>A resolved comment is Slate, with a Spray rule</td>
+            <td>Plan</td>
+            <td>Lamp is for a comment that is open. A resolved comment has no highlight.</td>
+          </tr>
+          <tr>
+            <td>The status letter of a file is plain mono text</td>
+            <td>Changes</td>
+            <td>
+              Added, modified and removed have no colour of their own. The counts of lines are in
+              the code-string colour and in Seal text.
+            </td>
+          </tr>
+          <tr>
+            <td>A line with a comment has the highlight of the guide</td>
+            <td>Changes</td>
+            <td>The comment is a block with a Lamp rule below its line, as in a plan.</td>
+          </tr>
+          <tr>
+            <td>The comment dock has the Ink button</td>
+            <td>Changes</td>
+            <td>To post a comment answers no attention item, so the button is not Seal.</td>
+          </tr>
+          <tr>
+            <td>The About box takes the place of the Welcome dialog</td>
+            <td>About</td>
+            <td>
+              The version and the hosts come first. The paths and the passkey follow. The mark is
+              the only drawn thing.
+            </td>
+          </tr>
+          <tr>
+            <td>A reading of a host is one line, 1.5 px, in Ink</td>
+            <td>About</td>
+            <td>A lane colour is for a project only, so a chart has none.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <script type="module" src="./views.js"></script>
+  </body>
+</html>
