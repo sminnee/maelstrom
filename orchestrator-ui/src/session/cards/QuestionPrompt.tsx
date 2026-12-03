@@ -260,7 +260,7 @@ export function QuestionPrompt({
         </AppButton>
         {declines.length > 0 && (
           <span className={styles.rowEnd}>
-            <SplitButton variant="plain" menuLabel="More ways to decline" options={declines} />
+            <SplitButton variant="ghost" menuLabel="More ways to decline" options={declines} />
           </span>
         )}
       </div>

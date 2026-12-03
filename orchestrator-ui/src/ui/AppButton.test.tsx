@@ -162,6 +162,13 @@ describe('AppButton', () => {
     expect(button.querySelector('svg')).toBeNull();
   });
 
+  it('is a ghost button at the control height by default', () => {
+    render(<AppButton>Go</AppButton>);
+    const button = screen.getByRole('button', { name: 'Go' });
+    expect(button).toHaveAttribute('data-variant', 'ghost');
+    expect(button).toHaveAttribute('data-size', 'default');
+  });
+
   it('does not let the click reach the element behind it', () => {
     const behind = vi.fn();
     render(

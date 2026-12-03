@@ -243,7 +243,7 @@ function TextNoteDialog({
         </div>
         <DialogFooter>
           <AppButton onClick={onClose}>Cancel</AppButton>
-          <AppButton variant="primary" disabled={!canAttach} onClick={() => void attach()}>
+          <AppButton variant="ink" disabled={!canAttach} onClick={() => void attach()}>
             {pending ? 'Attaching…' : 'Attach'}
           </AppButton>
         </DialogFooter>

@@ -116,7 +116,7 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
           Set up
         </AppButton>
         <AppButton
-          variant="primary"
+          variant="ink"
           icon={actionIcon('new')}
           onClick={() =>
             newWork.open({ kind: 'task', project: row.id, title: '', draft: '', comms: [] })

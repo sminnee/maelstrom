@@ -83,7 +83,7 @@ export function ConfirmButton({
           {/* The action runs here, so a failure is this button's to report --
               `onError` on the trigger would never hear it. */}
           <AppButton
-            variant="primary"
+            variant="ink"
             processingChildren={confirmProcessing}
             onError={onError}
             onClick={async (e) => {

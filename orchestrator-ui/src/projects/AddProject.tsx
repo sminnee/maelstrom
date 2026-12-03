@@ -115,12 +115,12 @@ export function AddProject() {
         }
       >
         {setUpFailed ? (
-          <AppButton variant="primary" icon={actionIcon('retry')} onClick={retrySetUp}>
+          <AppButton variant="ink" icon={actionIcon('retry')} onClick={retrySetUp}>
             Retry set-up
           </AppButton>
         ) : (
           <AppButton
-            variant="primary"
+            variant="ink"
             icon={actionIcon('new')}
             disabled={!gitUrl.trim() || running}
             onClick={() => submit().catch(() => {})}

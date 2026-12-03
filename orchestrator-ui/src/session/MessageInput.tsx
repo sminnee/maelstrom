@@ -194,7 +194,7 @@ function VoiceButtons({ voice, disabled }: { voice: VoiceControls; disabled?: bo
       {voice.on && (
         <AppButton
           icon={actionIcon('talk')}
-          variant={voice.mic === 'recording' ? 'danger' : 'plain'}
+          variant={voice.mic === 'recording' ? 'danger' : 'ghost'}
           className={styles.mic}
           data-mic={voice.mic}
           disabled={disabled || voice.mic === 'sending'}

@@ -240,11 +240,11 @@ function TaskForm({ task }: { task: Task }) {
         }
       >
         {editing ? (
-          <AppButton variant="primary" icon={actionIcon('save')} onClick={save}>
+          <AppButton variant="ink" icon={actionIcon('save')} onClick={save}>
             Save
           </AppButton>
         ) : (
-          <AppButton variant="primary" icon={actionIcon('edit')} onClick={startEditing}>
+          <AppButton variant="ink" icon={actionIcon('edit')} onClick={startEditing}>
             Edit
           </AppButton>
         )}

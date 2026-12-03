@@ -35,7 +35,6 @@
   /* Drawn from the label colour, so it shows on each variant's fill. */
   border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
 }
 /* Above the main segment, so its hover border is not hidden under the overlap. */
 .chevron:hover {

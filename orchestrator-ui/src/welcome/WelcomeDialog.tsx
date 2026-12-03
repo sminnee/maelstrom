@@ -145,7 +145,7 @@ export function WelcomeDialog() {
         }
       >
         <AppButton
-          variant="primary"
+          variant="ink"
           icon={actionIcon('new')}
           onClick={() => {
             welcome.dismiss();

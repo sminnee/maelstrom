@@ -58,7 +58,7 @@ export function CommentMargin({
       >
         <AppButton
           icon={actionIcon('comment')}
-          variant="primary"
+          variant="ink"
           errorChildren={describeError}
           disabled={!body.trim()}
           onClick={add}
