@@ -1,4 +1,5 @@
 import { createElement, type ReactElement } from 'react';
+import { Icon, type IconName } from './Icon';
 import {
   Archive,
   AudioLines,
@@ -51,6 +52,35 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+
+/**
+ * The verbs the brand icon set draws (`icons.ts`). The rest fall back to lucide
+ * below, until the brand set has an icon for them.
+ */
+const BRAND: Partial<Record<ActionVerb, IconName>> = {
+  approve: 'check',
+  back: 'back',
+  close: 'close',
+  comment: 'comment',
+  decline: 'close',
+  deny: 'close',
+  dismiss: 'close',
+  disclose: 'down',
+  edit: 'edit',
+  external: 'external',
+  filter: 'filter',
+  merge: 'merge',
+  new: 'plus',
+  pageNext: 'chevron',
+  pagePrevious: 'back',
+  pin: 'pin',
+  send: 'send',
+  start: 'play',
+  stop: 'stop',
+  sync: 'sync',
+  talk: 'mic',
+  terminal: 'terminal',
+};
 
 /**
  * The app's icon vocabulary: one verb, one icon. A call site names the verb
@@ -113,6 +143,8 @@ export type ActionVerb = keyof typeof ICONS;
 
 /** The icon for `verb`. `className` sizes an icon outside a button, e.g. in a link. */
 export function actionIcon(verb: ActionVerb, className?: string): ReactElement {
+  const brand = BRAND[verb];
+  if (brand) return createElement(Icon, { name: brand, size: '1em', className });
   return createElement(ICONS[verb], { className });
 }
 

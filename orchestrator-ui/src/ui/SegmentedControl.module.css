@@ -1,5 +1,4 @@
-/* One filled control: a pill of segments, the pressed one raised. The top
-   bar's views compose these classes, since its segments are links. */
+/* The top bar's views compose these classes, since its segments are links. */
 .group {
   display: flex;
   flex: none;
@@ -8,8 +7,10 @@
   box-sizing: border-box;
   height: var(--control);
   overflow: hidden;
+  padding: calc(var(--u) / 4);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-pill);
-  background: var(--bg-control);
+  background: transparent;
 }
 .segment {
   display: inline-flex;
@@ -18,33 +19,32 @@
   flex: 0 1 auto;
   min-width: 0;
   min-height: 0;
-  padding: 0 var(--u);
+  padding: 0 calc(var(--u) * 1.25);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--fg-muted);
-  font-family: var(--font);
-  font-size: var(--text-control);
+  color: var(--slate);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   text-decoration: none;
 }
-/* The two ends meet the curve of the group. */
-.segment:first-child {
-  padding-left: var(--control-pad);
-}
-.segment:last-child {
-  padding-right: var(--control-pad);
-}
-.segment + .segment {
-  border-left: 1px solid var(--bg-raised);
+/* An icon segment is as wide as the brand's 30 px seg. */
+.segment[data-icon] {
+  width: calc(var(--u) * 3.75);
+  padding: 0;
 }
 .segment:hover:not(:disabled) {
-  color: var(--fg);
+  background: transparent;
+  color: var(--ink);
 }
 .segment[aria-pressed='true'],
-.segment[aria-current='true'] {
-  color: var(--fg);
-  background: var(--bg-control-hover);
+.segment[aria-current='true'],
+.segment[aria-pressed='true']:hover,
+.segment[aria-current='true']:hover {
+  color: var(--ground);
+  background: var(--ink);
 }
 .segment:disabled {
-  color: var(--fg-faint);
+  color: var(--slate);
 }

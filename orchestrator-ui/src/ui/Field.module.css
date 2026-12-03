@@ -1,0 +1,26 @@
+.field {
+  display: grid;
+  gap: calc(var(--u) * 0.75);
+}
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--slate);
+}
+/* The field look: a hairline box on the ground, Ink text, an Ink edge when it has the focus. */
+.field :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  width: 100%;
+  padding: calc(var(--u) * 0.625) calc(var(--u) * 1.25);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+}
+.field :is(input, textarea)::placeholder {
+  color: var(--slate);
+}
+.field :is(input, select, textarea):focus-visible {
+  border-color: var(--ink);
+}

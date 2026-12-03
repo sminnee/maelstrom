@@ -1,5 +1,8 @@
-/* Zero specificity, so a caller's class overrides it. */
+/* The growing text area: a 16 px radius, and a cap at 38vh past which it scrolls. Zero
+   specificity, so a caller's class overrides it. */
 :where(.grow) {
   resize: none;
-  overflow: hidden;
+  overflow: hidden auto;
+  max-height: 38vh;
+  border-radius: var(--u-2);
 }

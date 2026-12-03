@@ -1,0 +1,9 @@
+/* The trigger half of the anchor pair: see `useAnchorName`. */
+.trigger {
+  anchor-name: var(--anchor-name);
+}
+.item {
+  align-items: center;
+  gap: var(--u);
+  min-height: 0;
+}

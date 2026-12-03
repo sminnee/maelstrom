@@ -1,0 +1,27 @@
+/* 48 px high. A 32 px control sits `--edge` from each edge: the corner rule. */
+.dock {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.75);
+  flex: none;
+  min-height: calc(var(--u) * 6);
+  padding: var(--edge) var(--edge) var(--edge) calc(var(--u) * 2.5);
+  border-top: 1px solid var(--hairline);
+}
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  min-width: 0;
+  font-size: var(--text-ui);
+  color: var(--slate);
+}
+.note b {
+  color: var(--ink);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  margin-left: auto;
+}

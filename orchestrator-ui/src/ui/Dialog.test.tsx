@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Dialog, DialogFooter } from './Dialog';
+import { Dialog, DialogFooter, DialogHeader } from './Dialog';
 
 /** The modal shell's one way out: `cancel`, which Escape and the backdrop both raise. */
 describe('the dialog shell', () => {
@@ -289,5 +289,14 @@ describe('the dialog footer', () => {
     const start = screen.getByRole('button', { name: 'Start' });
     expect(cancel.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(cancel.parentElement).not.toBe(start.parentElement);
+  });
+});
+
+describe('the dialog header', () => {
+  it('closes by a button named Close', async () => {
+    const onClose = vi.fn();
+    render(<DialogHeader title="Edit task" onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
