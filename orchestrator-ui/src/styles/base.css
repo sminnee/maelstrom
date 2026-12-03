@@ -46,7 +46,7 @@ html {
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-size: var(--text-ui);
   line-height: 1.4;
   scrollbar-color: var(--border-strong) transparent;
@@ -81,13 +81,13 @@ body {
   border: none;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 button {
   font: inherit;
   /* The chrome's face, even in a mono line such as the session head. */
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-size: var(--text-control);
   color: inherit;
   /* Filled, not outlined: an outline marks a chip. The border stays, in the

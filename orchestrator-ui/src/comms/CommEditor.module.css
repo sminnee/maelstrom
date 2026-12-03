@@ -108,6 +108,6 @@
 }
 /* The codename beside the id in the header, in the one comm colour. */
 .codename {
-  color: var(--comm-text);
+  color: var(--comm);
   font-weight: var(--weight-semibold);
 }
