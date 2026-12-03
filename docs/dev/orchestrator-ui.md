@@ -715,10 +715,8 @@ Every desk act draws a desk icon before its label (`shell/OnDeskIcon.tsx`,
 - A disabled menu item mutes the arrow with its text.
 - In the menu, each item that takes the node off the desk draws the Off desk icon. Plain
   Terminate draws none.
-- Exception: the On desk toggle in a task list row or a follows row shows a state. It draws the
-  desk with no arrow, and a square on the desk when the task is on the desk
-  (`shell/DeskStateIcon.tsx`). On hover it draws the On desk or Off desk icon instead: the act
-  a click takes. The square is `--accent`: it reports state in the affordance hue.
+- Exception: the On desk control in a task list row or a follows row shows a state. It is the
+  brand toggle (`ui/Toggle.tsx`), on when the task is on the desk.
 
 The four worktree items are left out when the worktree is `_main`, is closed, or does not exist.
 With one item left, the control is a plain button. The worktree items are disabled while
@@ -1483,8 +1481,8 @@ highlighted as two texts. A comment or string that spans lines then keeps one co
 is all the highlighter sees, so a hunk that opens inside a comment or a string draws wrong.
 
 The theme is Shiki's CSS-variable theme, so each token colour is a `var(--syntax-*)`. The
-values are in `styles/tokens.css`, which also sets the light scheme's `--syntax-shade` for
-contrast. A highlighted row keeps its add or remove ground, and only its sign keeps the add or
+values are in `styles/tokens.css`, which points each at a code colour of the brand. A
+highlighted row keeps its add or remove ground, and only its sign keeps the add or
 remove hue. The rows draw plain first and the colour replaces them when it is ready. In the
 Changes tab, a run of rows is highlighted only while its chunk is within 200 px of the screen
 (`ui/useInView.ts`). A run ends at a mark or at a chunk's edge, so it holds 200 rows at most,
@@ -1794,10 +1792,31 @@ task's content holds the refs.
 Each label uses an explicit `htmlFor`. `AttachField` sits between the label and the field, so a
 wrapping label would leave the field with no accessible name.
 
-Colour comes from `styles/tokens.css`, which holds both the primitive and the semantic layer
-and documents the rule: no file outside it names a hex colour. One `[data-phase]` rule in
-`styles/base.css` sets `--phase` from a phase attribute. `styles/text.css` holds the text
-utilities `nowrap`, `wrap` and `truncate`, and its head comment says which to use where.
+## The look
+
+The rules of the look are in `docs/design/brand-guide.md`. This section says where the code
+keeps them.
+
+**Tokens.** `styles/tokens.css` imports `brand/tokens.css` and points each older token name, such
+as `--fg-muted`, at a brand token. Each colour is a `light-dark()` pair: light is the default, and
+dark follows the OS. No file but the two token files names a colour literal, and
+`styles/colours.test.ts` fails on one. A test or a story may: its literals draw a fixture picture.
+One `[data-phase]` rule in `styles/base.css` sets `--phase` from a phase attribute.
+`styles/text.css` holds the text utilities `nowrap`, `wrap` and `truncate`, and its head comment
+says which to use where.
+
+**Faces.** `styles/fonts.ts` imports the three variable fontsource files, so the app serves the
+faces from its own origin. `colours.test.ts` also fails on a Google font host in `src/`,
+`index.html` or `preview.html`.
+
+**The library.** `src/ui/` holds the brand parts, each shown in a Ladle story: `Icon` (the set in `icons.ts`), `Mark`, `AppButton`, `IconButton`, `Tag`, `Toggle`,
+`KnobSwitch`, `SegmentedControl`, `Field`, `TextArea`, `Menu`, `Dialog`, `Dock` and `NodeIcon`.
+The metadata parts (`TaskId`, `WorktreeChip`, `BranchRef`, `PrRef`, `CommRef`, `CleanUpFlag`)
+are in `src/ui/meta/`. `actionIcon` draws the brand icon of a verb when the set has one, and a
+lucide icon when it does not.
+
+**Buttons.** `AppButton`'s variants are the guide's Controls rows: `primary` (Seal), `ink`,
+`ghost` (the default), `danger`, `quiet` and `link`. `size="small"` is 28 px high.
 
 ## Holding what was typed
 
@@ -2267,16 +2286,36 @@ The stem stays the same when the hash changes, so the selector matches after an 
 in the Monkeypatch:
 
 ```json
-{ "title": "Chip spacing", "controls": [
-  { "var": "--jig-chip-pad", "label": "Chip padding", "kind": "range",
-    "min": 0, "max": 24, "step": 1, "unit": "px", "from": "var(--space-2)" },
-  { "var": "--accent", "kind": "color" },
-  { "var": "--jig-align", "kind": "select", "options": ["start", "center"], "from": "start" } ] }
+{
+  "title": "Chip spacing",
+  "controls": [
+    {
+      "var": "--jig-chip-pad",
+      "label": "Chip padding",
+      "kind": "range",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "from": "var(--space-2)"
+    },
+    { "var": "--accent", "kind": "color" },
+    {
+      "var": "--jig-align",
+      "kind": "select",
+      "options": ["start", "center"],
+      "from": "start"
+    }
+  ]
+}
 ```
 
 ```css
 /* jig: Chip spacing */
-[class*="_chip_"] { padding-inline: var(--jig-chip-pad); padding-block: calc(var(--jig-chip-pad) / 2); }
+[class*="_chip_"] {
+  padding-inline: var(--jig-chip-pad);
+  padding-block: calc(var(--jig-chip-pad) / 2);
+}
 ```
 
 A variable rather than a selector and a property lets one control drive several properties, part
@@ -2385,8 +2424,13 @@ scenario's `screen` is the URL it exists to show. `pnpm build` reads `index.html
 fake does not ship.
 
 **The icons are static files in `public/`.** Vite serves them at `/` and copies them into the
-build. `logo.svg` is the one source. The PNG files and `favicon.ico` are committed, made from it
-by `orchestrator-ui/bin/render-icons`. Run it after `logo.svg` changes; CI does not.
+build. `brand/mark.svg` is the one source. `orchestrator-ui/bin/render-icons` makes `logo.svg`, the
+PNG files and `favicon.ico` from it, on the light tile, and they are committed. It needs
+`rsvg-convert` only. Run it after `mark.svg` changes; CI does not. The top bar does not read
+`logo.svg`: `ui/Mark.tsx` draws the mark from `brand/mark.svg` itself.
+
+**Ladle shows each story in both schemes.** The theme control sets the page's `color-scheme`,
+light by default, and each `light-dark()` pair follows it. `auto` follows the OS.
 
 `pnpm dev` with no `FAKE_MODE` and no server behind it shows "Loading the world…" and a
 "Reconnecting…" banner until one appears.

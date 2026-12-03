@@ -5,30 +5,33 @@ decides. The tool is for a person who thinks: it is light by day, flat and exact
 dark factory. This document has the rules of the look. Follow it for all work on the orchestrator
 UI.
 
-The app does not have this look yet. Four redesign tasks apply it, and until then
-`orchestrator-ui/src/styles/tokens.css` holds the provisional look.
+The app imports the brand tokens. `orchestrator-ui/src/styles/tokens.css` points each older token
+name at a brand token, until each screen reads the brand tokens itself.
 
-The kit has five parts:
+The kit has six parts:
 
 | Part           | Path                               | Use                                                            |
 | -------------- | ---------------------------------- | -------------------------------------------------------------- |
 | Tokens         | `orchestrator-ui/brand/tokens.css` | The colours, faces, rhythm and shape, as CSS custom properties |
 | Mark           | `orchestrator-ui/brand/mark.svg`   | The three cuts of the mark, as one SVG sprite                  |
-| Live reference | `orchestrator-ui/brand/index.html` | A static page that shows each rule in use, in both schemes     |
+| Live reference | `orchestrator-ui/brand/index.html` | A static page of the foundations: colour, type and the mark    |
 | Mockups        | `orchestrator-ui/brand/mockups/`   | Static pages that show the brand on a full app view            |
+| App library    | `orchestrator-ui/src/ui/`          | The brand parts as React components, each with a Ladle story   |
 | Product brief  | `docs/design/product.md`           | The users, the purpose and the product principles              |
 
 To see the live reference, run `mael env start web` and open `/brand/index.html` on the app URL.
 The `web-fake` service does not serve the page, and the production build does not include it. The
 page has no pickers: it shows the choices that were made.
 
-The desk mockup is at `/brand/mockups/desk.html`. It draws one copy of a real desk two ways:
-the graph and the kanban. Each choice it makes that this guide does not cover is in a
-table below the app frame. Such a choice is a proposal, not a rule.
+The live reference of the app library is its Ladle stories: run `mael env start ladle`. The theme control shows each story in the light and the dark scheme.
 
-Two more pages are beside it. `/brand/mockups/views.html` draws the task list, a plan in review, a
-changeset and the About box. `/brand/mockups/mobile.html` draws four screens of a phone: the list
-by zone, the mobile graph, the things that need the user, and a session. Each has its own table of choices.
+The desk mockup is at `/brand/mockups/desk.html`. It draws one copy of a real desk two ways:
+the graph and the kanban. `/brand/mockups/views.html` draws the task list, a plan in review, a
+changeset and the About box. `/brand/mockups/mobile.html` draws four screens of a phone.
+
+Each mockup page has a table of choices below the app frame. The choices of those tables are now
+rules in this guide. A new mockup choice is a proposal until it is in this guide. Where a mockup's
+CSS and this guide disagree, this guide wins.
 
 ## Principles
 
@@ -38,7 +41,7 @@ When a choice is not in this guide, decide it with these six rules.
    Prussian, not black.
 2. **Flat colour in exact doses.** No glow and no glass. A colour is a button, a line or a block,
    and each has one job.
-3. **Plain geometry carries the meaning.** Circle, square, triangle and the 45° line. A shape is a
+3. **Plain geometry carries the meaning.** Circle, square, ring and the 45° line. A shape is a
    state.
 4. **One hand-made counterpoint.** The vortex is the one thing drawn with feeling. It is the mark.
 5. **A small world with something small in it.** A dot at the centre of the rings, and a dot in a
@@ -96,9 +99,13 @@ both on the same day, so each rule holds in both.
 | `--hairline`  | Prussian at 13%          | White at 13%             | A rule between two parts        |
 | `--seal`      | `#D63F2B`                | `#D63F2B`                | A fill, an outline, the red arc |
 | `--seal-text` | `#C2331F`                | `#FF8A75`                | Red text                        |
+| `--comm`      | `--code-string`          | `--code-string`          | A Comm codename                 |
 | `--highlight` | Lamp at 45% on the panel | Lamp at 30% on the panel | The span that a comment is on   |
 
 Black is not used. Text is Ink or Slate.
+
+`--comm` is the code-string colour, a text colour that the contrast table measures. A lane colour
+is never text, so a comm cannot take one.
 
 `--panel` is the colour of a block on the ground. It is not the **Panel** of `CONTEXT.md`, which is
 the slot for the tabs.
@@ -172,6 +179,11 @@ A comment in code is Slate, in italic. A changed line of a diff is in Ink, with 
 and no Slate: in the light scheme these are below 4.5:1 on a tint. The tint and the `+` or `-` sign
 show the change.
 
+- The status letter of a changed file is plain mono text. Added, modified and removed have no
+  colour of their own.
+- The counts of lines are in `--code-string` for added lines and `--seal-text` for removed lines.
+- A chart line is Ink, 1.5 px. A chart never takes a lane colour: a lane colour is a project.
+
 ## Type
 
 Three faces, each with one job. All three are open source. The app serves them from its own
@@ -219,37 +231,59 @@ the missing pixels below such a block.
 | Pill       | Buttons, tags and the toggle (`--radius-pill`)                                   |
 | Node       | 20 px across, with a 4.5 px outline (`--node-stroke`) and a panel-colour fill    |
 | Lane line  | 9 px (`--lane-width`), with round ends and 45° turns                             |
+| Box        | A radius of 24 px (`--radius-box`) for a box that holds a control                |
 | Shadow     | One: `--shadow-float`, for a block that floats above the canvas                  |
 | Knob       | A 42 px circle in the ground colour with `--shadow-knob` and one line as pointer |
+
+**The corner rule.** A box that holds a control at its corner has a 24 px radius, so the control
+sits at the centre of the corner's curve. A 32 px control is 8 px (`--edge`) from each edge. A
+28 px control is 10 px (`--edge-small`) from each edge. A control with an icon only is round.
 
 - The one shadow is `0 6px 18px` of Prussian at 15%. In the dark scheme it is black at 35%,
   because a Prussian shadow does not show on Night.
 - A block that does not float has no shadow. A hairline separates it from the ground.
+- A drawer that rises from the foot casts the same shadow upward (`--shadow-float-up`).
 - No gradient, no blur and no glow.
 
 ## Elements
 
-The live reference shows each of these in both schemes. The terms are those of `CONTEXT.md`.
+The Ladle stories show each of these in both schemes. The terms are those of `CONTEXT.md`.
 
 ### Canvas
 
 - The canvas is in the panel colour, with a grid of faint dots, 40 px apart.
 - **The colour of a lane is the project.** A lane is one line in its lane colour, with a mono label
   that names the project.
-- **The shape of a node is its state.**
+- **The shape of a node is its state.** `src/ui/NodeIcon.tsx` draws it; the canvas takes it in a later
+  Brand UI task.
 
-  | Shape                           | State             |
-  | ------------------------------- | ----------------- |
-  | Circle                          | Queued            |
-  | Circle with a dot at its centre | An agent works    |
-  | Square                          | Built             |
-  | Triangle with a Seal outline    | An attention item |
+  | Part        | Shape                     | Says                             |
+  | ----------- | ------------------------- | -------------------------------- |
+  | Outline     | Circle                    | The task is not built            |
+  | Outline     | Square                    | The task is built                |
+  | Inner mark  | None                      | Queued: no agent                 |
+  | Inner mark  | A dot, 0.32 of the radius | An agent works                   |
+  | Inner mark  | A bar                     | The agent stopped                |
+  | Whole shape | A solid Slate square      | Done                             |
+  | Ring, Ink   | A 2 px ring, 5.5 px out   | An unanswered agent waits on you |
+  | Ring, Seal  | A 2.5 px ring, 5.5 px out | An attention item waits on you   |
 
-- A node that is not an attention item has an Ink outline. The title is in the UI face at 700, beside the node.
-- **The phase is a mono label** below the title, with the PR when there is one: `LAND · PR 412`.
-- A worktree box is a dashed Slate outline with a mono label.
+- The outline is Ink at 4.5 px for a node of 18 px and up, and 3 px below. A live node is 20 px,
+  or 16 px. Each other node is 14 px, or 12 px.
+- **Three levels of prominence.** A node that works or waits on you is a card with its note. A
+  built node is a small Ink title. A queued, stopped or done node is a small Slate title.
+- **A conflict or a CI failure is a clean-up flag in the text, not a shape.** Many kinds of
+  clean-up exist. The shape says only whether an agent works.
+- **A project is one line, and a zone packs its tasks in rows.** The first row is on the line.
+  Each next row branches back from a turn at the end of the zone.
+- **The follows order is the order in a row.** It is not a line of its own: the expanded card
+  names the task that a task follows.
+- A worktree box is a dashed Slate outline with a label. A worktree that can close (a merged PR,
+  no task, or a detached head) is one chip below its lane, in a "can close" row.
 - An expanded node is a block that floats, with the one shadow. When it holds an attention item, it
   has a Seal outline and a label in Seal text.
+- The card of a node shows the tools of its stage. The first tool is the one the user most often
+  needs then, as a button. The tools beside it are quiet actions, and the rest are in the menu.
 
 ### Decision
 
@@ -260,56 +294,136 @@ The live reference shows each of these in both schemes. The terms are those of `
 - The action that answers is the primary button. A second action is a ghost button. Deny is a
   danger button.
 - A permission shows its command in a mono block. The deny reason is a field below the actions.
+- **The Decision takes the place of the composer.** The agent takes no other message while it
+  waits.
+- **The user can dismiss a Decision.** The composer comes back below one row that says the
+  Decision waits. The node stays an attention item.
+- On a phone, the Decision shows one line of what the agent said, not three.
 
 ### Panel and reading
 
 - The tab strip is a row of small UI text at 500. The open tab is Ink at 700 with a 3 px Ink rule below
   it. Each other tab is Slate.
+- The "+" of the tab strip is a picker. Only the tabs the user opened are in the strip; the
+  documents and the old sessions of the worktree are in the picker.
+- The panel takes the full width to read a plan or a changeset. "Show the desk" gives the split
+  back.
+- A plan has an outline on its left, with an Ink rule at the part in view, and the comments on its
+  right.
 - A plan or a document follows the Reading size and the rhythm. Its title is the Title size, and a
   mono line of Slate below it gives the kind, the task, the version and the reading time.
 - A table has mono upper-case headers above a 1.5 px Ink rule, and hairlines between rows.
 - A quote has a Spray rule on its left, and Slate text.
 - The span that a comment is on has the `--highlight` fill and a 2 px Lamp rule below it. The
-  comment is a block with a Lamp rule on its left.
-- The review dock is at the foot of the panel: a label on the left, then a ghost button and the
-  primary button on the right.
+  comment is a block with a Lamp rule on its left. A line of a diff with a comment takes the same
+  highlight.
+- A resolved comment is Slate, with a Spray rule, and its span has no highlight. Lamp is for a
+  comment that is open.
+- The review dock is at the foot of the panel. Its field is wide and grows with the text. With no
+  text, the primary button approves. With text, it asks for changes.
+- The comment dock of a changeset has the Ink button: to post a comment answers no attention item.
 
 ### Transcript
 
 - Agent prose has two ranks. The high rank is for the user to read: UI text in Ink. The low rank is
   working detail: small UI text in Slate.
-- A tool call is one mono row between two hairlines: a label for the tool, the command, then a
-  label for the result. A failed result is in Seal text.
+- A tool call is one mono row between two hairlines: an icon for the tool, then the command. A
+  passed call shows no result. A failed result is in Seal text.
 - A code block is in the ground colour. A file name above the code is a mono line of Slate with a
   hairline below it.
 
 ### Task list
 
-- A row has the task id in mono Slate, the title, the project with its lane colour, a status chip
-  and the desk toggle. Hairlines separate the rows.
+- A row starts with the node of its task, in the shape of the desk. A task off the desk has the
+  queued shape. On hover and on focus, a checkbox takes the place of the node.
+- Then the row has the task id, the title, the project with its lane colour, the status and state
+  column, the worktree column and the desk toggle. Hairlines separate the rows.
 - The title of a task on the desk is 700. The title of a task off the desk is 400.
-- A status chip is a tag: mono, in a pill with a hairline border. The chip of an attention item
-  has a Seal outline and Seal text.
+- **The status and the state are one column.** The status is a tag. The state of the agent is the
+  words after it; the words of an attention item are in Seal text.
+- One column has the worktree chip, or the branch when the task has no worktree. A PR follows it
+  when one is open.
+- **One switch: Open or All.** Open is todo, in progress and built. The filter has each more
+  specific choice.
+- The open task is a panel beside the list, so the list stays in view. Start is the Ink button of
+  the view.
 - A filter chip that is on has an Ink fill and ground-colour text.
-- The desk toggle is a pill with an Ink outline and a small knob. When it is on, the pill has an
-  Ink fill.
+- The desk toggle is the Toggle of the Controls table.
+
+### Metadata
+
+Each kind of fact has one look, in each place it shows. `src/ui/meta/` draws each one.
+
+| Fact             | Look                                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| Task id          | Mono 500, 11/18, `--code-number`                                            |
+| Worktree         | A dashed Slate chip, `--radius-chip`, UI 500 11.5; the host first, in Slate |
+| Branch           | The branch icon and the name in mono 11.5, cut with an ellipsis             |
+| PR               | The PR icon and the number, UI 500 12, Slate, tabular figures               |
+| Comm             | The comm icon and the Comm codename, UI 500 12, `--comm`                    |
+| Clean-up flag    | The warn icon and the word ("Conflict", "CI failed"), UI 700 12, Ink        |
+| Facts row        | UI 12/18 in Slate, a 10 px gap between facts                                |
+| Status and state | A tag, then the state words                                                 |
+
+The graph keeps its dashed worktree box. Each other place shows the worktree in the chip.
+
+### The About box
+
+- The About box takes the place of the Welcome dialog. It is a box with a 24 px radius on a scrim
+  of the ground colour at 72 %.
+- The version and the hosts come first. The paths and the passkey follow. The mark is the only
+  drawn thing.
+- A reading of a host is one Ink line, 1.5 px.
+
+### Narrow layout
+
+- The list has one tab for each zone. An attention item has a Seal rule on its left.
+- The mobile graph is a second mode of the list. A project is one line down the screen, with the
+  nodes of its tasks on it: what lives, then three built tasks, then counts.
+- A bar at the foot has the four places and the New button. The count on "Needs you" is the
+  attention items and the unanswered agents.
+- "Needs you" has three groups: attention items, unanswered agents, then the PRs that need
+  clean-up. The user can reply to an unanswered agent from its card.
+- In a session, the worktree actions are in one menu. Changes is a tab with its count.
 
 ### Controls
 
-| Control       | Rule                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------- |
-| Primary       | A Seal fill with white text. Only for the action that answers an attention item       |
-| Ink button    | An Ink fill with ground-colour text. The main action of a view with no attention item |
-| Ghost button  | An Ink outline with Ink text. A second action                                         |
-| Danger button | A Seal outline with Seal text. An action that removes or denies                       |
-| Field, select | The ground colour inside a panel, a hairline border, a mono label above               |
-| Checkbox      | The Ink colour when it is on                                                          |
-| Tag           | Mono 11 px in a pill with a hairline border                                           |
-| Keyboard hint | Mono 11 px in a chip with a 4 px radius and a heavier lower border                    |
-| Focus         | A 2 px Ink outline, 2 px from the control                                             |
+| Control       | Rule                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| Primary       | A Seal fill with white text. Only for the action that answers an attention item                           |
+| Ink button    | An Ink fill with ground-colour text. The main action of a view with no attention item                     |
+| Ghost button  | An Ink outline with Ink text. A second action                                                             |
+| Danger button | A Seal outline with Seal text. An action that removes or denies                                           |
+| Quiet action  | An icon and a word in Slate, Ink on hover                                                                 |
+| Icon button   | A 28 px circle with a Slate icon; at 32 px, an Ink outline and an Ink icon                                |
+| Field, select | The ground colour inside a panel, a hairline border, a mono label above                                   |
+| Search field  | A field in a pill, with the search icon first                                                             |
+| Text area     | A field with a 16 px radius that grows with its text, up to 38 % of the screen height                     |
+| Checkbox      | The Ink colour when it is on                                                                              |
+| Tag           | Mono 11 px in a pill with a hairline border                                                               |
+| Toggle        | A 34 × 18 pill with an Ink outline and a 12 px knob; on, an Ink fill                                      |
+| Open or All   | Two or three labels in one pill; the chosen one is Ink 700 on a raised knob                               |
+| Segmented     | A pill with a hairline border; the pressed segment has an Ink fill                                        |
+| Popover       | `--panel`, `--radius-panel`, the one shadow; groups with mono headings; 6 px items                        |
+| Dialog        | `--radius-box`, `--panel`, the one shadow, the close 10 px from the corner; a scrim of the ground at 72 % |
+| Dock          | 48 px high at the foot of a panel: a note on the left, the actions on the right, a hairline above         |
+| Keyboard hint | Mono 11 px in a chip with a 4 px radius and a heavier lower border                                        |
+| Focus         | A 2 px Ink outline, 2 px from the control                                                                 |
 
-A view has one primary button at most. The top bar has the mark in the three-ring cut, the name,
-the count of agents as a tag, and the count of attention items as a tag with a Seal outline.
+- **A view has one primary button at most.** Only the first attention item of a view has it. Each
+  other Review is a ghost button.
+- A row of actions has two named actions, then a "more" menu. The actions of each day have a
+  name; each other action is in the menu.
+- Filter is one button with a popout. A filter that the user adds is a chip beside the button.
+- The top bar has the mark in the three-ring cut and the name. It has one reading: the usage of
+  the 5-hour window. The week, the agents and the gates are in its popout.
+
+### The icon set
+
+The icons are line drawings on a 24-unit grid: stroke 2, round caps and round joins, in
+`currentColor`. An icon is 16 px, 13 px in metadata, and 14 px in tabs and docks.
+`src/ui/icons.ts` holds the set, and `src/ui/Icon.tsx` draws one. A verb with no icon in the set
+uses lucide until the set has one.
 
 ## Sources
 
