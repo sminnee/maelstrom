@@ -6,6 +6,7 @@ import type { WorktreeId } from '../protocol/ids';
 import { trackedAgents } from '../selectors/worktrees';
 import { ExternalLink } from '../shell/ExternalLink';
 import { AppButton } from '../ui/AppButton';
+import { Toggle } from '../ui/Toggle';
 import { EnvControl } from '../worktrees/EnvControl';
 import styles from './DevEnvTab.module.css';
 
@@ -76,17 +77,12 @@ export function DevEnvView({
               Reload
             </AppButton>
             {switches.map((param) => (
-              <AppButton
+              <Toggle
                 key={param.name}
-                variant="quiet"
-                role="switch"
-                aria-checked={param.on}
-                className={styles.param}
-                onClick={param.onToggle}
-              >
-                <input type="checkbox" checked={param.on} readOnly aria-hidden tabIndex={-1} />
-                {param.label}
-              </AppButton>
+                label={param.label}
+                on={param.on}
+                onChange={param.onToggle}
+              />
             ))}
           </>
         )}

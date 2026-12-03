@@ -1,7 +1,6 @@
 import { useSetAutoMerge } from '../api/worktrees';
 import type { PrState, Worktree } from '../protocol/entities';
-import { AppButton } from '../ui/AppButton';
-import styles from './AutoMergeControl.module.css';
+import { Toggle } from '../ui/Toggle';
 
 /** The **PR states** in which GitHub has not yet said ready, nor said it will not be. */
 const WAITING: readonly (PrState | '')[] = ['ci-running', 'unknown', 'checks-unreadable'];
@@ -19,21 +18,16 @@ export function AutoMergeControl({ worktree }: { worktree: Worktree }) {
   const differs = !on && worktree.prMatch === 'differ';
 
   return (
-    <AppButton
-      variant="quiet"
-      role="switch"
-      aria-checked={on}
-      className={styles.switch}
+    <Toggle
+      label="Auto-merge"
+      on={on}
       disabled={differs}
       title={
         differs
           ? 'The local branch differs from the PR. Sync it first.'
           : 'GitHub merges the PR when its checks pass.'
       }
-      onClick={() => setAutoMerge.mutateAsync({ worktreeId: worktree.id, on: !on })}
-    >
-      <input type="checkbox" checked={on} readOnly aria-hidden tabIndex={-1} />
-      Auto-merge
-    </AppButton>
+      onChange={(next) => setAutoMerge.mutateAsync({ worktreeId: worktree.id, on: next })}
+    />
   );
 }

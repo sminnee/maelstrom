@@ -5,10 +5,6 @@
 .off .arrow {
   color: var(--tone-archival);
 }
-/* The On desk toggle's square. It reports state in the affordance hue, not a state hue. */
-.square {
-  fill: var(--accent);
-}
 /* A disabled menu item mutes its text, and the arrow follows it. Keep this rule last: it wins by order. */
 :global([aria-disabled='true']) .arrow {
   color: inherit;

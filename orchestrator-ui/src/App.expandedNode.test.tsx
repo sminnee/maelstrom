@@ -1281,13 +1281,13 @@ describe('follows relations on the expanded node', () => {
     clickNode('MAEL-40.1');
     await user.click(showFinished(1));
     await user.click(
-      within(row('Follows', 'MAEL-40')).getByRole('button', { name: 'On desk', pressed: false }),
+      within(row('Follows', 'MAEL-40')).getByRole('switch', { name: 'On desk', checked: false }),
     );
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="MAEL-40"]')).toBeInTheDocument(),
     );
     expect(
-      within(row('Follows', 'MAEL-40')).getByRole('button', { name: 'On desk', pressed: true }),
+      within(row('Follows', 'MAEL-40')).getByRole('switch', { name: 'On desk', checked: true }),
     ).toBeInTheDocument();
   });
 
@@ -1296,9 +1296,9 @@ describe('follows relations on the expanded node', () => {
     await renderApp();
     clickNode('MAEL-40.1');
     await user.click(
-      within(row('Followed by', 'MAEL-40.2')).getByRole('button', {
+      within(row('Followed by', 'MAEL-40.2')).getByRole('switch', {
         name: 'On desk',
-        pressed: true,
+        checked: true,
       }),
     );
     await waitFor(() =>
