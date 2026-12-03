@@ -543,7 +543,7 @@ function FollowsGroup({
               <span data-testid="follows-id">{t.project === project ? t.notebookId : t.id}</span> ·{' '}
               <span data-testid="follows-status">{t.status}</span>
             </span>
-            <DeskToggle taskId={t.id} onDesk={onDesk} variant="quiet" />
+            <DeskToggle taskId={t.id} onDesk={onDesk} />
           </div>
         );
       })}

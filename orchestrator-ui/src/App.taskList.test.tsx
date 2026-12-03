@@ -128,9 +128,9 @@ describe('the task list', () => {
     expect(listRow('NORT-3')).toHaveAttribute('data-on-desk', 'false');
 
     await user.click(
-      within(listRow('NORT-3') as HTMLElement).getByRole('button', {
+      within(listRow('NORT-3') as HTMLElement).getByRole('switch', {
         name: 'On desk',
-        pressed: false,
+        checked: false,
       }),
     );
     await waitFor(() => expect(listRow('NORT-3')).toHaveAttribute('data-on-desk', 'true'));
@@ -146,9 +146,9 @@ describe('the task list', () => {
 
     await goToList(user);
     await user.click(
-      within(listRow('NORT-9.1') as HTMLElement).getByRole('button', {
+      within(listRow('NORT-9.1') as HTMLElement).getByRole('switch', {
         name: 'On desk',
-        pressed: true,
+        checked: true,
       }),
     );
     await waitFor(() => expect(listRow('NORT-9.1')).toHaveAttribute('data-on-desk', 'false'));
@@ -163,9 +163,9 @@ describe('the task list', () => {
 
     await goToList(user);
     await user.click(
-      within(listRow('NORT-9') as HTMLElement).getByRole('button', {
+      within(listRow('NORT-9') as HTMLElement).getByRole('switch', {
         name: 'On desk',
-        pressed: true,
+        checked: true,
       }),
     );
     await waitFor(() => expect(listRow('NORT-9')).toHaveAttribute('data-on-desk', 'false'));
@@ -930,7 +930,7 @@ describe('the task list', () => {
       document.querySelectorAll('[data-testid="task-list"] [data-on-desk="true"]'),
     )) {
       await user.click(
-        within(r as HTMLElement).getByRole('button', { name: 'On desk', pressed: true }),
+        within(r as HTMLElement).getByRole('switch', { name: 'On desk', checked: true }),
       );
     }
     await waitFor(() => expect(document.querySelectorAll('[data-on-desk="true"]')).toHaveLength(0));
