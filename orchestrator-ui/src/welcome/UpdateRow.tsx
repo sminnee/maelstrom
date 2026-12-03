@@ -78,7 +78,7 @@ export function UpdateRow({
         </span>
         <div className={styles.actions}>
           <AppButton
-            variant="primary"
+            variant="ink"
             icon={actionIcon('update')}
             processingChildren="Starting…"
             errorChildren={(err) => (err instanceof Error ? err.message : 'Failed')}
@@ -129,7 +129,7 @@ export function UpdateRow({
       {startedHere && record?.state === 'succeeded' && record.fromTag !== record.toTag && (
         <div className={styles.actions}>
           <AppButton
-            variant="primary"
+            variant="ink"
             icon={actionIcon('refresh')}
             onClick={() => window.location.reload()}
           >

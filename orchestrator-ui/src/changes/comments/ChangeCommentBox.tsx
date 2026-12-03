@@ -73,7 +73,7 @@ export function ChangeCommentBox(props: Props) {
       >
         <AppButton
           icon={actionIcon('comment')}
-          variant="primary"
+          variant="ink"
           disabled={!body.trim()}
           onClick={onAdd}
         >

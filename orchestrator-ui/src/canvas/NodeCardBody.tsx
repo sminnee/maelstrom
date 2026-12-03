@@ -555,7 +555,7 @@ function FollowsGroup({
 function LaunchButton({ task }: { task: TaskRow }) {
   return (
     <SplitButton
-      variant="primary"
+      variant="ink"
       menuLabel="Launch on another host"
       options={useLaunchOptions(task)}
     />

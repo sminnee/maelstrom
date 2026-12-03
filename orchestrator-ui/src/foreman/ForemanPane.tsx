@@ -34,7 +34,7 @@ export function ForemanPane() {
               : 'The foreman manages your work: ask it about tasks, agents and comms.'}
           </p>
           <AppButton
-            variant="primary"
+            variant="ink"
             disabled={status !== 'ready' || starting}
             onClick={() => start.mutate()}
           >

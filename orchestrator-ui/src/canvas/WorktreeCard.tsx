@@ -66,7 +66,7 @@ export function WorktreeCard({
         {!worktree.isClosed && (
           <div className={styles.commands}>
             <AppButton
-              variant="primary"
+              variant="ink"
               icon={actionIcon('freeAgent')}
               disabled={!worktree.branch}
               title={worktree.branch ? undefined : 'A detached worktree has no branch to start on'}

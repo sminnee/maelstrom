@@ -27,7 +27,7 @@ function PullRequestMerge({ worktree }: { worktree: Worktree }) {
 
   return (
     <ConfirmButton
-      variant="primary"
+      variant="ink"
       disabled={differs}
       title={differs ? 'The local branch differs from the PR. Sync it first.' : undefined}
       icon={actionIcon('merge')}
@@ -61,7 +61,7 @@ function MergeRequestControl({ mr }: { mr: WorktreeMergeRequest }) {
   if (mr.status === 'passed') {
     return (
       <ConfirmButton
-        variant="primary"
+        variant="ink"
         icon={actionIcon('merge')}
         question={`Merge ${mr.id} at ${short} into main?`}
         detail={mr.description ? <Markdown source={mr.description} /> : undefined}

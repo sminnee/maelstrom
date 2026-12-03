@@ -514,7 +514,7 @@ export function NewWork() {
         {busy && <Spinner />}
         {showing === 'agent' || showing === 'investigate' ? (
           <AppButton
-            variant="primary"
+            variant="ink"
             icon={actionIcon('start')}
             disabled={busy || !chosen || !draft.trim()}
             onClick={() => (showing === 'agent' ? startFreeAgent() : startInvestigation())}
@@ -531,7 +531,7 @@ export function NewWork() {
               Save
             </AppButton>
             <SplitButton
-              variant="primary"
+              variant="ink"
               menuLabel="Start on another host"
               disabled={busy || !issue.trim()}
               options={hostOptions(START, hosts, (host) => planIssue(true, host))}
@@ -549,7 +549,7 @@ export function NewWork() {
               Save
             </AppButton>
             <SplitButton
-              variant="primary"
+              variant="ink"
               menuLabel="Start on another host"
               disabled={busy || !chosen || !draft.trim()}
               options={hostOptions(START, hosts, (host) => writeTask(true, host))}

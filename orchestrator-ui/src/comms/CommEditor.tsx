@@ -288,7 +288,7 @@ function CommForm({
       >
         {comm && <OpenCloseButton comm={comm} dirty={dirty} onClosed={onClose} />}
         <AppButton
-          variant="primary"
+          variant="ink"
           icon={actionIcon(comm ? 'save' : 'new')}
           disabled={!draft.title.trim() || (comm !== null && !dirty)}
           onClick={save}

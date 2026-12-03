@@ -24,7 +24,7 @@ export function CommentDock({
     <div className={styles.dock} role="region" aria-label="Change comments">
       <AppButton
         icon={actionIcon('send')}
-        variant="primary"
+        variant="ink"
         disabled={recipients.length === 0}
         processingChildren="Posting"
         errorChildren={(err) => (err instanceof Error ? err.message : 'Failed')}

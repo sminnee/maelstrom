@@ -54,7 +54,7 @@ export interface SplitOption {
 export function SplitButton({
   options,
   menuLabel = 'More actions',
-  variant = 'plain',
+  variant = 'ghost',
   disabled = false,
   errorResetMs,
   onError,
@@ -95,7 +95,7 @@ export function SplitButton({
   }, []);
 
   const shown = running?.processing ?? running?.label;
-  const segment = [buttonStyles.button, buttonStyles[variant], 'nowrap'].join(' ');
+  const segment = [buttonStyles.button, 'nowrap'].join(' ');
 
   return (
     <span
@@ -110,6 +110,7 @@ export function SplitButton({
         disabled={disabled || main.disabled || processing || asking !== null}
         aria-busy={processing || undefined}
         data-state={state.kind}
+        data-variant={variant}
         data-icon={main.icon === undefined ? undefined : ''}
         title={state.kind === 'error' ? state.message : undefined}
         onClick={() => choose(main)}
@@ -134,6 +135,7 @@ export function SplitButton({
             {...menu.triggerProps}
             type="button"
             className={`${segment} ${styles.chevron}`}
+            data-variant={variant}
             style={anchorStyle}
             aria-label={menuLabel}
             disabled={disabled || processing || asking !== null}
@@ -188,7 +190,8 @@ export function SplitButton({
           <AppButton onClick={() => setAsking(null)}>Keep it</AppButton>
           <button
             type="button"
-            className={[buttonStyles.button, buttonStyles.primary].join(' ')}
+            className={buttonStyles.button}
+            data-variant="ink"
             onClick={() => go(asking)}
           >
             {asking.confirm.confirm}

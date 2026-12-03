@@ -94,7 +94,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
       <h2 style={{ margin: 0, fontSize: 'var(--text-ui)' }}>{heading}</h2>
       <Row label="AppButton — the five variants">
         <AppButton>Stop</AppButton>
-        <AppButton variant="primary" onClick={later} processingChildren="Launching">
+        <AppButton variant="ink" onClick={later} processingChildren="Launching">
           Launch
         </AppButton>
         <AppButton variant="danger">Deny</AppButton>
@@ -106,7 +106,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
         <AppButton icon={actionIcon('stop')}>Stop</AppButton>
         <AppButton icon={actionIcon('compact')}>Compact</AppButton>
         <AppButton
-          variant="primary"
+          variant="ink"
           icon={actionIcon('launch')}
           onClick={later}
           processingChildren="Launching"
@@ -136,7 +136,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
             { label: 'Squash', run: later },
           ]}
         />
-        <SplitButton variant="primary" options={[{ label: 'Approve', run: later }]} />
+        <SplitButton variant="ink" options={[{ label: 'Approve', run: later }]} />
         {/* One option with a confirm: the main segment anchors the question. */}
         <SplitButton
           variant="quiet"
@@ -190,7 +190,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
       </Row>
       <Row label="The node card's command row">
         <div className={cardStyles.commands} style={{ alignSelf: 'auto' }}>
-          <AppButton variant="primary" icon={actionIcon('launch')}>
+          <AppButton variant="ink" icon={actionIcon('launch')}>
             Launch
           </AppButton>
           <AppButton variant="quiet" icon={actionIcon('edit')}>
@@ -238,7 +238,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
           <span className={chipStyles.asks}>⚠ 2</span>
           <span className={chipStyles.unanswered}>1</span>
         </AppButton>
-        <AppButton variant="primary" icon={actionIcon('new')}>
+        <AppButton variant="ink" icon={actionIcon('new')}>
           New
         </AppButton>
       </Row>
@@ -268,7 +268,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
             }
           >
             <AppButton icon={actionIcon('save')}>Save</AppButton>
-            <AppButton variant="primary" icon={actionIcon('start')}>
+            <AppButton variant="ink" icon={actionIcon('start')}>
               Start
             </AppButton>
           </DialogFooter>
