@@ -3,8 +3,8 @@ import styles from './TextArea.module.css';
 
 /**
  * A `<textarea>`. With `grow`, its height follows its text, so the container
- * scrolls, not the field. To cap the growth, the caller's class sets
- * `max-height` and `overflow-y: auto`; past the cap the field scrolls itself.
+ * scrolls, not the field, up to a cap of 38vh; past the cap the field scrolls
+ * itself. A caller's class can set its own `max-height`.
  */
 export function TextArea({
   grow = false,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { actionIcon } from './actionIcons';
+import { IconButton } from './IconButton';
 import styles from './Dialog.module.css';
 
 /**
@@ -241,9 +242,7 @@ export function DialogHeader({
       {/* One flex item, so a multi-button child (e.g. Prev/Next) clusters
           beside the close button rather than spreading across the header. */}
       {children && <span className={styles.headerControls}>{children}</span>}
-      <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
-        {actionIcon('close')}
-      </button>
+      <IconButton label="Close" icon="close" className={styles.close} onClick={onClose} />
     </header>
   );
 }

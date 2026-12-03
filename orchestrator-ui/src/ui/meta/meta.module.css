@@ -1,0 +1,71 @@
+/* The metadata key: each kind of fact has one look, everywhere. The rules are in the
+   "Metadata" section of docs/design/brand-guide.md. */
+.taskId {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--code-number);
+  white-space: nowrap;
+}
+.worktree {
+  display: inline-block;
+  flex: none;
+  padding: 0 calc(var(--u) * 0.75);
+  border: 1px dashed var(--slate);
+  border-radius: var(--radius-chip);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--u-2);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.host {
+  color: var(--slate);
+}
+.host::after {
+  content: ' / ';
+}
+.branch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-half);
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: calc(var(--u) * 2.25);
+  white-space: nowrap;
+}
+.branch > svg {
+  flex: none;
+  color: var(--slate);
+}
+.comm,
+.pr,
+.cleanUp {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) / 4);
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 2.25);
+  white-space: nowrap;
+}
+.comm {
+  color: var(--comm);
+}
+.pr {
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+a.pr:hover {
+  color: var(--ink);
+}
+.cleanUp {
+  font-weight: 700;
+  color: var(--ink);
+}

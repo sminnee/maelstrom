@@ -1,0 +1,20 @@
+.tag {
+  display: inline-block;
+  padding: calc(var(--u) / 4) var(--u);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tag[data-tone='attention'] {
+  border-color: var(--seal);
+  color: var(--seal-text);
+}
+.tag[data-on] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}

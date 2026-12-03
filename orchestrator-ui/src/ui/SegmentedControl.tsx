@@ -1,8 +1,12 @@
+import { Icon, type IconName } from './Icon';
 import styles from './SegmentedControl.module.css';
 
 export interface Segment<T extends string> {
   id: T;
+  /** The text, or with `icon` the name for the accessibility tree and the title. */
   label: string;
+  /** Drawn in place of the text. */
+  icon?: IconName;
   disabled?: boolean;
 }
 
@@ -26,11 +30,13 @@ export function SegmentedControl<T extends string>({
           type="button"
           className={`${styles.segment} nowrap`}
           aria-pressed={pressed === item.id}
+          aria-label={item.icon ? item.label : undefined}
           title={item.label}
+          data-icon={item.icon ? '' : undefined}
           disabled={item.disabled}
           onClick={() => onPress(item.id)}
         >
-          <span className="truncate">{item.label}</span>
+          {item.icon ? <Icon name={item.icon} /> : <span className="truncate">{item.label}</span>}
         </button>
       ))}
     </div>

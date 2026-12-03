@@ -16,22 +16,22 @@
   flex-direction: column;
   gap: var(--u);
   padding: var(--u-2);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
+  box-shadow: var(--shadow-float);
 }
 /* What the scrim used to draw. The browser owns it now, so it cannot fall out
    of step with the dialog it dims. */
 .dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: color-mix(in srgb, var(--ground) 72%, transparent);
 }
 .dialog > * {
   font-family: var(--font);
 }
 .header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--u);
 }
@@ -48,7 +48,11 @@
   font-size: var(--text-md);
   color: var(--fg-muted);
 }
-.close,
+/* The close is a 28 px control, so it sits `--edge-small` from the box's corner: the box pads
+   by `--u-2`, and the header pulls the close out by the difference. */
+.close {
+  margin: calc(var(--edge-small) - var(--u-2)) calc(var(--edge-small) - var(--u-2)) 0 0;
+}
 .leave {
   font: inherit;
   color: var(--fg-muted);
@@ -181,9 +185,6 @@
   .advanced summary {
     display: flex;
     align-items: center;
-  }
-  .close {
-    min-width: var(--control);
   }
   /* The title and the close button keep the first row. The controls drop to the rows under it. */
   .header {

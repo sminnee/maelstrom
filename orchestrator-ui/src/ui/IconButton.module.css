@@ -1,0 +1,31 @@
+/* An action with an icon only: round, so it reads as a control and not as a mark. */
+.button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-small);
+  min-width: var(--control-small);
+  height: var(--control-small);
+  min-height: var(--control-small);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--slate);
+}
+.button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.button[data-size='large'] {
+  width: var(--control);
+  min-width: var(--control);
+  height: var(--control);
+  min-height: var(--control);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.button[data-state='error'] {
+  border-color: var(--seal);
+  color: var(--seal-text);
+}

@@ -1,0 +1,46 @@
+.icon {
+  flex: none;
+  overflow: visible;
+  --node-ink: var(--ink);
+}
+.icon[data-tone='slate'] {
+  --node-ink: var(--slate);
+}
+.shape > * {
+  fill: var(--panel);
+  stroke: var(--node-ink);
+  stroke-width: var(--sw);
+  stroke-linejoin: round;
+}
+.pip {
+  fill: var(--node-ink);
+}
+.bar {
+  fill: none;
+  stroke: var(--node-ink);
+  stroke-width: calc(var(--sw) * 0.8);
+  stroke-linecap: round;
+}
+.solid {
+  fill: var(--slate);
+}
+/* The ring: the task waits on the user. */
+.ring > * {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.icon[data-waits='attention'] .ring > * {
+  stroke: var(--seal);
+  stroke-width: 2.5px;
+}
+/* The selected node has an Ink fill, and its inner mark turns to the panel colour. */
+.icon[data-selected] .shape > * {
+  fill: var(--node-ink);
+}
+.icon[data-selected] .pip {
+  fill: var(--panel);
+}
+.icon[data-selected] .bar {
+  stroke: var(--panel);
+}
