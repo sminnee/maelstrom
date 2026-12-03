@@ -8,7 +8,19 @@ import { lineOffences, SRC, sourceFiles } from '../test/sourceGate';
  * tokens, an `em` value relative to its parent, or `inherit`. A literal does
  * not follow the narrow layout's scale.
  */
-const TOKENS = ['sm', 'ui', 'control', 'md', 'lg', 'xl', 'caption', 'code', 'code-gutter'];
+const TOKENS = [
+  'sm',
+  'ui',
+  'control',
+  'md',
+  'lg',
+  'xl',
+  'caption',
+  'label',
+  'body',
+  'code',
+  'code-gutter',
+];
 
 const ALLOWED = new RegExp(
   `^(?:var\\(--text-(?:${TOKENS.join('|')})\\)|\\d*\\.?\\d+em|inherit)(?:\\s*!important)?$`,

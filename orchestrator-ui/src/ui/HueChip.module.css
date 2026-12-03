@@ -37,7 +37,8 @@
   --chip-tone: var(--danger);
 }
 .chip[data-tone='busy'] {
-  --chip-tone: var(--attention);
+  /* Not `--attention`: that is Seal, which also marks a failure. */
+  --chip-tone: var(--code-number);
 }
 .chip[data-tone='neutral'] {
   --chip-tone: var(--mark-neutral);

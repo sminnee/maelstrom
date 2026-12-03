@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
-import '@fontsource/inter-tight/latin-600.css';
+import '../styles/fonts';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/text.css';

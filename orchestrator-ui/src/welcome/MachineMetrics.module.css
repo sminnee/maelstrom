@@ -65,18 +65,19 @@
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-/* Gates and other: teal and blue, the same in the legend and the charts. */
+/* Gates and other: Ink and Slate, the same in the legend and the charts. A chart takes no
+   lane colour. */
 .key[data-series='gates'] {
-  background: var(--hue-build);
+  background: var(--ink);
 }
 .key[data-series='other'] {
-  background: var(--hue-accent);
+  background: var(--slate);
 }
 .area[data-series='gates'] {
-  fill: var(--hue-build);
+  fill: var(--ink);
 }
 .area[data-series='other'] {
-  fill: var(--hue-accent);
+  fill: var(--slate);
 }
 .area {
   fill-opacity: 0.75;

@@ -84,7 +84,7 @@
   font-size: var(--text-md);
   line-height: 1;
   /* Legible over whatever the picture puts behind it. */
-  color: #fff;
-  background: rgb(0 0 0 / 55%);
-  border-color: rgb(255 255 255 / 40%);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ground) 80%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
 }

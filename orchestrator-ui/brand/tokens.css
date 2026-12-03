@@ -1,8 +1,8 @@
 /*
  * The Maelstrom brand tokens. The rules are in docs/design/brand-guide.md.
  *
- * Only the live reference (index.html) and the mockups read this file. The app reads
- * src/styles/tokens.css until the redesign replaces that file with these values.
+ * The live reference (index.html), the mockups and the app read this file. The app's
+ * src/styles/tokens.css imports it and points its older token names at these.
  *
  * Light is the default scheme, and the dark scheme follows the operating system.
  * Each colour is `light-dark(light, dark)`, so `color-scheme` alone selects the
@@ -26,6 +26,9 @@
   --seal: #d63f2b;
   --seal-text: light-dark(#c2331f, #ff8a75); /* red text. Seal itself is never small text. */
   --on-seal: #ffffff;
+
+  /* A Comm codename: the code-string colour, a measured text colour. */
+  --comm: var(--code-string);
 
   /* Lane colours, in the order the desk gives them to projects. Illustration only. */
   --swell: light-dark(#4776a6, #5687ba);
@@ -54,6 +57,8 @@
 
   /* Depth: one soft shadow for a block that floats, and the knob. */
   --shadow-float: 0 6px 18px light-dark(color-mix(in srgb, #14325a 15%, transparent), #00000059);
+  /* The same shadow cast upward, for a drawer that rises from the foot. */
+  --shadow-float-up: 0 -6px 18px light-dark(color-mix(in srgb, #14325a 15%, transparent), #00000059);
   --shadow-knob:
     0 2px 3px light-dark(#00000033, #00000088), inset 0 1px 0 light-dark(#ffffff99, #ffffff22);
 
@@ -62,10 +67,11 @@
   --tile-light: #f5f6f5;
   --seal-on-prussian: #ff6a55;
 
-  /* Faces. */
-  --font-ui: 'Schibsted Grotesk', system-ui, sans-serif;
-  --font-mono: 'Martian Mono', ui-monospace, monospace;
-  --font-reading: 'Source Serif 4', Georgia, serif;
+  /* Faces. The app serves the variable files (the `Variable` names); the live reference
+     loads the Google files (the plain names). */
+  --font-ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-mono: 'Martian Mono Variable', 'Martian Mono', ui-monospace, monospace;
+  --font-reading: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
 
   /* Rhythm: a 24 px line and a 12 px vertical unit. */
   --line: 24px;
@@ -76,6 +82,11 @@
   --radius-code: 8px;
   --radius-chip: 4px;
   --radius-pill: 999px;
+  /* The corner rule: a box that holds a control has a 24 px radius. A 32 px control sits
+     `--edge` from each edge of it, a 28 px control `--edge-small`. */
+  --radius-box: 24px;
+  --edge: 8px;
+  --edge-small: 10px;
   --lane-width: 9px;
   --node-stroke: 4.5px;
 }

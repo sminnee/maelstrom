@@ -1,151 +1,81 @@
 /*
- * Two layers. Primitives name raw values and are used only in this file.
- * Semantic tokens name a role (a background, a border, a foreground, a hue)
- * and are what every component reads. Dark is the default; the light scheme
- * re-points the semantic tokens and darkens the hues so they hold contrast
- * on a light ground. No file outside this one names a hex colour.
+ * The app's tokens. The colours, faces, radii and shadows come from the brand
+ * file (`brand/tokens.css`, the rules in `docs/design/brand-guide.md`). This
+ * file points each older semantic name at a brand token, so every screen takes
+ * the brand with no edit. Brand UI 2–5 replace these names screen by screen.
  */
+@import '../../brand/tokens.css';
+
 :root {
-  color-scheme: light dark;
-
-  /* Primitives: the neutral ramp, dark end first. */
-  --n0: #0a0c10;
-  --n1: #0f1115;
-  --n2: #171a21;
-  --n3: #2a2f3a;
-  --n4: #3d4454;
-  --n5: #5f6878;
-  /* The faintest text that still clears AA on `--bg-raised`. */
-  --n5-text: #7a8495;
-  --n6: #9aa3b5;
-  /* The inline-literal tone. A register apart from `--n8`, not a rank below it
-     — the two move together. */
-  --n7: #a8b2c7;
-  /* Body prose. A step below the 15.42:1 this ramp used to end at, which is
-     optimal for a glance and a glare over a long read. 13.63:1 on `--bg`. */
-  --n8: #d7dbe4;
-  --n9: #f7f8fa;
-  --white: #ffffff;
-  --black: #000000;
-
-  /* Primitives: hues on a dark ground. */
-  --hue-accent: #7aa2f7;
-  --hue-attention: #ff9f43;
-  /* Reply Yellow. Its own hue, not `--hue-land`, which is a phase. */
-  --hue-unanswered: #d9c36a;
-  --hue-danger: #f7768e;
-  --hue-ok: #9ece6a;
-  --hue-shape: #b58cf6;
-  --hue-plan: #6ea8fe;
-  --hue-build: #2fc4b2;
-  --hue-land: #f0b35a;
-  /* Its own purple, not `--hue-shape`: a phase palette tweak must not restyle
-     every archived thing. */
-  --hue-archival: #b58cf6;
-  /* Magenta: the one hue of every comm. The phases hold purple, blue,
-     teal and amber, and danger is salmon, so magenta reads as none of them. */
-  --hue-comm: #ff00bb;
-
-  /* Semantic: surfaces and lines. */
-  --bg: var(--n1);
-  --bg-raised: var(--n2);
-  --bg-sunken: var(--n0);
-  /*
-   * The fill of anything the operator types into. It tracks `--bg-sunken` on a
-   * dark ground, where recessed reads as editable, but parts from it in light,
-   * where the same darkening reads as disabled.
-   */
-  --bg-field: var(--n0);
+  /* Surfaces and lines. */
+  --bg: var(--ground);
+  --bg-raised: var(--panel);
+  --bg-sunken: var(--ground);
+  /* The fill of anything the operator types into. */
+  --bg-field: var(--ground);
   /* The wash under the row a pointer or the keyboard is on. */
-  --bg-hover: var(--n3);
-  /* The fill of a button. A button is filled; an outline marks a chip. */
-  --bg-control: var(--n3);
-  --bg-control-hover: var(--n4);
-  --border: var(--n3);
-  --border-strong: var(--n4);
+  --bg-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  /* The fill of a button. */
+  --bg-control: color-mix(in srgb, var(--ink) 6%, transparent);
+  --bg-control-hover: color-mix(in srgb, var(--ink) 10%, transparent);
+  --border: var(--hairline);
+  --border-strong: color-mix(in srgb, var(--ink) 30%, transparent);
 
-  /* Semantic: text. */
-  --fg: var(--n8);
+  /* Text. */
+  --fg: var(--ink);
   /* An inline literal in prose: a register, not a rank. */
-  --fg-literal: var(--n7);
-  --fg-muted: var(--n6);
-  --fg-faint: var(--n5-text);
-  /* The tone working detail and closed machinery share. Tracks `--fg-faint`
-     where the ground allows it; a sunken surface re-points it, because
-     `--fg-faint` on `--bg-sunken` is 4.15:1 in light and misses AA. */
-  --fg-recessed: var(--fg-faint);
-  /*
-   * The fill of a dot or a bar reporting no state. It is not text, so it is not
-   * bound by the contrast floor that tunes `--fg-faint` — keeping them apart
-   * stops a contrast fix from silently restyling every neutral dot.
-   */
-  --mark-neutral: var(--n5);
-  --fg-on-hue: var(--black);
+  --fg-literal: var(--ink);
+  --fg-muted: var(--slate);
+  --fg-faint: var(--slate);
+  /* The tone working detail and closed machinery share. */
+  --fg-recessed: var(--slate);
+  /* The fill of a dot or a bar reporting no state. */
+  --mark-neutral: var(--slate);
+  --fg-on-hue: var(--ground);
 
-  /* Semantic: meaning. */
-  --accent: var(--hue-accent);
-  --attention: var(--hue-attention);
-  --unanswered: var(--hue-unanswered);
-  --danger: var(--hue-danger);
-  --ok: var(--hue-ok);
-  /* A diff's changed part, beside add (`--ok`) and remove (`--danger`). A
-     change neither calls the operator nor can be clicked, so it takes no state
-     hue: its mark (• or →) tells the two apart. */
-  --diff-modified: var(--fg-muted);
-  --diff-renamed: var(--fg-muted);
-  --phase-shape: var(--hue-shape);
-  --phase-plan: var(--hue-plan);
-  --phase-build: var(--hue-build);
-  --phase-land: var(--hue-land);
-  /* Two readings the state hues do not cover. `--tone-archival` is finished and
-     filed away; `--tone-dormant` is parked on purpose, waiting on nobody. */
-  --tone-archival: var(--hue-archival);
-  /* A **Comm codename** chip. See `comms/CommChip.tsx`. */
-  --comm: var(--hue-comm);
-  /* A comm chip: a wash of the hue, and the codename tinted toward the page's
-     ink. Each scheme sets its own strengths around the one hue. */
-  --comm-fill: 50%;
-  --comm-text: color-mix(in srgb, var(--comm) 13%, white);
-  --tone-dormant: var(--mark-neutral);
-  /* The current phase's hue: `base.css` sets it from `[data-phase]`. */
-  --phase: var(--fg-faint);
-  /* How far a stopped node's phase bar drains. One value, because `base.css`
-     mixes it once per phase and a ratio edited in four places out of five
-     gives one phase a different drain with no gate to catch it. */
+  /* Meaning. */
+  --accent: var(--ink);
+  --attention: var(--seal-text);
+  --unanswered: var(--ink);
+  --danger: var(--seal-text);
+  --ok: var(--code-string);
+  /* A diff's changed part, beside add (`--ok`) and remove (`--danger`). Its mark (• or →)
+     tells the two apart. */
+  --diff-modified: var(--slate);
+  --diff-renamed: var(--slate);
+  /* The four phases map to measured text colours for now. Brand UI 2 removes the phase hue
+     from the desk. No lane colour means a phase. */
+  --phase-shape: var(--code-keyword);
+  --phase-plan: var(--ink);
+  --phase-build: var(--code-string);
+  --phase-land: var(--code-number);
+  /* Two readings the state colours do not cover: finished and filed away, and parked on
+     purpose. */
+  --tone-archival: var(--slate);
+  --tone-dormant: var(--slate);
+  /* The current phase's colour: `base.css` sets it from `[data-phase]`. */
+  --phase: var(--slate);
+  /* How far a stopped node's phase bar drains. One value: `base.css` mixes it once per phase. */
   --phase-drain: 40%;
-  /* The phase hue drained, for a stopped node. `base.css` re-derives it per
-     phase; this declaration is the phase-less fallback, tracking `--phase`'s
-     own. */
+  /* The phase colour drained, for a stopped node. `base.css` re-derives it per phase. */
   --phase-dormant: color-mix(in srgb, var(--phase) var(--phase-drain), var(--border));
 
-  --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
-  /* The card lift cast upward: a drawer rises from the foot, so a downward cast would show nothing. */
-  --shadow-drawer: 0 -16px 40px rgba(0, 0, 0, 0.55), 0 -1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-card: var(--shadow-float);
+  --shadow-drawer: var(--shadow-float-up);
   --z-card: 10;
   /* Over the main view, the panel and an open card. */
   --z-console: 20;
 
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /*
-   * Markdown's headings only; nothing in the chrome takes it. A face change
-   * ranks a heading categorically, which a size step alone cannot do: two
-   * registers on one surface need more than a size step between them. It falls through to
-   * `--font` literally, rather than restating that stack: a second copy drifts
-   * the first time one of them is edited, and the platform it drops would be
-   * the one where the fallback is most likely to be taken.
-   */
-  --font-display: 'Inter Tight', var(--font);
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* The tight radius an inline chip takes; 6px reads as a button at that size. */
-  --radius-sm: 3px;
-  /* A field. Square enough to read as a place to type, beside a pill to press. */
-  --radius-field: 4px;
-  --radius: 6px;
-  --radius-lg: 10px;
-  --radius-pill: 999px;
+  --font: var(--font-ui);
+  --font-display: var(--font-ui);
+  --mono: var(--font-mono);
+  --radius-sm: var(--radius-chip);
+  --radius-field: var(--radius-code);
+  --radius: var(--radius-code);
+  --radius-lg: var(--radius-panel);
 
-  /* Seven sizes, each with one job, and the code sizes. The narrow layout
-     re-points all of them below. */
+  /* Nine sizes, each with one job, and the code sizes. The narrow layout re-points all of
+     them below. */
   --text-sm: 12px;
   --text-ui: 13px;
   --text-control: 14px;
@@ -154,19 +84,19 @@
   --text-xl: 21px;
   /* The caption under a narrow button's icon. */
   --text-caption: 11px;
-  /* Code, such as a diff, and its line numbers. The same as `--text-sm` here;
-     the narrow layout makes them an exception to the Phone Type Rule. */
+  /* A tag and a mono label. */
+  --text-label: 11px;
+  /* Body text in the brand's controls and panels. */
+  --text-body: 15px;
+  /* Code, such as a diff, and its line numbers. The same as `--text-sm` here; the narrow
+     layout makes them an exception to the Phone Type Rule. */
   --text-code: var(--text-sm);
   --text-code-gutter: var(--text-sm);
 
   /* Leading by job: a dense control, an interface line, a paragraph read. */
   --leading-tight: 1.3;
   --leading-ui: 1.4;
-  /*
-   * `--prose-row` / `--text-md`, so the line box is exactly one row. That
-   * makes the leading and the prose grid below the same number, which is what
-   * lets every block advance a whole number of rows.
-   */
+  /* `--prose-row` / `--text-md`, so the line box is exactly one row. */
   --leading-prose: 1.5;
   /* Uppercase needs the extra space to stop reading as one word. */
   --tracking-micro: 0.08em;
@@ -209,6 +139,8 @@
    * re-points it below, to the floor for anything a finger presses.
    */
   --control: calc(var(--u) * 4);
+  /* The brand's small control: an icon button, a small button. */
+  --control-small: calc(var(--u) * 3.5);
   /*
    * The side padding of a pill at the control height: 12px at 32px. It scales
    * with `--control`, so the narrow 48px pill keeps the same proportion (18px).
@@ -228,42 +160,28 @@
 
   /*
    * Syntax colour in a diff; Shiki's CSS-variable theme names these (see
-   * `ui/highlight.ts`). On a light ground a hue is only 3.5:1 on an add or
-   * remove row, so `--syntax-shade` darkens every token to clear 4.5:1. A
-   * comment mixes faint and muted: faint alone is 3.76:1 on a dark add row.
+   * `ui/highlight.ts`). Each is a measured text colour of the brand.
    */
-  --syntax-shade: 0%;
-  --syntax-foreground: var(--fg);
-  --syntax-token-keyword: color-mix(in srgb, var(--hue-shape), var(--black) var(--syntax-shade));
-  --syntax-token-string: color-mix(in srgb, var(--hue-ok), var(--black) var(--syntax-shade));
-  --syntax-token-string-expression: color-mix(
-    in srgb,
-    var(--hue-build),
-    var(--black) var(--syntax-shade)
-  );
-  --syntax-token-function: color-mix(in srgb, var(--hue-accent), var(--black) var(--syntax-shade));
-  --syntax-token-constant: color-mix(in srgb, var(--hue-land), var(--black) var(--syntax-shade));
-  --syntax-token-parameter: color-mix(in srgb, var(--fg-literal), var(--black) var(--syntax-shade));
-  --syntax-token-punctuation: color-mix(in srgb, var(--fg-muted), var(--black) var(--syntax-shade));
-  --syntax-token-comment: color-mix(
-    in srgb,
-    color-mix(in srgb, var(--fg-faint), var(--fg-muted)),
-    var(--black) var(--syntax-shade)
-  );
-  --syntax-token-link: color-mix(in srgb, var(--hue-accent), var(--black) var(--syntax-shade));
-  --syntax-token-inserted: color-mix(in srgb, var(--hue-ok), var(--black) var(--syntax-shade));
-  --syntax-token-deleted: color-mix(in srgb, var(--hue-danger), var(--black) var(--syntax-shade));
-  --syntax-token-changed: color-mix(
-    in srgb,
-    var(--hue-attention),
-    var(--black) var(--syntax-shade)
-  );
+  --syntax-foreground: var(--ink);
+  --syntax-token-keyword: var(--code-keyword);
+  --syntax-token-string: var(--code-string);
+  --syntax-token-string-expression: var(--code-string);
+  --syntax-token-function: var(--code-keyword);
+  --syntax-token-constant: var(--code-number);
+  --syntax-token-parameter: var(--ink);
+  --syntax-token-punctuation: var(--slate);
+  --syntax-token-comment: var(--slate);
+  --syntax-token-link: var(--code-keyword);
+  --syntax-token-inserted: var(--code-string);
+  --syntax-token-deleted: var(--seal-text);
+  --syntax-token-changed: var(--code-number);
 }
 
 /* The narrow layout: `--narrow` in `styles/media.css`. */
 @media (--narrow) {
   :root {
     --control: calc(var(--u) * 6);
+    --control-small: var(--control);
     --chip: var(--u-3);
 
     /* The Phone Type Rule: a phone is held far from the eye, so each size but the caption and code is 16px or more. */
@@ -274,6 +192,8 @@
     --text-lg: 24px;
     --text-xl: 28px;
     --text-caption: 8px;
+    --text-label: var(--text-sm);
+    --text-body: var(--text-md);
     /* An exception to the Phone Type Rule: code is scanned, so its width is worth more than its size. */
     --text-code: 13px;
     --text-code-gutter: 10px;
@@ -282,51 +202,5 @@
     --prose-row: 30px;
     /* Quiet prose is the reading size here, so it shares the prose row. */
     --quiet-row: var(--prose-row);
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: var(--n9);
-    --bg-raised: var(--white);
-    /* A clear step under `--bg`: at #eef0f4 a code block read as flat page. */
-    --bg-sunken: #e4e7ee;
-    /* A field stays the lightest surface here: darkening it reads as disabled. */
-    --bg-field: var(--white);
-    --bg-hover: #e8ebf1;
-    --bg-control: #e4e7ee;
-    --bg-control-hover: #d9dde6;
-    --border: #d9dde6;
-    --border-strong: #b8bfcc;
-
-    --fg: var(--n2);
-    /* 8.78:1 on `--bg`, and a 1.87 step off `--fg` — a clearer separation than
-       dark gets, because a light ground carries a tonal step more readily. */
-    --fg-literal: #3f4757;
-    --mark-neutral: #99a1b0;
-    --fg-muted: #4f5768;
-    /* Clears AA (4.83:1) on `--bg` at the 12px micro-label; #6b7385 was 4.47. */
-    --fg-faint: #666e7d;
-    --fg-on-hue: var(--white);
-
-    --hue-accent: #3b6fd6;
-    --hue-attention: #b65b0b;
-    --hue-unanswered: #7d6a0a;
-    --hue-danger: #c8324f;
-    --hue-ok: #46821d;
-    --hue-shape: #7c4fd6;
-    /* Darkened to hold on a light ground, in step with the other hues. A step
-       off `--hue-shape` so a merged PR and a shape-phase node do not read as
-       the same thing. */
-    --hue-archival: #8a52c9;
-    --hue-plan: #2f6fd0;
-    --hue-build: #128274;
-    --hue-land: #9e6a10;
-    --comm-fill: 13%;
-    --comm-text: color-mix(in srgb, var(--comm) 75%, black);
-    --syntax-shade: 20%;
-
-    --shadow-card: 0 16px 40px rgba(20, 24, 34, 0.18), 0 1px 3px rgba(20, 24, 34, 0.12);
-    --shadow-drawer: 0 -16px 40px rgba(20, 24, 34, 0.18), 0 -1px 3px rgba(20, 24, 34, 0.12);
   }
 }
