@@ -1,29 +1,99 @@
-#!/usr/bin/env bash
-# Remakes every raster icon in public/ from logo.svg.
-#
-# Needs rsvg-convert (librsvg) and magick (ImageMagick 7).
-set -euo pipefail
-cd "$(dirname "$0")/../public"
+#!/usr/bin/env python3
+"""Remake public/logo.svg and every raster icon in public/ from brand/mark.svg.
 
-# tile <size> <mark %> <out>: the mark, centred on a console-slate square.
-# rsvg-convert matches no prefers-color-scheme query, so the mark takes
-# logo.svg's default colour: the dark theme's, which reads on slate.
-tile() {
-  local mark=$(($1 * $2 / 100))
-  rsvg-convert -w "$mark" -h "$mark" logo.svg |
-    magick -size "$1x$1" xc:'#0f1115' - -gravity center -composite "$3"
-}
+Needs rsvg-convert (librsvg). The ICO is packed here, from the PNGs.
 
-# iOS rounds the corners itself, so the touch icon is the plain square.
-tile 180 78 apple-touch-icon.png
-tile 192 78 icon-192.png
-tile 512 78 icon-512.png
-# An Android launcher may crop anything outside the centre 80 %.
-tile 512 60 icon-maskable-512.png
+The hex colours below are the tile colours of the guide's "Tiles" rule: an icon is drawn outside the page, so it
+cannot read a token. They are `--prussian`, `--tile-light`, `--seal` and Enamel (the dark
+`--ink`) of brand/tokens.css.
+"""
 
-# For browsers that do not take the SVG favicon. The tile, not the bare mark:
-# a transparent mark in one colour vanishes on a tab strip of that colour.
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/icons.XXXX")
-trap 'rm -rf "$tmp"' EXIT
-for s in 16 32 48; do tile "$s" 78 "$tmp/$s.png"; done
-magick "$tmp/16.png" "$tmp/32.png" "$tmp/48.png" favicon.ico
+import re
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / "public"
+MARK = (ROOT / "brand" / "mark.svg").read_text()
+
+PRUSSIAN = "#14325a"
+ENAMEL = "#eceae4"
+TILE_LIGHT = "#f5f6f5"
+SEAL = "#d63f2b"
+
+
+def cut(name: str) -> str:
+    """The inner drawing of one cut of the mark, with the arc in Seal."""
+    match = re.search(rf'<symbol id="{name}" viewBox="-50 -50 100 100">(.*?)</symbol>', MARK, re.S)
+    if match is None:
+        raise SystemExit(f"brand/mark.svg has no symbol #{name}")
+    return match.group(1).replace("var(--seal, #d63f2b)", SEAL)
+
+
+def tile(size: int, name: str, mark_pct: int, rounded: bool) -> str:
+    """The cut, centred on a light tile. A rounded tile takes a quarter of its width as radius."""
+    mark = size * mark_pct / 100
+    offset = (size - mark) / 2
+    radius = size / 4 if rounded else 0
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}">'
+        f'<rect width="{size}" height="{size}" rx="{radius}" fill="{TILE_LIGHT}"/>'
+        f'<svg x="{offset}" y="{offset}" width="{mark}" height="{mark}" '
+        f'viewBox="-50 -50 100 100" color="{PRUSSIAN}">{cut(name)}</svg></svg>'
+    )
+
+
+def render(svg: str, out: Path, work: Path) -> None:
+    source = work / f"{out.stem}.svg"
+    source.write_text(svg)
+    subprocess.run(["rsvg-convert", "-o", str(out), str(source)], check=True)
+
+
+def ico(pngs: list[tuple[int, bytes]], out: Path) -> None:
+    """An ICO that holds each PNG as it is: every browser that reads ICO reads PNG entries."""
+    header = struct.pack("<HHH", 0, 1, len(pngs))
+    offset = len(header) + 16 * len(pngs)
+    entries, data = b"", b""
+    for size, png in pngs:
+        entries += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
+        offset += len(png)
+        data += png
+    out.write_bytes(header + entries + data)
+
+
+def logo() -> str:
+    """The SVG favicon and the sign-in mark: the 32 cut, Prussian in light and Enamel in dark."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">\n'
+        "  <title>maelstrom</title>\n"
+        f"  <style>svg{{color:{PRUSSIAN}}}"
+        f"@media (prefers-color-scheme: dark){{svg{{color:{ENAMEL}}}}}</style>\n"
+        f"  {cut('mark-32').strip()}\n"
+        "</svg>\n"
+    )
+
+
+def main() -> None:
+    (PUBLIC / "logo.svg").write_text(logo())
+    with tempfile.TemporaryDirectory(prefix="icons.") as tmp:
+        work = Path(tmp)
+        # The OS rounds the touch icon and the maskable icon itself, so they are full squares.
+        render(tile(180, "mark", 78, rounded=False), PUBLIC / "apple-touch-icon.png", work)
+        render(tile(192, "mark", 78, rounded=True), PUBLIC / "icon-192.png", work)
+        render(tile(512, "mark", 78, rounded=True), PUBLIC / "icon-512.png", work)
+        # An Android launcher may crop anything outside the centre 80 %.
+        render(tile(512, "mark", 60, rounded=False), PUBLIC / "icon-maskable-512.png", work)
+        # For browsers that do not take the SVG favicon. The tile, not the bare mark: a mark in
+        # one colour vanishes on a tab strip of that colour.
+        pngs = []
+        for size, name in ((16, "mark-16"), (32, "mark-32"), (48, "mark-32")):
+            out = work / f"ico-{size}.png"
+            render(tile(size, name, 78, rounded=True), out, work)
+            pngs.append((size, out.read_bytes()))
+        ico(pngs, PUBLIC / "favicon.ico")
+
+
+if __name__ == "__main__":
+    main()

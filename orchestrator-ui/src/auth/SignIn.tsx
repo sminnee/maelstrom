@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useRegisterPasskey, useSignIn, type AuthStatus } from '../api/auth';
 import { AppButton } from '../ui/AppButton';
+import { Mark } from '../ui/Mark';
 import fieldStyles from '../ui/Dialog.module.css';
 import styles from './SignIn.module.css';
 
@@ -57,7 +58,7 @@ export function SignInScreen({
     <main className={styles.screen} data-testid="sign-in">
       <section className={styles.card}>
         <h1 className={styles.title}>
-          <img src="/logo.svg" alt="" className={styles.mark} />
+          <Mark size={24} />
           maelstrom
         </h1>
         {status.state === 'pending' ? (
@@ -70,7 +71,7 @@ export function SignInScreen({
           </p>
         ) : (
           <>
-            <AppButton variant="primary" onClick={onSignIn} errorChildren={failure}>
+            <AppButton variant="ink" onClick={onSignIn} errorChildren={failure}>
               Sign in with a passkey
             </AppButton>
             <div className={styles.rule}>or</div>

@@ -25,10 +25,6 @@
   font-family: var(--font-display);
   font-size: var(--text-lg);
 }
-.mark {
-  width: 24px;
-  height: 24px;
-}
 .rule {
   display: flex;
   align-items: center;

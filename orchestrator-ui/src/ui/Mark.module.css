@@ -1,0 +1,13 @@
+.mark {
+  flex: none;
+}
+/* The lockup: the mark, then the name in the UI face at 800. */
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-family: var(--font-ui);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
