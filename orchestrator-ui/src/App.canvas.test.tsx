@@ -68,7 +68,8 @@ describe('App', () => {
   it('renders the app title beside the mark', async () => {
     await renderApp();
     const title = screen.getByRole('heading', { name: 'maelstrom' });
-    expect(title.querySelector('img')).toHaveAttribute('src', '/logo.svg');
+    // The brand mark is decorative.
+    expect(title.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('leaves Space to scroll the page, as the canvas has no pan key', async () => {

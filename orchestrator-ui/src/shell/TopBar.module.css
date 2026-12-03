@@ -28,9 +28,12 @@
   cursor: pointer;
 }
 .mark {
-  /* As tall as the bar's buttons. */
+  /* As tall as the bar's buttons; the mark sits in it at the 32 cut. */
+  display: grid;
+  place-items: center;
   width: var(--control);
   height: var(--control);
+  color: var(--ink);
 }
 .spacer {
   flex: 1;

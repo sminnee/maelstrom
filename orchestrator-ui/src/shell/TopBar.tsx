@@ -13,6 +13,7 @@ import { FilterBar } from './FilterBar';
 import { UsageChips } from './UsageChips';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { Mark } from '../ui/Mark';
 import styles from './TopBar.module.css';
 
 const PANES: { pane: Pane; label: string }[] = [
@@ -98,7 +99,7 @@ export function TopBar({
           <div className={styles.spacer} />
           <AttentionChip />
           {filters && <FiltersButton {...filters} />}
-          <AppButton variant="primary" icon={actionIcon('new')} onClick={() => newWork.open()}>
+          <AppButton variant="ink" icon={actionIcon('new')} onClick={() => newWork.open()}>
             New
           </AppButton>
         </div>
@@ -117,7 +118,7 @@ export function TopBar({
       {/* Over the slot its items show in. */}
       {mode === 'wide' && <PaneMenu side="right" />}
       {/* The one action ends the bar, as it does on the narrow layout. */}
-      <AppButton variant="primary" icon={actionIcon('new')} onClick={() => newWork.open()}>
+      <AppButton variant="ink" icon={actionIcon('new')} onClick={() => newWork.open()}>
         New
       </AppButton>
     </header>
@@ -138,7 +139,9 @@ function Brand({ word }: { word: boolean }) {
         aria-label="About maelstrom"
         onClick={welcome.open}
       >
-        <img src="/logo.svg" alt="" className={styles.mark} />
+        <span className={styles.mark}>
+          <Mark size={24} />
+        </span>
         {word ? 'maelstrom' : <span className="srOnly">maelstrom</span>}
       </button>
     </h1>
@@ -187,7 +190,7 @@ export function SheetHead({ onClose }: { onClose: () => void }) {
       <AgentsChip />
       <div className={styles.spacer} />
       <AppButton
-        variant="primary"
+        variant="ink"
         icon={actionIcon('new')}
         onClick={() => {
           onClose();
