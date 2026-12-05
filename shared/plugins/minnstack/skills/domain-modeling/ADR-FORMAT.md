@@ -1,35 +1,59 @@
 # ADR Format
 
-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
+An ADR is one topic of the architecture, such as "Host install" or "Merge queue". It is a section of an architecture document, not a log entry. It states the decisions that are in effect now, and why. Git history of the file is the record of the earlier versions.
 
-Create the `docs/adr/` directory lazily — only when the first ADR is needed.
+ADRs live in `docs/adr/`. Create the directory only when the first ADR needs it.
+
+## Find the topic first
+
+1. List `docs/adr/` and read the titles.
+2. Read each ADR whose topic could hold the decision.
+3. When an ADR covers the topic, edit it, as "Edit an ADR" says.
+4. When no ADR covers the topic, add a file, as "Template" and "Numbering" say.
+
+The step is done when you can name the one ADR you edit or the reason no ADR covers the topic.
+
+- When a decision changes two topics, edit both.
+- When two ADRs turn out to be one topic, merge them into the lowest number that no other topic uses. Delete the other files, and fix every link to them: grep each file name. Name the deleted files in the Earlier decisions pointer.
 
 ## Template
 
 ```md
-# {Short title of the decision}
+# {Topic}
 
-{1-3 sentences: what's the context, what did we decide, and why.}
+{What the topic covers, and its main decision and why, in 1-3 sentences.}
+
+{The decisions of the topic, as sections or bullets.}
 ```
 
-That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why* — not in filling out sections.
+The title names the topic, not one change: `# Host install`, or `# Host install: a release bundle and host services`. A small topic can be a single paragraph.
 
 ## Optional sections
 
-Only include these when they add genuine value. Most ADRs won't need them.
+Include these only when they add value:
 
-- **Status** — a `Status:` line below the title (`proposed | accepted | deprecated | superseded by ADR-NNNN`) — useful when decisions are revisited
-- **Considered Options** — only when the rejected alternatives are worth remembering
-- **Consequences** — only when non-obvious downstream effects need to be called out
-- **Rollout** — required when the decision is not in effect at once. See "Rollout" below.
+- **Considered options** — when the rejected options are worth remembering.
+- **Consequences** — when downstream effects are not obvious.
+- **Rollout** — required when a decision is not in effect at once. See "Rollout" below.
+- **Earlier decisions** — one line for each replaced decision a reader would ask about: what it was, and why it changed. End with "`git log -p` of this file has the old text."
+
+A `Status:` line is only needed with a Rollout: `Status: accepted, <date of the last change>`. Update the date when you edit the ADR or tick a rollout line.
+
+## Edit an ADR
+
+- Rewrite the changed decision in place, in present tense. Delete the text it replaces.
+- Do not add a dated note, an `_Amended:_` note, a `superseded by` status, or a "this replaces ADR N" header.
+- Add a line to Earlier decisions only when a reader would ask why the old way was dropped.
+- Fix each doc that restates the old decision, in the same change.
+- When a topic no longer applies, delete its ADR and remove the links to it.
 
 ## Numbering
 
-Scan `docs/adr/` for the highest existing number and increment by one.
+A new topic gets the highest number in `docs/adr/` plus one. The slug names the topic: `0008-host-install.md`. A topic keeps its number when it is edited.
 
 ## When to offer an ADR
 
-All three of these must be true:
+All three of these must be true of a new decision, in a new or an existing topic:
 
 1. **Hard to reverse** — the cost of changing your mind later is meaningful
 2. **Surprising without context** — a future reader will look at the code and wonder "why on earth did they do it this way?"

@@ -82,7 +82,8 @@ Most work is clear enough to name up front, but the detail is best decided next 
 - **5 is the cap.** When the work is large, make each task broader. A task's plan mode can add
   more tasks later — see [Expanding a chain mid-way](#expanding-a-chain-mid-way).
 - **Shared design goes in one place.** When the tasks share design context, the planner writes
-  an ADR (architecture decision record) in `docs/adr/` or a design doc. The planner can also
+  the decision into the ADR (architecture decision record) of its topic in `docs/adr/`, or adds
+  an ADR when no topic covers it. It can use a design doc instead. The planner can also
   make writing it the first bullet of the first task. Later tasks link it.
 - **A `plan-next-step` tail is the exception.** Add one only when it is genuinely unclear what
   remains after the named tasks.
