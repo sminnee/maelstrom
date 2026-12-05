@@ -1,8 +1,7 @@
 # Host services
 
 How a host installs maelstrom, and how the OS keeps its **host services** running. The decisions
-are in [ADR 0002](../adr/0002-one-installer-and-host-services.md) and
-[ADR 0003](../adr/0003-check-host-provisions-a-fresh-host.md).
+are in [ADR 0002](../adr/0002-host-install.md).
 
 A [host service](../../CONTEXT.md) is `orchestrator` or `agent-daemon`, run by the OS supervisor.
 It is not a **Service** of a worktree.
@@ -183,7 +182,7 @@ takes effect at the next `mael self setup`.
 agents find a tool. `cmd_check_host` also puts that PATH in its own environment, so a step finds
 a tool an earlier step installed, such as uv in `~/.local/bin`.
 
-`--dev` adds `node` and `pnpm`. `install.sh --source` passes it. [ADR 0003](../adr/0003-check-host-provisions-a-fresh-host.md)
+`--dev` adds `node` and `pnpm`. `install.sh --source` passes it. [ADR 0002](../adr/0002-host-install.md#mael-self-check-host)
 gives the Node rationale.
 
 **`--quiet` remembers a no.** It prints only the unmet items, and their section headings. A no

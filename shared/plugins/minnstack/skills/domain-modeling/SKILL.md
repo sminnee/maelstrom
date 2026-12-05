@@ -13,7 +13,7 @@ A domain model has four documents. Each has one job:
 | --- | --- | --- |
 | Glossary | What the words mean | `CONTEXT.md`, and `docs/specs/<subdomain>/CONTEXT.md` |
 | Feature file | The contract of one command or query, the invariants of one domain type, or the laws of its repository | `docs/specs/<subdomain>/<subsystem>/<name>.feature` |
-| ADR | Why: a decision, the options rejected, and how far its rollout is | `docs/adr/NNNN-slug.md` |
+| ADR | Why: the decisions of one architecture topic, the options rejected, and how far a rollout is | `docs/adr/NNNN-topic.md` |
 | Map | Which subdomains and subsystems exist, and where the code of each is | `docs/README.md` |
 
 Model with DDD (Evans). State each command's contract as Assertions (Evans ch. 10) using requires / ensures / invariant (Meyer's terms only). Specify with rules and key examples (Adzic, Specification by Example; Wynne, Example Mapping). Prefer types to checks (King, "Parse, don't validate").
@@ -51,7 +51,7 @@ This is an active design discipline. Reading a glossary for existing vocabulary 
 - Read [FEATURE-FORMAT.md](FEATURE-FORMAT.md) before you write or edit a feature file, write a contract rule, specify a repository, or cite a rule id in a test.
 - Read [ADR-FORMAT.md](ADR-FORMAT.md) before you offer or write an ADR, or continue or tick a rollout.
 
-Offer an ADR only for a choice that is costly to reverse, surprising without context, and made after a real trade-off.
+Offer an ADR only for a choice that is costly to reverse, surprising without context, and made after a real trade-off. Edit the ADR of the topic before you add one.
 
 ## Related skills
 
