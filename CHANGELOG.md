@@ -312,14 +312,14 @@ release while that section is empty, and retitles it to the version it is releas
   each component in `~/.maelstrom/install/` once per version, and reports which changed. The
   orchestrator serves the built UI beside its API. `mael self update --channel stable|main`
   installs the latest release, or a bundle built from `_main`; `--tag` installs one release.
-  See [the ADR](docs/adr/0001-maelstrom-installs-as-a-release-bundle.md).
+  See [the ADR](docs/adr/0002-host-install.md).
 - **One command installs or upgrades a host.** Run
   `curl -LsSf https://github.com/sminnee/maelstrom/releases/latest/download/install.sh | sh`.
   It needs only `curl`, `tar` and `uv`. `install.sh --source DIR` installs a bundle built from a
   checkout. The installer ends with `mael self setup`, which migrates the notebook, installs the
   Claude integration and the shim, and installs the host services. See
   [Host services](docs/dev/host-services.md) and
-  [ADR 0002](docs/adr/0002-one-installer-and-host-services.md).
+  [ADR 0002](docs/adr/0002-host-install.md).
 - **The OS keeps the orchestrator and the agent daemon running.** They are host services: launchd
   agents with `KeepAlive` on macOS, systemd user units with linger on Linux. A crash or a reboot
   no longer leaves them down. An update restarts only the ones whose components changed.

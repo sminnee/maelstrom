@@ -157,7 +157,7 @@ the gates to run before you commit, and the commit and changelog conventions.
 ## Release
 
 A release is a [release bundle](CONTEXT.md) on a GitHub Release. See
-[the ADR](docs/adr/0001-maelstrom-installs-as-a-release-bundle.md). To make one, run this from
+[the ADR](docs/adr/0002-host-install.md). To make one, run this from
 a clean checkout of the branch you want to release:
 
 ```bash

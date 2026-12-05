@@ -67,7 +67,7 @@ is resolved before the containment check, so `..` cannot leave `web_root`.
 either, the server reads the manifest beside its own venv, `sys.prefix`, and serves that
 release's `web` component. A worktree's `.venv` has no manifest, so a worktree serves the API
 alone, and its Vite dev server serves the UI. See
-[the ADR](../adr/0001-maelstrom-installs-as-a-release-bundle.md).
+[the ADR](../adr/0002-host-install.md).
 
 ## Authentication
 

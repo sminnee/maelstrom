@@ -54,7 +54,7 @@ every member, so `uv sync --extra dev` installs all six editable into one
 `.venv`, and it holds the one `dev` extra and the tool config for every gate.
 
 Each member builds its own wheel, and a release bundle carries all six. See
-[the ADR](../adr/0001-maelstrom-installs-as-a-release-bundle.md). The `mael-domain`
+[the ADR](../adr/0002-host-install.md). The `mael-domain`
 wheel also carries `shared/`, as `mael_domain/shared`: `lib/domain/hatch_build.py`
 adds it to the built wheel alone, so an editable install reads the checkout's
 `shared/`.
