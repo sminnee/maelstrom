@@ -106,6 +106,16 @@ these as a finding, with the merged rule or the table written out:
 - **An example that states its rule again.** An example stays only when it adds a fact.
 - **No purpose paragraph**, or code names before the rules.
 
+### ADRs
+
+An ADR is one topic of the architecture. `domain-modeling`'s `ADR-FORMAT.md` is the standard.
+When the branch adds a file in `docs/adr/`, read the titles of the other ADRs. Report each of
+these as a finding:
+
+- **A new ADR whose topic an existing ADR covers.** Name the ADR to fold it into.
+- **A dated amendment note, an `_Amended:_` note, or a `superseded by` status** in a changed ADR.
+  The fix is a rewrite of the decision in place.
+
 ### Duplication — the fingerprint sweep
 
 This is the check no other reviewer can make. Run it deliberately, as a search.
