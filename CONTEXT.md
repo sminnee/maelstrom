@@ -1743,9 +1743,7 @@ _Avoid_: Subproject, module, crate
 ## Install
 
 How a host runs maelstrom apart from any checkout. See
-[`docs/adr/0001-maelstrom-installs-as-a-release-bundle.md`](docs/adr/0001-maelstrom-installs-as-a-release-bundle.md),
-[`docs/adr/0002-one-installer-and-host-services.md`](docs/adr/0002-one-installer-and-host-services.md)
-and [`docs/dev/host-services.md`](docs/dev/host-services.md).
+[`docs/adr/0002-host-install.md`](docs/adr/0002-host-install.md) and [`docs/dev/host-services.md`](docs/dev/host-services.md).
 
 **Release bundle**:
 The tarball a release publishes, `maelstrom.tar.gz`: a manifest and one directory per

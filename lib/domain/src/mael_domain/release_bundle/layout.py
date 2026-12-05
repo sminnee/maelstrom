@@ -1,7 +1,7 @@
 """The layout of a release bundle and of the install root.
 
 See "Release bundle" and "Component" in CONTEXT.md, and
-``docs/adr/0002-one-installer-and-host-services.md``.
+``docs/adr/0002-host-install.md``.
 
 The layout under the install root::
 
