@@ -1,0 +1,23 @@
+/*
+ * `bar`: a Decision the user put aside with Answer later, one row
+ * above the composer, with the composer's edges and a Seal line.
+ */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  flex: none;
+  margin: 0 var(--edge) var(--edge);
+  padding: calc(var(--u) / 4) var(--u-half) calc(var(--u) / 4) var(--u-2);
+  border: 1px solid var(--seal);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+.kind {
+  flex: none;
+}
+.words {
+  flex: 1 1 auto;
+}

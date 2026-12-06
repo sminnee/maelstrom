@@ -7,7 +7,6 @@ import { isLinkUri } from '../protocol/linkUri';
 import { LinkCard } from './LinkCard';
 import { ImageLightbox } from '../ui/ImageLightbox';
 import { TableScroll } from '../ui/TableScroll';
-import { QuietBlock } from './QuietBlock';
 import styles from './Markdown.module.css';
 
 type Attention = 'high' | 'low';
@@ -234,13 +233,14 @@ export function Markdown({
     <div className={[styles.markdown, className].filter(Boolean).join(' ')} {...rest}>
       {attentionSegments(source).map((segment, index) =>
         segment.attention === 'low' ? (
-          <QuietBlock key={index}>
+          // Working detail: in full, in small Slate text.
+          <div key={index} className={styles.quiet} data-testid="quiet">
             <MarkdownContent
               source={segment.source}
               resolveSrc={resolveSrc}
               headingIds={headingIds}
             />
-          </QuietBlock>
+          </div>
         ) : (
           <MarkdownContent
             key={index}

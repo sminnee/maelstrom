@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { useAgent, useAnswer, useApprove, useDeny, useInterrupt } from '../api/agents';
 import type { PendingRequest } from '../api/agents';
 import { useAgentStream } from '../live/useAgentStream';
+import { Markdown } from '../markdown/Markdown';
 import type { Agent } from '../protocol/entities';
 import type { MessageItem, PlanReviewItem, TranscriptItem } from '../protocol/transcript';
 import { documentTab, sessionTab } from '../selectors/tabs';
@@ -13,7 +14,10 @@ import { DECLINE_REASON, QuestionPrompt } from '../session/cards/QuestionPrompt'
 import { RecentMessages } from '../session/RecentMessages';
 import { PanelLink } from '../shell/PanelLink';
 import { useOpenPanelTab } from '../shell/useOpenPanelTab';
+import { useAppStore } from '../store/store';
+import { waitWords } from './waitWords';
 import { AppButton } from '../ui/AppButton';
+import { IconButton } from '../ui/IconButton';
 import { useExpandableClamp } from '../ui/useExpandableClamp';
 import cards from '../session/cards/cards.module.css';
 import styles from './DecisionCard.module.css';
@@ -39,8 +43,12 @@ export function DecisionCard({
 }) {
   const transcript = useAgentStream(agent.id);
   const detail = useAgent(agent.id);
+  const later = useAppStore((s) => s.ui.later);
   const held = new Set(agent.pendingRequestIds);
-  const waits = (detail.data?.pendingRequests ?? []).filter((w) => held.has(w.requestId));
+  // In the session and the dock, a wait the user put aside folds to one row instead.
+  const waits = (detail.data?.pendingRequests ?? []).filter(
+    (w) => held.has(w.requestId) && !(variant !== 'block' && later.includes(w.requestId)),
+  );
   if (waits.length === 0) return null;
   return (
     <>
@@ -76,6 +84,7 @@ function OneDecision({
   const answer = useAnswer();
   const interrupt = useInterrupt();
   const openPanelTab = useOpenPanelTab();
+  const answerLater = useAppStore((s) => s.answerLater);
   const requestId = wait.requestId;
   const before = recentMessages(items, { before: requestId });
   const decide = async (decision: Decision, reason: string) => {
@@ -98,7 +107,21 @@ function OneDecision({
       // the dock — laying its steps out across a band would break it.
       data-binary={wait.type === 'question' ? undefined : ''}
     >
-      {before.length > 0 && <ContextRail items={before} variant={variant} />}
+      {variant === 'session' ? (
+        <>
+          <div className={styles.xHead}>
+            <span className="eyebrow" data-needs>
+              {waitWords(wait)}
+            </span>
+            <IconButton icon="close" label="Answer later" onClick={() => answerLater(requestId)} />
+          </div>
+          {before.map((m) => (
+            <Markdown key={m.id} source={m.markdown} className={styles.said} />
+          ))}
+        </>
+      ) : (
+        before.length > 0 && <ContextRail items={before} variant={variant} />
+      )}
       {wait.type === 'question' && (
         <QuestionPrompt
           item={wait}
@@ -111,6 +134,9 @@ function OneDecision({
       {wait.type === 'plan_review' && (
         <PlanReview item={wait} onDecide={decide} inDocumentId={inDocumentId} />
       )}
+      {variant === 'dock' && (
+        <IconButton icon="close" label="Answer later" onClick={() => answerLater(requestId)} />
+      )}
     </section>
   );
 }
@@ -118,9 +144,11 @@ function OneDecision({
 /**
  * Which surface the decision is drawn on. `block` is the expanded node card,
  * where the context explains the ask on sight. `dock` is the band under a
- * document, where the context is a control.
+ * document, where the context is a control. `session` is the foot of a session,
+ * in place of the composer: the wait kind and Answer later, then the last
+ * things the agent said, each on a rule.
  */
-type Variant = 'block' | 'dock';
+type Variant = 'block' | 'dock' | 'session';
 
 /**
  * The context before a wait: the last things the agent said.

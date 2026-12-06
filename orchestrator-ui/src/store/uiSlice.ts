@@ -85,6 +85,11 @@ export interface UiState {
    * open it again. Not kept across a reload: a fresh load with no project greets again.
    */
   welcomeDismissed: boolean;
+  /**
+   * The waits the user put aside with **Answer later** (see CONTEXT.md): a request id for an
+   * agent's wait, or `reviewLaterKey` of a document's review.
+   */
+  later: string[];
 }
 
 export interface GatesState {
@@ -120,5 +125,6 @@ export function initialUiState(): UiState {
     gates: { open: false, jobId: null },
     usage: { open: false, account: '' },
     welcomeDismissed: false,
+    later: [],
   };
 }

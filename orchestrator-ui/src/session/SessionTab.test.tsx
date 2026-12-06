@@ -20,6 +20,13 @@ vi.mock('./cards/AgentMessage', async (importOriginal) => {
 
 const head = () => screen.getByTestId('session-head');
 
+/** Compact, an item of the head's "more" menu, which this opens when it is shut. */
+function compactItem() {
+  const more = within(head()).getByRole('button', { name: 'More session actions' });
+  if (more.getAttribute('aria-expanded') !== 'true') fireEvent.click(more);
+  return within(head()).getByRole('menuitem', { name: 'Compact' });
+}
+
 /** Open the session of the seed's free agent, which runs in `maelstrom-bravo`. */
 async function openFreeAgentSession(user: ReturnType<typeof userEvent.setup>) {
   clickNode('f2c6a9d4');
@@ -52,19 +59,31 @@ describe('the session header', () => {
     expect(head()).not.toHaveTextContent('claude-opus-5');
   });
 
-  it('puts the live reading and the standing context on one row', async () => {
+  it('names the task over one facts row, then Stop, with the rest in a "more" menu', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await openTaskSession(user);
+
+    // The task title, then the facts: the task id, the state words, then the
+    // model, the context and the cost.
+    expect(head()).toHaveTextContent('Migrate to Postgres 16');
+    const rows = head().querySelectorAll('[data-testid="session-head-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('NORT-9');
+    expect(rows[0]).toHaveTextContent('152k ctx');
+    expect(within(head()).getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(within(head()).queryByRole('button', { name: 'Compact' })).toBeNull();
+    await user.click(within(head()).getByRole('button', { name: 'More session actions' }));
+    expect(compactItem()).toBeInTheDocument();
+  });
+
+  it('names a free agent by its own label, with its id in the facts row', async () => {
     const user = userEvent.setup();
     await renderApp();
     await openFreeAgentSession(user);
-
-    // One row, so a wide panel spends its width rather than its height. The
-    // fallback to two rows is a container query, which jsdom cannot compute.
-    // Check it in a browser, with the panel at its 320px minimum.
     const rows = head().querySelectorAll('[data-testid="session-head-row"]');
-    expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent('f2c6a9d4');
     expect(rows[0]).toHaveTextContent('maelstrom-bravo');
-    expect(within(rows[0] as HTMLElement).getByRole('button', { name: 'Compact' })).toBeVisible();
   });
 
   it('says how full the context is and what the session has spent', async () => {
@@ -163,9 +182,9 @@ describe('the compact button', () => {
       w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'idle' };
     });
     await openTaskSession(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
 
-    await user.click(screen.getByRole('button', { name: 'Compact' }));
+    await user.click(compactItem());
 
     await waitFor(() => {
       const said = server.requests.find((r) => r.path.endsWith('/say'));
@@ -186,7 +205,7 @@ describe('the compact button', () => {
       };
     });
     await openTaskSession(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
   });
 
   it('stays busy until the boundary arrives, because the relay returns long before', async () => {
@@ -196,17 +215,17 @@ describe('the compact button', () => {
       w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'idle' };
     });
     await openTaskSession(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
 
-    await user.click(screen.getByRole('button', { name: 'Compact' }));
+    await user.click(compactItem());
 
     // `say` resolves when the server accepts the relay, which is a pure
     // relay — the compaction itself takes 10s–130s after that.
-    await waitFor(() => expect(screen.getByRole('button', { name: /Compacting/ })).toBeDisabled());
+    await waitFor(() => expect(compactItem()).toHaveAttribute('aria-busy', 'true'));
 
     compactBoundary(server);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
   });
 
   it('gives up when the agent goes idle without compacting, which is the refusal', async () => {
@@ -216,10 +235,10 @@ describe('the compact button', () => {
       w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'idle' };
     });
     await openTaskSession(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
 
-    await user.click(screen.getByRole('button', { name: 'Compact' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Compacting/ })).toBeDisabled());
+    await user.click(compactItem());
+    await waitFor(() => expect(compactItem()).toHaveAttribute('aria-busy', 'true'));
 
     // "Not enough messages to compact." is ordinary assistant text followed by
     // an ordinary successful result, so the turn ending is the only signal
@@ -236,10 +255,7 @@ describe('the compact button', () => {
     // The title carries the error, so this pins the refusal rather than the
     // mere presence of an alert — the backstop would also raise one.
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Failed/ })).toHaveAttribute(
-        'title',
-        expect.stringContaining('did not compact'),
-      ),
+      expect(compactItem()).toHaveAttribute('title', expect.stringContaining('did not compact')),
     );
   });
 
@@ -250,10 +266,10 @@ describe('the compact button', () => {
       w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'idle' };
     });
     await openTaskSession(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
 
-    await user.click(screen.getByRole('button', { name: 'Compact' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Compacting/ })).toBeDisabled());
+    await user.click(compactItem());
+    await waitFor(() => expect(compactItem()).toHaveAttribute('aria-busy', 'true'));
 
     // `mark_exited` emits no transcript item, so without reading the agent's
     // own state the button would spin out the whole five-minute backstop.
@@ -302,12 +318,12 @@ describe('the compact button', () => {
     const { server } = await renderApp();
     await openTaskSession(user);
     // NORT-9's agent is processing in the seed.
-    expect(screen.getByRole('button', { name: 'Compact' })).toBeDisabled();
+    expect(compactItem()).toHaveAttribute('aria-disabled', 'true');
 
     server.change({ kind: 'agent', ids: ['d9a4c7f1'] }, (w) => {
       w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'idle' };
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
   });
 
   it('is not offered to an exited agent, which can take nothing', async () => {
@@ -318,7 +334,7 @@ describe('the compact button', () => {
     });
     await openTaskSession(user);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeDisabled());
+    await waitFor(() => expect(compactItem()).toHaveAttribute('aria-disabled', 'true'));
   });
 
   it('is not offered while the agent waits on a person, whose ask comes first', async () => {
@@ -330,7 +346,7 @@ describe('the compact button', () => {
       within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
     );
 
-    expect(screen.getByRole('button', { name: 'Compact' })).toBeDisabled();
+    expect(compactItem()).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('is not offered to a subagent, which has no pipe of its own', async () => {
@@ -339,7 +355,7 @@ describe('the compact button', () => {
     await openTaskSession(user);
     await user.click(screen.getByRole('link', { name: /Find every collation-sensitive query/ }));
 
-    expect(screen.queryByRole('button', { name: 'Compact' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Compact' })).not.toBeInTheDocument();
   });
 
   it('drops its own pending bubble when the relay is refused', async () => {
@@ -349,7 +365,7 @@ describe('the compact button', () => {
       w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'idle' };
     });
     await openTaskSession(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
     const transcript = screen.getByTestId('transcript-scroll');
     server.refuse(/\/say/, { status: 500, code: 'internal_error' });
 
@@ -357,7 +373,7 @@ describe('the compact button', () => {
     // this file: without it, the append and its removal can both land before
     // an assertion ever polls for the bubble.
     server.hold();
-    await user.click(screen.getByRole('button', { name: 'Compact' }));
+    await user.click(compactItem());
 
     expect(await within(transcript).findByText('/compact')).toBeInTheDocument();
 
@@ -365,7 +381,7 @@ describe('the compact button', () => {
 
     await waitFor(() => expect(within(transcript).queryByText('/compact')).not.toBeInTheDocument());
     // The button recovers rather than staying stuck on its own pending state.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
   });
 });
 
@@ -804,7 +820,7 @@ describe('the stop button', () => {
     );
     // Alive, not exited: an exited agent leaves Compact disabled, so this is
     // the assertion that separates Stop from the node card's Terminate.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
+    await waitFor(() => expect(compactItem()).not.toHaveAttribute('aria-disabled'));
     expect(sessionTab().getByRole('button', { name: 'Stop' })).toHaveAttribute(
       'title',
       'The agent is not running a turn.',
@@ -843,7 +859,7 @@ describe('the stop button', () => {
     );
   });
 
-  it('is not offered once the agent has exited, which can take nothing', async () => {
+  it('gives way to Resume once the agent has exited, which can take nothing', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     server.change({ kind: 'agent', ids: ['d9a4c7f1'] }, (w) => {
@@ -851,13 +867,10 @@ describe('the stop button', () => {
     });
     await openTaskSession(user);
 
-    await waitFor(() => expect(sessionTab().getByRole('button', { name: 'Stop' })).toBeDisabled());
-    // Exited is tested before the state, so this title wins over "not running
-    // a turn" — an exited agent is both.
-    expect(sessionTab().getByRole('button', { name: 'Stop' })).toHaveAttribute(
-      'title',
-      'The agent has exited.',
+    await waitFor(() =>
+      expect(within(head()).getByRole('button', { name: 'Resume' })).toBeInTheDocument(),
     );
+    expect(within(head()).queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 
   it('is not offered to a subagent, which has no pipe of its own', async () => {

@@ -270,10 +270,11 @@ describe('the narrow layout', () => {
     expect(within(tab).getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
 
     const sheet = await openSheet(user);
-    expect(sheet.getByRole('button', { name: 'Compact' })).toBeInTheDocument();
-    expect(sheet.getByTitle(/^Permission mode/)).toBeInTheDocument();
+    await user.click(sheet.getByRole('button', { name: 'More session actions' }));
+    expect(sheet.getByRole('menuitem', { name: 'Compact' })).toBeInTheDocument();
+    expect(sheet.getByRole('menuitem', { name: /^Permission mode/ })).toBeInTheDocument();
     // The node detail under it carries the end-of-work control, so the session does not.
-    expect(sheet.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(sheet.queryByRole('menuitem', { name: 'Dismiss' })).toBeNull();
   });
 
   it('answers a waiting agent from the deck, so a checkpoint is clearable on a phone', async () => {

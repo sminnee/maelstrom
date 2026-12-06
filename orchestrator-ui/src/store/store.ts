@@ -68,6 +68,10 @@ export interface AppStore {
   openUsage(account: string): void;
   closeUsage(): void;
   dismissWelcome(): void;
+  /** Put a wait aside: see `UiState.later`. */
+  answerLater(key: string): void;
+  /** Bring a wait put aside back. */
+  review(key: string): void;
 }
 
 /** The store's tabs, with the active one the location names. */
@@ -154,6 +158,16 @@ export const useAppStore = create<AppStore>()(
       openUsage: (account) => set((s) => ({ ui: { ...s.ui, usage: { open: true, account } } })),
       closeUsage: () => set((s) => ({ ui: { ...s.ui, usage: { open: false, account: '' } } })),
       dismissWelcome: () => set((s) => ({ ui: { ...s.ui, welcomeDismissed: true } })),
+      answerLater: (key) =>
+        set((s) =>
+          s.ui.later.includes(key) ? s : { ui: { ...s.ui, later: [...s.ui.later, key] } },
+        ),
+      review: (key) =>
+        set((s) =>
+          s.ui.later.includes(key)
+            ? { ui: { ...s.ui, later: s.ui.later.filter((k) => k !== key) } }
+            : s,
+        ),
     }),
     {
       name: TABS_STORAGE_KEY,

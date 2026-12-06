@@ -1,15 +1,26 @@
+/*
+ * The composer of `desk.html`: a box on the ground with the edges of the
+ * Decision that can take its place, the field, then the attach button, the
+ * mic and the round Send. It holds a 32 px control, so it takes the corner
+ * rule: a 24 px radius and `--edge` from the bottom.
+ */
 .form {
   display: flex;
-  padding: var(--bar-pad);
+  flex: none;
+  margin: 0 var(--edge) var(--edge);
   /* The bottom of a pushed session screen, so it clears the home indicator. */
-  padding-bottom: max(var(--bar-pad), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--bg-raised);
+  margin-bottom: max(var(--edge), env(safe-area-inset-bottom));
+  padding: calc(var(--u) * 1.5) var(--edge) var(--edge) var(--u-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--ground);
 }
 /* In a card the box around it is the card's, so the form brings none. */
 .form[data-inline] {
+  margin: 0;
   padding: 0;
-  border-top: none;
+  border: none;
+  border-radius: 0;
   background: none;
 }
 /* The attach wrapper fills the form.
@@ -24,11 +35,16 @@
      so an `align-items` change there cannot silently re-break the composer. */
   width: 100%;
   box-sizing: border-box;
+  min-height: 36px;
   font: inherit;
+  font-size: var(--text-control);
+  line-height: calc(var(--u) * 2.5);
   color: inherit;
-  background: var(--bg-field);
-  border: 1px solid var(--border);
-  padding: var(--u) var(--u);
+  /* The box is the composer's: the field has no line of its own. */
+  background: none;
+  border: none;
+  padding: 0;
+  resize: none;
   /* It shares the panel's height with the transcript, so it grows to half
      the screen and no further. */
   max-height: calc(var(--vvh, 100dvh) / 2);
@@ -52,6 +68,11 @@
   margin: var(--u) 0 0;
   color: var(--danger);
   font-size: var(--text-sm);
+}
+/* The toggle reads on while voice is on. */
+.voice[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--panel);
 }
 /* Recording: the mic pulses, so the user sees it listens. */
 .mic[data-mic='recording'] {

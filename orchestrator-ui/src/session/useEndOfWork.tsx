@@ -9,6 +9,7 @@ import { canClose } from '../selectors/worktrees';
 import type { WorldView } from '../selectors/world';
 import { OffDeskIcon } from '../shell/OffDeskIcon';
 import { actionIcon } from '../ui/actionIcons';
+import type { MenuItem } from '../ui/Menu';
 import type { SplitOption } from '../ui/SplitButton';
 import { removeConfirm, shelveConfirm, trashConfirm } from '../worktrees/closeConfirms';
 
@@ -221,4 +222,28 @@ function endOfWorkOptions({
   return options.map((o) =>
     o === byDefault ? { ...o, isDefault: true, buttonLabel: 'Dismiss' } : o,
   );
+}
+
+/** A split button's option as a menu item. A `label` of its own puts the option's in the detail. */
+export function menuItemOf(o: SplitOption, label = o.label): MenuItem {
+  return {
+    label,
+    processing: typeof o.processing === 'string' ? o.processing : undefined,
+    disabled: o.disabled,
+    detail: o.detail ?? (label !== o.label ? o.label : undefined),
+    confirm: o.confirm,
+    onSelect: o.run,
+  };
+}
+
+/**
+ * The end-of-work options as menu items. Dismiss, the default chain, is the
+ * last item; the other ways to end the work come before it.
+ */
+export function endOfWorkItems(options: SplitOption[]): MenuItem[] {
+  const byDefault = options.find((o) => o.isDefault);
+  return [
+    ...options.filter((o) => o !== byDefault).map((o) => menuItemOf(o)),
+    ...(byDefault ? [menuItemOf(byDefault, 'Dismiss')] : []),
+  ];
 }

@@ -1,12 +1,24 @@
 import { useMemo, useState } from 'react';
 import type { ToolCallItem } from '../../protocol/transcript';
+import { Icon, type IconName } from '../../ui/Icon';
 import { classifyToolCall, toolCallTitle } from '../toolCards';
 import { BashCard } from './BashCard';
 import { EditCard } from './EditCard';
 import { ReadImage } from './ReadImage';
 import styles from './cards.module.css';
 
-/** One tool call, folded for every kind. The summary line names the tool, its title and its status. */
+/** The icon of each kind of call. Each kind with no icon of its own is a terminal. */
+const KIND_ICON: Partial<Record<ReturnType<typeof classifyToolCall>, IconName>> = {
+  edit: 'edit',
+  write: 'file',
+  read: 'doc',
+};
+
+/**
+ * One tool call, folded for every kind. The summary line is an icon and the
+ * command. A call that failed adds its result, in Seal; a call that passed
+ * says nothing more.
+ */
 export function ToolCallCard({ item }: { item: ToolCallItem }) {
   const kind = classifyToolCall(item);
   const title = toolCallTitle(item);
@@ -21,11 +33,15 @@ export function ToolCallCard({ item }: { item: ToolCallItem }) {
       onToggle={(e) => e.currentTarget.open && setOpened(true)}
     >
       <summary className={styles.toolHead}>
-        <span className={styles.toolName}>{item.tool}</span>
-        <span className={`${styles.toolTitle} truncate`} title={title}>
-          {title}
+        <Icon name={KIND_ICON[kind] ?? 'terminal'} size={14} />
+        <span className={`${styles.toolTitle} truncate`} title={`${item.tool} · ${title}`}>
+          {title || item.tool}
         </span>
-        <span className={styles.status}>{item.status}</span>
+        {failed(item) && (
+          <span className={`${styles.status} truncate`} data-testid="tool-result">
+            {resultLine(item)}
+          </span>
+        )}
       </summary>
       <ToolBody item={item} kind={kind} />
       {opened && item.image && (
@@ -99,9 +115,17 @@ function RawCall({ item }: { item: ToolCallItem }) {
   );
 }
 
+const failed = (item: ToolCallItem) => item.status === 'error' || item.status === 'denied';
+
+/** A failed call's result on the row: its first line of output, else its status. */
+function resultLine(item: ToolCallItem): string {
+  const first = item.output?.trim().split('\n', 1)[0] ?? '';
+  return first || item.status;
+}
+
 /** The tool result when the call did not succeed; a success needs no echo. */
 function Failure({ item }: { item: ToolCallItem }) {
-  if (item.status !== 'error' && item.status !== 'denied') return null;
+  if (!failed(item)) return null;
   return (
     <pre className={styles.output} data-error>
       {item.output}

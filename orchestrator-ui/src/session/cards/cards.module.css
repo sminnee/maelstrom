@@ -38,52 +38,42 @@
   background: var(--fg-faint);
 }
 /*
- * Closed, no chrome at all: a rule under the row was still a line the eye had to
- * dismiss on every call, and a run of them read as ruled paper. What separates a
- * tool call from the prose around it is tone, not structure — the whole row sits
- * in `--fg-faint` and only comes forward on hover or when it is opened.
+ * A tool call: an icon and the command, in mono, between two hairlines. Two
+ * rows in a run share one hairline. Only a failed result shows on the row.
  */
 .tool {
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: var(--fg-faint);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 .tool[open] {
-  border-color: var(--border);
   background: var(--bg-sunken);
-  color: var(--fg-muted);
 }
 .toolHead {
   display: flex;
   gap: var(--u);
-  align-items: baseline;
-  padding: 0 var(--u);
-  font-size: var(--text-sm);
+  align-items: center;
+  padding: calc(var(--u) / 4) 0;
   font-family: var(--mono);
-  line-height: var(--leading-ui);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: calc(var(--u) * 2.25);
+  color: var(--ink);
 }
-.toolHead:hover {
-  color: var(--fg-muted);
-}
-.toolName {
-  font-weight: var(--weight-medium);
+.toolHead > svg {
+  flex: none;
+  color: var(--slate);
 }
 .toolTitle {
   flex: 1;
 }
-/* Scaffolding: the row's outcome, read only when it is not the expected one. */
 .status {
+  flex: 0 1 auto;
+  max-width: 40%;
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
-  letter-spacing: var(--tracking-micro);
-  text-transform: uppercase;
-  color: var(--fg-faint);
-}
-.tool[data-status='error'] .status,
-.tool[data-status='denied'] .status {
-  color: var(--danger);
-}
-.tool[data-status='running'] .status {
-  color: var(--accent);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--seal-text);
 }
 /* The wrapper BashCard draws its command and output in. */
 .bash {
@@ -223,10 +213,13 @@
   font-family: var(--mono);
 }
 /* The field takes the width; the buttons sit under it. `align-self` because
-   the dock centres the prompt's children. */
+   the dock centres the prompt's children. One line, not `.options`' wrap: a
+   wrapping column sizes its line to the widest button, so no label could truncate. */
 .decide {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-self: stretch;
+  min-width: 0;
 }
 .reasonInput {
   width: 100%;
@@ -237,12 +230,18 @@
   border: 1px solid var(--border);
   padding: 0 var(--u);
 }
-/* Under the field, at the right edge: under the thumb on a phone. */
+/* Under the field, at the right edge: under the thumb on a phone. A button
+   shrinks to the row and its label truncates, with the full text as its title. */
 .buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--u);
+  min-width: 0;
+}
+.buttons > button {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .steps {
   display: flex;

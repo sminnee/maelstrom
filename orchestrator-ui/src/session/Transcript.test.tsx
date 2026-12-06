@@ -168,6 +168,17 @@ describe('Transcript', () => {
     }
   });
 
+  it('draws no row for a live wait: the Decision at the session foot holds it', () => {
+    const items = goldenItems('plan-review.jsonl');
+    const wait = items.find((i) => i.type === 'plan_review')!;
+    const requestId = (wait as { requestId: string }).requestId;
+    const { rerender } = render(<Transcript items={items} truncatedBefore={false} />);
+    const plans = () => document.querySelectorAll('[data-item-type="plan_review"]');
+    expect(plans()).toHaveLength(1);
+    rerender(<Transcript items={items} truncatedBefore={false} liveRequestIds={[requestId]} />);
+    expect(plans()).toHaveLength(0);
+  });
+
   it('marks the gutter only where the minute moved, so the column is a timeline', () => {
     // Stamped against the real clock, because `Transcript` reads `useNow` itself
     // and `clockTime` prints a bare date once a moment is a week old — which
@@ -247,7 +258,7 @@ describe('Transcript', () => {
     expect(screen.getAllByTestId('item-time')).toHaveLength(1);
   });
 
-  it('shows a Bash command with its output and a Write as its content', () => {
+  it('shows a Bash command with its output and a Write as its content; only a failure shows a result', () => {
     render(<Transcript items={goldenItems('plan-review.jsonl')} truncatedBefore={false} />);
     const cards = screen.getAllByTestId('transcript-card');
     const bash = cards.find((c) => c.querySelector('[data-tool-kind="bash"]'))!;
@@ -257,14 +268,21 @@ describe('Transcript', () => {
     const failedWrite = cards.find(
       (c) => c.querySelector('[data-tool-kind="write"][data-status="error"]') !== null,
     )!;
-    expect(within(failedWrite).getByText(/EPERM: operation not permitted/)).toBeInTheDocument();
+    // The row shows the failed result, in Seal; the body still holds it in full.
+    expect(within(failedWrite).getByTestId('tool-result')).toHaveTextContent(
+      /EPERM: operation not permitted/,
+    );
     const write = cards.find((c) =>
       c.querySelector('[data-tool-kind="write"][data-status="done"]'),
     )!;
     expect(within(write).getByText('hi')).toBeInTheDocument();
+    // A passed call says nothing of how it went.
+    expect(within(write).queryByTestId('tool-result')).toBeNull();
+    expect(within(bash).queryByTestId('tool-result')).toBeNull();
+    expect(bash.querySelector('summary')).not.toHaveTextContent(/done/);
   });
 
-  it("shows an Edit as diff rows, in the edited file's syntax colour", async () => {
+  it("shows an Edit as diff rows under its path, in the edited file's syntax colour", async () => {
     render(
       <Transcript
         truncatedBefore={false}
@@ -283,6 +301,11 @@ describe('Transcript', () => {
     );
     const rows = screen.getAllByTestId('diff-row');
     expect(rows.map((r) => r.getAttribute('data-kind'))).toEqual(['remove', 'add']);
+    const path = screen.getByTestId('diff-path');
+    expect(path).toHaveTextContent('a.py');
+    expect(Boolean(path.compareDocumentPosition(rows[0]!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+      true,
+    );
     await waitFor(() =>
       screen
         .getAllByTestId('diff-row')
@@ -441,6 +464,8 @@ describe('Transcript', () => {
     expect(within(card).getByText(/Then I will re-run the suite/)).toBeInTheDocument();
     // The surrounding prose is not part of the quiet self-talk.
     expect(quiet).not.toHaveTextContent('Free port 342 before you retry');
+    // Shown in full: no clamp to open.
+    expect(within(card).queryByRole('button', { name: /Show/ })).toBeNull();
   });
 
   it('an untagged agent message still renders its prose', () => {
@@ -503,7 +528,7 @@ describe('Transcript', () => {
     const png = (bytes: Uint8Array<ArrayBuffer>) => () =>
       new Response(bytes, { headers: { 'content-type': 'image/png' } });
     const open = () => {
-      const details = screen.getByText('Read').closest('details')!;
+      const details = document.querySelector<HTMLDetailsElement>('[data-tool-kind="read"]')!;
       details.open = true;
       fireEvent(details, new Event('toggle'));
       return details;
@@ -685,7 +710,7 @@ describe('Transcript', () => {
     const card = screen
       .getAllByTestId('transcript-card')
       .find((c) => c.querySelector('[data-tool-kind="bash"]'))!;
-    expect(within(card).getByText('denied')).toBeInTheDocument();
+    expect(within(card).getByTestId('tool-result')).toHaveTextContent(/deni/i);
   });
 });
 
@@ -733,7 +758,7 @@ describe('tool cards', () => {
     expect(cards.length).toBeGreaterThan(0);
     for (const card of cards) expect(card).not.toHaveAttribute('open');
     const first = cards[0]!;
-    fireEvent.click(within(first).getByText('Agent'));
+    fireEvent.click(first.querySelector('summary')!);
     expect(first).toHaveAttribute('open');
     expect(within(first).getByText(/"subagent_type"/)).toBeInTheDocument();
   });
