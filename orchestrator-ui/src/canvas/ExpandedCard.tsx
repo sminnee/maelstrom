@@ -19,6 +19,7 @@ import { endedBadly, nodeUnit, unitWords } from '../selectors/operations';
 import { changesTab, documentTab, sessionTab, type TabOf } from '../selectors/tabs';
 import { recentMessages } from '../selectors/transcript';
 import { worktreeName } from '../selectors/worktrees';
+import { documentLabel, nodeDocuments } from '../selectors/documents';
 import { MessageInput } from '../session/MessageInput';
 import { RecentMessages } from '../session/RecentMessages';
 import { endOfWorkItems, useEndOfWork, useNodeDismiss } from '../session/useEndOfWork';
@@ -69,10 +70,9 @@ export interface ExpandedCardProps {
 }
 
 /**
- * What an **Expanded node** says: the title, the facts, the worktree, "After"
- * the task it follows while that task is unfinished, the note, then the
- * **Stage tools**. Each surface supplies its own frame round it: the canvas
- * card, the card of kanban and list, and the narrow layout's screen.
+ * What an **Expanded node** says, in the glossary's order. Each surface
+ * supplies its own frame round it: the canvas card, the card of kanban and
+ * list, and the narrow layout's screen.
  */
 export function ExpandedCard(props: ExpandedCardProps) {
   return props.node.operation ? <OpeningCard {...props} /> : <WorkCard {...props} />;
@@ -197,6 +197,7 @@ function WorkCard({
       ) : (
         <Note node={node} items={transcript.items} clock={clock} />
       )}
+      <Documents node={node} />
       {/* While an operation runs on the unit, nothing else may act on it. */}
       <CommandSet disabled={op?.state === 'running'}>
         <StageToolRow
@@ -213,6 +214,31 @@ function WorkCard({
         />
       </CommandSet>
     </>
+  );
+}
+
+/**
+ * The node's documents, one quiet link each, as the **Tab picker** labels
+ * them. A document that awaits review is also the Review tool's target.
+ */
+function Documents({ node }: { node: GraphNode }) {
+  const { world } = useWorld();
+  const docs = nodeDocuments(world, node.task?.id ?? null, node.agent?.id ?? null);
+  if (docs.length === 0) return null;
+  return (
+    <nav className={styles.documents} data-testid="node-documents" aria-label="Documents">
+      {docs.map((d) => (
+        <PanelLink
+          key={`${d.doc.id}#${d.fragment ?? ''}`}
+          tab={documentTab(d.doc.id, { fragment: d.fragment })}
+          className={styles.document}
+          icon={false}
+        >
+          <Icon name="doc" />
+          <span className="truncate">{documentLabel(d)}</span>
+        </PanelLink>
+      ))}
+    </nav>
   );
 }
 

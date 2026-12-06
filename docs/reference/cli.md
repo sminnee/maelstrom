@@ -1325,7 +1325,7 @@ mael doc show maelstrom:bivs.1:zap.sarif.json@v1 --body
 | `--name TEXT` | The document name. Default: the path relative to its worktree root, or the file name outside a worktree. A name may hold `/`, but not `:`, `@` or `#`. |
 | `--kind [markdown\|sarif]` | Default: `sarif` for a `.sarif` or `.sarif.json` file, else `markdown`. A SARIF file that does not parse is refused. |
 | `--title TEXT` | Default: a markdown file's first heading, else the name. |
-| `--as [tasks\|pr\|review\|verification\|other]` | The **Document role**. `verification` shows under Verifications on the card, and every other role under Other. A new document defaults to `other`. An add without `--as` keeps the role. |
+| `--as [tasks\|pr\|review\|verification\|other]` | The **Document role**. A new document defaults to `other`. An add without `--as` keeps the role. |
 | `--task TEXT` | The owning task. Default: `$MAEL_TASK_ID`. |
 
 The media a markdown file names are not copied. Only a document an agent shows with a

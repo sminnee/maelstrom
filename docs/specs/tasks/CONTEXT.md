@@ -309,9 +309,7 @@ _Avoid_: Attached document, kept document, saved document, persisted document, r
 
 **Document role**:
 The kind of the **Document** that stored a **Task document**: `plan`, `tasks`, `pr`, `review`,
-`verification` or `other`. The card shows `plan` under Plans, `verification` under
-Verifications, and every other role under Other. `mael doc add --as` sets it for a hand-added
-document. The **Task document**'s own `kind` is its format, `markdown` or `sarif`.
+`verification` or `other`. `mael doc add --as` sets it for a hand-added document. The **Task document**'s own `kind` is its format, `markdown` or `sarif`.
 _Avoid_: Type, category, section
 
 **Document link**:
