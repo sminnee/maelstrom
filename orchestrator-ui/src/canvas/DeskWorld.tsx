@@ -221,7 +221,7 @@ function BoxLabel({
       >
         {worktreeName(worktree, idPrefix)}
       </button>
-      {pr && <PrRef number={pr.number} url={pr.url || undefined} />}
+      {pr && <PrRef pr={pr} />}
       {op && (
         <span className="truncate" data-ended={endedBadly(op) || undefined}>
           {boxWords(op)}

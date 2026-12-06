@@ -81,7 +81,7 @@ describe('the expanded node', () => {
     await renderApp();
     clickNode('NORT-12');
     const facts = within(expanded()).getByTestId('node-id-line');
-    const link = within(facts).getByRole('link', { name: 'PR #118' });
+    const link = within(facts).getByRole('link', { name: 'PR #118, CI running' });
     expect(link).toHaveAttribute('href', 'https://github.com/acme/northwind/pull/118');
     expect(link).toHaveAttribute('target', '_blank');
   });

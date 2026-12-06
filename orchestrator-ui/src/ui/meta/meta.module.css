@@ -65,6 +65,23 @@
 a.pr:hover {
   color: var(--ink);
 }
+/* A PR with a state takes the colour of its tone (`prTone`), and keeps it on hover. */
+.pr[data-tone='busy'],
+a.pr[data-tone='busy']:hover {
+  color: var(--tone-busy);
+}
+.pr[data-tone='good'],
+a.pr[data-tone='good']:hover {
+  color: var(--tone-good);
+}
+.pr[data-tone='special'],
+a.pr[data-tone='special']:hover {
+  color: var(--tone-special);
+}
+.pr[data-tone='bad'],
+a.pr[data-tone='bad']:hover {
+  color: var(--tone-bad);
+}
 .cleanUp {
   font-weight: 700;
   color: var(--ink);

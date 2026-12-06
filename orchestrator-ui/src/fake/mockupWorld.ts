@@ -130,6 +130,7 @@ const TROUBLE_PR: Record<NonNullable<MockTask['trouble']>, PrState> = {
 /** The PR state of each mockup PR state. An open PR with no clean-up is ready to merge. */
 const PR_STATE: Record<NonNullable<MockWorktree['pr']>[1], PrState> = {
   open: 'ready',
+  'ci-running': 'ci-running',
   merged: 'merged',
   conflict: 'conflict',
 };

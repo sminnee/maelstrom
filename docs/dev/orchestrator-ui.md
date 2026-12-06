@@ -1476,11 +1476,11 @@ SSH shell. A browser on no known host gets no control. See
 [cmux.md](cmux.md#remote-clients).
 
 A pull request draws as one chip in the worktree table and the Worktree card, so the same PR reads
-the same there. The desk, the kanban and the card draw the brand `PrRef` instead. `shell/PrChip.tsx` is that chip: `#278` in the
+the same there. The desk, the kanban and the card draw the brand `PrRef` instead, in the same tone colours. `shell/PrChip.tsx` is that chip: `#278` in the
 colour GitHub gives the same fact, behind the GitHub mark, linking to the PR. The state is one of
 six values the server decides, listed under **PR state** in `CONTEXT.md`, so the UI never
 re-derives it from raw GitHub fields. The same worktree poll moves a chip from
-amber to green on its own.
+gold to green on its own.
 
 `selectors/status.ts` turns the value into words and into a **tone**, the reading a colour stands
 for. Six tones cover seven states: merged is `special` and ready is `good` — settled is not the
@@ -1768,8 +1768,6 @@ keeps them.
 as `--fg-muted`, at a brand token. Each colour is a `light-dark()` pair: light is the default, and
 dark follows the OS. No file but the two token files names a colour literal, and
 `styles/colours.test.ts` fails on one. A test or a story may: its literals draw a fixture picture.
-No colour stands for a phase. The node, the card, the tab and the document head take Ink and
-Slate, and the desk takes the lane colour of each project.
 `styles/text.css` holds the text utilities `nowrap`, `wrap` and `truncate`, and its head comment
 says which to use where.
 

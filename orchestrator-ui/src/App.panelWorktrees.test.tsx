@@ -91,7 +91,7 @@ describe('the panel sidebar groups tabs by worktree', () => {
     // The worktree, its branch, its PR and its task.
     expect(bar().getByText('delta')).toBeInTheDocument();
     expect(bar().getByTitle('feat/rotate-auth-tokens-for-every-service')).toBeInTheDocument();
-    expect(bar().getByRole('link', { name: 'PR #118' })).toHaveAttribute(
+    expect(bar().getByRole('link', { name: 'PR #118, CI running' })).toHaveAttribute(
       'href',
       'https://github.com/acme/northwind/pull/118',
     );
