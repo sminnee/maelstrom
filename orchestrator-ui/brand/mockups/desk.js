@@ -47,6 +47,8 @@ const G = {
   cols: { queued: 3, next: 2, running: 2, built: 2, done: 2 },
 };
 
+// This packing is older than the app's. `packLanes` in `src/canvas/lanes.ts` is the reference
+// for the geometry of the graph.
 function drawGraph(model) {
   const at = {};
   let x = 40;
