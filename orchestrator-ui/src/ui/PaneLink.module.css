@@ -1,0 +1,30 @@
+.links {
+  display: flex;
+  align-self: stretch;
+  gap: calc(var(--u) * 2.75);
+  margin-left: var(--unit);
+}
+/* The rule above is the same width as the one below, so the text stays in the middle. */
+.link {
+  display: flex;
+  align-items: center;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+  text-decoration: none;
+}
+.link:hover {
+  color: var(--ink);
+}
+.link[aria-current='true'] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

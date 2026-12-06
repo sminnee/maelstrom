@@ -1,5 +1,8 @@
+import { useId, useState, type ReactNode } from 'react';
+import { AppButton } from './AppButton';
 import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
+import { Spinner } from './Spinner';
 import { useAnchorName } from './useAnchorName';
 import { usePopoverMenu } from './usePopoverMenu';
 import menuStyles from './popoverMenu.module.css';
@@ -8,7 +11,20 @@ import styles from './Menu.module.css';
 export interface MenuItem {
   label: string;
   icon?: IconName;
-  onSelect: () => void;
+  /**
+   * Runs on a pick. A promise keeps the menu open with the item in its
+   * processing state until it settles. A rejection shows "Failed" on the item.
+   */
+  onSelect?: () => void | Promise<unknown>;
+  /** A link item: it opens this URL in a new tab, in place of `onSelect`. */
+  href?: string;
+  /** The item's words while its promise runs. Defaults to the label. */
+  processing?: string;
+  /** Ask this first, in the menu's place. Only the `confirm` answer runs the item. */
+  confirm?: { question: string; confirm: ReactNode };
+  disabled?: boolean;
+  /** A second line under the item. A disabled item says why here. */
+  detail?: ReactNode;
 }
 
 export interface MenuGroup {
@@ -17,58 +33,164 @@ export interface MenuGroup {
   items: MenuItem[];
 }
 
+type Run = { item: MenuItem; failed?: string };
+
 /**
  * A popover menu of groups, each with a mono heading, behind an icon button:
  * "more" by default. Each item is a `menuitem`; a pick calls its handler and
- * closes the popover.
+ * closes the popover. An item with a `confirm` asks its question in the
+ * menu first. While an item's promise runs, every item is held.
  */
 export function Menu({
   label,
   icon = 'more',
   groups,
+  triggerClassName,
 }: {
   /** The trigger's name. */
   label: string;
   icon?: IconName;
   groups: MenuGroup[];
+  triggerClassName?: string;
 }) {
   const menu = usePopoverMenu();
   const { anchorStyle } = useAnchorName();
+  const ids = useId();
+  const [asking, setAsking] = useState<MenuItem | null>(null);
+  // The run of an item, matched by label: a caller may build its items again each render.
+  const [run, setRun] = useState<Run | null>(null);
+  const busy = run !== null && run.failed === undefined;
+
+  const go = (item: MenuItem) => {
+    setAsking(null);
+    const result = item.onSelect?.();
+    if (!(result instanceof Promise)) {
+      menu.close();
+      return;
+    }
+    setRun({ item });
+    result.then(
+      () => {
+        setRun(null);
+        menu.close();
+      },
+      (err: unknown) => setRun({ item, failed: err instanceof Error ? err.message : String(err) }),
+    );
+  };
+
+  const pick = (item: MenuItem) => {
+    if (item.disabled || busy) return;
+    if (item.confirm) {
+      setAsking(item);
+      return;
+    }
+    go(item);
+  };
+
+  const words = (item: MenuItem) => {
+    if (run?.item.label !== item.label) return item.label;
+    if (run.failed !== undefined) return <span role="alert">Failed</span>;
+    return (
+      <>
+        <Spinner />
+        {item.processing ?? item.label}
+      </>
+    );
+  };
+
   return (
     <>
       <IconButton
         {...menu.triggerProps}
         label={label}
         icon={icon}
-        className={styles.trigger}
+        className={`${styles.trigger} ${triggerClassName ?? ''}`}
         style={anchorStyle}
+        onClick={(e) => {
+          e.stopPropagation();
+          setAsking(null);
+          if (run?.failed !== undefined) setRun(null);
+          menu.triggerProps.onClick();
+        }}
       />
-      <div {...menu.menuProps} className={menuStyles.menu} style={anchorStyle}>
-        {groups.map((group, g) => (
-          <div key={group.heading ?? g} role="group" aria-label={group.heading}>
-            {group.heading && (
-              <div className={menuStyles.group} aria-hidden="true">
-                {group.heading}
-              </div>
-            )}
-            {group.items.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                className={`${menuStyles.item} ${styles.item}`}
-                onClick={() => {
-                  menu.close();
-                  item.onSelect();
-                }}
-              >
-                {item.icon && <Icon name={item.icon} size={14} />}
-                {item.label}
-              </button>
-            ))}
+      <div
+        {...menu.menuProps}
+        className={menuStyles.menu}
+        style={anchorStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {asking?.confirm ? (
+          <div className={styles.ask} role="alertdialog" aria-label={asking.confirm.question}>
+            <span className="wrap">{asking.confirm.question}</span>
+            <div className={styles.answers}>
+              <AppButton size="small" onClick={() => setAsking(null)}>
+                Keep it
+              </AppButton>
+              <AppButton size="small" variant="ink" onClick={() => go(asking)}>
+                {asking.confirm.confirm}
+              </AppButton>
+            </div>
           </div>
-        ))}
+        ) : (
+          groups.map((group, g) => (
+            <div key={group.heading ?? g} role="group" aria-label={group.heading}>
+              {group.heading && (
+                <div className={menuStyles.group} aria-hidden="true">
+                  {group.heading}
+                </div>
+              )}
+              {group.items.map((item, i) => {
+                // The detail describes the item: why it is held, or what it runs.
+                const detailId = item.detail ? `${ids}-${g}-${i}` : undefined;
+                const body = (
+                  <>
+                    <span className={styles.label}>
+                      {item.icon && <Icon name={item.icon} size={14} />}
+                      {words(item)}
+                    </span>
+                    {item.detail && (
+                      <span id={detailId} className={styles.detail}>
+                        {item.detail}
+                      </span>
+                    )}
+                  </>
+                );
+                const held = item.disabled || (busy && run?.item.label !== item.label);
+                return item.href && !item.disabled ? (
+                  <a
+                    key={item.label}
+                    role="menuitem"
+                    tabIndex={-1}
+                    aria-describedby={detailId}
+                    className={`${menuStyles.item} ${styles.item}`}
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => menu.close()}
+                  >
+                    {body}
+                  </a>
+                ) : (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    aria-label={item.label}
+                    aria-describedby={detailId}
+                    aria-disabled={held || undefined}
+                    aria-busy={run?.item.label === item.label && busy ? true : undefined}
+                    title={run?.item.label === item.label ? run.failed : undefined}
+                    className={`${menuStyles.item} ${styles.item}`}
+                    onClick={() => pick(item)}
+                  >
+                    {body}
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
       </div>
     </>
   );
