@@ -29,8 +29,8 @@ function opening(): GraphNode {
 }
 
 const open = { status: 'in-progress' as const };
-const pr = (prState: 'conflict' | 'ci-failed' | 'ready') => ({
-  worktree: { prNumber: 9, prState },
+const pr = (prState: 'conflict' | 'ci-failed' | 'ci-running' | 'ready', prDraft = false) => ({
+  worktree: { prNumber: 9, prState, prDraft },
 });
 const built = { status: 'built' as const, prs: [{ number: 9, url: '' }] };
 
@@ -102,6 +102,33 @@ describe('nodeLook', () => {
       true,
     ],
     ['awaiting merge', nodeOf(built), 'built', 'queued', undefined, 'ink', true],
+    [
+      'ready-to-merge',
+      nodeOf(built, undefined, pr('ready')),
+      'built',
+      'queued',
+      'merge',
+      'card',
+      true,
+    ],
+    [
+      'CI-running',
+      nodeOf(built, undefined, pr('ci-running')),
+      'built',
+      'queued',
+      undefined,
+      'ink',
+      true,
+    ],
+    [
+      'draft ready-to-merge',
+      nodeOf(built, undefined, pr('ready', true)),
+      'built',
+      'queued',
+      undefined,
+      'ink',
+      true,
+    ],
     [
       'ready',
       nodeOf({ status: 'todo', actionable: true }),

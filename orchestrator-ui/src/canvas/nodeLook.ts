@@ -1,12 +1,12 @@
 import type { Zone } from '../protocol/progress';
 import type { GraphNode } from '../selectors/graph';
 import { nodeZone } from '../selectors/graph';
-import { cardPr } from '../selectors/cardPr';
+import { cardPr, type PrReading } from '../selectors/cardPr';
 import type { NodeState as IconState, NodeWaits } from '../ui/NodeIcon';
 
 /**
- * How much a node says on the desk. A node that works or waits is a `card` with
- * its note. A built node is a small Ink title. Each other node is a small Slate title.
+ * How much a node says on the desk. A node that works or waits on the user is a
+ * `card` with its note. A built node is a small Ink title. Each other node is a small Slate title.
  */
 export type Prominence = 'card' | 'ink' | 'slate';
 
@@ -41,6 +41,7 @@ export function nodeLook(node: GraphNode): NodeLook {
   const zone = nodeZone(node);
   const built = zone === 'built';
   const state = node.operation ? 'working' : node.progress.state;
+  const pr = built ? cardPr(node) : undefined;
   let mark: IconState;
   let waits: NodeWaits | undefined;
   switch (state) {
@@ -67,19 +68,20 @@ export function nodeLook(node: GraphNode): NodeLook {
       break;
     case 'ready':
     case 'queued':
+      mark = 'queued';
+      break;
     case 'awaiting-merge':
       mark = 'queued';
+      if (pr?.state === 'ready' && !pr.draft) waits = 'merge';
       break;
   }
   const prominence: Prominence =
-    mark === 'working' ? 'card' : built && mark !== 'done' ? 'ink' : 'slate';
-  return { zone, mark, built, waits, prominence, cleanUp: cleanUpOf(node, built) };
+    mark === 'working' || waits ? 'card' : built && mark !== 'done' ? 'ink' : 'slate';
+  return { zone, mark, built, waits, prominence, cleanUp: cleanUpOf(node, pr) };
 }
 
 /** An exited agent needs a look. A built task's PR needs clean-up when it conflicts or fails CI. */
-function cleanUpOf(node: GraphNode, built: boolean): string | undefined {
+function cleanUpOf(node: GraphNode, pr: PrReading | undefined): string | undefined {
   if (node.progress.state === 'exited') return 'Exited';
-  if (!built) return undefined;
-  const pr = cardPr(node);
   return pr ? PR_CLEAN_UP[pr.state] : undefined;
 }

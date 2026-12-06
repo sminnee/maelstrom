@@ -275,7 +275,8 @@ _Avoid_: Orphan session, lingering session, post-done
 A `built` task that no agent works on: no agent, an idle agent, or a cleanly stopped one. Its PR
 is pushed and waits on the user to merge it, so the node sits in the built zone. An open
 attention item or a faulted agent outranks it and keeps the node in the running zone. While
-`watch-pr` still runs, the node is **Finalising** instead.
+`watch-pr` still runs, the node is **Finalising** instead. When its **PR state** is `ready` and the PR
+is not a draft, the next move is the user's.
 _Avoid_: Ready to merge (a PR state), finished, idle
 
 **Reconcile**:

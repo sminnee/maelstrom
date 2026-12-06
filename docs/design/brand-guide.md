@@ -261,16 +261,16 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **The shape of a node is its state.** `src/ui/NodeIcon.tsx` draws it on the canvas, the kanban,
   the deck row and the tab head. `src/canvas/nodeLook.ts` maps each node state to a shape.
 
-  | Part        | Shape                     | Says                             |
-  | ----------- | ------------------------- | -------------------------------- |
-  | Outline     | Circle                    | The task is not built            |
-  | Outline     | Square                    | The task is built                |
-  | Inner mark  | None                      | Queued: no agent                 |
-  | Inner mark  | A dot, 0.32 of the radius | An agent works                   |
-  | Inner mark  | A bar                     | The agent stopped                |
-  | Whole shape | A solid Slate square      | Done                             |
-  | Ring, Ink   | A 2 px ring, 5.5 px out   | An unanswered agent waits on you |
-  | Ring, Seal  | A 2.5 px ring, 5.5 px out | An attention item waits on you   |
+  | Part        | Shape                     | Says                                           |
+  | ----------- | ------------------------- | ---------------------------------------------- |
+  | Outline     | Circle                    | The task is not built                          |
+  | Outline     | Square                    | The task is built                              |
+  | Inner mark  | None                      | Queued: no agent                               |
+  | Inner mark  | A dot, 0.32 of the radius | An agent works                                 |
+  | Inner mark  | A bar                     | The agent stopped                              |
+  | Whole shape | A solid Slate square      | Done                                           |
+  | Ring, Ink   | A 2 px ring, 5.5 px out   | An unanswered agent or a ready PR waits on you |
+  | Ring, Seal  | A 2.5 px ring, 5.5 px out | An attention item waits on you                 |
 
 - The outline is Ink at 4.5 px for a node of 18 px and up, and 3 px below. A live node is 20 px,
   or 16 px. Each other node is 14 px, or 12 px.
@@ -292,6 +292,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **No colour stands for a phase.** A node, a card, a tab and a document head are in Ink and
   Slate. The only colour on the desk is the lane colour of the project. The one exception is the
   state of a PR: each PR number has the colour of its state.
+- **A built task whose PR is ready to merge, and not a draft, is a card.** Its state words are
+  "Ready to merge".
 - The wheel pans the canvas, and a drag pans it. A pinch, or Ctrl and the wheel, zooms it. The
   desk tools have −, the zoom, + and Fit. A small map in the corner shows where the view is.
 

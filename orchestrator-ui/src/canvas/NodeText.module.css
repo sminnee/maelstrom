@@ -8,6 +8,7 @@
   background: var(--ground);
 }
 .card[data-waits='unanswered'],
+.card[data-waits='merge'],
 .card[data-selected] {
   border-color: var(--ink);
 }

@@ -1,7 +1,7 @@
 import styles from './NodeIcon.module.css';
 
 export type NodeState = 'queued' | 'working' | 'stopped' | 'done';
-export type NodeWaits = 'unanswered' | 'attention';
+export type NodeWaits = 'unanswered' | 'attention' | 'merge';
 
 const STATE_WORDS: Record<NodeState, string> = {
   queued: 'Queued',
@@ -13,6 +13,7 @@ const STATE_WORDS: Record<NodeState, string> = {
 const WAITS_WORDS: Record<NodeWaits, string> = {
   unanswered: 'waits on your answer',
   attention: 'needs your attention',
+  merge: 'waits on your merge',
 };
 
 /** The words that name a node's state, for a screen reader and a title. */
