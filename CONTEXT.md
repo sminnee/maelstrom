@@ -1440,9 +1440,9 @@ chip is not a control and has its own height.
 _Avoid_: Touch size, button size
 
 **Expanded node**:
-A node grown in place into a card. It shows the title, the facts, the worktree, "After" the task
-it follows when that task is unfinished, the note, the documents, then the **Stage tools**. One node is expanded
-at a time. The narrow layout has no canvas to grow on, so
+A node grown in place into a card. It shows the title, the status of the task and the state of
+its agent, the worktree and the PR, "After" the task it follows when that task is unfinished, the
+note, the documents, then the **Stage tools**. One node is expanded at a time. The narrow layout has no canvas to grow on, so
 the same reading fills the screen as a pushed screen instead.
 _Avoid_: Popup, detail panel, summary tab, dialog
 
@@ -1453,8 +1453,9 @@ shape says only whether an agent works.
 _Avoid_: Trouble, error badge
 
 **Stage tools**:
-The tools an **Expanded node** shows for the stage of its node: one first tool as a button, the
-tools beside it as links, and the rest in a menu that ends with Dismiss.
+The tools of a node at its stage: one first tool, at most two tools beside it, and a menu. The
+tools beside the first tool are a ranked list, and a view names the first two that apply to the
+node. The menu holds each other tool that applies, in headed groups.
 `src/canvas/stageTools.ts` holds the table.
 _Avoid_: Card actions, node commands
 

@@ -295,6 +295,18 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - The card of a node shows the tools of its stage. The first tool is the one the user most often
   needs then, as a button. The tools beside it are quiet actions, and the rest are in the menu.
   `src/canvas/stageTools.ts` holds the table of `desk.html`.
+- In a Stage tool row, an icon is 3 px from its word, and two tools are 18 px apart. A row that
+  is too long for the card wraps, and the menu button stays at the end of the first line.
+- The menu of the row has its groups in two columns: Open and Env on the left; Branch, Task and
+  End the work on the right. A hairline is between two groups. An item has an icon. An
+  option of an item has an indent and no icon. "Cancel the task" is in Seal text.
+- On an expanded node, the status of the task is a tag: Todo, In progress, Built or Merged. The
+  state of the agent follows it, with the mark of the node and the words: "No agent", "Agent
+  works", "Agent idle", "Agent waits", "Agent unanswered", "Agent stopped", "Agent exited". A
+  wait is in Seal text. The PR, with its state in words, has a line of its own below the
+  worktree and the branch.
+- An expanded node is 400 px wide. The status line is 6 px below the title. The place lines and
+  the note are each 14 px below the block above them, and the tools are 18 px below.
 - **No colour stands for a phase.** A node, a card, a tab and a document head are in Ink and
   Slate. The only colour on the desk is the lane colour of the project. The one exception is the
   state of a PR: each PR number has the colour of its state.
@@ -469,7 +481,8 @@ chip use the same colours:
 - **A view has one primary button at most.** Only the first attention item of a view has it. Each
   other Review is a ghost button.
 - A row of actions has two named actions, then a "more" menu. The actions of each day have a
-  name; each other action is in the menu.
+  name; each other action is in the menu. A Stage tool row has its first tool as a button before
+  the two.
 - Filter is one button with a popout. A filter that the user adds is a chip beside the button.
 - The top bar has the mark in the three-ring cut and the name, then the pane links Desk, Tasks,
   Comms, Projects and Chat. A pane link is plain text; the view in front has a 3 px Ink rule

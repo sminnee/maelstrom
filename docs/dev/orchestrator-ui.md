@@ -525,8 +525,8 @@ The merge control is `worktrees/MergeControl.tsx`. It draws "Merge" only when th
 **PR state** is `ready` and the pull request is not a draft. While the **PR match** is `differ`
 it draws disabled, with a title that says to sync first. It is a `ConfirmButton`, because a
 merge cannot be undone. `WorktreeCommands` draws it first, so every surface that draws the
-worktree commands carries it: the expanded node, the narrow layout's pushed screen, the panel's
-worktree bar and the worktree table.
+worktree commands carries it: the Worktree card and the worktree table. The worktree bar's menu
+and the **Stage tools** have the merge as a menu item.
 GitHub's refusal shows as the confirming button's title, and the question stays open.
 
 The **Auto-merge** control is `worktrees/AutoMergeControl.tsx`, a switch drawn as the Jig switch
@@ -539,7 +539,7 @@ allow auto-merge. While the **PR match** is `differ` it cannot turn on.
 
 The environment control is `worktrees/EnvControl.tsx`, a split button over the env state; its
 options are listed in [the guide](../guide/dev-environments.md#the-environment-in-the-orchestrator).
-The expanded card draws both controls when its task has an open worktree.
+The expanded card has the same commands as items of its menu: see "The Stage tools".
 
 The task list opens on Open: `todo`, `in-progress` and `built`, for the same reason the canvas
 opens near-empty. The Open or All switch shows every task. The filter has each more specific
@@ -606,9 +606,11 @@ follows: "After <id> <title>". The canvas has no (+) on a node, and the task edi
 follows. `followsAfterConnect` and `followsAfterDisconnect` in
 `selectors/follows.ts` compute the new `follows` list for the editor.
 
-The expanded card (`canvas/ExpandedCard.tsx`) shows the title; the facts row (the task id, the
-state words, the PR, the **Clean-up flag**, the comm); the worktree chip and the branch; "After"
-when it applies; the note; the documents; then the **Stage tools**. The note is the agent's note when it wrote
+The expanded card (`canvas/ExpandedCard.tsx`) shows the title; the status line (the task id, the
+status of the task as a tag, the state of the agent, the comm); the worktree chip and the branch;
+the PR with its state in words, or the **Clean-up flag**; "After" when it applies; the note; the
+documents; then the **Stage tools**. The state of the agent is the mark of the node and the
+words of `agentWords`: the brand guide lists them. The note is the agent's note when it wrote
 one, and its last message otherwise: a note is the agent's own account of its work. The age
 beside it is dated from the last message, never the note, because silence means the agent said
 nothing. An agent that noted once would otherwise look alive for ever.
@@ -620,12 +622,66 @@ picker** reads it, `<title> v<n> · <status>`, because `nodeDocuments` and `docu
 worktree. A document that awaits review also stays the target of the Review first tool.
 
 `canvas/nodeLook.ts` gives the look of a node from its `NodeState` and its zone: the outline, the
-inner mark, the ring, the prominence and the clean-up flag. `canvas/stageTools.ts` gives the stage
-of the node and its tools: one first tool, the tools beside it, and the menu. A tool whose fact
-the node lacks, such as a PR or an open worktree, is left out. The card draws the first tool as a
-button, the tools beside it as quiet actions, and the menu as `ui/Menu.tsx` behind "More
-actions". A view has at most one primary button: the first tool of the first attention card in
-view. Each other first tool is the Ink button.
+inner mark, the ring, the prominence and the clean-up flag.
+
+### The Stage tools
+
+`stageTools` in `canvas/stageTools.ts` gives the stage of a node and its **Stage tools**: one
+first tool, at most two tools beside it, the menu, and `waitsOnUser`. It is a pure function. The
+caller gives it `ToolFacts`: what the node holds that a tool needs, such as an open worktree, a
+**Registered PR** or a document.
+
+| Stage | When | First tool | Beside, in rank |
+|---|---|---|---|
+| `queued` | Not actionable yet | Edit | none |
+| `next` | Not started | Start | Edit |
+| `works` | The agent works | Open the session | Changes, Dev env |
+| `attention-plan` | A plan awaits review | Review the plan | Session, Dev env |
+| `attention-document` | A document awaits review | Review | Session, Changes |
+| `attention-question` | A question or a permission waits | Answer | Changes, Documents |
+| `unanswered` | The agent ended its turn and waits for a reply | The reply field | Session, Documents |
+| `stopped` | The agent is terminated or has exited | Resume | Session, Documents |
+| `built-checks` | The PR is not ready, or the **Merge request** did not pass | Changes | Auto-merge, Dev env |
+| `built` | The PR is ready, or the **Merge request** passed | Merge | Changes, Dev env |
+| `built-clean-up` | CI failed, a conflict, or the agent exited with an error | Open the session | Changes, PR |
+| `built-works` | The agent works after the PR | Open the session | Changes, PR |
+| `done` | Merged | Dismiss | Session, Documents |
+| `free` | A free agent | Open the session, or Resume when it is not live | none |
+
+The row names the first two tools of the rank that apply to the node. A tool that does not apply
+is left out, and the next one in the rank takes its place. A first tool that does not apply
+leaves the row with no button.
+
+The first attention item that asks for an answer names the attention stage. An exit and a CI
+failure ask for none: a node that holds those items alone keeps the stage of its own state.
+
+The menu holds each other tool that applies, in five groups:
+
+| Group | Items |
+|---|---|
+| Open | Session, Changes, each document, each running dev env service, the PR, Open in cmux |
+| Env | Start, Stop and Restart the env, then each optional service |
+| Branch | Sync, with the options "Sync and squash" and "Sync and autorepair"; auto-merge on or off; the merge, or the next action of a **Merge request** |
+| Task | Edit the task, Reopen the task, the fix of a drift |
+| End the work | Terminate, Dismiss with its options, Cancel the task |
+
+`waitsOnUser` says that the next move on the node is the user's. It is true for a node that
+holds an open attention item, and for `next`, `unanswered`, `built` and `done`. It is true for `stopped` and `free` only when
+the agent exited with an error, and for `built-clean-up` only when no live agent resolves the
+clean-up.
+
+`canvas/StageToolRow.tsx` draws the tools from a node alone. `show="row"` draws the first tool as a button,
+the tools beside it as quiet actions, and the menu as `ui/Menu.tsx` behind "More actions", in
+two columns. `show="first"` draws the first tool alone, and only when `waitsOnUser` is true. A
+view has at most one primary button: the first tool of the first attention card in view. Each
+other first tool is the Ink button.
+
+`useWorktreeMenuParts` in `worktrees/useWorktreeMenuParts.ts` builds the menu items of a
+worktree, for the worktree bar's menu and the row's menu.
+
+The Dev env tool opens the Dev env tab of the first service that serves a page. When the env is
+stopped, it reads "Start the env" and starts the env. The Documents tool lists the documents of
+the node in the order of the **Tab picker**, and opens the one the user picks.
 
 An unanswered node's first tool is a reply field, under the agent's recent messages.
 `recentMessages` in `selectors/transcript.ts` selects them: the last three agent messages, of any
@@ -639,15 +695,20 @@ its own key, because both can be mounted for one agent. A reply starts a turn, s
 `working` and the field goes.
 
 The task list lists tasks only. The last group of every card menu, "End the work", holds every
-chain. Dismiss is its last item, and its second line names the chain it runs:
+chain. Terminate comes first, when the agent is live. Dismiss follows, and its second line names
+the chain it runs. Each other chain is an option below Dismiss, with an indent. "Cancel the
+task" is the last item:
 
 | Node state | Menu |
 |---|---|
-| Live agent | Terminate · …and take off desk · …and close `<nato>` · …shelving the branch · …or trashing the branch · …or ignoring the branch |
-| No live agent | Off desk · …and close `<nato>` · …shelving the branch · …or trashing the branch · …or ignoring the branch |
+| Live agent | Terminate · Dismiss · …and take off desk · …and close `<nato>` · …shelving the branch · …or trashing the branch · …or ignoring the branch · Cancel the task |
+| No live agent | Dismiss · Off desk · …and close `<nato>` · …shelving the branch · …or trashing the branch · …or ignoring the branch · Cancel the task |
 
-Each item after the first continues the item above it, so the menu reads as one chain. Each
-chained item runs one Dismiss chain:
+The option that Dismiss runs is not listed twice. A closed worktree has no chain, so the group
+has the worktree's Delete instead.
+
+Each option continues Dismiss, so the group reads as one chain. Each option runs one Dismiss
+chain:
 
 | Item | Dismiss chain |
 |---|---|
@@ -672,8 +733,9 @@ node is its last **Holder** (`worktreeHolders` in `selectors/graph.ts`):
 | No live agent | yes | …and close `<nato>` |
 | No live agent | no, or no worktree | Off desk |
 
-The session head's end-of-work control is a split button (`ui/SplitButton.tsx`): its button runs
-that item, and its menu draws the item bold.
+The first tool of a done node is a split button (`ui/SplitButton.tsx`): its button runs that
+item, and its menu draws the item bold. The session head has the same chains in the "End the
+work" group of its menu.
 
 Every desk act draws a desk icon before its label (`shell/OnDeskIcon.tsx`,
 `shell/OffDeskIcon.tsx`):
@@ -1021,8 +1083,8 @@ Five things belong to a worktree and not to an agent: the branch, the changes, c
 environment and sync. `worktrees/WorktreeSection.tsx` draws them as one area: a head, the name
 and branch, the links, then the commands. The name is `worktreeName`, and a worktree a
 **Delegated agent** uses adds `· in use by <parent>`: see "Names the UI shows" in
-`docs/dev/remote-hosts.md`. The node card ends with this area, and the Worktree
-card is this area under a header. Both draw the one component, so the two cannot drift.
+`docs/dev/remote-hosts.md`. The Worktree card is this area under a header. The node card does
+not draw the area: its menu has the worktree's commands.
 
 `worktrees/CloseControl.tsx` is the area's close: a split button with four options.
 
@@ -1045,7 +1107,7 @@ A close stops every agent in the worktree. The control is therefore held while a
 there, and each item says so. The node card's Terminate chains are the way to end live work.
 
 `WorktreeCommands` draws the control, and its `busyClose` prop sets what happens while an agent
-runs. The node card and the Worktree card pass `hide`: the agent is in view, so a held close is
+runs. The Worktree card passes `hide`: the agent is in view, so a held close is
 noise. The panel's worktree bar and the worktree table keep the default, `hold`, which draws the
 held control.
 
