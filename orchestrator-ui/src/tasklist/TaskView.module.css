@@ -1,0 +1,34 @@
+/* The fields of the open task: a label column in Slate, the values in Ink. */
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: calc(var(--u) * 0.75) calc(var(--u) * 2.5);
+  margin: 0;
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+}
+.fields dt {
+  color: var(--slate);
+}
+.fields dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+}
+.ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--u);
+}
+/* A task in a panel is short: its text is smaller than a plan. */
+.content {
+  margin: 0;
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 2.5) calc(var(--u) * 3);
+  font-size: var(--text-ui);
+}
+.none {
+  padding-top: calc(var(--u) * 2);
+  color: var(--slate);
+}

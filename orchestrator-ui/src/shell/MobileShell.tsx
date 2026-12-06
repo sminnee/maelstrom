@@ -147,7 +147,7 @@ export function MobileShell() {
         {/* After the project dialogs, so the Gate jobs dialog opens over them. */}
         <GatesOverlay />
         <UsageOverlay />
-        {editingTaskId && <TaskEditor key={editingTaskId} taskId={editingTaskId} />}
+        {editingTaskId && <TaskEditor key={editingTaskId} taskId={editingTaskId} place="centre" />}
         {/* After the task editor: its comm chips open a comm over it. */}
         <CommOverlay />
         {newWorkOpen && <NewWork />}

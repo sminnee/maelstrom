@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { TaskSkill } from '../protocol/entities';
 import type { PermissionMode } from '../protocol/modes';
 import { choiceForFields, choicesFor } from '../protocol/planningLevel';
-import styles from '../ui/Dialog.module.css';
+import styles from './TaskFields.module.css';
 
 /**
  * How much planning the work gets, as a radio group over `command` and `mode`.
@@ -21,14 +21,12 @@ export function PlanningLevelField({
   mode,
   skills,
   onChange,
-  readOnly,
 }: {
   command: string;
   mode: PermissionMode;
   /** The task skills of the task's project. */
   skills: readonly TaskSkill[];
   onChange: (fields: { command: string; mode: PermissionMode }) => void;
-  readOnly?: boolean;
 }) {
   // Document-global, so nothing else on the page may share it.
   const name = useId();
@@ -36,7 +34,7 @@ export function PlanningLevelField({
   const chosen = choiceForFields({ command, mode }, choices);
 
   return (
-    <fieldset className={styles.kinds} disabled={readOnly}>
+    <fieldset className={styles.kinds}>
       <legend>Planning</legend>
       {choices.map((choice) => (
         <label key={choice.key} className={styles.kind}>
