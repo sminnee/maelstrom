@@ -120,8 +120,7 @@ async function openChanges(
   seedChanges(server);
   const changes = server.world.changes[DELTA]!;
   tweak?.(changes);
-  clickNode('NORT-12');
-  await userEvent.click(within(expanded()).getByRole('link', { name: 'Changes' }));
+  await openDeltaChanges();
   const panel = screen.getByTestId('panel');
   if (rev && changes.changes.dirtyFiles.length > 0) {
     const nav = await screen.findByRole('navigation', { name: 'Changes to show' });
@@ -130,6 +129,24 @@ async function openChanges(
   if (!tweak && rev) await waitFor(() => expect(rowTexts(panel, 'auth/tokens.py')).toHaveLength(3));
   return { server, panel };
 }
+
+/**
+ * Open delta's Changes tab as a user does: NORT-12 needs attention, so its card
+ * has no Changes. Its session opens delta's group, whose worktree bar has it.
+ */
+async function openDeltaChanges() {
+  clickNode('NORT-12');
+  await userEvent.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+  await userEvent.click(barChanges());
+  // The session tab scrolls its transcript as it opens: a scroll test counts from here.
+  if (vi.isMockFunction(Element.prototype.scrollIntoView)) {
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+  }
+}
+
+/** The Changes link of the worktree bar. */
+const barChanges = () =>
+  within(screen.getByTestId('worktree-bar')).getByRole('link', { name: /^Changes/ });
 
 /** Open the tab and leave it on the rev it opens on. */
 const openAsOpened = (tweak?: (changes: Changes) => void) => openChanges(tweak, null);
@@ -168,7 +185,7 @@ describe('the Changes tab', () => {
     scrolled.mockReset();
   });
 
-  it('opens from the expanded node, named by its worktree id', async () => {
+  it('opens from the worktree bar, named by its worktree id', async () => {
     const { panel } = await openChanges();
     expect(screen.getByRole('tab', { name: 'northwind-delta changes' })).toHaveAttribute(
       'aria-selected',
@@ -546,7 +563,7 @@ describe('the Changes tab', () => {
     seedChanges(server);
     tweak?.(server.world.changes[DELTA]!);
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    await user.click(screen.getByRole('link', { name: 'Changes' }));
+    await user.click(barChanges());
     expect(await screen.findByText('new expiry')).toBeInTheDocument();
   }
 
@@ -1754,10 +1771,12 @@ describe('change comments', () => {
     expect(within(panel).getByRole('textbox')).toHaveValue('half a thought');
     await userEvent.click(line(panel, 'Line 4'));
 
-    // The node stays expanded behind the panel, so its link opens the tab again.
+    // The node stays expanded behind the panel, so its session, then the worktree bar,
+    // open the tab again.
     await userEvent.click(screen.getByRole('button', { name: /^Close northwind delta/ }));
     expect(screen.queryByTestId('changes-tab')).toBeNull();
-    await userEvent.click(within(expanded()).getByRole('link', { name: 'Changes' }));
+    await userEvent.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await userEvent.click(barChanges());
     const again = screen.getByTestId('panel');
     await pick(/^Uncommitted/);
     await waitFor(() => expect(rowTexts(again, 'auth/tokens.py')).toHaveLength(3));

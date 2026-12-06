@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import {
   addLinkedAndArchived,
-  addNote,
   addPlan,
   addPlanVersions,
   addStoredVerification,
@@ -14,30 +13,45 @@ import {
   chipCount,
   expanded,
   openSheet,
+  pickTab,
   screenStrip,
   tabBody,
   tabStrip,
   worktreeRow,
-  paneItem,
 } from './test/appHelpers';
 import { askReason } from './session/cards/decision';
 import { clickNode, renderApp, selectText } from './test/renderApp';
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Press a link of the expanded node: its Review or its "Open the session". */
+const fromCard = (user: User, name: string) =>
+  user.click(within(expanded()).getByRole('link', { name }));
+
+/**
+ * Open a document as a user does now its links left the card: expand the node,
+ * open a tab of its worktree with `via`, then pick the document in the tab picker.
+ */
+async function openDocument(user: User, nodeId: string, via: string, name: string | RegExp) {
+  clickNode(nodeId);
+  await fromCard(user, via);
+  await pickTab(user, name);
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe('document tabs', () => {
-  it('two documents from two expanded nodes open as two attributed tabs that survive a third', async () => {
+  it('two documents from two nodes open as two attributed tabs, each in its worktree', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     // A second plan, from a second agent, so there are two documents to open.
     addPlan(server);
 
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
-    clickNode('NORT-9');
-    await user.click(await within(expanded()).findByRole('link', { name: /Plan v1/ }));
+    await fromCard(user, 'Review');
+    await openDocument(user, 'NORT-9', 'Open the session', /Plan v1/);
     const strip = () =>
       within(tabStrip())
         .getAllByRole('tab')
@@ -45,16 +59,13 @@ describe('document tabs', () => {
           t.getAttribute('data-tab-key'),
           t.querySelector('[data-testid="tab-chip"]')?.textContent,
         ]);
-    // The two agents run in two worktrees, so the strip shows the one in view.
-    expect(strip()).toEqual([['document:doc-nort9-plan', 'NORT-9']]);
-    await waitFor(() => expect(tabBody()).toHaveTextContent('Migrate to Postgres 16'));
-
-    // NORT-9 is still expanded: a third tab from the same card, in the same worktree.
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    // The two agents run in two worktrees, so the strip shows the one in view: NORT-9's
+    // session, and its plan beside it.
     expect(strip()).toEqual([
-      ['document:doc-nort9-plan', 'NORT-9'],
       ['session:d9a4c7f1', 'NORT-9'],
+      ['document:doc-nort9-plan', 'NORT-9'],
     ]);
+    await waitFor(() => expect(tabBody()).toHaveTextContent('Migrate to Postgres 16'));
     await user.click(worktreeRow('northwind alpha'));
     expect(strip()).toEqual([['document:doc-nort7-plan', 'NORT-7']]);
   });
@@ -63,35 +74,34 @@ describe('document tabs', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
+    await fromCard(user, 'Review');
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     clickNode('NORT-9');
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-expanded');
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await fromCard(user, 'Open the session');
     expect(document.querySelector('[data-task-id="NORT-7"]')).not.toHaveAttribute('data-focused');
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-focused');
     // The plan is in another worktree: its row brings back the tab last in view there.
     await user.click(worktreeRow('northwind alpha'));
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     // A panel off screen shows no tab, so no node is marked as its source.
-    await user.click(paneItem('Tabs'));
+    await user.click(screen.getByRole('button', { name: 'Hide the panel' }));
     expect(document.querySelector('[data-task-id="NORT-7"]')).not.toHaveAttribute('data-focused');
-    await user.click(paneItem('Tabs'));
-    expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
   });
 
-  it('the attention badge opens the document behind it, or expands the node when there is none', async () => {
+  it('Review opens the document behind the attention item, or the session when there is none', async () => {
+    const user = userEvent.setup();
     await renderApp();
-    const badge = (taskId: string) =>
-      document.querySelector(`[data-task-id="${taskId}"] [aria-label^="needs attention"]`)!;
-    fireEvent.click(badge('NORT-7'));
-    expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAttribute(
-      'data-tab-key',
-      'document:doc-nort7-plan',
-    );
-    fireEvent.click(badge('MAEL-52'));
-    expect(screen.getByRole('dialog', { name: 'Shape the orchestrator UI' })).toBeInTheDocument();
+    const selected = () =>
+      within(tabStrip()).getByRole('tab', { selected: true }).getAttribute('data-tab-key');
+    clickNode('NORT-7');
+    await fromCard(user, 'Review');
+    expect(selected()).toBe('document:doc-nort7-plan');
+    // MAEL-52's agent asks a question: no document stands behind it.
+    clickNode('MAEL-52');
+    await fromCard(user, 'Review');
+    expect(selected()).toMatch(/^session:/);
   });
 });
 
@@ -121,7 +131,7 @@ describe('review in a document tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
+    await fromCard(user, 'Review');
     const body = await screen.findByTestId('document-body');
     const text = [...body.querySelectorAll('li')].find((el) =>
       el.textContent?.includes('10,000 rows'),
@@ -151,7 +161,7 @@ describe('review in a document tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
+    await fromCard(user, 'Review');
     const tab = await screen.findByTestId('document-tab');
     expect(tab).toHaveTextContent('awaiting review');
     expect(within(tab).queryByRole('textbox', { name: 'Summary of requested changes' })).toBeNull();
@@ -173,7 +183,7 @@ describe('review in a document tab', () => {
   /** Open NORT-7's plan, and type `text` into its dock. */
   async function askInDock(user: ReturnType<typeof userEvent.setup>, text: string) {
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
+    await fromCard(user, 'Review');
     const dock = within(await screen.findByTestId('document-tab')).getByTestId('review-dock');
     await user.type(within(dock).getByRole('textbox', { name: 'Change or question' }), text);
     await user.click(within(dock).getByRole('button', { name: 'Ask' }));
@@ -215,11 +225,10 @@ describe('a document an agent tagged in its own message', () => {
   const docTab = (documentId: string) =>
     document.querySelector(`[role="tab"][data-tab-key="document:${documentId}"]`);
 
-  it('a draft opens from its node card and offers no review', async () => {
+  it('a draft opens from the tab picker and offers no review', async () => {
     const user = userEvent.setup();
     await renderApp();
-    clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /What is red on PR #118 v1/ }));
+    await openDocument(user, 'NORT-12', 'Review', /What is red on PR #118 v1/);
     expect(docTab('doc-nort12-notes')).toBeInTheDocument();
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('fails on collation'));
@@ -229,11 +238,10 @@ describe('a document an agent tagged in its own message', () => {
     expect(tab).not.toHaveTextContent('This version is draft.');
   });
 
-  it("a free agent's document lists on its card, though it has no task", async () => {
+  it("a free agent's document lists in the tab picker, though it has no task", async () => {
     const user = userEvent.setup();
     await renderApp();
-    clickNode('f2c6a9d4');
-    await user.click(within(expanded()).getByRole('link', { name: /Index reader notes v1/ }));
+    await openDocument(user, 'f2c6a9d4', 'Open the session', /Index reader notes v1/);
     expect(docTab('doc-free-notes')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId('document-tab')).toHaveTextContent('stamps HEAD onto every row'),
@@ -244,8 +252,7 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     server.world.olderHostDocuments = ['doc-nort12-notes'];
-    clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /What is red on PR #118 v1/ }));
+    await openDocument(user, 'NORT-12', 'Review', /What is red on PR #118 v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('fails on collation'));
     expect(tab).toHaveTextContent('v1');
@@ -257,7 +264,7 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /Iteration 2 v1/ }));
+    await fromCard(user, 'Review');
     expect(docTab('doc-nort12-tasks')).toBeInTheDocument();
     const tab = await screen.findByTestId('document-tab');
     // The button writes to the notebook, so it says so.
@@ -279,12 +286,12 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /Iteration 2 v1/ }));
+    await fromCard(user, 'Review');
     const tab = await screen.findByTestId('document-tab');
     await user.click(await within(tab).findByRole('button', { name: 'Approve and create tasks' }));
     await screen.findByTestId('created-tasks');
     // A second document did not create those tasks, and must not claim them.
-    await user.click(within(expanded()).getByRole('link', { name: /What is red on PR #118 v1/ }));
+    await pickTab(user, /What is red on PR #118 v1/);
     expect(docTab('doc-nort12-notes')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId('document-tab')).toHaveTextContent('fails on collation'),
@@ -301,7 +308,7 @@ describe('a document an agent tagged in its own message', () => {
       message: 'draft-iter2.md: Draft has no title.',
     });
     clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /Iteration 2 v1/ }));
+    await fromCard(user, 'Review');
     const tab = await screen.findByTestId('document-tab');
     await user.click(await within(tab).findByRole('button', { name: 'Approve and create tasks' }));
     const failed = await within(tab).findByRole('button', { name: 'Failed' });
@@ -310,8 +317,7 @@ describe('a document an agent tagged in its own message', () => {
     // Nothing was created, so the document still awaits its verdict.
     expect(screen.getByTestId('document-tab')).toHaveTextContent('awaiting review');
     // The verdict cannot go through, so the user can end the review instead.
-    const badge = () =>
-      document.querySelector('[data-task-id="NORT-12"] [aria-label^="needs attention"]');
+    const badge = () => document.querySelector('[data-task-id="NORT-12"] [data-waits="attention"]');
     expect(badge()).not.toBeNull();
     await user.click(within(tab).getByRole('button', { name: 'Dismiss' }));
     expect(await within(tab).findByText('This version is stale.')).toBeInTheDocument();
@@ -322,86 +328,17 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /Iteration 2 v1/ }));
+    await fromCard(user, 'Review');
     const tab = await screen.findByTestId('document-tab');
     await within(tab).findByRole('button', { name: 'Approve and create tasks' });
     expect(within(tab).queryByRole('button', { name: 'Dismiss' })).toBeNull();
-  });
-
-  it('a review group lists its members under one title on the card', async () => {
-    const { server } = await renderApp();
-    addTaskSet(server);
-    clickNode('NORT-12');
-    const group = await within(expanded()).findByRole('group', { name: 'Iteration 3' });
-    expect(group).toHaveTextContent('Iteration 3 · awaiting review');
-    expect(
-      within(group)
-        .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(['Execute: parse v1', 'Execute: mint v1', 'Execute: show v1']);
-  });
-
-  it('the card lists documents under a heading per kind, and draws no empty heading', async () => {
-    const { server } = await renderApp();
-    addStoredVerification(server);
-    clickNode('NORT-7');
-    const verifications = await within(expanded()).findByRole('region', {
-      name: 'Verifications',
-    });
-    expect(
-      within(verifications)
-        .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(['Login flow v1 · draft']);
-    const plans = within(expanded()).getByRole('region', { name: 'Plans' });
-    expect(within(plans).getByRole('link', { name: /Plan v1/ })).toBeInTheDocument();
-    const headings = () =>
-      within(within(expanded()).getByTestId('node-documents'))
-        .getAllByRole('region')
-        .map((r) => r.getAttribute('aria-label'));
-    // NORT-7 has no document of another kind yet, so that heading is not drawn.
-    expect(headings()).toEqual(['Plans', 'Verifications']);
-
-    // Presented last, and still listed last: the order is the kind's, not the arrival's.
-    addNote(server);
-    await waitFor(() => expect(headings()).toEqual(['Plans', 'Verifications', 'Other']));
-    const other = within(expanded()).getByRole('region', { name: 'Other' });
-    expect(within(other).getByRole('link', { name: /Release note v1/ })).toBeInTheDocument();
-  });
-
-  it('the card lists a linked document by its fragment, and archived ones collapsed', async () => {
-    const user = userEvent.setup();
-    const { server } = await renderApp();
-    addLinkedAndArchived(server);
-    clickNode('NORT-7');
-    const other = await within(expanded()).findByRole('region', { name: 'Other' });
-    expect(
-      within(other)
-        .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(['Setup #install v1 · draft · linked']);
-    const toggle = within(other).getByRole('button', { name: 'Archived (1)' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(within(other).getByRole('link', { name: 'Old notes v1 · draft' })).toBeInTheDocument();
-  });
-
-  it('a review group sits under the heading of its kind', async () => {
-    const { server } = await renderApp();
-    addTaskSet(server);
-    clickNode('NORT-12');
-    const group = await within(expanded()).findByRole('group', { name: 'Iteration 3' });
-    expect(within(expanded()).getByRole('region', { name: 'Other' })).toContainElement(group);
   });
 
   it('a stored document opens in a tab that plays its video and links no session', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addStoredVerification(server);
-    clickNode('NORT-7');
-    await user.click(await within(expanded()).findByRole('link', { name: /Login flow v1/ }));
+    await openDocument(user, 'NORT-7', 'Review', /Login flow v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('It works.'));
     expect(tab.querySelector('video')).toHaveAttribute(
@@ -412,25 +349,11 @@ describe('a document an agent tagged in its own message', () => {
     expect(within(tab).queryByRole('link', { name: 'Session' })).not.toBeInTheDocument();
   });
 
-  it('a member shows its own version, and a superseded one leaves the card', async () => {
-    const { server } = await renderApp();
-    addTaskSet(server, { 1: { version: 2 }, 2: { status: 'superseded' } });
-    clickNode('NORT-12');
-    const group = await within(expanded()).findByRole('group', { name: 'Iteration 3' });
-    expect(
-      within(group)
-        .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(['Execute: parse v1', 'Execute: mint v2']);
-  });
-
   it("a member's tab shows its siblings, and its approve names every task it creates", async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addTaskSet(server);
-    clickNode('NORT-12');
-    const group = await within(expanded()).findByRole('group', { name: 'Iteration 3' });
-    await user.click(within(group).getByRole('link', { name: 'Execute: mint v1' }));
+    await openDocument(user, 'NORT-12', 'Review', /Execute: mint v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Step 2.'));
     const siblings = within(tab).getByRole('navigation', { name: 'Iteration 3' });
@@ -456,9 +379,7 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addTaskSet(server);
-    clickNode('NORT-12');
-    const group = await within(expanded()).findByRole('group', { name: 'Iteration 3' });
-    await user.click(within(group).getByRole('link', { name: 'Execute: mint v1' }));
+    await openDocument(user, 'NORT-12', 'Review', /Execute: mint v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Step 2.'));
     const siblings = within(tab).getByRole('navigation', { name: 'Iteration 3' });
@@ -480,8 +401,8 @@ describe('a document an agent tagged in its own message', () => {
     const { server } = await renderApp({ viewport: 'narrow' });
     addTaskSet(server);
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    const group = await screen.findByRole('group', { name: 'Iteration 3' });
-    await user.click(within(group).getByRole('link', { name: 'Execute: mint v1' }));
+    // The narrow detail has the tab picker of the node's worktree under it.
+    await pickTab(user, /Execute: mint v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Step 2.'));
     const bar = screenStrip();
@@ -501,9 +422,7 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addTaskSet(server);
-    clickNode('NORT-12');
-    const group = await within(expanded()).findByRole('group', { name: 'Iteration 3' });
-    await user.click(within(group).getByRole('link', { name: 'Execute: show v1' }));
+    await openDocument(user, 'NORT-12', 'Review', /Execute: show v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Step 3.'));
     act(() => {
@@ -520,7 +439,7 @@ describe('a document an agent tagged in its own message', () => {
     const { server } = await renderApp();
     expect(chipCount()).toBe(3);
     clickNode('NORT-12');
-    await user.click(within(expanded()).getByRole('link', { name: /Iteration 2 v1/ }));
+    await fromCard(user, 'Review');
     expect(docTab('doc-nort12-tasks')).toBeInTheDocument();
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('explicit collation'));
@@ -553,9 +472,7 @@ describe('a document an agent tagged in its own message', () => {
     addPlan(server);
 
     // Two tabs in one worktree, so both are in the strip at once.
-    clickNode('NORT-9');
-    await user.click(await within(expanded()).findByRole('link', { name: /Plan v1/ }));
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await openDocument(user, 'NORT-9', 'Open the session', /Plan v1/);
 
     const tabs = () => within(tabStrip()).getAllByRole('tab');
     const inactive = tabs().find((t) => !t.hasAttribute('data-active'))!;
@@ -594,8 +511,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addPlanVersions(server);
-    clickNode('NORT-7');
-    await user.click(await within(expanded()).findByRole('link', { name: /Rotate tokens v2/ }));
+    await openDocument(user, 'NORT-7', 'Review', /Rotate tokens v2/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Rotate nightly.'));
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
@@ -612,12 +528,11 @@ describe('versions, fragments and links in a document tab', () => {
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
   });
 
-  it('a linked entry on the card opens its document scrolled to the heading it names', async () => {
+  it('a linked entry in the tab picker opens its document scrolled to the heading it names', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    clickNode('NORT-7');
-    await user.click(await within(expanded()).findByRole('link', { name: /Setup #install/ }));
+    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Run the installer.'));
 
@@ -632,10 +547,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addPlanVersions(server);
-    clickNode('NORT-9');
-    await user.click(
-      await within(expanded()).findByRole('link', { name: /Rotate tokens #set-up/ }),
-    );
+    await openDocument(user, 'NORT-9', 'Open the session', /Rotate tokens #set-up/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(scrolled).toHaveBeenCalled());
     expect(within(tab).queryByTestId('missing-fragment')).not.toBeInTheDocument();
@@ -653,8 +565,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    clickNode('NORT-7');
-    await user.click(await within(expanded()).findByRole('link', { name: /Setup #install/ }));
+    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
 
     await user.click(await within(tab).findByRole('button', { name: 'Archive' }));
@@ -670,8 +581,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    clickNode('NORT-7');
-    await user.click(await within(expanded()).findByRole('link', { name: /Setup #install/ }));
+    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
     const section = await within(tab).findByRole('region', { name: 'Referenced by' });
     const linked = () =>

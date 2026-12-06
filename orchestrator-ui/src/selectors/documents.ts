@@ -1,4 +1,4 @@
-import type { DocumentKind, DocumentLink, DocumentStatus } from '../protocol/documents';
+import type { DocumentLink, DocumentStatus } from '../protocol/documents';
 import type { TaskId } from '../protocol/ids';
 import type { DocumentRow, WorldView } from './world';
 
@@ -33,28 +33,13 @@ export function reviewGroups(documents: readonly DocumentRow[]): ReviewGroup[] {
   });
 }
 
-/** One entry on the node card: a review group the task owns, or a document it links. */
+/** One document entry of a task: a review group it owns, or a document it links. */
 export interface CardGroup extends ReviewGroup {
   /** The task links the document; another task owns it. */
   linked: boolean;
   /** The heading a linked entry names, which its link scrolls to. */
   fragment?: string;
 }
-
-/** The entries of one heading on the node card. */
-export interface KindSection {
-  heading: string;
-  groups: CardGroup[];
-  /** Archived entries, which the card shows collapsed at the end of the section. */
-  archived: CardGroup[];
-}
-
-/** The card's headings, in the order it draws them. Every kind not named here is `Other`. */
-const KIND_HEADINGS: [DocumentKind, string][] = [
-  ['plan', 'Plans'],
-  ['verification', 'Verifications'],
-];
-const OTHER_HEADING = 'Other';
 
 /** The documents that link task `taskId`, one entry per link. */
 export function linkedEntries(documents: readonly DocumentRow[], taskId: string): CardGroup[] {
@@ -70,34 +55,6 @@ export function linkedEntries(documents: readonly DocumentRow[], taskId: string)
         fragment: link.fragment,
       })),
   );
-}
-
-/**
- * The card's entries under a heading per kind: Plans, Verifications, then
- * Other. `owned` become review groups, and a group takes its head member's
- * kind. `linked` follow them. An archived entry goes to its section's
- * `archived`. A heading with no entry is left out.
- */
-export function documentsByKind(
-  owned: readonly DocumentRow[],
-  linked: readonly CardGroup[] = [],
-): KindSection[] {
-  const entries: CardGroup[] = [
-    ...reviewGroups(owned).map((g) => ({ ...g, linked: false })),
-    ...linked,
-  ];
-  const headingOf = (group: CardGroup) =>
-    KIND_HEADINGS.find(([kind]) => kind === group.members[0]!.kind)?.[1] ?? OTHER_HEADING;
-  return [...KIND_HEADINGS.map(([, heading]) => heading), OTHER_HEADING]
-    .map((heading) => {
-      const here = entries.filter((g) => headingOf(g) === heading);
-      return {
-        heading,
-        groups: here.filter((g) => !g.members[0]!.archived),
-        archived: here.filter((g) => g.members[0]!.archived),
-      };
-    })
-    .filter((section) => section.groups.length + section.archived.length > 0);
 }
 
 /**

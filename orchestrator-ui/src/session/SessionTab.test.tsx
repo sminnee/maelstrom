@@ -23,14 +23,18 @@ const head = () => screen.getByTestId('session-head');
 /** Open the session of the seed's free agent, which runs in `maelstrom-bravo`. */
 async function openFreeAgentSession(user: ReturnType<typeof userEvent.setup>) {
   clickNode('f2c6a9d4');
-  await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Session' }));
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
+  );
   return screen.getByTestId('session-tab');
 }
 
 /** Open a task agent's session: NORT-9, which runs in `northwind-bravo`. */
 async function openTaskSession(user: ReturnType<typeof userEvent.setup>) {
   clickNode('NORT-9');
-  await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Session' }));
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
+  );
   return screen.getByTestId('session-tab');
 }
 
@@ -322,7 +326,9 @@ describe('the compact button', () => {
     await renderApp();
     // MAEL-52's agent is blocked on a question in the seed.
     clickNode('MAEL-52');
-    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Session' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
+    );
 
     expect(screen.getByRole('button', { name: 'Compact' })).toBeDisabled();
   });
@@ -777,12 +783,15 @@ describe('sending a message', () => {
 });
 
 describe('the stop button', () => {
+  // The expanded node has a Stop of its own: this is the session's.
+  const sessionTab = () => within(screen.getByTestId('session-tab'));
+
   it('abandons the turn the agent is running, and keeps the agent', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     // NORT-9's agent is processing in the seed, so this one needs no mutation.
     await openTaskSession(user);
-    const stop = screen.getByRole('button', { name: 'Stop' });
+    const stop = sessionTab().getByRole('button', { name: 'Stop' });
     expect(stop).toHaveAttribute(
       'title',
       'Abandon the turn the agent is running. The agent stays alive.',
@@ -796,7 +805,7 @@ describe('the stop button', () => {
     // Alive, not exited: an exited agent leaves Compact disabled, so this is
     // the assertion that separates Stop from the node card's Terminate.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Stop' })).toHaveAttribute(
+    expect(sessionTab().getByRole('button', { name: 'Stop' })).toHaveAttribute(
       'title',
       'The agent is not running a turn.',
     );
@@ -810,8 +819,8 @@ describe('the stop button', () => {
     });
     await openTaskSession(user);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: 'Stop' })).toHaveAttribute(
+    await waitFor(() => expect(sessionTab().getByRole('button', { name: 'Stop' })).toBeDisabled());
+    expect(sessionTab().getByRole('button', { name: 'Stop' })).toHaveAttribute(
       'title',
       'The agent is not running a turn.',
     );
@@ -822,9 +831,11 @@ describe('the stop button', () => {
     await renderApp();
     // MAEL-52's agent is blocked on a question in the seed.
     clickNode('MAEL-52');
-    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Session' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
+    );
 
-    const stop = screen.getByRole('button', { name: 'Stop' });
+    const stop = sessionTab().getByRole('button', { name: 'Stop' });
     expect(stop).toBeDisabled();
     expect(stop).toHaveAttribute(
       'title',
@@ -840,10 +851,10 @@ describe('the stop button', () => {
     });
     await openTaskSession(user);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled());
+    await waitFor(() => expect(sessionTab().getByRole('button', { name: 'Stop' })).toBeDisabled());
     // Exited is tested before the state, so this title wins over "not running
     // a turn" — an exited agent is both.
-    expect(screen.getByRole('button', { name: 'Stop' })).toHaveAttribute(
+    expect(sessionTab().getByRole('button', { name: 'Stop' })).toHaveAttribute(
       'title',
       'The agent has exited.',
     );
@@ -855,6 +866,6 @@ describe('the stop button', () => {
     await openTaskSession(user);
     await user.click(screen.getByRole('link', { name: /Find every collation-sensitive query/ }));
 
-    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+    expect(sessionTab().queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
   });
 });

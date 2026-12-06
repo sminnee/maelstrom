@@ -17,7 +17,14 @@ import type { SplitOption } from '../ui/SplitButton';
  */
 export function useLaunchOptions(
   task: { id: TaskId } | undefined,
-  { newSession = false }: { newSession?: boolean } = {},
+  {
+    newSession = false,
+    words = LAUNCH,
+  }: {
+    newSession?: boolean;
+    /** The words of a first launch: Launch, or the Start of a node's stage tools. */
+    words?: LaunchWords;
+  } = {},
 ): SplitOption[] {
   const choices = useHostChoices();
   const agents = useAgents();
@@ -25,7 +32,7 @@ export function useLaunchOptions(
   if (!task) return [];
   const lastHost = newestAgent(agents.data?.agents ?? [], task.id)?.host ?? '';
   return hostOptions(
-    newSession ? NEW_SESSION : LAUNCH,
+    newSession ? NEW_SESSION : words,
     choices,
     (host) => launch.mutateAsync({ taskId: task.id, host, ...(newSession ? { newSession } : {}) }),
     lastHost,
@@ -60,7 +67,7 @@ const NEW_SESSION: LaunchWords = {
   processing: 'Starting',
   icon: actionIcon('launch'),
 };
-/** The words of the New work dialog's Start. */
+/** The words of the New work dialog's Start, and of a node's Start. */
 export const START: LaunchWords = {
   verb: 'Start',
   processing: 'Starting',

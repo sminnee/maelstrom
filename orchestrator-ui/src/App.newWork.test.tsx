@@ -1,4 +1,4 @@
-import { listChips, nodePlus, paneItem } from './test/appHelpers';
+import { listChips, paneItem } from './test/appHelpers';
 import { describe, expect, it } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -242,7 +242,7 @@ describe('new work', () => {
     expect(sent?.body).toMatchObject({ title: '', branch: '' });
     const { id } = createdTask(server);
     await waitFor(() =>
-      expect(document.querySelector(`[data-task-id="${id}"]`)).toHaveAttribute(
+      expect(document.querySelector(`[data-task-id="${id}"] [data-operation]`)).toHaveAttribute(
         'data-operation',
         'running',
       ),
@@ -429,7 +429,12 @@ describe('new work', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
     const opening = () => document.querySelector('[data-task-id^="op:"]');
-    await waitFor(() => expect(opening()).toHaveAttribute('data-operation', 'running'));
+    await waitFor(() =>
+      expect(opening()?.querySelector('[data-operation]')).toHaveAttribute(
+        'data-operation',
+        'running',
+      ),
+    );
     expect(opening()).toHaveTextContent('Starting an agent on feat/orders');
     server.stepMs = 1;
     const free = await waitFor(() => startedAgent(server));
@@ -770,11 +775,10 @@ describe('new work', () => {
 
     it('offers every project when the canvas draws none', async () => {
       const user = userEvent.setup();
-      await renderApp();
       // The seed's desk holds no terminated agent, so this filter draws nothing.
       // With no view to read a project off, every project is offered rather
       // than an empty fieldset.
-      await user.selectOptions(screen.getByLabelText('Agent status'), 'terminated');
+      await renderApp({ url: '/desk/graph?agents=terminated' });
       const form = await openNewWork(user);
       for (const name of ['maelstrom', 'northwind', 'riverbend']) {
         expect(within(form).getByRole('radio', { name })).toBeInTheDocument();
@@ -941,23 +945,28 @@ describe('new work', () => {
   });
 
   describe('links to other tasks', () => {
-    /** Open the form from a node's (+), and type the prose a task needs. */
-    async function openFromPlus(
+    /**
+     * Open the form, type the prose a task needs, and pick `title` in the list field
+     * `field` under Advanced.
+     */
+    async function openWithLink(
       user: ReturnType<typeof userEvent.setup>,
-      taskId: string,
-      side: 'after' | 'before',
+      field: 'Follows' | 'Followed by',
+      title: RegExp,
     ) {
-      await screen.findAllByTestId('task-node');
-      await user.click(nodePlus(taskId, side)!);
-      const form = screen.getByRole('dialog', { name: 'New work' });
+      const form = await openNewWork(user);
+      await user.click(within(form).getByRole('radio', { name: 'northwind' }));
       await user.type(within(form).getByLabelText('What needs doing?'), 'Check the indexes');
+      await user.click(within(form).getByText('Advanced'));
+      await user.click(within(form).getByRole('combobox', { name: field }));
+      await user.click(within(form).getByRole('option', { name: title }));
       return form;
     }
 
     it('sends the tasks in Follows as the new task follows', async () => {
       const user = userEvent.setup();
       const { server } = await renderApp();
-      const form = await openFromPlus(user, 'NORT-9', 'after');
+      const form = await openWithLink(user, 'Follows', /Migrate to Postgres 16/);
       await user.click(within(form).getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
@@ -969,7 +978,7 @@ describe('new work', () => {
       const user = userEvent.setup();
       const { server } = await renderApp();
       // NORT-9.1 already follows NORT-9.
-      const form = await openFromPlus(user, 'NORT-9.1', 'before');
+      const form = await openWithLink(user, 'Followed by', /Watch the migration PR/);
       await user.click(within(form).getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
@@ -990,8 +999,7 @@ describe('new work', () => {
         code: 'invalid',
         message: 'That would make a cycle',
       });
-      const form = await openFromPlus(user, 'NORT-9.1', 'before');
-      await user.click(within(form).getByText('Advanced'));
+      const form = await openWithLink(user, 'Followed by', /Watch the migration PR/);
       // A task in Followed by is not offered in Follows: it would make a cycle.
       await user.click(within(form).getByRole('combobox', { name: 'Follows' }));
       expect(within(form).queryByRole('option', { name: /Watch the migration PR/ })).toBeNull();

@@ -1,0 +1,140 @@
+/* The content of an expanded node, as `.expanded` in brand/mockups/desk.css. The frame round it
+   (the canvas card, the slot card, the narrow screen) gives the padding and the gap. The rows sit
+   8 px in from the frame's edge, so they line up with the 24 px corner; the tool row does not. */
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--u);
+  margin: 0 calc(var(--u) / 4) 0 var(--u);
+}
+.title {
+  margin: 0;
+  padding-top: var(--u-half);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.5);
+  color: var(--ink);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  min-width: 0;
+  margin: 0 var(--u);
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+  white-space: nowrap;
+}
+.project {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+.needs {
+  color: var(--seal-text);
+  font-weight: var(--weight-medium);
+}
+.ended {
+  color: var(--seal-text);
+}
+.note,
+.unanswered {
+  display: grid;
+  gap: var(--u-half);
+  margin: 0 var(--u);
+}
+.noteHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--u);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.25);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+.noteHead > time {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.silent {
+  color: var(--seal-text);
+}
+/* The agent's last words, or its note: a quiet quote. */
+.said {
+  margin: 0;
+  padding-left: calc(var(--u) * 1.25);
+  border-left: 3px solid var(--spray);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+.running {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+}
+.recent {
+  max-height: calc(var(--u) * 20);
+  overflow: auto;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  padding-top: var(--u-half);
+}
+.spacer {
+  flex: 1;
+}
+/* The first tool when it is a link: the look of the Ink button. */
+.lead {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  min-height: var(--control);
+  padding: 0 calc(var(--u) * 1.75);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lead:hover {
+  background: color-mix(in srgb, var(--ink), var(--ground) 15%);
+}
+/* The one primary button of a view: the first tool of an attention card. */
+.leadPrimary {
+  background: var(--seal);
+  color: var(--on-seal);
+}
+.leadPrimary:hover {
+  background: color-mix(in srgb, var(--seal), var(--ink) 15%);
+}
+/* A tool beside the first one: an icon and a word, Slate. */
+.beside {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.625);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  color: var(--slate);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.beside:hover {
+  color: var(--ink);
+}

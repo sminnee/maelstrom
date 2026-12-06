@@ -51,7 +51,7 @@ export interface Document {
   status: DocumentStatus;
   source: DocumentSource;
   group: DocumentGroup;
-  /** Archived documents show collapsed on the card. A free agent's is never archived. */
+  /** An archived document is left out of the tab picker. A free agent's is never archived. */
   archived: boolean;
   /** The tasks that link this document. */
   links: DocumentLink[];

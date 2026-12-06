@@ -1,4 +1,4 @@
-/* Quiet text, as the branch beside it: the bar's controls keep the weight. */
+/* The task id, as the meta key draws it: the bar's actions keep the weight. */
 .link {
   display: inline-flex;
   align-items: center;
@@ -15,9 +15,6 @@
 .link:hover {
   color: var(--fg);
 }
-.link:hover .title {
-  text-decoration: underline;
-}
 /* The trigger half of the anchor pair — see `useAnchorName`. */
 .trigger {
   anchor-name: var(--anchor-name);
@@ -27,11 +24,6 @@
   width: 12px;
   height: 12px;
 }
-/* Mono Means Literal: the id is a literal, and it never truncates. */
-.id {
-  flex: none;
-  font-family: var(--mono);
-}
 .menu {
   max-width: min(480px, calc(100vw - 2 * var(--u)));
 }
@@ -39,7 +31,4 @@
   gap: var(--u);
   min-width: 0;
   color: var(--fg);
-}
-.title {
-  min-width: 0;
 }

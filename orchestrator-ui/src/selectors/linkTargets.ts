@@ -2,8 +2,7 @@ import type { TaskRow } from '../api/types';
 import { parseLinkUri, type LinkUri } from '../protocol/linkUri';
 import type { Card } from '../nav/location';
 import { isShown, type Attention } from '../protocol/attention';
-import type { Agent, Comm, Phase, Worktree, WorktreeGate } from '../protocol/entities';
-import { phaseForTask } from '../protocol/phase';
+import type { Agent, Comm, Worktree, WorktreeGate } from '../protocol/entities';
 import { progressOf, type NodeState } from '../protocol/progress';
 import { worktreePr, type PrReading } from './cardPr';
 import { commLabel } from './comms';
@@ -34,8 +33,6 @@ export interface FoundLink {
   words: string;
   /** The `data-state` the card draws, in the deck row's vocabulary, or `''` for no dot. */
   state: NodeState | '';
-  /** The `data-phase` of a task's card, so it takes the task's phase colour. */
-  phase: Phase | null;
   pr?: PrReading;
   comm?: Comm;
   gate?: WorktreeGate;
@@ -68,13 +65,12 @@ function gateOf(world: WorldView, agent: Agent | undefined): WorktreeGate | null
 }
 
 const found = (
-  link: Omit<FoundLink, 'state' | 'phase' | 'words' | 'detail' | 'actionLabel'> &
-    Partial<Pick<FoundLink, 'state' | 'phase' | 'words' | 'detail' | 'actionLabel'>>,
+  link: Omit<FoundLink, 'state' | 'words' | 'detail' | 'actionLabel'> &
+    Partial<Pick<FoundLink, 'state' | 'words' | 'detail' | 'actionLabel'>>,
 ): FoundLink => ({
   detail: '',
   words: '',
   state: '',
-  phase: null,
   actionLabel: 'Open',
   ...link,
 });
@@ -89,7 +85,6 @@ function taskLink(world: WorldView, task: TaskRow): FoundLink {
     detail: task.notebookId,
     words: attention[0]?.summary || progress.words,
     state: progress.state,
-    phase: phaseForTask(task, agent),
     action: { kind: 'card', card: { kind: 'task', id: task.id } },
   });
 }

@@ -4,8 +4,6 @@ import type { PendingRequest } from '../api/agents';
 import { useAgentStream } from '../live/useAgentStream';
 import type { Agent } from '../protocol/entities';
 import type { MessageItem, PlanReviewItem, TranscriptItem } from '../protocol/transcript';
-import { useLayoutMode } from '../layout/useLayoutMode';
-import { useGo } from '../nav/useNav';
 import { documentTab, sessionTab } from '../selectors/tabs';
 import { recentMessages } from '../selectors/transcript';
 import { DecideRow } from '../session/cards/DecideRow';
@@ -14,9 +12,9 @@ import { PermissionPrompt } from '../session/cards/PermissionPrompt';
 import { DECLINE_REASON, QuestionPrompt } from '../session/cards/QuestionPrompt';
 import { RecentMessages } from '../session/RecentMessages';
 import { PanelLink } from '../shell/PanelLink';
+import { useOpenPanelTab } from '../shell/useOpenPanelTab';
 import { AppButton } from '../ui/AppButton';
 import { useExpandableClamp } from '../ui/useExpandableClamp';
-import { useAppStore } from '../store/store';
 import cards from '../session/cards/cards.module.css';
 import styles from './DecisionCard.module.css';
 
@@ -77,9 +75,7 @@ function OneDecision({
   const deny = useDeny();
   const answer = useAnswer();
   const interrupt = useInterrupt();
-  const go = useGo();
-  const openTab = useAppStore((s) => s.openTab);
-  const narrow = useLayoutMode() === 'narrow';
+  const openPanelTab = useOpenPanelTab();
   const requestId = wait.requestId;
   const before = recentMessages(items, { before: requestId });
   const decide = async (decision: Decision, reason: string) => {
@@ -88,11 +84,7 @@ function OneDecision({
       return approve.mutateAsync({ agentId: agent.id, requestId, remember: call.remember });
     await deny.mutateAsync({ agentId: agent.id, requestId, reason: call.reason });
     if (decision !== 'ask') return;
-    // As `PanelLink` does: the location may name the tab already, while the
-    // panel is hidden or the tab is split.
-    const tab = sessionTab(agent.id);
-    go({ panel: tab });
-    if (!narrow) openTab(tab);
+    openPanelTab(sessionTab(agent.id));
   };
 
   return (
