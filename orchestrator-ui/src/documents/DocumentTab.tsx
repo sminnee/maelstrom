@@ -77,6 +77,7 @@ export function DocumentTab({
   const agent = doc ? world.agents[doc.agentId] : undefined;
   const body = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
   const later = useAppStore((s) => s.ui.later);
   const review = useAppStore((s) => s.review);
   const narrow = useLayoutMode() === 'narrow';
@@ -210,13 +211,14 @@ export function DocumentTab({
         {!narrow && (
           <Outline
             body={scroller}
+            column={column}
             source={doc.markdown}
             title={`In this ${KIND_WORDS[doc.kind].toLowerCase()}`}
             onPick={goTo}
           />
         )}
         <div className={styles.body} ref={scroller}>
-          <div className={styles.column}>
+          <div className={styles.column} ref={column}>
             {!chrome && header}
             <div ref={body} data-testid="document-body">
               <Markdown source={doc.markdown} className={styles.prose} headingIds />
