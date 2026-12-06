@@ -11,6 +11,7 @@ import {
   closeReason,
   worktreeChip,
   taskId,
+  sessionHead,
   branchRef,
   prRef,
   commRef,
@@ -22,7 +23,15 @@ import {
   nodeText,
   transcriptRow,
   sessionFoot,
-  toolsFor,
+  stageTools,
+  toolRow,
+  toolMenu,
+  nodeButton,
+  toolLabel,
+  taskBar,
+  sampleNode,
+  STAGES,
+  STAGE_SAMPLES,
   worktreeByKey,
   isLive,
   byRank,
@@ -38,12 +47,20 @@ let drawnView = null;
 
 const isSelected = (t) => t.id === state.sel || t.id === session.task;
 
+// A view has one primary button: the first attention item has it, when no Decision is open.
+let primaryId = null;
+/** The first tool of a collapsed node, when the node waits on the user. */
+const firstTool = (t) => {
+  const button = nodeButton(t, worktreeByKey.get(t.worktree), t.id === primaryId);
+  return button ? `<div class="node-acts">${button}</div>` : '';
+};
+
 // ---- The graph: one line for each project, packed in rows in each zone ----
 
 const G = {
   col: 160,
-  quietRow: 120,
-  liveRow: 160,
+  quietRow: 128,
+  liveRow: 184,
   cols: { queued: 3, next: 2, running: 2, built: 2, done: 2 },
 };
 
@@ -75,7 +92,7 @@ function drawGraph(model) {
     const classes = ['stop', 'lab', live ? 'card' : 'quiet', `s-${t.state}`, `z-${t.zone}`];
     if (isSelected(t)) classes.push('sel');
     html.push(
-      `<div class="${classes.join(' ')}" data-id="${esc(t.id)}" style="left:${sx - (live ? 16 : 10)}px;top:${y + (live ? 20 : 11)}px">${nodeText(t, true)}</div>`,
+      `<div class="${classes.join(' ')}" data-id="${esc(t.id)}" style="left:${sx - (live ? 16 : 10)}px;top:${y + (live ? 20 : 11)}px">${nodeText(t, true)}${firstTool(t)}</div>`,
     );
   };
 
@@ -118,7 +135,7 @@ function drawGraph(model) {
           const boxWidth = Math.abs(xOf(end) - xOf(i)) + 152;
           const built = row.slice(i, end + 1).some((t) => t.zone === 'built');
           svg.unshift(
-            `<rect class="worktree-box" x="${left}" y="${y - 32}" width="${boxWidth}" height="${live ? 150 : 96}" rx="8"/>`,
+            `<rect class="worktree-box" x="${left}" y="${y - 32}" width="${boxWidth}" height="${live ? 174 : 104}" rx="8"/>`,
           );
           html.push(
             `<div class="wt-label lab" style="left:${left + 8}px;top:${y - 30}px;max-width:${boxWidth - 16}px">` +
@@ -127,7 +144,7 @@ function drawGraph(model) {
           i = end;
         }
         if (r > 0) d += `M${z.turn + 40} ${y - 40}L${z.turn} ${y}H${xOf(row.length - 1)}`;
-        bottom = Math.max(bottom, y + (live ? 118 : 64));
+        bottom = Math.max(bottom, y + (live ? 142 : 72));
         if (r === rows.length - 1 && r > 0) {
           d += `M${z.turn} ${y0}L${z.turn + 40} ${y0 + 40}V${y - 40}`;
         }
@@ -139,7 +156,7 @@ function drawGraph(model) {
         .filter((t) => t.zone === zone.id && t.free)
         .forEach((t, i) => {
           stop(t, z.first + i * G.col, y);
-          bottom = Math.max(bottom, y + 118);
+          bottom = Math.max(bottom, y + 142);
         });
     }
 
@@ -197,7 +214,7 @@ function kanbanCard(t) {
   if (live) {
     return (
       `<div class="${classes.join(' ')}" data-id="${esc(t.id)}">${icon(t, 16, isSelected(t))}` +
-      `<div class="kb-text">${nodeText(t)}</div></div>`
+      `<div class="kb-text">${nodeText(t)}${firstTool(t)}</div></div>`
     );
   }
   // A quiet row has no room for the words of a flag: the icon is the flag.
@@ -207,7 +224,7 @@ function kanbanCard(t) {
   const tail = t.zone === 'built' ? `${flag}${prRef(w)}` : '';
   return (
     `<div class="${classes.join(' ')}" data-id="${esc(t.id)}">${icon(t, 12, isSelected(t))}` +
-    `<div class="kb-text"><div class="quiet-title">${esc(t.title)}</div>${commRef(t)}</div>${tail}</div>`
+    `<div class="kb-text"><div class="quiet-title">${esc(t.title)}</div>${commRef(t)}${firstTool(t)}</div>${tail}</div>`
   );
 }
 
@@ -259,15 +276,14 @@ function drawPanel(model) {
         `<div class="pop-group">${group}</div>${items.map((item) => `<div class="pop-item">${esc(item)}</div>`).join('')}`,
     )
     .join('');
-  const menu = session.actions
-    .map((action) => `<div class="pop-item">${esc(action)}</div>`)
-    .join('');
   const foot = sessionFoot(state.session);
+  // The Session tab is in view, so the Task bar leaves out "Open the session".
   $('panel').innerHTML =
-    `<div class="wt-bar"><span class="lane-tick" style="background:${lane.colour}"></span>` +
-    `${worktreeChip(w)}${branchRef(w)}<span class="spacer"></span>` +
-    `<span class="act">${glyph('changes')}Changes<b>4</b></span><span class="act">${glyph('sync')}Sync</span>` +
-    `<span class="tool-btn" data-pop="more">${glyph('more')}</span>${popover('more', menu)}</div>` +
+    taskBar(t, w, lane.colour, {
+      omit: 'open-session',
+      menu: state.pop === 'more',
+      variant: asks || later ? 'btn ghost' : 'btn ink',
+    }) +
     `<div class="tabs">${session.tabs
       .map(
         (tab, i) =>
@@ -276,10 +292,7 @@ function drawPanel(model) {
       .join(
         '',
       )}<span class="tool-btn" data-pop="tabs">${glyph('plus')}</span>${popover('tabs', picker)}</div>` +
-    `<div class="sess-head">${icon(t, 20, true)}<div class="sess-title"><div class="heading">${esc(t.title)}</div>` +
-    `<div class="facts">${taskId(t.id)}${stateWords(t)}<span class="soft">${esc(session.model)} · ${esc(session.context)} context · ${esc(session.cost)}</span></div></div>` +
-    (asks || later ? '' : `<span class="act">${glyph('stop')}Stop</span>`) +
-    `</div>` +
+    sessionHead(t, !(asks || later)) +
     `<div class="transcript" id="transcript">${session.transcript.map(transcriptRow).join('')}</div>${foot}`;
   const transcript = $('transcript');
   transcript.scrollTop = transcript.scrollHeight;
@@ -297,40 +310,13 @@ function drawExpanded(model, desk) {
   if (!t || !anchor) return;
   const host = desk.querySelector('.plane, .kb');
   const w = worktreeByKey.get(t.worktree);
-  const attention = t.state === 'attention';
-  const tools = toolsFor(t, w);
+  const holder = document.createElement('div');
   // A view has one primary button. The Decision of the panel has it when the session asks.
-  const leadClass = attention && state.session !== 'asks' ? 'btn' : 'btn ghost';
-  const quietWords = { stopped: 'Stopped', done: 'Done', built: 'Awaits a merge' };
-  const words = isLive(t) ? stateWords(t) : `<span>${quietWords[t.state] ?? 'Queued'}</span>`;
-  const before = model.byId.get(t.follows);
-  const after =
-    before && before.state !== 'done'
-      ? `<div class="facts"><span>After</span>${taskId(before.id)}<span class="soft clip">${esc(before.title)}</span></div>`
-      : '';
-  const act = ([name, label]) => `<span class="act">${glyph(name)}${esc(label)}</span>`;
-  const el = document.createElement('div');
-  el.className = `expanded${attention ? ' attention' : ''}`;
-  el.innerHTML =
-    `<div class="x-head"><div class="heading">${esc(t.title)}</div>` +
-    `<span class="tool-btn" data-close>${glyph('close')}</span></div>` +
-    `<div class="facts">${taskId(t.id)}${words}${t.zone === 'built' || t.state === 'done' ? prRef(w) : ''}${trouble(t)}${commRef(t)}</div>` +
-    (w ? `<div class="facts">${worktreeChip(w)}${branchRef(w)}</div>` : '') +
-    after +
-    (t.note ? `<p class="said">${esc(t.note)}</p>` : '') +
-    (tools.reply
-      ? `<div class="reply"><span class="field">Reply to the agent…</span><span class="tool-btn round">${glyph('send')}</span></div>`
-      : '') +
-    `<div class="acts">` +
-    (tools.lead
-      ? `<span class="${leadClass}">${glyph(tools.lead[0])}${esc(tools.lead[1])}</span>`
-      : '') +
-    tools.side.filter(Boolean).map(act).join('') +
-    `<span class="spacer"></span>` +
-    (tools.menu.length
-      ? `<span class="tool-btn" title="${esc(tools.menu.join(' · '))}">${glyph('more')}</span>`
-      : '') +
-    `</div>`;
+  holder.innerHTML = expandedCard(t, w, {
+    primary: state.session !== 'asks',
+    before: model.byId.get(t.follows),
+  });
+  const el = holder.firstElementChild;
   host.append(el);
 
   // Place the card beside its node, where it covers no card of a node that waits.
@@ -486,32 +472,84 @@ function drawLegend() {
     `<span class="legend-item">${prRef({ pr: [666] })} a PR</span>` +
     `<span class="legend-item">${trouble({ trouble: 'Conflict' })} clean-up that a PR needs</span>` +
     `<span class="legend-item">${commRef({ comm: 'Skylift' })} a comm, by its codename</span>`;
-  // The tools of the expanded card, for each stage of a task.
-  const w = { pr: [666] };
-  const stages = [
-    ['Queued', node('queued', 'queued'), null],
-    ['Next', node('next', 'queued'), null],
-    ['An agent works', node('running', 'working'), null],
-    ['An unanswered agent', node('running', 'unanswered'), null],
-    ['An attention item', node('running', 'attention'), null],
-    ['The agent stopped', node('running', 'stopped'), null],
-    ['Built', node('built', 'built'), w],
-    ['Built, with a conflict', { ...node('built', 'built'), trouble: 'Conflict' }, w],
-    ['Built, an agent works on it', node('built', 'working'), w],
-    ['Done', node('done', 'done'), w],
-    ['A free agent', { ...node('running', 'working'), free: true }, null],
-  ];
-  $('tools').innerHTML = stages
-    .map(([name, t, wt]) => {
-      const tools = toolsFor(t, wt);
-      const lead = tools.reply ? 'A reply field' : (tools.lead?.[1] ?? '–');
-      const side = tools.side
-        .filter(Boolean)
-        .map(([, label]) => esc(label))
-        .join(', ');
-      return `<tr><td>${icon(t, isLive(t) ? 20 : 14)}${name}</td><td><b>${esc(lead)}</b></td><td>${side}</td><td>${esc(tools.menu.join(', ')) || '–'}</td></tr>`;
-    })
-    .join('');
+  drawStages();
+}
+
+/** The sections below the app that show the Stage tools: the table, the node and the card. */
+function drawStages() {
+  $('tools').innerHTML = STAGES.map((stage) => {
+    const { t } = STAGE_SAMPLES.find((s) => s.stage === stage.id);
+    const first = stage.id === 'free' ? 'Open the session, or Resume' : toolLabel(stage.first);
+    const why = stage.why ? ` <span class="soft">${esc(stage.why)}</span>` : '';
+    const button =
+      stage.button === false
+        ? `–${why}`
+        : `<b>${esc(toolLabel(stage.buttonTool ?? stage.first))}</b>${why}`;
+    return (
+      `<tr><td>${icon(t, isLive(t) ? 20 : 14)}${esc(stage.name)}</td><td>${esc(stage.when)}</td>` +
+      `<td><b>${esc(first)}</b>${stage.id === 'built' ? ', split with auto-merge' : ''}</td>` +
+      `<td>${esc(stage.beside.map((id) => toolLabel(id, true)).join(', ')) || '–'}</td><td>${button}</td></tr>`
+    );
+  }).join('');
+
+  // The first attention item of the view has the one primary button.
+  const firstAttention = STAGE_SAMPLES.find((s) => s.t.state === 'attention');
+  $('node-stages').innerHTML = STAGE_SAMPLES.map(
+    (s) =>
+      `<div class="stage-cell"><span class="eyebrow">${esc(STAGES.find((stage) => stage.id === s.stage).name)}${s.t.exited ? ', the agent exited' : ''}</span>${sampleNode(s, s === firstAttention)}</div>`,
+  ).join('');
+
+  const card = (stageId, open = false) => {
+    const s = STAGE_SAMPLES.find((x) => x.stage === stageId);
+    return `<div class="stage-cell"><span class="eyebrow">${esc(STAGES.find((stage) => stage.id === stageId).name)}${open ? ', the menu open' : ''}</span>${expandedCard(s.t, s.w, { menu: open })}</div>`;
+  };
+  $('card-stages').innerHTML =
+    ['next', 'works', 'attention-plan', 'built', 'done'].map((id) => card(id)).join('') +
+    card('built', true);
+}
+
+/** The Expanded node of a task: its title, its facts, its note and its Stage tools. */
+function expandedCard(t, w, { menu = false, primary = true, before = null } = {}) {
+  const attention = t.state === 'attention';
+  const tools = stageTools(t, w);
+  const reply = tools.first?.id === 'reply';
+  const variant = attention && primary ? 'btn' : 'btn ink';
+  // The status of the task is a tag. The state of the agent is the node's mark and its words.
+  const status = { queued: 'Todo', next: 'Todo', running: 'In progress', built: 'Built' };
+  const tag = `<span class="tag">${t.free ? 'No task' : t.state === 'done' ? 'Merged' : status[t.zone]}</span>`;
+  const agentWords = {
+    working: `Agent works · ${t.phase}`,
+    unanswered: `Agent unanswered · ${t.since}`,
+    stopped: t.exited ? 'Agent exited' : 'Agent stopped',
+  };
+  const agent =
+    `<span class="agent-state${attention ? ' needs' : ''}">${icon(t, 12)}` +
+    `${esc(attention ? `Agent waits · ${t.wait}` : (agentWords[t.state] ?? 'No agent'))}</span>`;
+  const prWords = { open: 'Ready to merge', 'ci-running': 'Checks run', merged: 'Merged' };
+  const pr = w?.pr
+    ? `${prRef(w)}<span>${t.trouble ? trouble(t) : esc(prWords[w.pr[1]] ?? '')}</span>`
+    : trouble(t);
+  const after =
+    before && before.state !== 'done'
+      ? `<div class="facts"><span>After</span>${taskId(before.id)}<span class="soft clip">${esc(before.title)}</span></div>`
+      : '';
+  const fixups = w?.fixups ? `<span>${w.fixups} ${w.fixups === 1 ? 'fixup' : 'fixups'}</span>` : '';
+  return (
+    `<div class="expanded${attention ? ' attention' : ''}">` +
+    `<div class="x-head"><div class="heading">${esc(t.title)}</div>` +
+    `<span class="tool-btn" data-close>${glyph('close')}</span></div>` +
+    `<div class="facts status-line">${t.free ? '' : taskId(t.id)}${tag}${agent}${commRef(t)}</div>` +
+    `<div class="x-where">` +
+    (w ? `<div class="facts">${worktreeChip(w)}${branchRef(w)}</div>` : '') +
+    (pr || fixups ? `<div class="facts">${pr}${fixups}</div>` : '') +
+    after +
+    `</div>` +
+    (t.note ? `<p class="said">${esc(t.note)}</p>` : '') +
+    (reply
+      ? `<div class="reply"><span class="field">Reply to the agent…</span><span class="tool-btn round">${glyph('send')}</span></div>`
+      : '') +
+    `<div class="acts">${toolRow(reply ? { ...tools, first: null } : tools, { variant, menu: menu ? toolMenu(tools) : '' })}</div></div>`
+  );
 }
 
 function render() {
@@ -519,6 +557,8 @@ function render() {
   // A view that the page does not draw falls back to the graph.
   if (state.view !== 'kanban') state.view = 'graph';
   const model = buildModel(state.session);
+  primaryId =
+    state.session === 'asks' ? null : model.onDesk.find((t) => t.state === 'attention')?.id;
   const desk = $('desk');
   const keep = drawnView === state.view ? [desk.scrollLeft, desk.scrollTop] : null;
   drawChrome(model);

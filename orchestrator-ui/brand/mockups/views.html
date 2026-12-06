@@ -15,8 +15,8 @@
     <link rel="stylesheet" href="./views.css" />
   </head>
   <body>
-    <!-- A mockup of four more views in the brand: the task list, a plan in review, a changeset
-     and the About box. It is a design page, not app code. views.js draws each view from
+    <!-- A mockup of five more views in the brand: the task list, a plan in review, a changeset,
+     the Task bar of the panel and the About box. It is a design page, not app code. views.js draws each view from
      desk-data.js and views-data.js. The rules are in docs/design/brand-guide.md. -->
 
     <!-- The rig is mockup chrome. It is not part of the proposed app. -->
@@ -33,6 +33,7 @@
         <a href="#" data-value="tasks">Task list</a>
         <a href="#" data-value="doc">Plan</a>
         <a href="#" data-value="changes">Changes</a>
+        <a href="#" data-value="bar">Task bar</a>
         <a href="#" data-value="about">About</a>
       </span>
       <span class="rig-group" data-key="fb">
@@ -168,6 +169,26 @@
             <td>The comment dock has the Ink button</td>
             <td>Changes</td>
             <td>To post a comment answers no attention item, so the button is not Seal.</td>
+          </tr>
+          <tr>
+            <td>The Task bar takes the place of the worktree bar's actions</td>
+            <td>Task bar</td>
+            <td>
+              The bar shows the Stage tool row of the task in view: the first tool, two tools beside
+              it and the menu. The user does not go back to the Expanded node.
+            </td>
+          </tr>
+          <tr>
+            <td>The Task bar leaves out a tool that opens the tab in view</td>
+            <td>Task bar</td>
+            <td>
+              When that tool is the first tool, the row has no button, and it still names two tools.
+            </td>
+          </tr>
+          <tr>
+            <td>The session head has the session's own tools only</td>
+            <td>Task bar</td>
+            <td>Stop the turn, Compact and Permission mode. Each other tool is in the Task bar.</td>
           </tr>
           <tr>
             <td>The About box takes the place of the Welcome dialog</td>

@@ -289,55 +289,513 @@ export function transcriptRow(row) {
   }[row.kind]();
 }
 
-/** The tools of a task at its stage: one lead tool, then the tools beside it, then the menu. */
-export function toolsFor(t, w) {
-  const open = ['session', 'Open the session'];
-  const stop = ['stop', 'Stop'];
-  const changes = ['changes', 'Changes'];
-  const pr = w?.pr ? ['external', `PR ${w.pr[0]}`] : null;
-  const edit = ['edit', 'Edit'];
+// ---- The Stage tools: one table, and the three views that draw from it ----
+
+/**
+ * Each tool: its icon and its label. A label can change with the node. A third value is the
+ * shorter label of the tool as a link beside the first tool.
+ */
+const TOOLS = {
+  edit: ['edit', 'Edit'],
+  start: ['play', 'Start'],
+  'open-session': ['session', 'Open the session', 'Session'],
+  changes: ['changes', 'Changes'],
+  'dev-env': ['external', 'Dev env'],
+  'review-plan': ['doc', 'Review the plan'],
+  review: ['doc', 'Review'],
+  answer: ['comment', 'Answer'],
+  reply: ['send', 'Reply'],
+  resume: ['play', 'Resume'],
+  documents: ['doc', 'Documents'],
+  'auto-merge': ['merge', 'Auto-merge'],
+  'squash-fixups': ['sync', 'Squash N fixups'],
+  merge: ['merge', 'Merge'],
+  pr: ['pr', 'PR'],
+  dismiss: ['close', 'Dismiss'],
+};
+
+/**
+ * The stage tool table. `beside` is a ranked list: a row shows the first two that apply to the
+ * node. `button` says if the collapsed node shows the first tool: only when the next move is
+ * the user's.
+ */
+export const STAGES = [
+  {
+    id: 'queued',
+    name: 'Queued',
+    when: 'Not actionable yet',
+    first: 'edit',
+    beside: [],
+    button: false,
+    why: 'Edit is on the Expanded node',
+  },
+  {
+    id: 'next',
+    name: 'Next',
+    when: 'Not started',
+    first: 'start',
+    beside: ['edit'],
+    button: true,
+  },
+  {
+    id: 'works',
+    name: 'Works',
+    when: 'The agent works',
+    first: 'open-session',
+    beside: ['changes', 'dev-env'],
+    button: false,
+    why: 'The agent has the next move',
+  },
+  {
+    id: 'attention-plan',
+    name: 'Attention: plan',
+    when: 'A plan awaits review',
+    first: 'review-plan',
+    beside: ['open-session', 'dev-env'],
+    button: true,
+  },
+  {
+    id: 'attention-document',
+    name: 'Attention: document',
+    when: 'A document awaits review',
+    first: 'review',
+    beside: ['open-session', 'changes'],
+    button: true,
+  },
+  {
+    id: 'attention-question',
+    name: 'Attention: question',
+    when: 'A question or a permission waits',
+    first: 'answer',
+    beside: ['changes', 'documents'],
+    button: true,
+  },
+  {
+    id: 'unanswered',
+    name: 'Unanswered',
+    when: 'The agent stopped its turn and waits for a reply',
+    first: 'reply',
+    beside: ['open-session', 'documents'],
+    button: true,
+  },
+  {
+    id: 'stopped',
+    name: 'Stopped',
+    when: 'The agent is terminated or has exited',
+    first: 'resume',
+    beside: ['open-session', 'documents'],
+    button: (t) => Boolean(t.exited),
+    why: 'only when the agent exited by itself',
+  },
+  {
+    id: 'built-checks',
+    name: 'Built, checks run',
+    when: 'A PR is open and not ready',
+    first: 'changes',
+    beside: ['auto-merge', 'squash-fixups', 'dev-env'],
+    button: false,
+    why: 'Nothing to decide yet',
+  },
+  {
+    id: 'built',
+    name: 'Built, ready',
+    when: 'The PR is ready to merge',
+    first: 'merge',
+    beside: ['squash-fixups', 'changes', 'dev-env'],
+    button: true,
+  },
+  {
+    id: 'built-clean-up',
+    name: 'Built, clean-up',
+    when: 'CI failed or a conflict',
+    first: 'open-session',
+    beside: ['changes', 'pr'],
+    button: (t) => !t.resolving,
+    why: 'only when no live agent resolves it',
+  },
+  {
+    id: 'built-works',
+    name: 'Built, works',
+    when: 'The agent works after the PR',
+    first: 'open-session',
+    beside: ['changes', 'pr'],
+    button: false,
+    why: 'The agent has the next move',
+  },
+  {
+    id: 'done',
+    name: 'Done',
+    when: 'Merged',
+    first: 'dismiss',
+    beside: ['open-session', 'documents'],
+    button: true,
+  },
+  {
+    id: 'free',
+    name: 'Free agent',
+    when: 'No task',
+    first: 'open-session',
+    beside: [],
+    button: (t) => Boolean(t.exited),
+    buttonTool: 'resume',
+    why: 'only when it exited',
+  },
+];
+
+export const toolLabel = (id, beside = false) => (beside && TOOLS[id][2]) || TOOLS[id][1];
+
+const stageById = new Map(STAGES.map((stage) => [stage.id, stage]));
+
+export function stageOf(t, w) {
   if (t.state === 'attention') {
-    return { lead: ['doc', 'Review'], side: [open], menu: ['Answer later', 'Stop the agent'] };
+    if (/plan/i.test(t.wait)) return 'attention-plan';
+    return /document/i.test(t.wait) ? 'attention-document' : 'attention-question';
   }
-  if (t.state === 'unanswered') {
-    return { reply: true, side: [open, stop], menu: ['Changes', 'Edit the task'] };
+  if (t.state === 'unanswered') return 'unanswered';
+  if (t.free) return 'free';
+  if (t.state === 'done') return 'done';
+  if (t.zone === 'built') {
+    if (t.state === 'working') return 'built-works';
+    if (t.trouble) return 'built-clean-up';
+    return w?.pr?.[1] === 'open' ? 'built' : 'built-checks';
   }
-  if (t.free) return { lead: open, side: [stop, ['plus', 'Make a task']], menu: [] };
-  if (t.state === 'working') {
-    return {
-      lead: open,
-      side: [stop, t.zone === 'built' ? pr : changes],
-      menu: ['Edit the task', 'Open the dev env'],
-    };
-  }
-  if (t.state === 'stopped') {
-    return {
-      lead: ['play', 'Resume'],
-      side: [open, t.zone === 'built' ? pr : changes],
-      menu: ['Edit the task', 'Cancel the task'],
-    };
-  }
-  if (t.state === 'built') {
-    return t.trouble
-      ? {
-          lead: ['play', t.trouble === 'Conflict' ? 'Resolve the conflict' : 'Fix the failure'],
-          side: [pr],
-          menu: ['Changes', 'Open the dev env', 'Reopen the task'],
-        }
-      : {
-          lead: ['merge', 'Merge'],
-          side: [changes, pr],
-          menu: ['Open the dev env', 'Reopen the task'],
-        };
-  }
-  if (t.state === 'done') {
-    return {
-      lead: w ? ['close', 'Close the worktree'] : null,
-      side: [pr, ['branch', 'Reopen the branch']],
-      menu: [],
-    };
-  }
-  return t.zone === 'next'
-    ? { lead: ['play', 'Start'], side: [edit], menu: ['Move to Queued', 'Duplicate', 'Cancel'] }
-    : { lead: edit, side: [['play', 'Start now']], menu: ['Move to Next', 'Duplicate', 'Cancel'] };
+  if (t.state === 'working') return 'works';
+  if (t.state === 'stopped') return 'stopped';
+  return t.zone === 'next' ? 'next' : 'queued';
+}
+
+/** The documents of a node, newest first. The mockup gives each started task two. */
+const docsOf = (t) => t.docs ?? (t.free || t.state === 'queued' ? [] : ['PR description', 'Plan']);
+
+/**
+ * The menu: every other action of the task, its worktree and its agent, in headed groups. An
+ * item has an icon. `sub` marks an option of the item above it, and `danger` an item that
+ * removes work.
+ */
+function menuGroups(t, w, named) {
+  const live = isLive(t);
+  const running = w?.env === 'running';
+  const merged = w?.pr?.[1] === 'merged';
+  const item = (label, icon, on, tool = null, flags = {}) =>
+    on && !named.has(tool) ? { label, glyph: icon, ...flags } : null;
+  const groups = [
+    [
+      'Open',
+      [
+        item('Session', 'session', t.state !== 'queued', 'open-session'),
+        item('Changes', 'changes', w, 'changes'),
+        ...docsOf(t).map((doc) => item(doc, 'doc', true, 'documents')),
+        item('Dev env: web', 'external', running, 'dev-env'),
+        item(`PR ${w?.pr?.[0]}`, 'pr', w?.pr, 'pr'),
+        item('Open in cmux', 'terminal', w),
+      ],
+    ],
+    [
+      'Env',
+      [
+        item('Start the env', 'play', w && !running, 'dev-env'),
+        item('Stop the env', 'stop', running),
+        item('Restart the env', 'sync', running),
+        item('Start ladle', 'play', w),
+      ],
+    ],
+    [
+      'Branch',
+      [
+        item('Sync', 'sync', w && !merged),
+        item('and squash', 'sync', w && !merged, 'squash-fixups', { sub: true }),
+        item('and autorepair', 'sync', w && !merged, null, { sub: true }),
+        item('Turn auto-merge on', 'merge', w?.pr && !merged, 'auto-merge'),
+        item(`Merge PR ${w?.pr?.[0]}`, 'merge', w?.pr?.[1] === 'open', 'merge'),
+      ],
+    ],
+    [
+      'Task',
+      [
+        item('Edit the task', 'edit', !t.free, 'edit'),
+        item('Reopen', 'history', t.zone === 'built' || t.state === 'done'),
+        item('Fix the status', 'warn', t.drift),
+      ],
+    ],
+    [
+      'End the work',
+      [
+        item('Terminate', 'stop', live),
+        item('Dismiss', 'close', true, 'dismiss'),
+        item(`and close ${w?.name}`, 'close', w, null, { sub: true }),
+        item('and shelve the branch', 'close', w && !merged, null, { sub: true }),
+        item('Cancel the task', 'close', !t.free && t.state !== 'done', null, { danger: true }),
+      ],
+    ],
+  ];
+  return groups
+    .map(([heading, items]) => ({ heading, items: items.filter(Boolean) }))
+    .filter((group) => group.items.length);
+}
+
+/**
+ * The tools of a node at its stage. `omit` is the tool that opens the tab in view: the Task bar
+ * leaves it out.
+ */
+export function stageTools(t, w, omit = null) {
+  const stage = stageById.get(stageOf(t, w));
+  const fixups = w?.fixups ?? 0;
+  const applies = {
+    'open-session': t.state !== 'queued',
+    changes: Boolean(w),
+    'dev-env': Boolean(w),
+    documents: docsOf(t).length > 0,
+    'auto-merge': Boolean(w?.pr),
+    'squash-fixups': fixups > 0,
+    pr: Boolean(w?.pr),
+  };
+  const labels = {
+    'dev-env': w?.env === 'running' ? ['external', 'Dev env'] : ['play', 'Start the env'],
+    'squash-fixups': ['sync', `Squash ${fixups} ${fixups === 1 ? 'fixup' : 'fixups'}`],
+    pr: ['pr', `PR ${w?.pr?.[0]}`],
+  };
+  const tool = (id, beside = false) => {
+    const [glyphName, label, short] = labels[id] ?? TOOLS[id];
+    return { id, glyph: glyphName, label: (beside && short) || label };
+  };
+  const has = (id) => id !== omit && applies[id] !== false;
+  const firstId = stage.id === 'free' && t.state === 'stopped' ? 'resume' : stage.first;
+  const beside = stage.beside.filter(has).slice(0, 2);
+  const first = has(firstId) ? tool(firstId) : null;
+  const named = new Set([first?.id, ...beside]);
+  return {
+    stage,
+    first,
+    beside: beside.map((id) => tool(id, true)),
+    menu: menuGroups(t, w, named),
+    button: typeof stage.button === 'function' ? stage.button(t) : stage.button,
+  };
+}
+
+/**
+ * The menu of a row, open. With a worktree it has two columns: what to open and the env on the
+ * left, what to change and the end of work on the right.
+ */
+export function toolMenu(tools, cls = '') {
+  const group = ({ heading, items }) =>
+    `<div class="pop-section"><div class="pop-group">${esc(heading)}</div>` +
+    items
+      .map(
+        (item) =>
+          `<div class="pop-item${item.sub ? ' sub' : ''}${item.danger ? ' danger' : ''}">` +
+          `${item.sub ? '' : glyph(item.glyph, 14)}${esc(item.label)}</div>`,
+      )
+      .join('') +
+    `</div>`;
+  const left = tools.menu.filter((g) => g.heading === 'Open' || g.heading === 'Env');
+  const right = tools.menu.filter((g) => !left.includes(g));
+  const cols = [left, right].filter((col) => col.length);
+  return `<div class="popover pop-stage ${cls}">${cols
+    .map((col) => `<div class="pop-col">${col.map(group).join('')}</div>`)
+    .join('')}</div>`;
+}
+
+/**
+ * The Stage tool row of the Expanded node and of the Task bar: the first tool as a button, two
+ * tools beside it, then the menu. `variant` is the class of the first tool's button.
+ */
+export function toolRow(tools, { variant = 'btn ink', menu = '' } = {}) {
+  const { first, beside } = tools;
+  // Merge is a split button: its arm turns auto-merge on.
+  const arm = first?.id === 'merge' ? `<span class="split-arm">${glyph('down', 14)}</span>` : '';
+  const act = (tool) =>
+    `<span class="act">${glyph(tool.glyph)}${esc(tool.label)}${tool.id === 'documents' ? glyph('down', 12) : ''}</span>`;
+  return (
+    `<span class="row-tools">` +
+    (first
+      ? `<span class="${variant}${arm ? ' split-btn' : ''}">${glyph(first.glyph)}${esc(first.label)}${arm}</span>`
+      : '') +
+    beside.map(act).join('') +
+    `</span>` +
+    `<span class="tool-btn" data-pop="more" title="More actions">${glyph('more')}</span>${menu}`
+  );
+}
+
+/** The first tool of a collapsed node, when the node waits on the user. */
+export function nodeButton(t, w, primary = false) {
+  const tools = stageTools(t, w);
+  if (!tools.button || !tools.first) return '';
+  return `<span class="node-btn${primary ? ' primary' : ''}">${glyph(tools.first.glyph, 12)}${esc(tools.first.label)}</span>`;
+}
+
+/** One node for each stage, for the pages that draw every stage. */
+const sample = (stage, t, w = null) => ({ stage, t: { project: 'maelstrom', ...t }, w });
+const romeo = (rest = {}) => ({
+  name: 'romeo',
+  branch: 'feat/sync-race',
+  env: 'stopped',
+  ...rest,
+});
+export const STAGE_SAMPLES = [
+  sample('queued', { id: 'q4qu.2', title: 'Count the fixups', zone: 'queued', state: 'queued' }),
+  sample('next', { id: 'zcxi.6', title: 'Add the lane packer', zone: 'next', state: 'queued' }),
+  sample(
+    'works',
+    {
+      id: 'b8ec',
+      title: 'Draw the thin links',
+      zone: 'running',
+      state: 'working',
+      phase: 'build',
+      note: 'Reading the engine of the rows.',
+    },
+    romeo({ env: 'running' }),
+  ),
+  sample(
+    'attention-plan',
+    {
+      id: 'q4qu',
+      title: 'Plan the tab head',
+      zone: 'running',
+      state: 'attention',
+      wait: 'Plan review',
+      note: 'The plan is ready. Read it, then approve it or ask for changes.',
+      docs: ['Plan'],
+    },
+    romeo({ env: 'running' }),
+  ),
+  sample(
+    'attention-document',
+    {
+      id: 'mwyg.3',
+      title: 'Draw the mockups',
+      zone: 'running',
+      state: 'attention',
+      wait: 'Document review',
+      note: 'The mockups of each stage are ready.',
+    },
+    romeo(),
+  ),
+  sample(
+    'attention-question',
+    {
+      id: 'dep9',
+      title: 'Move the store',
+      zone: 'running',
+      state: 'attention',
+      wait: 'Question',
+      note: 'Which table holds the count?',
+    },
+    romeo(),
+  ),
+  sample(
+    'unanswered',
+    {
+      id: 'pg17',
+      title: 'Upgrade the cluster',
+      zone: 'running',
+      state: 'unanswered',
+      since: '12 min',
+      note: 'Stage 2 is ready. Say when to go on.',
+    },
+    romeo(),
+  ),
+  sample(
+    'stopped',
+    { id: 'tr1m', title: 'Trim the suite', zone: 'running', state: 'stopped' },
+    romeo(),
+  ),
+  sample(
+    'stopped',
+    {
+      id: 'x1t3',
+      title: 'Split the store',
+      zone: 'running',
+      state: 'stopped',
+      exited: true,
+      trouble: 'Agent exited',
+    },
+    romeo(),
+  ),
+  sample(
+    'built-checks',
+    { id: 'c1ru', title: 'Stub the importer', zone: 'built', state: 'built' },
+    romeo({ pr: [117, 'ci-running'], fixups: 1 }),
+  ),
+  sample(
+    'built',
+    { id: 'sy8c', title: 'Fix the sync race', zone: 'built', state: 'built' },
+    romeo({ pr: [118, 'open'], fixups: 2 }),
+  ),
+  sample(
+    'built-clean-up',
+    { id: 'y1sd', title: 'Reuse the role', zone: 'built', state: 'built', trouble: 'CI failed' },
+    romeo({ pr: [119, 'conflict'] }),
+  ),
+  sample(
+    'built-works',
+    {
+      id: 'r3b4',
+      title: 'Rebase the importer',
+      zone: 'built',
+      state: 'working',
+      phase: 'land',
+      note: 'Resolving the conflict in the store.',
+    },
+    romeo({ pr: [120, 'conflict'], env: 'running' }),
+  ),
+  sample(
+    'done',
+    { id: 'rn2z', title: 'Rename the zone', zone: 'done', state: 'done' },
+    romeo({ pr: [116, 'merged'] }),
+  ),
+  sample('free', {
+    id: 'free',
+    title: 'Look at the nightly build',
+    zone: 'running',
+    state: 'working',
+    phase: 'research',
+    free: true,
+    note: 'Reading the log of the last run.',
+  }),
+];
+
+/** The collapsed node of a sample, as the graph draws it, with its first tool. */
+export function sampleNode({ t, w }, primary = false) {
+  // The app draws a built task whose PR is ready to merge as a card.
+  const ready = stageOf(t, w) === 'built';
+  const card = isLive(t) || ready;
+  const classes = ['stop', card ? 'card' : 'quiet', `s-${t.state}`, `z-${t.zone}`];
+  const text = ready
+    ? `<div class="card-title">${esc(t.title)}</div><div class="facts"><span>Ready to merge</span>${prRef(w)}</div>`
+    : `${nodeText(t)}${!card && w?.pr ? `<div class="facts">${prRef(w)}</div>` : ''}`;
+  const button = nodeButton(t, w, primary);
+  return (
+    `<div class="sample-node">${icon(t, card ? 20 : 14)}` +
+    `<div class="${classes.join(' ')}${ready ? ' s-ready' : ''}">${text}${button ? `<div class="node-acts">${button}</div>` : ''}</div></div>`
+  );
+}
+
+/**
+ * The Task bar of the panel: the lane tick, the worktree, the branch, the PR and the task, then
+ * the Stage tool row. `omit` is the tool that opens the tab in view.
+ */
+export function taskBar(t, w, colour, { omit = null, menu = false, variant = 'btn ink' } = {}) {
+  const tools = stageTools(t, w, omit);
+  const where = w ? `${worktreeChip(w)}${branchRef(w)}${prRef(w)}` : '';
+  return (
+    `<div class="wt-bar task-bar"><span class="lane-tick" style="background:${colour}"></span>` +
+    `${where}${t.free ? '' : taskId(t.id)}<span class="clip soft-title">${esc(t.title)}</span><span class="spacer"></span>` +
+    toolRow(tools, { variant, menu: menu ? toolMenu(tools, 'pop-more') : '' }) +
+    `</div>`
+  );
+}
+
+/**
+ * The head of a session tab. It keeps the session's own tools: Stop the turn, Compact and
+ * Permission mode. Each other tool is in the Task bar.
+ */
+export function sessionHead(t, working = t.state === 'working') {
+  return (
+    `<div class="sess-head">${icon(t, 20, true)}<div class="sess-title"><div class="heading">${esc(t.title)}</div>` +
+    `<div class="facts">${t.free ? '' : taskId(t.id)}${isLive(t) ? stateWords(t) : `<span>${t.state === 'done' ? 'Done' : 'Stopped'}</span>`}` +
+    `<span class="soft">${esc(session.model)} · ${esc(session.context)} context · ${esc(session.cost)}</span></div></div>` +
+    (working ? `<span class="act">${glyph('stop')}Stop the turn</span>` : '') +
+    `<span class="act">Compact</span><span class="act">Auto${glyph('down', 12)}</span></div>`
+  );
 }

@@ -944,13 +944,6 @@ export const session = {
     Sessions: ['Planning session · 1 Dec', 'Build session · now'],
     Worktree: ['Dev env', 'Terminal'],
   },
-  actions: [
-    'Open the dev env',
-    'Open in cmux',
-    'Create the PR',
-    'Reset the env',
-    'Close the worktree',
-  ],
   transcript: [
     {
       kind: 'user',
