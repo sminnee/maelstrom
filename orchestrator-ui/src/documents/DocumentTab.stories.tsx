@@ -56,6 +56,67 @@ const LATEST: Document = {
   ],
 };
 
+const WIDE_COLUMNS = [
+  'Subsystem',
+  'Owner before the move',
+  'Owner after the move',
+  'Storage it reads',
+  'Storage it writes',
+  'Events it publishes',
+  'Events it hears',
+  'Migration risk',
+];
+
+const WIDE_BODY = [
+  '# Split the scheduler from the gateway',
+  '',
+  'The gateway holds the scheduler today. This plan moves it out, one subsystem at a time.',
+  '',
+  ...[
+    'Context',
+    'Current owners',
+    'Moves',
+    'Order',
+    'Rollback',
+    'Checks',
+    'Open questions',
+  ].flatMap((h, i) => [
+    `## ${h}`,
+    '',
+    'Each subsystem moves on its own, and the gateway forwards to the new home until the',
+    'last caller has moved.',
+    '',
+    ...(i === 1
+      ? [
+          `| ${WIDE_COLUMNS.join(' | ')} |`,
+          `| ${WIDE_COLUMNS.map(() => '---').join(' | ')} |`,
+          ...['Cron triggers', 'Retry queue', 'Lease table', 'Audit trail'].map(
+            (row) =>
+              `| ${row} | ${WIDE_COLUMNS.slice(1)
+                .map((c) => `${c.toLowerCase()} for ${row.toLowerCase()}`)
+                .join(' | ')} |`,
+          ),
+          '',
+        ]
+      : []),
+    `### ${h}: details`,
+    '',
+    'The details of this part, long enough to scroll.',
+    '',
+  ]),
+].join('\n');
+
+const WIDE: Document = {
+  ...LATEST,
+  id: 'stored-nort10-plan',
+  taskId: 'NORT-10',
+  title: 'Split the scheduler from the gateway',
+  markdown: WIDE_BODY,
+  version: 1,
+  group: { id: 'stored-nort10-plan', title: 'Split the scheduler from the gateway', position: 0 },
+  links: [],
+};
+
 function Harness({ at }: { at: string }) {
   const [router] = useState(() =>
     createMemoryRouter(routes, {
@@ -64,6 +125,7 @@ function Harness({ at }: { at: string }) {
   );
   const amend = (seed: Seed) => {
     seed.world.documents[LATEST.id] = LATEST;
+    seed.world.documents[WIDE.id] = WIDE;
     seed.world.earlierVersions[LATEST.id] = [
       { ...LATEST, markdown: BODY(1), version: 1, status: 'changes-requested' },
       { ...LATEST, markdown: BODY(2), version: 2, status: 'changes-requested' },
@@ -92,3 +154,11 @@ export const EarlierVersion: Story = () => <Harness at={`${LATEST.id}@v1#rollbac
 
 /** Opened at `#rollback`: the body scrolls to the heading. */
 export const AtAFragment: Story = () => <Harness at={`${LATEST.id}#rollback`} />;
+
+/**
+ * A plan with an eight-column table and a long outline. What to look at: the
+ * table is never cut off at its left; the outline sits just left of the table,
+ * or at the panel's left edge and over it; the scrollbar is at the panel's
+ * right edge. Check 1100px, 1400px and 1800px.
+ */
+export const WideTable: Story = () => <Harness at={WIDE.id} />;
