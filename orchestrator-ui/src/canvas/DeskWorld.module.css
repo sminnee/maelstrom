@@ -1,5 +1,5 @@
 /* The world of the desk graph. The rules are in the "Canvas" section of
-   docs/design/brand-guide.md; the geometry copies brand/mockups/desk.js. */
+   docs/design/brand-guide.md; the geometry is in lanes.ts. */
 .world {
   position: relative;
 }
@@ -31,8 +31,26 @@
   stroke-linejoin: round;
 }
 /* A sixth project starts again at the first lane colour, with a dashed line. */
-.lane[data-dashed] {
+.lane[data-dashed],
+.over[data-dashed] {
   stroke-dasharray: 20 16;
+}
+/* A row that passes over a riser: a gap in the riser, then the row again. */
+.gap {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: calc(var(--lane-width) + 10px);
+}
+.over {
+  fill: none;
+  stroke-width: var(--lane-width);
+}
+/* A Follows link: a thin line for a link that no row and no branch shows. */
+.link {
+  fill: none;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* One worktree box round a run of nodes of one worktree. */
 .box {

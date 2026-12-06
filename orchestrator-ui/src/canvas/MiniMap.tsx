@@ -84,6 +84,14 @@ export function MiniMap({
               d={lane.path}
             />
           ))}
+          {packed.links.map((link) => (
+            <path
+              key={link.id}
+              className={styles.link}
+              style={{ stroke: link.colour }}
+              d={link.path}
+            />
+          ))}
           {packed.stops.map(({ node, look, x, y }) =>
             look.prominence === 'card' ? (
               <circle

@@ -1,7 +1,7 @@
 /*
  * A node of the desk graph. The root is a point at the centre of the shape, so
- * the stop sits on the lane line. The text hangs below the shape, as in
- * `drawGraph` of `brand/mockups/desk.js`.
+ * the stop sits on the line of its row, or at the end of its stub. The text
+ * hangs below the shape.
  */
 .node {
   position: absolute;

@@ -19,6 +19,10 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.link {
+  fill: none;
+  stroke-width: 10px;
+}
 .live {
   fill: var(--ink);
 }
