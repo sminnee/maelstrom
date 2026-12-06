@@ -2,11 +2,10 @@ import type { TaskRow } from '../api/types';
 import type { Agent, Worktree } from '../protocol/entities';
 import { splitDeskId } from '../protocol/deskId';
 import { sessionMeta } from './agents';
-import { cardDocuments, reviewGroups } from './documents';
+import { documentLabel, nodeDocuments, type CardDocument } from './documents';
 import { agentsOfTask, worktreeHolders } from './graph';
-import { describeDocumentStatus } from './status';
 import { changesTab, documentTab, sessionTab, worktreeForTab, type TabOf } from './tabs';
-import type { DocumentRow, WorldView } from './world';
+import type { WorldView } from './world';
 
 /** One tab the **Tab picker** offers. */
 export interface Offer {
@@ -15,16 +14,6 @@ export interface Offer {
   label: string;
   /** The task id or free agent id, when the worktree has more than one of them. */
   prefix: string | null;
-}
-
-/** One document of a desk entry's card, with the title its card row reads. */
-interface CardDocument {
-  doc: DocumentRow;
-  title: string;
-  /** Another task owns it; this entry's task links it. */
-  linked: boolean;
-  /** The heading a linked entry names, which its tab scrolls to. */
-  fragment?: string;
 }
 
 /** One desk entry's part of a worktree. */
@@ -76,18 +65,9 @@ export function worktreeWork(world: WorldView, worktree: Worktree): DeskWork[] {
     const sessions = (task ? (byTask.get(task.id) ?? []) : [agent!]).filter((a) =>
       here(sessionTab(a.id)),
     );
-    const { owned, linked } = cardDocuments(world, task?.id ?? null, agent?.id ?? null);
-    const documents = [
-      ...reviewGroups(owned).flatMap((g) =>
-        g.members.map((doc) => ({ doc, title: doc.title, linked: false })),
-      ),
-      ...linked.map((g) => ({
-        doc: g.members[0]!,
-        title: g.title,
-        linked: true,
-        fragment: g.fragment,
-      })),
-    ].filter(({ doc, linked }) => !doc.archived && (linked || hereOrNowhere(documentTab(doc.id))));
+    const documents = nodeDocuments(world, task?.id ?? null, agent?.id ?? null).filter(
+      ({ doc, linked }) => linked || hereOrNowhere(documentTab(doc.id)),
+    );
     const opensHere = documents.some(({ doc }) => here(documentTab(doc.id)));
     if (sessions.length === 0 && !opensHere && !holders.has(deskId)) continue;
     work.push({
@@ -99,9 +79,6 @@ export function worktreeWork(world: WorldView, worktree: Worktree): DeskWork[] {
   }
   return work.sort((a, b) => a.owner.localeCompare(b.owner, undefined, { numeric: true }));
 }
-
-const documentLabel = ({ doc, title }: CardDocument) =>
-  `${title} v${doc.version} · ${describeDocumentStatus(doc.status)}`;
 
 /** Each tab worktree `worktree` can show, for the **Tab picker**: see `worktreeWork`. */
 export function worktreeTabOffers(

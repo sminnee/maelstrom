@@ -1,5 +1,6 @@
 import type { DocumentLink, DocumentStatus } from '../protocol/documents';
 import type { TaskId } from '../protocol/ids';
+import { describeDocumentStatus } from './status';
 import type { DocumentRow, WorldView } from './world';
 
 /** One review group as a list shows it. */
@@ -33,46 +34,54 @@ export function reviewGroups(documents: readonly DocumentRow[]): ReviewGroup[] {
   });
 }
 
-/** One document entry of a task: a review group it owns, or a document it links. */
-export interface CardGroup extends ReviewGroup {
-  /** The task links the document; another task owns it. */
+/** One document of a node: one its task or free agent owns, or one its task links. */
+export interface CardDocument {
+  doc: DocumentRow;
+  title: string;
+  /** Another task owns it; this node's task links it. */
   linked: boolean;
-  /** The heading a linked entry names, which its link scrolls to. */
+  /** The heading a linked entry names, which its tab scrolls to. */
   fragment?: string;
 }
 
-/** The documents that link task `taskId`, one entry per link. */
-export function linkedEntries(documents: readonly DocumentRow[], taskId: string): CardGroup[] {
-  return documents.flatMap((d) =>
-    d.links
-      .filter((link) => link.taskId === taskId)
-      .map((link) => ({
-        id: `${d.id}#${link.fragment}`,
-        title: link.fragment ? `${d.title} #${link.fragment}` : d.title,
-        status: d.status,
-        members: [d],
-        linked: true,
-        fragment: link.fragment,
-      })),
-  );
-}
-
 /**
- * The documents a node card lists: those its task owns, then those its task
- * links. A free agent has no task, so its card lists the documents of that
- * agent alone. The card and the **Tab picker** both read this.
+ * The documents of a node: those its task owns, by review group, then one
+ * entry per link of its task. A free agent has no task, so it has the
+ * documents of that agent alone. Archived ones are left out. The **Expanded
+ * node** and the **Tab picker** both read this.
  */
-export function cardDocuments(
+export function nodeDocuments(
   world: WorldView,
   taskId: string | null,
   agentId: string | null,
-): { owned: DocumentRow[]; linked: CardGroup[] } {
+): CardDocument[] {
   const all = Object.values(world.documents);
-  return {
-    owned: all.filter((d) => (taskId ? d.taskId === taskId : !!agentId && d.agentId === agentId)),
-    linked: taskId ? linkedEntries(all, taskId) : [],
-  };
+  const owned = all.filter((d) =>
+    taskId ? d.taskId === taskId : !!agentId && d.agentId === agentId,
+  );
+  const linked = taskId
+    ? all.flatMap((doc) =>
+        doc.links
+          .filter((link) => link.taskId === taskId)
+          .map((link) => ({
+            doc,
+            title: link.fragment ? `${doc.title} #${link.fragment}` : doc.title,
+            linked: true,
+            fragment: link.fragment,
+          })),
+      )
+    : [];
+  return [
+    ...reviewGroups(owned).flatMap((g) =>
+      g.members.map((doc) => ({ doc, title: doc.title, linked: false })),
+    ),
+    ...linked,
+  ].filter(({ doc }) => !doc.archived);
 }
+
+/** How a document reads in the **Tab picker** and on the **Expanded node**. */
+export const documentLabel = ({ doc, title }: CardDocument) =>
+  `${title} v${doc.version} · ${describeDocumentStatus(doc.status)}`;
 
 /** The current members of `doc`'s review group, in tag order. */
 export function groupOf(world: WorldView, doc: DocumentRow): DocumentRow[] {

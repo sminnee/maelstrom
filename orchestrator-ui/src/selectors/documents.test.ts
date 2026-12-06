@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { linksByFragment } from './documents';
+import { makeDocument, worldWith } from '../fake/fixtures';
+import { documentLabel, linksByFragment, nodeDocuments } from './documents';
 
 describe('linksByFragment', () => {
   it('lists the whole document first, then each fragment in heading order', () => {
@@ -29,5 +30,44 @@ describe('linksByFragment', () => {
 
   it('is empty with no link', () => {
     expect(linksByFragment([], ['set-up'])).toEqual([]);
+  });
+});
+
+describe('nodeDocuments', () => {
+  const group = { id: 'grp-tasks', title: 'Tasks' };
+  const world = worldWith({
+    documents: [
+      // A review group of two, tagged in reverse order: the group order wins.
+      makeDocument({ id: 'task-2', title: 'Task 2', group: { ...group, position: 1 } }),
+      makeDocument({ id: 'notes', title: 'Notes', status: 'draft' }),
+      makeDocument({ id: 'task-1', title: 'Task 1', group: { ...group, position: 0 } }),
+      makeDocument({ id: 'old', title: 'Old', archived: true }),
+      makeDocument({
+        id: 'spec',
+        title: 'Spec',
+        taskId: 'NORT-9',
+        agentId: 'agent-9',
+        links: [{ taskId: 'NORT-7', fragment: 'api' }],
+      }),
+      // A free agent's own document.
+      makeDocument({ id: 'scan', title: 'Scan', taskId: '', agentId: 'free' }),
+    ],
+  });
+  const read = (docs: ReturnType<typeof nodeDocuments>) =>
+    docs.map((d) => [documentLabel(d), d.linked, d.fragment]);
+
+  it("lists a task's owned documents by review group, then each link at its heading, with no archived one", () => {
+    expect(read(nodeDocuments(world, 'NORT-7', null))).toEqual([
+      ['Task 1 v1 · awaiting review', false, undefined],
+      ['Task 2 v1 · awaiting review', false, undefined],
+      ['Notes v1 · draft', false, undefined],
+      ['Spec #api v1 · awaiting review', true, 'api'],
+    ]);
+  });
+
+  it("lists a free agent's own documents, and no links", () => {
+    expect(read(nodeDocuments(world, null, 'free'))).toEqual([
+      ['Scan v1 · awaiting review', false, undefined],
+    ]);
   });
 });
