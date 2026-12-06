@@ -1,12 +1,13 @@
 import type { DocumentVersion } from '../protocol/documents';
 import { clockTime } from '../protocol/time';
-import { useNow } from '../ui/useNow';
 import { describeDocumentStatus } from '../selectors/status';
-import styles from './DocumentTab.module.css';
+import { Menu } from '../ui/Menu';
+import { useNow } from '../ui/useNow';
 
 /**
- * The document's stored versions, newest first: `v3 · approved · 12 Nov`.
- * Picking the latest is `undefined`, so the tab follows the versions to come.
+ * The version in a document's meta line, as a menu of its stored versions, newest first:
+ * `Version 3`, then `approved · 12 Nov`. Picking the latest is `undefined`, so the tab
+ * follows the versions to come.
  */
 export function VersionPicker({
   versions,
@@ -20,20 +21,19 @@ export function VersionPicker({
   const latest = versions.at(-1)?.version;
   const now = useNow();
   return (
-    <select
-      aria-label="Version"
-      className={styles.versionPicker}
-      value={shown}
-      onChange={(e) => {
-        const picked = Number(e.target.value);
-        onPick(picked === latest ? undefined : picked);
-      }}
-    >
-      {[...versions].reverse().map((v) => (
-        <option key={v.version} value={v.version}>
-          v{v.version} · {describeDocumentStatus(v.reviewStatus)} · {clockTime(v.createdAt, now)}
-        </option>
-      ))}
-    </select>
+    <Menu
+      label="Version"
+      text={`version ${shown}`}
+      groups={[
+        {
+          items: [...versions].reverse().map((v) => ({
+            label: `Version ${v.version}`,
+            icon: v.version === shown ? 'check' : undefined,
+            detail: `${describeDocumentStatus(v.reviewStatus)} · ${clockTime(v.createdAt, now)}`,
+            onSelect: () => onPick(v.version === latest ? undefined : v.version),
+          })),
+        },
+      ]}
+    />
   );
 }

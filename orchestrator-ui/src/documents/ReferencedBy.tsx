@@ -7,6 +7,8 @@ import { linksByFragment } from '../selectors/documents';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ComboBox } from '../ui/ComboBox';
+import { IconButton } from '../ui/IconButton';
+import { TaskCard } from '../markdown/LinkCard';
 import fieldStyles from '../ui/Dialog.module.css';
 import { useRecent } from '../ui/recent';
 import styles from './DocumentTab.module.css';
@@ -63,21 +65,16 @@ export function ReferencedBy({
           )}
           <ul className={styles.linkList}>
             {group.taskIds.map((taskId) => {
-              const task = world.tasks[taskId];
               return (
                 <li key={taskId} className={styles.linkRow} data-task-id={taskId}>
-                  <span className={`${styles.linkTask} nowrap`}>{taskId}</span>
-                  <span className={`${styles.linkTitle} wrap`}>{task?.title ?? ''}</span>
-                  <AppButton
-                    variant="quiet"
-                    icon={actionIcon('unlink')}
-                    aria-label={`Unlink ${taskId}`}
+                  <TaskCard taskId={taskId} />
+                  <IconButton
+                    icon="close"
+                    label={`Unlink ${taskId}`}
                     onClick={() =>
                       unlink.mutateAsync({ documentId, taskId, fragment: group.fragment })
                     }
-                  >
-                    Unlink
-                  </AppButton>
+                  />
                 </li>
               );
             })}

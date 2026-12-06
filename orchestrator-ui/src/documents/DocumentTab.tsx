@@ -12,9 +12,10 @@ import {
 import { ApiError } from '../api/http';
 import { useWorld } from '../api/useWorld';
 import { DecisionCard } from '../decisions/DecisionCard';
+import { LaterRow } from '../decisions/LaterRow';
 import { HEADING_ID_PREFIX, Markdown } from '../markdown/Markdown';
 import { phaseForTask, phaseLabel } from '../protocol/phase';
-import { groupOf } from '../selectors/documents';
+import { groupOf, reviewLaterKey } from '../selectors/documents';
 import { agentsByTask } from '../selectors/graph';
 import type { DocumentRow } from '../selectors/world';
 import { describeDocumentStatus } from '../selectors/status';
@@ -29,7 +30,11 @@ import { applyHighlights } from './comments/highlights';
 import { useSelectionComment } from './comments/useSelectionComment';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { TaskId } from '../ui/meta/TaskId';
 import { useExpandableClamp } from '../ui/useExpandableClamp';
+import { useAppStore } from '../store/store';
+import type { DocumentKind } from '../protocol/documents';
+import { Outline } from './Outline';
 import { ReferencedBy } from './ReferencedBy';
 import { ReviewActions } from './ReviewActions';
 import { VersionPicker } from './VersionPicker';
@@ -40,6 +45,22 @@ import styles from './DocumentTab.module.css';
  * stays, and its button says the server does not do that yet.
  */
 const NO_COMMENTS: Comment[] = [];
+
+/** A document's kind, as its meta line and its outline name it. */
+const KIND_WORDS: Record<DocumentKind, string> = {
+  plan: 'Plan',
+  tasks: 'Task set',
+  pr: 'PR',
+  review: 'Review',
+  verification: 'Verification',
+  other: 'Document',
+};
+
+/** About how long the text takes to read, at 230 words a minute. */
+function readingTime(markdown: string): string {
+  const words = markdown.split(/\s+/).filter(Boolean).length;
+  return `${Math.max(1, Math.round(words / 230))} min read`;
+}
 
 /**
  * A rendered document, its comment margin, its review actions, and any
@@ -69,6 +90,9 @@ export function DocumentTab({
   const task = doc ? world.tasks[doc.taskId] : undefined;
   const agent = doc ? world.agents[doc.agentId] : undefined;
   const body = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const later = useAppStore((s) => s.ui.later);
+  const review = useAppStore((s) => s.review);
   const narrow = useLayoutMode() === 'narrow';
   // The dock stays in the body: it is the terminal act.
   const chrome = useScreenChrome();
@@ -103,6 +127,8 @@ export function DocumentTab({
 
   // Narrowed, so the dock's `DecisionCard` branch keeps a defined agent.
   const waiting = agent !== undefined && agent.pendingRequestIds.length > 0 ? agent : null;
+  // Each wait put aside with Answer later: the dock folds to one row.
+  const waitingAside = !!waiting && waiting.pendingRequestIds.every((id) => later.includes(id));
   const phase = task ? phaseForTask(task, agentsByTask(world).get(task.id)) : null;
   const created = approveDocument.data?.taskIds;
   // The list row carries the group; the detail may be a version behind it.
@@ -143,10 +169,13 @@ export function DocumentTab({
 
   const header = (
     <header className={styles.header}>
-      <div className={styles.line}>
-        <span className={`${styles.task} wrap`}>{doc.taskId}</span>
+      <h2 className={`${styles.title} wrap`}>{doc.title}</h2>
+      <div className={styles.meta} data-testid="document-meta">
+        <span>{KIND_WORDS[doc.kind]}</span>
+        <span aria-hidden>·</span>
+        <TaskId id={task?.notebookId ?? doc.taskId} />
         {phase && <span className={styles.phase}>{phaseLabel(phase)}</span>}
-        <span className={`${styles.title} wrap`}>{doc.title}</span>
+        <span aria-hidden>·</span>
         {doc.versions.length > 1 ? (
           <VersionPicker
             versions={doc.versions}
@@ -154,29 +183,30 @@ export function DocumentTab({
             onPick={(picked) => show({ version: picked, fragment })}
           />
         ) : (
-          <span className={styles.version}>v{doc.version}</span>
+          <span>version {doc.version}</span>
         )}
-        <span className={styles.status} data-status={doc.status}>
-          {describeDocumentStatus(doc.status)}
+        <span aria-hidden>·</span>
+        <span>{describeDocumentStatus(doc.status)}</span>
+        <span aria-hidden>·</span>
+        <span>{readingTime(doc.markdown)}</span>
+        <span className={styles.tools}>
+          {agent && (
+            <PanelLink tab={sessionTab(agent.id)} className={styles.sessionLink}>
+              Session
+            </PanelLink>
+          )}
+          {doc.ref !== null && (
+            <AppButton
+              variant="quiet"
+              size="small"
+              icon={actionIcon(doc.archived ? 'reopen' : 'archive')}
+              disabled={archiveDocument.isPending}
+              onClick={() => archiveDocument.mutateAsync({ documentId, archived: !doc.archived })}
+            >
+              {doc.archived ? 'Unarchive' : 'Archive'}
+            </AppButton>
+          )}
         </span>
-      </div>
-      <div className={styles.taskLine}>
-        {task && <span className={`${styles.taskTitle} wrap`}>{task.title}</span>}
-        {agent && (
-          <PanelLink tab={sessionTab(agent.id)} className={styles.sessionLink}>
-            Session
-          </PanelLink>
-        )}
-        {doc.ref !== null && (
-          <AppButton
-            variant="quiet"
-            icon={actionIcon(doc.archived ? 'reopen' : 'archive')}
-            disabled={archiveDocument.isPending}
-            onClick={() => archiveDocument.mutateAsync({ documentId, archived: !doc.archived })}
-          >
-            {doc.archived ? 'Unarchive' : 'Archive'}
-          </AppButton>
-        )}
       </div>
       {earlier && (
         <p className={styles.note} data-testid="earlier-version">
@@ -196,30 +226,42 @@ export function DocumentTab({
       )}
     </header>
   );
+  const goTo = (target: string) => {
+    show({ version, fragment: target });
+    scrollTo(target);
+  };
   return (
     <div className={styles.document} data-testid="document-tab">
-      {chrome ? <ScreenSheet>{header}</ScreenSheet> : header}
-      <div className={styles.split}>
-        <div className={styles.body} ref={body} data-testid="document-body">
+      {chrome && <ScreenSheet>{header}</ScreenSheet>}
+      <div className={styles.cols}>
+        {!narrow && (
+          <Outline
+            body={scroller}
+            source={doc.markdown}
+            title={`In this ${KIND_WORDS[doc.kind].toLowerCase()}`}
+            onPick={goTo}
+          />
+        )}
+        <div className={styles.body} ref={scroller}>
           <div className={styles.column}>
-            <Markdown source={doc.markdown} className={styles.prose} headingIds />
+            {!chrome && header}
+            <div ref={body} data-testid="document-body">
+              <Markdown source={doc.markdown} className={styles.prose} headingIds />
+            </div>
             {doc.ref !== null && (
               <ReferencedBy
                 documentId={documentId}
                 ownerTaskId={doc.taskId}
                 links={doc.links}
                 fragments={doc.fragments}
-                onShowFragment={(target) => {
-                  show({ version, fragment: target });
-                  scrollTo(target);
-                }}
+                onShowFragment={goTo}
               />
             )}
           </div>
         </div>
-        {/* The margin is a 220px column beside the prose, which on a phone
-            would leave the document unreadable. It draws no comment today —
-            the server serves none — so hiding it loses nothing. */}
+        {/* The margin is a column beside the prose, which on a phone would leave the
+            document unreadable. It draws no comment today — the server serves none — so
+            hiding it loses nothing. */}
         {!narrow && !earlier && (
           <CommentMargin
             comments={NO_COMMENTS}
@@ -244,8 +286,19 @@ export function DocumentTab({
           answers the agent, never the document — see `orchestrator-server.md`,
           "Commands". */}
       {!earlier && (
-        <div className={styles.dock} data-waiting={waiting || undefined} data-testid="review-dock">
-          {waiting ? (
+        <div
+          className={styles.dock}
+          data-waiting={(waiting && !waitingAside) || undefined}
+          data-testid="review-dock"
+        >
+          {waiting && waitingAside ? (
+            <LaterRow
+              variant="dock"
+              kind="Waits"
+              words={waiting.waitingOn}
+              onReview={() => waiting.pendingRequestIds.forEach((id) => review(id))}
+            />
+          ) : waiting ? (
             <DecisionCard agent={waiting} variant="dock" inDocumentId={documentId} />
           ) : (
             <ReviewActions
@@ -254,6 +307,7 @@ export function DocumentTab({
               doc={doc}
               members={Math.max(members.length, 1)}
               unresolved={0}
+              laterKey={reviewLaterKey(row?.group.id ?? doc.id, doc.version)}
               onApprove={() => approveDocument.mutateAsync({ documentId, version: doc.version })}
               onRequestChanges={(summary) =>
                 requestChanges.mutateAsync({ documentId, version: doc.version, summary })

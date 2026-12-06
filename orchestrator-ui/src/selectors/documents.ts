@@ -100,3 +100,8 @@ export function linksByFragment(
     return taskIds.length ? [{ fragment, taskIds }] : [];
   });
 }
+
+/** The `UiState.later` key of a document's review: its group and version. */
+export function reviewLaterKey(groupKey: string, version: number): string {
+  return `review:${groupKey}@v${version}`;
+}

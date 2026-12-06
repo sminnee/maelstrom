@@ -1,48 +1,42 @@
+/* The comments beside a document: an eyebrow, a comment on a Lamp rule each, then the hint. */
 .margin {
   position: relative;
-  width: 220px;
-  flex-shrink: 0;
-  border-left: 1px solid var(--border);
-  padding: var(--u);
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--u);
-  overflow: auto;
-  font-size: var(--text-sm);
+  gap: calc(var(--u) * 1.75);
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(var(--u) * 5) calc(var(--u) * 2.5) var(--u-3) var(--u);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  scrollbar-width: none;
 }
 .offer {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  border-color: var(--attention);
-  color: var(--attention);
-  font-weight: var(--weight-medium);
+  left: var(--u);
+  right: calc(var(--u) * 2.5);
   z-index: 1;
 }
+/* A comment: a block with a Lamp rule on its left. A resolved one goes to Spray and Slate. */
 .composer,
 .comment {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--u) var(--u);
-  background: var(--bg-raised);
   display: flex;
   flex-direction: column;
-  gap: var(--u-half);
-}
-.composer {
-  border-color: var(--attention);
+  gap: calc(var(--u) * 0.75);
+  padding: calc(var(--u) / 4) 0 calc(var(--u) / 4) calc(var(--u) * 1.5);
+  border-left: 3px solid var(--lamp);
 }
 .comment[data-resolved] {
-  opacity: 0.5;
+  border-left-color: var(--spray);
+  color: var(--slate);
 }
 .quote {
   margin: 0;
-  padding-left: var(--u);
-  border-left: 2px solid var(--attention);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  max-height: 60px;
+  max-height: calc(var(--u) * 7.5);
   overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--slate);
 }
 .body {
   white-space: pre-wrap;
@@ -51,18 +45,21 @@
   display: flex;
   gap: var(--u);
   align-items: center;
-  color: var(--fg-faint);
   font-size: var(--text-sm);
+  color: var(--slate);
 }
 .resolve {
   margin-left: auto;
 }
 .hint {
-  color: var(--fg-faint);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--slate);
 }
 .composer textarea {
   font: inherit;
-  color: inherit;
-  background: var(--bg-field);
-  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
 }

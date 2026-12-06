@@ -1,28 +1,68 @@
 /*
- * The document's own review route. The dock around it owns the chassis — the
- * rule, the ground, the padding and the touch floor — so this is only the row.
+ * The review dock: one row. The feedback is often long, so its field is wide and grows with
+ * the text; the buttons sit at its foot. The note in the field says what waits.
  */
-.bar {
+.dock {
   display: flex;
-  flex-direction: column;
-  gap: var(--u);
-  color: var(--fg-muted);
+  align-items: flex-end;
+  gap: calc(var(--u) * 1.75);
+  flex: none;
+  min-height: calc(var(--u) * 6);
+  padding: var(--edge);
+  padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
 }
-.bar textarea {
+.field {
+  display: grid;
+  gap: var(--u-half);
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--u) * 0.75) var(--u-2) calc(var(--u) * 0.875);
+  border: 1px solid var(--hairline);
+  border-radius: var(--u-2);
+  background: var(--ground);
+}
+.field:focus-within {
+  border-color: var(--ink);
+}
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  min-width: 0;
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+.field textarea {
   width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  color: var(--fg);
-  background: var(--bg-field);
-  border: 1px solid var(--border);
+  min-height: calc(var(--u) * 2.5);
   /* Nothing around the review dock scrolls, so a long summary scrolls itself. */
-  max-height: calc(var(--vvh, 100dvh) / 2);
-  overflow-y: auto;
+  max-height: 38vh;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-control);
+  line-height: calc(var(--u) * 2.5);
+  resize: none;
+  scrollbar-width: thin;
 }
-/* Under the field, at the right edge: under the thumb on a phone. */
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--u);
+.field textarea::placeholder {
+  color: var(--slate);
+}
+.dock > button {
+  flex: none;
+}
+/* A phone has no room for the row: the buttons go under the field. */
+@container (max-width: 30rem) {
+  .dock {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .field {
+    flex-basis: 100%;
+  }
 }

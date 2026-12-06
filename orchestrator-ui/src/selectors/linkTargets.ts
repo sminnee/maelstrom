@@ -75,7 +75,8 @@ const found = (
   ...link,
 });
 
-function taskLink(world: WorldView, task: TaskRow): FoundLink {
+/** A task as a link target. */
+export function taskLink(world: WorldView, task: TaskRow): FoundLink {
   const agent = agentsByTask(world).get(task.id);
   const attention = openAttention(world, task.id, agent);
   const progress = progressOf(task, agent, attention, gateOf(world, agent));
