@@ -25,6 +25,7 @@ import {
 } from './fixtures';
 import { askReason } from '../session/cards/decision';
 import { faultKey } from './operations';
+import { mockupWorld } from './mockupWorld';
 import { comm, seedWorld, T, task, type Seed } from './seedWorld';
 import { defaultLoc, toHref, withLoc, type LocPatch } from '../nav/location';
 import { changesTab, devEnvTab, sessionTab } from '../selectors/tabs';
@@ -1515,6 +1516,10 @@ export const SCENARIOS = {
     about: 'Titles, ids, a branch, a commit and a comm too long for a phone.',
     build: longText,
     screen: at({ view: 'list' }),
+  },
+  mockup: {
+    about: 'The desk of the brand mockups, from their data file, for the fidelity check.',
+    build: mockupWorld,
   },
 } satisfies Record<string, Scenario>;
 
