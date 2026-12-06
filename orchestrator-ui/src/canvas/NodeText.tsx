@@ -32,6 +32,7 @@ export function stateWords(node: GraphNode, look: NodeLook, now: number): string
     const age = ago(node.agent?.lastMessageAt ?? '', now);
     return age ? `Unanswered · ${age}` : 'Unanswered';
   }
+  if (look.waits === 'merge') return 'Ready to merge';
   if (look.mark !== 'working') return progress.words;
   if (progress.state === 'idle') return 'Idle';
   if (node.kind === 'freeAgent') return 'Free agent';
