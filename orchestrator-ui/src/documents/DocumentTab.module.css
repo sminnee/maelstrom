@@ -171,6 +171,12 @@
   padding: calc(var(--u) * 4.5) calc(var(--u) * 6) 0;
   scrollbar-width: thin;
 }
+/* A phone-width panel takes a 16px side gutter, not 48px: the prose needs the width. */
+@container (max-width: 30rem) {
+  .body {
+    padding-inline: var(--u-2);
+  }
+}
 /* The head, the prose and "Referenced by". 50vh trailing, so the last paragraph scrolls clear
    of the bottom edge. On the content, not `.body`: padding is a floor on height, and a `.body`
    that cannot shrink below 50vh overhangs the dock on a phone. */
