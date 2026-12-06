@@ -876,7 +876,7 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  width: 340px;
+  width: 400px;
   border: 1px solid var(--hairline);
   background: var(--panel);
   box-shadow: var(--shadow-float);
@@ -1432,4 +1432,290 @@ body {
 .reply {
   padding: 4px 4px 4px 16px;
   border-radius: var(--radius-pill);
+}
+
+/* ---- The Stage tools ---- */
+
+/* The first tool of a collapsed node: a quiet action, so a desk of 50 nodes stays calm. */
+.node-acts {
+  display: flex;
+  margin-top: 3px;
+}
+
+.node-btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  font: 500 12px/16px var(--font-ui);
+  color: var(--slate);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.node-btn:hover {
+  color: var(--ink);
+}
+
+/* On a card, the node waits on the user now, so the action is Ink. */
+.card .node-btn {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.node-btn.primary {
+  color: var(--seal-text);
+}
+
+/* A split button: the arm opens the options of the first tool. */
+.btn.split-btn {
+  padding-right: 6px;
+}
+
+.split-arm {
+  display: inline-grid;
+  place-items: center;
+  margin-left: 10px;
+  padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.btn .split-arm .glyph {
+  margin: 0;
+}
+
+.acts {
+  position: relative;
+}
+
+/* The menu of a row: two columns of headed groups, with a hairline between the groups. */
+.pop-stage {
+  right: 0;
+  display: flex;
+  min-width: 0;
+  padding: 6px;
+}
+
+.pop-col {
+  min-width: 168px;
+  padding: 0 6px;
+}
+
+.pop-col + .pop-col {
+  border-left: 1px solid var(--hairline);
+}
+
+.pop-section + .pop-section {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pop-stage .pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.pop-stage .pop-item .glyph {
+  color: var(--slate);
+}
+
+/* An option of the item above it. */
+.pop-stage .pop-item.sub {
+  padding-left: 32px;
+  color: var(--slate);
+}
+
+.pop-stage .pop-item.danger,
+.pop-stage .pop-item.danger .glyph {
+  color: var(--seal-text);
+}
+
+.task-bar .btn {
+  padding-block: 4px;
+  white-space: nowrap;
+}
+
+/* The row keeps its width. The title gives way first, then the branch. */
+.task-bar .row-tools {
+  flex: none;
+}
+
+.task-bar .soft-title {
+  flex: 0 100 auto;
+  min-width: 0;
+}
+
+.soft-title {
+  font: 400 13px/18px var(--font-ui);
+  color: var(--slate);
+  white-space: nowrap;
+}
+
+/* The pages that draw each stage. */
+.stage-grid {
+  display: grid;
+  gap: 28px 24px;
+  margin-top: 16px;
+}
+
+.stage-grid.nodes {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.stage-grid.cards {
+  grid-template-columns: repeat(auto-fill, 400px);
+  padding-bottom: 300px;
+  align-items: start;
+}
+
+.stage-cell {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.sample-node {
+  display: grid;
+  justify-items: start;
+}
+
+.sample-node .ico {
+  margin: 0 0 -4px -7px;
+}
+
+.stage-grid .expanded {
+  position: relative;
+}
+
+.menu-table td:first-child {
+  width: 18%;
+}
+
+.notes {
+  max-width: 78ch;
+  padding-left: 18px;
+}
+
+.tools-table td:nth-child(2) {
+  width: 22%;
+  white-space: normal;
+}
+
+/* The tools of a row. In a card, a long row wraps, and the menu stays at the end of line one. */
+/* An icon is 3 px from its word, and the actions are 18 px apart, so each pair reads as one. */
+.row-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px 18px;
+  min-width: 0;
+}
+
+.row-tools .act {
+  gap: 3px;
+}
+
+.expanded .row-tools {
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.expanded > .acts {
+  align-items: flex-start;
+}
+
+.expanded > .acts > .tool-btn {
+  margin-top: 2px;
+}
+
+/* A built task whose PR is ready to merge is a card. */
+.card.s-ready {
+  border-color: var(--ink);
+}
+
+.sample-node .stop.card {
+  position: static;
+}
+
+/* A small kanban row. Its button is on a line below the title, so the row aligns to line one. */
+.kb-item.quiet {
+  align-items: flex-start;
+  padding-block: 4px;
+}
+
+.kb-item.quiet .pr-ref,
+.kb-item.quiet .trouble {
+  line-height: 20px;
+}
+
+.kb-item.quiet .node-acts {
+  margin: 0 0 2px;
+}
+
+.card.s-ready .facts {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* A card on the choices page: its title is not a section heading. */
+.choices .expanded .heading {
+  margin-top: 0;
+}
+
+/* The status of the task is a tag. The state of the agent is the mark of the node and its words. */
+.status-line {
+  align-items: center;
+}
+
+.status-line .tag {
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+.agent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.agent-state .ico {
+  margin: -6px -2px -6px -6px;
+}
+
+/* The rhythm of the Expanded node: the status is close to the title; the place, the note and
+ * the tools are each one step apart. */
+.expanded {
+  gap: 0;
+  padding-bottom: 14px;
+}
+
+.expanded .status-line {
+  margin-top: 6px;
+}
+
+.expanded .facts {
+  gap: 14px;
+}
+
+.x-where {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.x-where:empty {
+  display: none;
+}
+
+.expanded > .said,
+.expanded > .reply {
+  margin-top: 14px;
+}
+
+.expanded > .acts {
+  margin-top: 18px;
+  padding-top: 0;
 }

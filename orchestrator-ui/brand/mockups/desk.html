@@ -100,23 +100,88 @@
       <h3 class="heading">The key for metadata</h3>
       <p class="lede small">Each kind of fact has one look, in each place it shows.</p>
       <div class="legend" id="key"></div>
-      <h3 class="heading">The tools of the expanded card</h3>
+      <h3 class="heading">The tools of each stage</h3>
       <p class="lede small">
-        The card of a node shows the tools of its stage. The first tool is the one the user most
-        often needs then. It is a button. The tools beside it are links, and the rest are in the
-        menu.
+        One table gives each stage its tools. The collapsed node, the Expanded node and the Task bar
+        of the panel draw from it. The first tool is a button. "Beside" is a ranked list: a row
+        shows the first two that apply to the node, and each other one is in the menu.
       </p>
       <table class="choice-table tools-table">
         <thead>
           <tr>
             <th>Stage</th>
+            <th>When</th>
             <th>First tool</th>
-            <th>Beside it</th>
-            <th>In the menu</th>
+            <th>Beside, in rank order</th>
+            <th>Action on the node</th>
           </tr>
         </thead>
         <tbody id="tools"></tbody>
       </table>
+      <ul class="lede small notes">
+        <li>
+          "Dev env" opens the first service that serves a page. When the env is stopped, its label
+          is "Start the env" and it starts the env.
+        </li>
+        <li>
+          "Documents" is a small menu of the documents of the task, in the order of the Tab picker.
+          A node with no document has no Documents tool.
+        </li>
+        <li>"Squash N fixups" shows only when the branch has fixup commits.</li>
+        <li>The Task bar leaves out a tool that opens the tab in view.</li>
+        <li>"Open the session" is "Session" when it is a link beside the first tool.</li>
+      </ul>
+      <h3 class="heading">The menu</h3>
+      <p class="lede small">
+        The menu is the same in each view. It holds each item that applies to the node and that the
+        row does not name. It has two columns: what to open and the env on the left, what to change
+        and the end of work on the right. Each item has an icon, and an option of an item is below
+        it, with an indent.
+      </p>
+      <table class="choice-table menu-table">
+        <thead>
+          <tr>
+            <th>Group</th>
+            <th>Items</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Open</td>
+            <td>Session, Changes, each document, each dev env service, the PR, Open in cmux</td>
+          </tr>
+          <tr>
+            <td>Env</td>
+            <td>Start, Stop and Restart the env, and each optional service such as ladle</td>
+          </tr>
+          <tr>
+            <td>Branch</td>
+            <td>Sync, Sync and squash, Sync and autorepair, auto-merge on or off, Merge</td>
+          </tr>
+          <tr>
+            <td>Task</td>
+            <td>Edit the task, Reopen the task, the fix of a drift</td>
+          </tr>
+          <tr>
+            <td>End the work</td>
+            <td>Terminate, Dismiss with its options, Cancel the task</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3 class="heading" id="node-tools">The first tool on a node</h3>
+      <p class="lede small">
+        A collapsed node shows the first tool of its stage as one quiet action, but only when the
+        next move is the user's. A node that waits on its agent, or on nothing, shows no action. The
+        action is on a line of its own, below the title. It is Slate on a small node and Ink on a
+        card. On the first attention item of the view, it is in Seal text.
+      </p>
+      <div class="stage-grid nodes" id="node-stages"></div>
+      <h3 class="heading" id="card-tools">The Expanded node at five stages</h3>
+      <p class="lede small">
+        The Expanded node shows the first tool, two tools beside it and the menu. The last card
+        shows the menu open, with its five groups.
+      </p>
+      <div class="stage-grid cards" id="card-stages"></div>
       <table class="choice-table">
         <thead>
           <tr>
@@ -214,8 +279,89 @@
             </td>
           </tr>
           <tr>
+            <td>An action on a collapsed node means "your move"</td>
+            <td>Graph, kanban</td>
+            <td>
+              The node shows the first tool of its stage only when the next move is the user's. A
+              working, queued or terminated node has no action.
+            </td>
+          </tr>
+          <tr>
+            <td>The action of a node is a quiet action, not a button</td>
+            <td>Graph, kanban</td>
+            <td>
+              A desk can hold 50 nodes that wait, and 50 buttons are too loud. The action is a 12 px
+              icon and a word, on a line of its own below the title: Slate on a small node, Ink on a
+              card, Seal text on the first attention item.
+            </td>
+          </tr>
+          <tr>
+            <td>The tools beside the first tool are a ranked list</td>
+            <td>Expanded node, Task bar</td>
+            <td>
+              The row shows the first two that apply. So "Squash N fixups" or Documents takes a
+              place only when the node has it.
+            </td>
+          </tr>
+          <tr>
+            <td>The status of the task is a tag, and the state of the agent has the mark</td>
+            <td>Expanded node</td>
+            <td>
+              The first line has the task id, the status as a tag, then the mark of the node and the
+              words of the agent. The state of the PR is on the line of the worktree, after the PR
+              number.
+            </td>
+          </tr>
+          <tr>
+            <td>A row that is too long for the card wraps</td>
+            <td>Expanded node</td>
+            <td>
+              The card is 400 px wide. The last tool goes to a second line, and the menu stays at
+              the end of the first line.
+            </td>
+          </tr>
+          <tr>
+            <td>One menu, with five headed groups in two columns</td>
+            <td>Expanded node, Task bar</td>
+            <td>
+              Open and Env on the left; Branch, Task and End the work on the right. A hairline is
+              between two groups. Each item has an icon, an option of an item has an indent, and
+              Cancel the task is in Seal text. Terminate is in the menu, not beside the first tool.
+            </td>
+          </tr>
+          <tr>
+            <td>A built task whose checks run has Changes as its first tool</td>
+            <td>All</td>
+            <td>Merge is the first tool only when the PR is ready. It is a plain button.</td>
+          </tr>
+          <tr>
+            <td>The first tool of a done task is Dismiss</td>
+            <td>All</td>
+            <td>The Dismiss options of the menu close the worktree.</td>
+          </tr>
+          <tr>
+            <td>The Task bar takes the place of the worktree bar's actions</td>
+            <td>Panel</td>
+            <td>
+              One row and one menu hold the task, the worktree and the end of work. Sync is in the
+              menu. <a href="./views.html#view=bar">Views</a> shows the bar at five stages.
+            </td>
+          </tr>
+          <tr>
+            <td>The Task bar leaves out a tool that opens the tab in view</td>
+            <td>Panel</td>
+            <td>
+              When that tool is the first tool, the row has no button, and it still names two tools.
+            </td>
+          </tr>
+          <tr>
+            <td>The session head has the session's own tools only</td>
+            <td>Session</td>
+            <td>Stop the turn, Compact and Permission mode. Each other tool is in the Task bar.</td>
+          </tr>
+          <tr>
             <td>Two named actions, then a "more" menu</td>
-            <td>Worktree bar</td>
+            <td>Task bar</td>
             <td>The actions of each day have a name. Each other action is in the menu.</td>
           </tr>
           <tr>

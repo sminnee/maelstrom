@@ -1,4 +1,5 @@
-// Draws the desktop views mockup: the task list, a plan, a changeset and the About box.
+// Draws the desktop views mockup: the task list, a plan, a changeset, the Task bar and the
+// About box.
 // The switches of the rig read the URL hash: views.html#view=changes&scheme=dark
 import { readings, session } from './desk-data.js';
 import { offDesk, OPEN_TASKS, openTask, plan, changes, about } from './views-data.js';
@@ -18,6 +19,13 @@ import {
   icon,
   codeLine,
   taskRefCard,
+  taskBar,
+  sessionHead,
+  sessionFoot,
+  transcriptRow,
+  toolLabel,
+  STAGES,
+  STAGE_SAMPLES,
   worktreeByKey,
   waits,
   isLive,
@@ -36,24 +44,62 @@ const inline = (text) =>
     .replace(/`(.+?)`/g, '<code>$1</code>')
     .replace(/\{(.+?)\}/g, '<mark>$1</mark>');
 
-/** The bar and the tab strip of the worktree panel, with one tab open. */
-function panelHead(open) {
-  const t = model.byId.get(session.task);
-  const w = worktreeByKey.get(t.worktree);
-  const tabs = session.tabs
+/** The tool that opens a tab, by the tab's label. The Task bar leaves it out. */
+const OPENS = { Session: 'open-session', Changes: 'changes', Plan: 'review-plan' };
+
+const tabStrip = (tabs, open) =>
+  `<div class="tabs">${tabs
     .map(
       (tab) =>
         `<span class="tab${tab.label === open ? ' on' : ''}">${glyph(tab.icon, 14)}${esc(tab.label)}</span>`,
     )
-    .join('');
+    .join('')}<span class="tool-btn">${glyph('plus')}</span><span class="spacer"></span>` +
+  `<span class="act">${glyph('graph')}Show the desk</span></div>`;
+
+/** The Task bar and the tab strip of the panel, with one tab open. */
+function panelHead(open) {
+  const t = model.byId.get(session.task);
+  const w = worktreeByKey.get(t.worktree);
   return (
-    `<div class="wt-bar"><span class="lane-tick" style="background:${laneOf(t.project).colour}"></span>` +
-    `${worktreeChip(w)}${branchRef(w)}${taskId(t.id)}<span class="clip soft-title">${esc(t.title)}</span>` +
-    `<span class="spacer"></span><span class="act">${glyph('sync')}Sync</span>` +
-    `<span class="tool-btn">${glyph('more')}</span></div>` +
-    `<div class="tabs">${tabs}<span class="tool-btn">${glyph('plus')}</span><span class="spacer"></span>` +
-    `<span class="act">${glyph('graph')}Show the desk</span></div>`
+    taskBar(t, w, laneOf(t.project).colour, { omit: OPENS[open] }) + tabStrip(session.tabs, open)
   );
+}
+
+// ---- The Task bar at five stages ----
+
+const BAR_STAGES = [
+  ['next', 'Task', [{ icon: 'doc', label: 'Task' }]],
+  ['works', 'Session', session.tabs],
+  ['attention-plan', 'Session', session.tabs],
+  ['built', 'Changes', session.tabs],
+  ['done', 'Session', session.tabs],
+];
+
+function drawBar() {
+  const colour = laneOf('maelstrom').colour;
+  const panels = BAR_STAGES.map(([stageId, open, tabs], i) => {
+    const { t, w } = STAGE_SAMPLES.find((s) => s.stage === stageId);
+    const stage = STAGES.find((s) => s.id === stageId);
+    const left = OPENS[open];
+    // The Decision of an open session has the primary button, so the bar's first tool is a ghost.
+    const variant = t.state === 'attention' ? 'btn ghost' : 'btn ink';
+    const note = left
+      ? `The ${esc(open)} tab is in view, so the bar leaves out "${esc(toolLabel(left))}".`
+      : 'No tool opens the tab in view.';
+    const body =
+      open === 'Session'
+        ? sessionHead(t) +
+          (i === 1
+            ? `<div class="transcript">${session.transcript.slice(-3).map(transcriptRow).join('')}</div>${sessionFoot('works')}`
+            : '')
+        : '';
+    return (
+      `<div class="bar-case"><div class="facts"><span class="eyebrow">${esc(stage.name)}</span><span>${note}</span></div>` +
+      `<section class="slot bar-panel">${taskBar(t, w, colour, { omit: left, variant, menu: stageId === 'built' })}` +
+      `${tabStrip(tabs, open)}${body}</section></div>`
+    );
+  }).join('');
+  return `<main class="bar-cases">${panels}</main>`;
 }
 
 // ---- The task list ----
@@ -355,6 +401,7 @@ const VIEWS = {
   tasks: ['Tasks', drawTasks],
   doc: ['Desk', drawDoc],
   changes: ['Desk', drawChanges],
+  bar: ['Desk', drawBar],
   about: ['Tasks', drawAbout],
 };
 
