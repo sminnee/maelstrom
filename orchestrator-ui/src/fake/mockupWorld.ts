@@ -22,6 +22,7 @@ import {
   onDesk,
   worldWith,
 } from './fixtures';
+import { mockupChanges, mockupPlan, mockupTranscript } from './mockupPanel';
 import { comm, T, type Seed } from './seedWorld';
 
 /**
@@ -101,6 +102,14 @@ export function mockupWorld(): Seed {
     ],
   });
   for (const c of comms.values()) world.comms[c.id] = c;
+
+  // The panel: the session's task has its plan, and its worktree has the changeset.
+  const sessionTask = tasks.find((t) => t.notebookId === session.task)!;
+  const plan = mockupPlan(sessionTask.id);
+  world.documents[plan.latest.id] = plan.latest;
+  world.earlierVersions[plan.latest.id] = plan.earlier;
+  const sessionWorktree = agents.find((a) => a.id === session.agent)!.worktreeId;
+  world.changes[sessionWorktree] = mockupChanges();
   world.host = {
     ...world.host!,
     cmux: true,
@@ -109,7 +118,7 @@ export function mockupWorld(): Seed {
       (name) => ({ name, online: true, since: T(60), reason: '', cmux: true, ssh: false }),
     ),
   };
-  return { world, transcripts: {} };
+  return { world, transcripts: { [session.agent]: mockupTranscript() } };
 }
 
 /** The PR state of each clean-up a built task needs. */
