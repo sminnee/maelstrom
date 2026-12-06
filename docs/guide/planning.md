@@ -165,11 +165,14 @@ the tab lists the ids it created and every draft moves to approved.
 The tasks are created, not started. Approving a plan and starting work are two decisions, so
 launch the head yourself from its node card or the task list.
 
-To send the plan back instead, type a summary in the field. The button turns into **Decline**,
+To send the plan back instead, type a summary in the field. The button turns into **Ask for changes**,
 and the summary reaches the agent as a message. It revises the drafts and tags them again, and
 each draft comes back as version 2. A draft the agent leaves out drops off the card.
 
-When Approve or Decline fails, the bar adds **Dismiss**. It ends the review with no verdict: the
+To answer another time, press **Answer later**. The bar folds to one row with **Review**, which
+opens it again. The agent still waits, and is not told.
+
+When Approve or Ask for changes fails, the bar adds **Dismiss**. It ends the review with no verdict: the
 notice clears, each draft still awaiting review moves to `stale`, and the agent is not told. Use
 it when a verdict cannot succeed, for example when the drafts are gone.
 

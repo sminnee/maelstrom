@@ -2364,7 +2364,7 @@ An attachment reaches an agent as a file in the **Attachments directory**, whate
 in. `mael linear plan` and the orchestrator UI both use `mael_domain.attachments`, so a pasted
 screenshot is not a second way to put an image in the directory.
 
-The UI's **Attach file** takes any file, and **Attach text note** uploads a text block as a file.
+The UI's **Attach** menu takes any file, and its Text note uploads a text block as a file.
 The server treats the two kinds differently:
 
 | Kind | Sniffed as | Cap | `markdown` | Reaches the agent as |
