@@ -1,10 +1,5 @@
-/* The identity register, as the node's footer reads it: mono, one step back
-   from the label, never truncated. The tone comes from the tab, which owns
-   the state — see `--tab-id-color` in `PanelTabs.module.css`. */
+/* The id never truncates (Mono Means Literal): the label beside it does. */
 .chip {
   flex: none;
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--tab-id-color, var(--fg-faint));
+  display: inline-flex;
 }

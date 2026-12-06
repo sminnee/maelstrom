@@ -125,7 +125,7 @@ function GroupTabs({ bar }: { bar: boolean }) {
   const { activeGroup, close } = usePanelGroups();
   return (
     <>
-      {bar && <WorktreeBar group={activeGroup} />}
+      {bar && <WorktreeBar worktree={activeGroup?.worktree} />}
       <PanelTabs group={activeGroup} onClose={close} />
     </>
   );
@@ -171,19 +171,16 @@ export const PickerNarrow: Story = () => (
 /** One tab. Nothing to rank against, so the active state has to stand alone. */
 export const OneTab: Story = () => <Strip strip={single} />;
 
-/**
- * Four tabs, one per phase. This is where the edge is read: only the tab in
- * view draws one, so arrow along the strip to see each phase in turn.
- */
+/** Four tabs, one per task. Arrow along the strip to see the tab in view move. */
 export const FourPhases: Story = () => <Strip strip={fourPhases} />;
 
 /** The pair the naming rule exists for: a session and its own plan, read together. */
 export const SessionAndPlan: Story = () => <Strip strip={sessionAndPlan} />;
 
-/** A free agent beside a task's. Its own id fills the id slot, and it draws no phase. */
+/** A free agent beside a task's. Its own id fills the id slot. */
 export const FreeAgent: Story = () => <Strip strip={freeAgent} />;
 
-/** A tab whose entity has left the world: no phase, no title, and still drawn. */
+/** A tab whose entity has left the world: no title, and still drawn. */
 export const EntityGone: Story = () => <Strip strip={gone} />;
 
 /** A long label. The id holds — Mono Means Literal — and the label takes the ellipsis. */
@@ -195,9 +192,7 @@ export const NarrowPanel: Story = () => <Strip strip={fourPhases} width={320} />
 /**
  * Ids at the length the notebook really writes them. See `panelTabs.fixture.ts`.
  *
- * This is where the close control is judged: hover an inactive tab's cross and
- * watch what it covers. The id does not ellipsise under it — a known conflict
- * with the rule that a mono string is cut only with an ellipsis, recorded
- * rather than settled.
+ * This is where the close control is judged: it follows the label, and shows
+ * on the tab in view, on hover and on focus.
  */
 export const RealWidths: Story = () => <Strip strip={realWidths} />;

@@ -9,23 +9,26 @@ export type PanelTab =
   /** `version` is an earlier version to read. `fragment` is a heading slug to scroll to. */
   | { key: string; kind: 'document'; documentId: DocumentId; version?: number; fragment?: string }
   | { key: string; kind: 'changes'; worktreeId: WorktreeId }
-  | { key: string; kind: 'devenv'; worktreeId: WorktreeId; service: string };
-
-/** One item of the top bar's menu: a main view, or the panel, labelled `Tabs`. */
-export type Pane = 'desk' | 'list' | 'comms' | 'projects' | 'foreman' | 'tabs';
-
-/** One of the two slots the body draws a pane in. */
-export type Side = 'left' | 'right';
+  | { key: string; kind: 'devenv'; worktreeId: WorktreeId; service: string }
+  /** The **Foreman tab**. There is one foreman, so there is one key. */
+  | { key: 'foreman'; kind: 'foreman' };
 
 /**
- * A main view: the desk, every task, every comm, every project, or the **Foreman pane**.
+ * A main view: the desk, every task, every comm, or every project.
  *
  * Only `originsOf` in `selectors/filterOptions.ts` switches on this
  * exhaustively. Every other site must be edited by hand when it widens:
  * AppShell, MobileShell, FilterBar, `SCREENS` in `nav/location.ts`, and
  * the branch-naming views in `filterOptions`.
  */
-export type View = Exclude<Pane, 'tabs'>;
+export type View = 'desk' | 'list' | 'comms' | 'projects';
+
+/**
+ * How the body draws the panel. `beside` is beside the main view on the wide layout, and over
+ * it on the medium layout. `full` takes the full width. `hidden` is off screen. A panel with
+ * no tab is off screen whatever this says. See `layout/useBody.ts`.
+ */
+export type PanelShow = 'beside' | 'full' | 'hidden';
 
 /**
  * What a surface opens the new-work form on: a free agent in one worktree, which a **Worktree
@@ -41,12 +44,8 @@ export type NewWorkSeed =
   | { kind: 'link'; project: string; follows: TaskId[]; followedBy: TaskId[] };
 
 export interface UiState {
-  /** The side each pane shows on. Shift-click on a top bar item moves it. */
-  anchors: Record<Pane, Side>;
-  /** The pane in each slot. `null` is a closed slot. See `selectors/slots.ts`. */
-  slots: Record<Side, Pane | null>;
-  /** Panes, most recently selected first. The front one is always showing. */
-  paneRecency: Pane[];
+  /** How the body draws the panel. Opening a tab shows it. */
+  panel: PanelShow;
   /** The open tabs. The active one is the location's `panel`: see `nav/location.ts`. */
   tabs: PanelTab[];
   /** Tab keys, most recently activated first. */
@@ -71,13 +70,13 @@ export interface UiState {
    */
   editorEditing: boolean;
   /**
-   * The right slot's width in px while both slots are open, once dragged; `null`
+   * The panel's width in px while it is beside the main view, once dragged; `null`
    * is half the window. Not persisted across a reload.
    */
   panelWidth: number | null;
   /** The **Console**: whether it is open, and the operation it shows. Not kept across a reload. */
   console: ConsoleState;
-  /** The **Gates chip**'s dialog: whether it is open, and the job it marks. */
+  /** The Gate jobs dialog, from the usage popout: whether it is open, and the job it marks. */
   gates: GatesState;
   /** The **Budget chart**: whether it is open, and whose budget it draws. */
   usage: UsageState;
@@ -110,18 +109,7 @@ export interface ConsoleState {
 
 export function initialUiState(): UiState {
   return {
-    anchors: {
-      desk: 'left',
-      list: 'left',
-      comms: 'left',
-      projects: 'left',
-      // Beside the desk, which it drives.
-      foreman: 'right',
-      tabs: 'right',
-    },
-    slots: { left: 'desk', right: 'tabs' },
-    // Every pane, so the left slot can reopen on one that was never selected.
-    paneRecency: ['desk', 'tabs', 'list', 'comms', 'projects', 'foreman'],
+    panel: 'beside',
     tabs: [],
     tabRecency: [],
     splitTabs: {},

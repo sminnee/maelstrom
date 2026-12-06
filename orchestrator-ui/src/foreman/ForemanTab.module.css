@@ -1,4 +1,4 @@
-/* The foreman's conversation fills the pane, as a session tab fills the panel. */
+/* The foreman's conversation fills the tab, as a session does. */
 .pane {
   display: flex;
   flex-direction: column;

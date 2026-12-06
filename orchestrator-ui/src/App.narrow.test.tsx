@@ -33,11 +33,11 @@ describe('the narrow layout', () => {
     resizeTo(844);
     const bar = screen.getByTestId('top-bar');
     expect(bar).not.toHaveAttribute('data-narrow');
-    // The chip that expands a node on the canvas, drawn with the canvas around it.
-    expect(within(bar).getByRole('button', { name: /items need attention/ })).toBeInTheDocument();
-    expect(within(bar).getByRole('group', { name: 'Views' })).toBeInTheDocument();
+    // The tag that expands a node on the canvas, and the pane links of the wider layouts.
+    expect(within(bar).getByTestId('attention-chip')).toHaveTextContent('3 need you');
+    expect(within(bar).getByRole('navigation', { name: 'Views' })).toBeInTheDocument();
     // The narrow layout put the desk in list mode, and the medium layout keeps it there.
-    expect(screen.getByRole('navigation', { name: 'Desk mode' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Desk mode' })).toBeInTheDocument();
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('the narrow layout', () => {
     expect(screen.getByRole('dialog', { name: 'New work' })).toBeInTheDocument();
   });
 
-  it('draws the attention chip on a pushed screen only while something waits, and on the deck always', async () => {
+  it('draws the attention tag on a pushed screen and on the deck only while something waits', async () => {
     const { server } = await renderApp({ viewport: 'narrow' });
     await userEvent.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
     const bar = screenStrip();
@@ -198,9 +198,8 @@ describe('the narrow layout', () => {
       });
     });
     await waitFor(() => expect(bar.queryByTestId('attention-chip')).toBeNull());
-    // The deck's bar keeps the chip at 0: it is where the chip lives.
     await userEvent.click(bar.getByRole('button', { name: 'Close' }));
-    expect(screenStrip().getByTestId('attention-chip')).toHaveAttribute('data-count', '0');
+    expect(screenStrip().queryByTestId('attention-chip')).toBeNull();
   });
 
   it('opens on the detail the URL names, and Close with nothing behind it goes to the deck', async () => {
@@ -223,22 +222,10 @@ describe('the narrow layout', () => {
     );
   });
 
-  it('puts the status control on the id line of the detail', async () => {
-    const user = userEvent.setup();
-    await renderApp({ viewport: 'narrow' });
-    await user.click(zoneTab(/^Queued/));
-    await user.click(screen.getByRole('link', { name: /Watch the migration PR/ }));
-    expect(
-      within(screen.getByTestId('node-id-line')).getByRole('button', {
-        name: 'Status of Watch the migration PR, todo',
-      }),
-    ).toBeInTheDocument();
-  });
-
   it('pushes the session over the detail, and Close closes one screen at a time', async () => {
     const { router } = await renderApp({ viewport: 'narrow' });
     await userEvent.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    await userEvent.click(screen.getByRole('link', { name: /Session/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Open the session' }));
     expect(screen.getByTestId('session-tab')).toBeInTheDocument();
     // No tab strip in the narrow layout: one thing owns the screen.
     expect(screen.queryAllByRole('tab', { name: /session/i })).toHaveLength(0);
@@ -272,7 +259,7 @@ describe('the narrow layout', () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    await user.click(screen.getByRole('link', { name: /Session/ }));
+    await user.click(screen.getByRole('link', { name: 'Open the session' }));
     const tab = await screen.findByTestId('session-tab');
     const bar = screenStrip();
     expect(bar.getByTestId('screen-title')).toHaveTextContent('d9a4c7f1');
@@ -348,7 +335,9 @@ describe('the narrow layout', () => {
 
   it('says when the agent host stopped answering, as the wider layouts do', async () => {
     await renderApp({ viewport: 'narrow', scenario: 'host-down' });
-    expect(await screen.findByRole('status')).toHaveTextContent('Agent host unreachable since');
+    expect(await screen.findByRole('status', { name: 'Agent host' })).toHaveTextContent(
+      'Agent host unreachable since',
+    );
   });
 
   describe('the Filters side sheet', () => {
@@ -473,39 +462,18 @@ describe('the narrow layout', () => {
   it('gives the document the full width, with no comment margin beside it', async () => {
     await renderApp({ viewport: 'narrow' });
     await userEvent.click(screen.getByRole('link', { name: /Plan the order export/ }));
-    await userEvent.click(screen.getByRole('link', { name: /Plan/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Review' }));
     expect(await screen.findByTestId('document-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('comment-margin')).not.toBeInTheDocument();
   });
 
-  it('holds the agent count alone on the bar, and the other readings in the Welcome dialog', async () => {
+  it('holds the usage reading on the bar, and the gate jobs behind its popout', async () => {
     const user = userEvent.setup();
-    const { server } = await renderApp({ viewport: 'narrow' });
-    // 20% spent with two of five hours left: a reading that keeps up.
-    await act(async () => {
-      server.change({ kind: 'host', ids: ['agent-host'] }, (world) => {
-        world.host = {
-          ...world.host!,
-          usage: {
-            fiveHour: { utilization: 0.2, resetsAt: Math.floor(Date.now() / 1000) + 2 * 3600 },
-            sevenDay: null,
-            at: new Date().toISOString(),
-          },
-        };
-      });
-    });
+    await renderApp({ viewport: 'narrow' });
     const bar = within(screen.getByTestId('top-bar'));
-    await user.click(bar.getByRole('button', { name: 'About maelstrom' }));
-    const readings = within(await screen.findByTestId('welcome-readings'));
-    expect(await readings.findByLabelText(/5-hour limit: 20% consumed/)).toBeInTheDocument();
-    const gates = await readings.findByLabelText(/gate jobs running/);
-    // Both readings have landed, so their absence from the bar means something.
-    expect(bar.getByLabelText(/agents/i)).toBeInTheDocument();
-    expect(bar.queryByLabelText(/5-hour limit/)).toBeNull();
-    expect(bar.queryByLabelText(/gate jobs running/)).toBeNull();
-
-    // The Gate jobs dialog still draws on a phone, over the Welcome dialog.
-    await user.click(gates);
+    await user.click(bar.getByRole('button', { name: /limit|Usage/ }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Gate jobs' }));
+    // The Gate jobs dialog still draws on a phone.
     expect(await screen.findByRole('dialog', { name: 'Gate jobs' })).toBeInTheDocument();
   });
 
@@ -513,7 +481,7 @@ describe('the narrow layout', () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    await user.click(screen.getByRole('link', { name: /Session/ }));
+    await user.click(screen.getByRole('link', { name: 'Open the session' }));
     const input = await screen.findByRole('textbox', { name: 'Message to agent' });
     // Enter makes a newline: it does not send, and it does not clear the box.
     await user.type(input, 'one{Enter}two');

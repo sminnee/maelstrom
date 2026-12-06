@@ -5,13 +5,13 @@ import { useWorld } from '../api/useWorld';
 import { foremanOf } from '../selectors/agents';
 import { SessionTab } from '../session/SessionTab';
 import { AppButton } from '../ui/AppButton';
-import styles from './ForemanPane.module.css';
+import styles from './ForemanTab.module.css';
 
 /**
- * The **Foreman pane**: the foreman's conversation and its message box. With no live foreman, one
+ * The **Foreman tab**: the foreman's conversation and its message box. With no live foreman, one
  * button starts it, or resumes the one that exited, so its conversation goes on.
  */
-export function ForemanPane() {
+export function ForemanTab() {
   const { world, status } = useWorld();
   const foreman = useMemo(() => foremanOf(world.agents), [world.agents]);
   const start = useStartForeman();
@@ -25,7 +25,7 @@ export function ForemanPane() {
     (operationId !== undefined &&
       operations?.find((o) => o.id === operationId)?.state === 'running');
   return (
-    <div className={styles.pane} data-testid="foreman-pane">
+    <div className={styles.pane} data-testid="foreman-tab">
       {!live && (
         <div className={styles.start}>
           <p className={styles.words}>

@@ -45,7 +45,7 @@ function Frame() {
     >
       <PanelSidebar groups={groups} activeGroup={activeGroup} onClose={close} />
       <div style={{ minWidth: 0 }}>
-        <WorktreeBar group={activeGroup} />
+        <WorktreeBar worktree={activeGroup?.worktree} />
         <PanelTabs group={activeGroup} onClose={close} />
         <div style={{ padding: 'var(--u-3)', color: 'var(--fg-faint)' }}>The tab body.</div>
       </div>

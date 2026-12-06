@@ -8,12 +8,8 @@ import { makeAgent, makeDocument, makeTask, makeWorktree, worldWith } from '../f
  * Strips to look at without a server.
  *
  * The strip's hardest problems are visual — whether the tab in view reads as
- * in view beside its neighbours, whether its phase edge is legible at the
- * strip's scale, whether four tabs in a narrow panel truncate
- * usefully — and jsdom computes no layout, so tests cannot answer them.
- *
- * Only the tab in view draws a phase edge, so `fourPhases` is read by arrowing
- * along the strip rather than at a glance.
+ * in view beside its neighbours, whether four tabs in a narrow panel
+ * truncate usefully — and jsdom computes no layout, so tests cannot answer them.
  *
  * Every tab is read through `tabAttribution` by the component itself: the
  * fixture supplies a world and a tab list, never an attribution, so a story
@@ -54,7 +50,7 @@ const dated = chain(
   'plan-next-step',
 );
 
-/** An agent with no task: its own id fills the id slot, and it draws no phase. */
+/** An agent with no task: its own id fills the id slot. */
 const free = makeAgent({ id: '3f8c1e90', taskId: '' });
 
 export const world = worldWith({
@@ -85,7 +81,7 @@ export const single: Strip = {
   activeTabKey: `session:${building.agent.id}`,
 };
 
-/** Four phases side by side: where the edge is checked for legibility and hue. */
+/** Four tasks in four phases side by side. */
 export const fourPhases: Strip = {
   tabs: [
     sessionTab(shaping.agent.id),
@@ -108,7 +104,7 @@ export const freeAgent: Strip = {
   activeTabKey: `session:${free.id}`,
 };
 
-/** A tab whose entity has left the world: no phase, no title, still drawn. */
+/** A tab whose entity has left the world: no title, still drawn. */
 export const gone: Strip = {
   tabs: [sessionTab(building.agent.id), sessionTab('deadbeef')],
   activeTabKey: 'session:deadbeef',

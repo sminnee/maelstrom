@@ -13,6 +13,7 @@ import {
   type Unit,
 } from '../selectors/operations';
 import { useAppStore } from '../store/store';
+import { useShowView } from '../layout/useBody';
 
 /** How long a done operation stays in the strip, so the operator sees it end. */
 const DONE_LINGER_MS = 4000;
@@ -117,7 +118,7 @@ export function useStripOperations(ops: readonly Operation[]): Operation[] {
 export function useGoToTarget() {
   const narrow = useLayoutMode() === 'narrow';
   const go = useGo();
-  const showPane = useAppStore((s) => s.showPane);
+  const showView = useShowView();
   const closeConsole = useAppStore((s) => s.closeConsole);
   return useCallback(
     (op: Operation) => {
@@ -126,11 +127,11 @@ export function useGoToTarget() {
         go({ card: null, panel: null, projectDetail: op.project, projectTab: 'worktrees' });
         return;
       }
-      showPane('desk');
+      showView();
       const { card } = operationTarget(op);
-      if (card) go({ card });
+      go(card ? { card } : { view: 'desk' });
     },
-    [narrow, go, showPane, closeConsole],
+    [narrow, go, showView, closeConsole],
   );
 }
 

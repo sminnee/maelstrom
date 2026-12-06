@@ -4,14 +4,16 @@ import { useOwnHost } from '../api/host';
 import { DeckList } from '../deck/DeckList';
 import { ChangesTab } from '../changes/ChangesTab';
 import { CommList } from '../comms/CommList';
-import { ForemanPane } from '../foreman/ForemanPane';
+import { ForemanTab } from '../foreman/ForemanTab';
 import { ProjectList } from '../projects/ProjectList';
 import { DocumentTab } from '../documents/DocumentTab';
-import { NodeCardBody } from '../canvas/NodeCardBody';
+import { ExpandedCard } from '../canvas/ExpandedCard';
+import { TabPicker } from '../panel/TabPicker';
+import { WorktreeBar } from '../panel/WorktreeBar';
 import { showsProject } from '../selectors/filters';
 import { NewWork } from '../newwork/NewWork';
 import { useDeck } from '../deck/useDeck';
-import { nodeTitle } from '../selectors/graph';
+import { nodeTitle, nodeWorktree } from '../selectors/graph';
 import type { PanelTab } from '../store/uiSlice';
 import { CommOverlay } from '../comms/CommOverlay';
 import { TaskEditor } from '../tasklist/TaskEditor';
@@ -119,8 +121,6 @@ export function MobileShell() {
             <CommList />
           ) : view === 'projects' ? (
             <ProjectList />
-          ) : view === 'foreman' ? (
-            <ForemanPane />
           ) : (
             <TaskList />
           )}
@@ -211,6 +211,8 @@ function useScreenTitle(screen: MobileScreen | undefined): string {
       return 'Session';
     case 'changes':
       return 'Changes';
+    case 'foreman':
+      return 'Chat';
     case 'document':
       return world.documents[screen.documentId]?.title ?? 'Document';
     default:
@@ -231,6 +233,8 @@ function Screen({ screen, onClose }: { screen: MobileScreen; onClose: () => void
           <SessionTab key={screen.agentId} agentId={screen.agentId} />
         ) : screen.kind === 'changes' ? (
           <ChangesTab key={screen.worktreeId} worktreeId={screen.worktreeId} />
+        ) : screen.kind === 'foreman' ? (
+          <ForemanTab />
         ) : (
           <DocumentTab
             key={screen.documentId}
@@ -246,25 +250,30 @@ function Screen({ screen, onClose }: { screen: MobileScreen; onClose: () => void
 
 /**
  * A node's detail, full-screen. It renders the same body the canvas card does,
- * so the two surfaces cannot drift on what a node says.
+ * so the two surfaces cannot drift on what a node says, then the worktree bar and
+ * the tab picker of the node's worktree.
  *
  * The node is read from the deck rather than passed in, because a change
  * notice must reach it: the screen holds an id, and the world moves under it.
  */
 function Detail({ nodeId, onDone }: { nodeId: string; onDone: () => void }) {
+  const { world } = useWorld();
   const node = useDeck().byId.get(nodeId);
   const showProject = showsProject(useLoc().filters);
   const { idPrefix } = useOwnHost();
+  const where = node && nodeWorktree(world, node);
   // The node has left the desk, or the world no longer holds it.
   if (!node) return <p className={styles.gone}>This work is no longer on the desk.</p>;
   return (
-    <div
-      className={styles.detail}
-      role="dialog"
-      aria-label={nodeTitle(node, idPrefix)}
-      data-phase={node.phase ?? undefined}
-    >
-      <NodeCardBody node={node} showProject={showProject} onDone={onDone} />
+    <div className={styles.detail} role="dialog" aria-label={nodeTitle(node, idPrefix)}>
+      <ExpandedCard node={node} showProject={showProject} onDone={onDone} />
+      {/* The narrow layout has no panel, so the worktree bar and the tab picker sit under
+          the detail: they reach the node's documents, sessions and changes. */}
+      {where && (
+        <WorktreeBar worktree={where}>
+          <TabPicker worktree={where} openKeys={[]} />
+        </WorktreeBar>
+      )}
     </div>
   );
 }

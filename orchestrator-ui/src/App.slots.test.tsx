@@ -2,240 +2,188 @@ import { describe, expect, it } from 'vitest';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { tabStrip, paneItem, isShowing, touchDrag } from './test/appHelpers';
-import { clickNode, renderApp, resizeTo, VIEWPORTS } from './test/renderApp';
+import { tabStrip, paneItem, isShowing, openSession, touchDrag } from './test/appHelpers';
+import { renderApp, resizeTo, VIEWPORTS } from './test/renderApp';
 
 const item = paneItem;
-const group = (name: string) => screen.queryByRole('group', { name });
-/** The names of a top bar group's items, in the order they are drawn. */
-const items = (name: string) =>
-  [...screen.getByRole('group', { name }).querySelectorAll('a, button')].map((b) => b.textContent);
-const expanded = () => screen.getByRole('dialog');
-const rightWidth = () => Number.parseFloat(screen.getByTestId('panel').style.width);
-/** Which slot an element is drawn in. */
-const slotOf = (testId: string) =>
-  screen.getByTestId(testId).closest('[data-slot]')?.getAttribute('data-slot');
+/** The names of the top bar's pane links, in the order they are drawn. */
+const items = () =>
+  [...screen.getByRole('navigation', { name: 'Views' }).querySelectorAll('a')].map(
+    (a) => a.textContent,
+  );
+const panel = () => screen.getByTestId('panel');
+const panelWidth = () => Number.parseFloat(panel().style.width);
+const SESSION = '/desk/graph?panel=session/d9a4c7f1';
 
-describe('the medium layout: one slot', () => {
-  it('draws one menu of six, with the desk in front', async () => {
-    await renderApp({ viewport: 'medium' });
-    expect(items('Views')).toEqual(['Desk', 'Tasks', 'Comms', 'Projects', 'Chat', 'Tabs']);
+describe('the wide layout: the main view and the panel', () => {
+  it('draws the five pane links, the view on the left and the panel on the right', async () => {
+    await renderApp({ url: SESSION });
+    expect(items()).toEqual(['Desk', 'Tasks', 'Comms', 'Projects', 'Chat']);
     expect(isShowing('Desk')).toBe(true);
-    expect(isShowing('Tabs')).toBe(false);
-    expect(screen.getByTestId('canvas')).toBeInTheDocument();
-    expect(screen.getByTestId('panel')).not.toBeVisible();
+    const view = screen.getByTestId('main-view');
+    expect(within(view).getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
+    expect(view.compareDocumentPosition(panel()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('puts the panel in place of the main view, and Desk brings the view back', async () => {
+  it('hides the panel while it holds no tab', async () => {
+    await renderApp();
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).not.toBeVisible();
+  });
+
+  it('hides the panel from its hide button, and a panel link shows it again', async () => {
+    const user = userEvent.setup();
+    await renderApp({ url: SESSION });
+    await user.click(within(panel()).getByRole('button', { name: 'Hide the panel' }));
+    expect(panel()).not.toBeVisible();
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    // NORT-7 has an agent, so its state cell links to the session.
+    await user.click(item('Tasks'));
+    const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
+    await user.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
+    expect(panel()).toBeVisible();
+    expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAccessibleName(/NORT-7/);
+  });
+
+  it('keeps the panel beside each view the pane links move to', async () => {
+    const user = userEvent.setup();
+    await renderApp({ url: SESSION });
+    await user.click(item('Tasks'));
+    expect(screen.getByTestId('task-list')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
+    await user.click(item('Comms'));
+    expect(screen.getByTestId('comm-list')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
+  });
+
+  it('opens the panel at half the window, beside a grip', async () => {
+    await renderApp({ url: SESSION });
+    expect(panelWidth()).toBe(VIEWPORTS.wide / 2);
+    expect(screen.getByTestId('grip')).toBeInTheDocument();
+  });
+
+  it('keeps the panel at half a wider window, until a drag sets its width', async () => {
+    await renderApp({ url: SESSION });
+    resizeTo(2400);
+    expect(panelWidth()).toBe(1200);
+    touchDrag(screen.getByTestId('grip'), {
+      from: { x: 1200, y: 0 },
+      by: { x: 300 },
+      pointerType: 'mouse',
+    });
+    expect(panelWidth()).toBe(900);
+    resizeTo(2000);
+    expect(panelWidth()).toBe(900);
+  });
+
+  it('takes the full width, and "Show the desk" gives the split back', async () => {
+    const user = userEvent.setup();
+    await renderApp({ url: SESSION });
+    await user.click(within(panel()).getByRole('button', { name: 'Full width' }));
+    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
+    expect(panel().style.width).toBe('');
+    expect(screen.queryByTestId('grip')).toBeNull();
+    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
+  });
+});
+
+describe('the medium layout: the view, or the panel over it', () => {
+  it('draws the view while no tab is open', async () => {
+    await renderApp({ viewport: 'medium' });
+    expect(isShowing('Desk')).toBe(true);
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).not.toBeVisible();
+  });
+
+  it('draws the panel over the view, and "Show the desk" goes back', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'medium' });
-    await user.click(item('Tabs'));
-    expect(isShowing('Tabs')).toBe(true);
-    expect(isShowing('Desk')).toBe(false);
-    expect(screen.getByTestId('panel')).toBeVisible();
-    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
-    // A second click does not close the one slot.
-    await user.click(item('Tabs'));
-    expect(screen.getByTestId('panel')).toBeVisible();
+    await user.click(item('Tasks'));
+    const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
+    await user.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
+    expect(panel()).toBeVisible();
+    expect(screen.queryByTestId('task-list')).not.toBeInTheDocument();
+    expect(isShowing('Tasks')).toBe(false);
+    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
+    expect(screen.getByTestId('task-list')).toBeInTheDocument();
+    expect(panel()).not.toBeVisible();
+  });
+
+  it('brings the view in front of the panel for its pane link', async () => {
+    const user = userEvent.setup();
+    await renderApp({ viewport: 'medium', url: SESSION });
+    expect(panel()).toBeVisible();
     await user.click(item('Desk'));
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
-    expect(screen.getByTestId('panel')).not.toBeVisible();
+    expect(panel()).not.toBeVisible();
   });
 
-  it('has no side to move an item to, so a shift-click is the browser’s own', async () => {
+  it('draws the view when Back leaves the panel', async () => {
     const user = userEvent.setup();
-    await renderApp({ viewport: 'medium' });
-    await user.keyboard('{Shift>}');
-    await user.click(item('Tasks'));
-    await user.keyboard('{/Shift}');
-    // A shift-click on a link opens a new window: this one keeps its view.
-    expect(screen.queryByTestId('task-list')).toBeNull();
-    resizeTo('wide');
-    expect(items('Left slot')).toEqual(['Desk', 'Tasks', 'Comms', 'Projects']);
-    expect(items('Right slot')).toEqual(['Chat', 'Tabs']);
-  });
-
-  it('returns to the canvas for the attention chip pressed over the panel', async () => {
-    const user = userEvent.setup();
-    await renderApp({ viewport: 'medium' });
-    await user.click(item('Tabs'));
-    await user.click(screen.getByTestId('attention-chip'));
-    expect(isShowing('Desk')).toBe(true);
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const { router } = await renderApp({ viewport: 'medium' });
+    await user.click(item('Chat'));
+    expect(panel()).toBeVisible();
+    await act(() => router.navigate(-1));
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).not.toBeVisible();
   });
 
   it('sends on Enter, as the wide layout does: a laptop has a hardware keyboard', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'medium' });
-    clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await openSession(user, 'NORT-9');
     const input = screen.getByRole('textbox', { name: 'Message to agent' });
     await user.type(input, 'Prefer the ICU collation.{Enter}');
     expect(await screen.findByText('Prefer the ICU collation.')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
 
-  it('brings the panel to the front for a panel link', async () => {
-    const user = userEvent.setup();
-    await renderApp({ viewport: 'medium' });
-    await user.click(item('Tasks'));
-    const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
-    await user.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
-    expect(screen.getByTestId('panel')).toBeVisible();
-    expect(screen.queryByTestId('task-list')).not.toBeInTheDocument();
-    expect(isShowing('Tabs')).toBe(true);
-    expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAccessibleName(/NORT-7/);
-  });
-});
-
-describe('the wide layout: two slots', () => {
-  it('splits the menu by anchor: the main views left, Foreman and Tabs right', async () => {
-    await renderApp();
-    expect(items('Left slot')).toEqual(['Desk', 'Tasks', 'Comms', 'Projects']);
-    expect(items('Right slot')).toEqual(['Chat', 'Tabs']);
-    expect(slotOf('canvas')).toBe('left');
-    expect(slotOf('panel')).toBe('right');
-  });
-
-  it('opens the right slot at half the window, behind a grip', async () => {
-    await renderApp();
-    expect(rightWidth()).toBe(VIEWPORTS.wide / 2);
-    expect(screen.getByTestId('grip')).toBeInTheDocument();
-  });
-
-  it('keeps the right slot at half a wider window, until a drag sets its width', async () => {
-    await renderApp();
-    resizeTo(2400);
-    expect(rightWidth()).toBe(1200);
-    const grip = screen.getByTestId('grip');
-    touchDrag(grip, { from: { x: 1200, y: 0 }, by: { x: 300 }, pointerType: 'mouse' });
-    expect(rightWidth()).toBe(900);
-    resizeTo(2000);
-    expect(rightWidth()).toBe(900);
-  });
-
-  it('leaves the panel alone when the left slot closes', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.click(item('Desk'));
-    expect(isShowing('Desk')).toBe(false);
-    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
-    expect(screen.getByTestId('panel')).toBeVisible();
-    // Alone, the right slot takes the full width rather than the dragged one,
-    // and there is no second slot to drag a grip against.
-    expect(screen.getByTestId('panel').style.width).toBe('');
-    expect(screen.queryByTestId('grip')).toBeNull();
-  });
-
-  it('reopens the left slot on its last view when the last slot closes', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.click(item('Tasks'));
-    await user.click(item('Tasks'));
-    await user.click(item('Tabs'));
-    expect(screen.getByTestId('task-list')).toBeInTheDocument();
-    expect(isShowing('Tasks')).toBe(true);
-    expect(screen.getByTestId('panel')).not.toBeVisible();
-  });
-
-  it('moves an item to the other group, and its pane to the other slot, on shift-click', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.keyboard('{Shift>}');
-    await user.click(item('Tasks'));
-    await user.keyboard('{/Shift}');
-    expect(items('Left slot')).toEqual(['Desk', 'Comms', 'Projects']);
-    expect(items('Right slot')).toEqual(['Tasks', 'Chat', 'Tabs']);
-    // Desk and Tasks now show together.
-    expect(slotOf('canvas')).toBe('left');
-    expect(slotOf('task-list')).toBe('right');
-    expect(screen.getByTestId('panel')).not.toBeVisible();
-  });
-
-  it('draws no group for a side with no item anchored to it', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.keyboard('{Shift>}');
-    await user.click(item('Chat'));
-    await user.click(item('Tabs'));
-    await user.keyboard('{/Shift}');
-    expect(group('Right slot')).toBeNull();
-    expect(items('Left slot')).toEqual(['Desk', 'Tasks', 'Comms', 'Projects', 'Chat', 'Tabs']);
-  });
-
-  it('keeps the panel mounted across an anchor move', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    const before = screen.getByTestId('panel');
-    await user.keyboard('{Shift>}');
-    await user.click(item('Tabs'));
-    await user.keyboard('{/Shift}');
-    expect(screen.getByTestId('panel')).toBe(before);
-    expect(slotOf('panel')).toBe('left');
-    expect(screen.getByTestId('panel')).toBeVisible();
-  });
-
-  it('draws each showing view its own filters, under one project filter', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.keyboard('{Shift>}');
-    await user.click(item('Tasks'));
-    await user.keyboard('{/Shift}');
-    expect(screen.getAllByLabelText('Project')).toHaveLength(1);
-    expect(screen.getByLabelText('Agent status')).toBeInTheDocument();
-    expect(screen.getByLabelText('Search')).toBeInTheDocument();
-    // With only the panel on screen, nothing but the project is left to filter.
-    await user.click(item('Desk'));
-    await user.click(item('Tabs'));
-    expect(screen.getByLabelText('Project')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Branch')).toBeNull();
-    expect(screen.queryByLabelText('Agent status')).toBeNull();
-    expect(screen.queryByLabelText('Search')).toBeNull();
-    // The Desk alone shows Search too: it shares the one text with Tasks.
-    await user.click(item('Desk'));
-    expect(screen.getAllByLabelText('Search')).toHaveLength(1);
-  });
-
-  it('draws Branch for the desk beside the Comms view, but not for Comms alone', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.keyboard('{Shift>}');
-    await user.click(item('Comms'));
-    await user.keyboard('{/Shift}');
-    expect(screen.getByTestId('comm-list')).toBeInTheDocument();
-    expect(screen.getByLabelText('Branch')).toBeInTheDocument();
-    await user.click(item('Desk'));
-    expect(screen.getByTestId('comm-list')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Branch')).toBeNull();
-  });
-});
-
-describe('a resize across 1600px', () => {
-  it('draws the pane last selected, and keeps the panel mounted', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    const panel = screen.getByTestId('panel');
-    // The desk and the panel both show; the panel was selected last.
-    await user.click(item('Tabs'));
-    await user.click(item('Tabs'));
+  it('keeps the panel mounted across a resize from the wide layout and back', async () => {
+    await renderApp({ url: SESSION });
+    const before = panel();
     resizeTo('medium');
-    expect(isShowing('Tabs')).toBe(true);
-    expect(screen.getByTestId('panel')).toBe(panel);
-    expect(panel).toBeVisible();
+    expect(panel()).toBe(before);
+    expect(before).toBeVisible();
     expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
     resizeTo('wide');
-    expect(screen.getByTestId('panel')).toBe(panel);
+    expect(panel()).toBe(before);
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
-    expect(panel).toBeVisible();
+  });
+});
+
+describe('Chat: the Foreman tab', () => {
+  it('opens the Foreman tab first in the panel, and shows the panel', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ url: SESSION });
+    expect(isShowing('Chat')).toBe(false);
+    await user.click(item('Chat'));
+    expect(router.state.location.search).toBe('?panel=foreman');
+    expect(isShowing('Chat')).toBe(true);
+    expect(screen.getByTestId('foreman-tab')).toBeInTheDocument();
+    const rows = within(screen.getByRole('tablist', { name: 'Worktrees' })).getAllByRole('tab');
+    expect(rows[0]).toHaveAccessibleName('Other no worktree');
+    expect(within(tabStrip()).getAllByRole('tab')[0]).toHaveAttribute('data-tab-key', 'foreman');
   });
 
-  it('draws the open slot when the other one closed in the wide layout', async () => {
+  it('shows the Foreman tab again for Chat once the panel is hidden', async () => {
     const user = userEvent.setup();
-    await renderApp();
-    await user.click(item('Desk'));
-    resizeTo('medium');
-    expect(screen.getByTestId('panel')).toBeVisible();
-    expect(isShowing('Tabs')).toBe(true);
+    await renderApp({ url: '/desk/graph?panel=foreman' });
+    await user.click(within(panel()).getByRole('button', { name: 'Hide the panel' }));
+    expect(panel()).not.toBeVisible();
+    await user.click(item('Chat'));
+    expect(panel()).toBeVisible();
+    expect(screen.getByTestId('foreman-tab')).toBeInTheDocument();
+  });
+
+  it('redirects /foreman to the desk with the Foreman tab', async () => {
+    const { router } = await renderApp({ url: '/foreman' });
+    expect(router.state.location.pathname).toBe('/desk/graph');
+    expect(router.state.location.search).toBe('?panel=foreman');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getByTestId('foreman-tab')).toBeInTheDocument();
   });
 });
 
@@ -246,7 +194,7 @@ describe('the view in the URL', () => {
     expect(isShowing('Tasks')).toBe(true);
   });
 
-  it('moves to the view a menu item links to, and Back returns', async () => {
+  it('moves to the view a pane link links to, and Back returns', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ viewport: 'medium' });
     expect(item('Comms')).toHaveAttribute('href', '/comms');
@@ -263,17 +211,6 @@ describe('the view in the URL', () => {
     expect(router.state.location.pathname).toBe('/desk/graph');
     expect(router.state.location.search).toBe('?panel=session/d9a4c7f1');
     expect(router.state.historyAction).toBe('REPLACE');
-    expect(screen.getByTestId('canvas')).toBeInTheDocument();
-  });
-
-  it('brings the view back to the front on the medium layout when Back leaves the panel', async () => {
-    const user = userEvent.setup();
-    const { router } = await renderApp({ viewport: 'medium' });
-    clickNode('NORT-9');
-    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Session' }));
-    expect(isShowing('Tabs')).toBe(true);
-    await act(() => router.navigate(-1));
-    expect(isShowing('Desk')).toBe(true);
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
   });
 

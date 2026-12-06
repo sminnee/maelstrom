@@ -4,7 +4,6 @@
   display: flex;
   flex: 1;
   min-width: 0;
-  background: var(--bg);
 }
 /* The display above outranks the attribute's own. */
 .panel[hidden] {

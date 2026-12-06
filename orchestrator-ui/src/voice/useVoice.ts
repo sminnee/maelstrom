@@ -47,7 +47,7 @@ export function useVoice(
   const { devices, active, setActive } = hub;
   const available = useVoiceAvailable();
   // A token per view, not the agent id: one agent can show in two views at
-  // once, such as the Foreman pane and a panel tab, and only one may speak.
+  // once, such as the Foreman tab and a panel tab, and only one may speak.
   const viewId = useId();
   const on = active === viewId;
   const [mic, setMic] = useState<MicState>('idle');

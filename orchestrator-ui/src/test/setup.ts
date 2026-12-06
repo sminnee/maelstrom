@@ -24,27 +24,8 @@ class RequestWithoutSignal extends Request {
 }
 Object.defineProperty(globalThis, 'Request', { writable: true, value: RequestWithoutSignal });
 
-// React Flow measures nodes with ResizeObserver and reads transforms with
-// DOMMatrixReadOnly. jsdom has neither, so both are stubbed for tests.
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-class DOMMatrixReadOnlyStub {
-  m22 = 1;
-  constructor(transform?: string) {
-    const scale = transform?.match(/scale\(([\d.]+)\)/)?.[1];
-    this.m22 = scale ? Number(scale) : 1;
-  }
-}
-
-Object.defineProperty(globalThis, 'ResizeObserver', { writable: true, value: ResizeObserverStub });
-Object.defineProperty(globalThis, 'DOMMatrixReadOnly', {
-  writable: true,
-  value: DOMMatrixReadOnlyStub,
-});
+// jsdom lays nothing out, so an element has no size. A canvas card reads its
+// own: each reads 1px, or the `width` and `height` attributes a test sets.
 Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
   configurable: true,
   get() {
@@ -57,12 +38,6 @@ Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
     return Number(this.getAttribute('width')) || 1;
   },
 });
-if (!('getBBox' in SVGElement.prototype)) {
-  Object.defineProperty(SVGElement.prototype, 'getBBox', {
-    writable: true,
-    value: () => ({ x: 0, y: 0, width: 0, height: 0 }),
-  });
-}
 
 // jsdom has no matchMedia. The app reads the layout queries through it, and
 // `prefers-reduced-motion` in the node card. The stub answers them all from

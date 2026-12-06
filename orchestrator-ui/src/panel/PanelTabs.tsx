@@ -1,12 +1,27 @@
 import { tabAttribution } from '../selectors/tabs';
 import { useWorld } from '../api/useWorld';
+import { useLayoutMode } from '../layout/useLayoutMode';
+import { useShowView } from '../layout/useBody';
 import { useAppStore } from '../store/store';
+import type { PanelTab } from '../store/uiSlice';
 import { actionIcon } from '../ui/actionIcons';
+import { AppButton } from '../ui/AppButton';
+import { Icon, type IconName } from '../ui/Icon';
+import { IconButton } from '../ui/IconButton';
 import { TabChip } from './TabChip';
 import { TabPicker } from './TabPicker';
 import { usePanelNav } from './usePanelNav';
 import type { TabGroup } from '../selectors/tabs';
 import styles from './PanelTabs.module.css';
+
+/** The icon of each kind of tab. */
+const TAB_ICON: Record<PanelTab['kind'], IconName> = {
+  session: 'session',
+  document: 'doc',
+  changes: 'changes',
+  devenv: 'external',
+  foreman: 'session',
+};
 
 /** A small panel with its right half filled: this tab shows in the body's right half. */
 function SplitMark() {
@@ -29,7 +44,10 @@ export const PANEL_BODY_ID = 'panel-body';
 /** What a sidebar row controls: the worktree bar, the strip and the body. */
 export const PANEL_GROUP_ID = 'panel-group';
 
-/** The tabs of the worktree in view. The sidebar switches between worktrees. */
+/**
+ * The tabs of the worktree in view, then the **Tab picker** and the controls that hide the
+ * panel. The sidebar switches between worktrees.
+ */
 export function PanelTabs({
   group,
   onClose,
@@ -88,7 +106,6 @@ export function PanelTabs({
               data-active={active || undefined}
               data-split={split || undefined}
               data-tab-key={tab.key}
-              data-phase={attribution.phase ?? undefined}
               // The name is pinned rather than computed. A tab's contents win
               // over its `title`, and the close button's own label joins them,
               // so the computed name reads "NORT-7 Close NORT-7".
@@ -98,11 +115,13 @@ export function PanelTabs({
               onClick={(e) => choose(tab.key, e.shiftKey)}
               onKeyDown={(e) => onKeyDown(e, index)}
             >
-              <TabChip attribution={attribution} />
+              <Icon name={TAB_ICON[tab.kind]} size={14} />
+              {attribution.id && <TabChip attribution={attribution} />}
               {split && <SplitMark />}
               {attribution.label && (
                 <span className={`${styles.label} truncate`}>{attribution.label}</span>
               )}
+              {/* In its own place after the label: the cross never covers it. */}
               <button
                 type="button"
                 className={styles.close}
@@ -124,6 +143,36 @@ export function PanelTabs({
           <TabPicker worktree={group.worktree} openKeys={tabs.map((t) => t.key)} />
         </span>
       )}
+      <span className={styles.spacer} />
+      <PanelShowControls />
     </div>
+  );
+}
+
+/**
+ * The end of the strip. The wide layout has Full width and Hide the panel, or "Show the
+ * desk" when the panel is at full width. The medium layout draws the panel over the view,
+ * so "Show the desk" is its one control.
+ */
+function PanelShowControls() {
+  const mode = useLayoutMode();
+  const panel = useAppStore((s) => s.ui.panel);
+  const setPanel = useAppStore((s) => s.setPanel);
+  const showView = useShowView();
+  const showDesk = (
+    <AppButton variant="quiet" size="small" onClick={showView}>
+      Show the desk
+    </AppButton>
+  );
+  if (mode === 'medium') return <span className={styles.controls}>{showDesk}</span>;
+  return (
+    <span className={styles.controls}>
+      {panel === 'full' ? (
+        showDesk
+      ) : (
+        <IconButton label="Full width" icon="fit" onClick={() => setPanel('full')} />
+      )}
+      <IconButton label="Hide the panel" icon="chevron" onClick={() => setPanel('hidden')} />
+    </span>
   );
 }

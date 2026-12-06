@@ -1,92 +1,94 @@
-/* The upper tab level. It shares the strip's tinted ground, so the two levels
-   read as one frame around the body. */
+/* The upper tab level: a column on the panel's own ground, with a hairline on its right. */
 .sidebar {
   flex: none;
-  width: 150px;
+  width: 160px;
   overflow-y: auto;
-  background: var(--bg-raised);
-  border-right: 1px solid var(--border);
-  padding: var(--u-half) 0;
-  font-size: var(--text-sm);
+  border-right: 1px solid var(--hairline);
+  padding: var(--unit) 0;
 }
 .project + .project {
-  margin-top: var(--u);
+  margin-top: var(--unit);
 }
+/* A mono heading, as a popover's group has. */
 .heading {
-  padding: var(--u-half) var(--u);
-  color: var(--fg-faint);
-  font-size: var(--text-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  padding: var(--u-half) calc(var(--u) * 1.5);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--slate);
 }
 .row {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--u);
-  padding: var(--u-half) var(--u);
-  /* Held, so the row in view does not shift as its edge appears. */
-  border-left: 3px solid transparent;
+  padding: var(--u-half) var(--u) var(--u-half) calc(var(--u) * 1.5);
   cursor: pointer;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .row:hover {
   background: var(--bg-hover);
-  color: var(--fg);
+  color: var(--ink);
 }
 .row:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
+/* The row in view: an Ink rule on its left, as the open tab has one below it. */
 .row[data-active] {
-  background: var(--bg);
-  color: var(--fg);
-  border-left-color: var(--accent);
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+/* The lane tick: the colour of the project's lane. A project the world has lost has none. */
+.tick {
+  flex: none;
+  width: var(--u-2);
+  height: var(--lane-width);
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
 }
 .name {
   flex: 1 1 auto;
-  font-family: var(--mono);
+  display: flex;
+  min-width: 0;
 }
-.name[data-none] {
-  font-family: inherit;
+.none {
+  font-size: var(--text-sm);
   font-style: italic;
-  color: var(--fg-faint);
+  white-space: nowrap;
 }
 .count {
   flex: none;
-  color: var(--fg-faint);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .close {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--u-half);
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  display: inline-grid;
+  place-items: center;
+  width: var(--u-2);
+  height: var(--u-2);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: none;
-  color: var(--fg-faint);
+  color: var(--slate);
   /* Fades rather than hides, so it stays in the focus order — as the strip's. */
   opacity: 0;
   transition: opacity var(--duration-fast);
 }
-.row:not(:hover):not([data-active]) .close {
+.row:not(:hover):not([data-active]):not(:focus-within) .close {
   pointer-events: none;
 }
 .row:hover .close,
 .row[data-active] .close,
-.close:focus-visible {
+.row:focus-within .close {
   opacity: 1;
 }
 .close:hover,
 .close:focus-visible {
-  border-color: var(--border-strong);
-  background: var(--bg-raised);
-  color: var(--fg);
+  background: var(--bg-hover);
+  color: var(--ink);
 }
-/* The cross keeps the 12px of the inline icons beside it. */
 .close > svg {
   width: 12px;
   height: 12px;

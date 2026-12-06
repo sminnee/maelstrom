@@ -5,7 +5,7 @@ import { TASK_STATUSES, type TaskStatus } from '../protocol/entities';
 import { AGENT_STATUS_LABELS, noFilters, type Filters } from '../selectors/filters';
 import { LIVE_STATUSES, noListFilters, type ListFilters } from '../selectors/taskList';
 import { noWorktreeFilters, type WorktreeFilters } from '../selectors/worktrees';
-import { changesTab, devEnvTab, documentTab, sessionTab } from '../selectors/tabs';
+import { changesTab, devEnvTab, documentTab, foremanTab, sessionTab } from '../selectors/tabs';
 import type { PanelTab, View } from '../store/uiSlice';
 
 /**
@@ -97,8 +97,10 @@ export const SCREENS: readonly Screen[] = [
   { path: '/tasks', view: 'list', mode: null, card: null },
   { path: '/comms', view: 'comms', mode: null, card: null },
   { path: '/projects', view: 'projects', mode: null, card: null },
-  { path: '/foreman', view: 'foreman', mode: null, card: null },
 ];
+
+/** The old path of the **Foreman tab**. It redirects to the desk with the tab open. */
+export const FOREMAN_PATH = '/foreman';
 
 /** The location the app opens on: the desk, with nothing open and no filter. */
 export function defaultLoc(): Loc {
@@ -157,11 +159,14 @@ function panelValue(tab: PanelTab): string {
       return `changes/${tab.worktreeId}`;
     case 'devenv':
       return `devenv/${tab.worktreeId}/${tab.service}`;
+    case 'foreman':
+      return 'foreman';
   }
 }
 
 function parsePanel(value: string | null): PanelTab | null {
   if (!value) return null;
+  if (value === 'foreman') return foremanTab;
   const sep = value.indexOf('/');
   if (sep < 0) return null;
   const kind = value.slice(0, sep);
