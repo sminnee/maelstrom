@@ -2,6 +2,7 @@ import type { Zone } from '../protocol/progress';
 import type { GraphNode } from '../selectors/graph';
 import { nodeZone } from '../selectors/graph';
 import { cardPr, type PrReading } from '../selectors/cardPr';
+import type { TaskRow } from '../api/types';
 import type { NodeState as IconState, NodeWaits } from '../ui/NodeIcon';
 
 /**
@@ -84,4 +85,17 @@ export function nodeLook(node: GraphNode): NodeLook {
 function cleanUpOf(node: GraphNode, pr: PrReading | undefined): string | undefined {
   if (node.progress.state === 'exited') return 'Exited';
   return pr ? PR_CLEAN_UP[pr.state] : undefined;
+}
+
+/** The look of a task off the desk: the queued shape, square once built. */
+export function offDeskLook(task: Pick<TaskRow, 'status'>): NodeLook {
+  const built = task.status === 'built';
+  return {
+    zone: built ? 'built' : 'queued',
+    mark: 'queued',
+    built,
+    waits: undefined,
+    prominence: built ? 'ink' : 'slate',
+    cleanUp: undefined,
+  };
 }

@@ -33,6 +33,7 @@ import { SearchField } from '../shell/SearchField';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { BulkActions } from './BulkActions';
 import { DeskToggle } from './DeskToggle';
+import { nodeLook, offDeskLook } from '../canvas/nodeLook';
 import styles from './TaskList.module.css';
 
 const COLUMNS = 7;
@@ -211,7 +212,8 @@ function Row({
   lane: number;
   stateCell: React.ReactNode;
 }) {
-  const { task, onDesk, look, worktree, pr } = row;
+  const { task, onDesk, node, worktree, pr } = row;
+  const look = node ? nodeLook(node) : offDeskLook(task);
   const loc = useLoc();
   const linkState = useLinkState();
   const { idPrefix } = useOwnHost();

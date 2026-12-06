@@ -1,12 +1,17 @@
 import { deskIdForTask } from '../protocol/deskId';
 import type { TaskRow } from '../api/types';
 import type { Agent, TaskStatus, Worktree } from '../protocol/entities';
-import { nodeLook, type NodeLook } from '../canvas/nodeLook';
 import { cardPr, worktreePr, type PrReading } from './cardPr';
 import type { WorldView } from './world';
 import type { Filters } from './filters';
 import { branchKey, matchesText } from './filters';
-import { agentsByTask, deriveGraph, openWorktreesByBranch, taskWorktree } from './graph';
+import {
+  agentsByTask,
+  deriveGraph,
+  openWorktreesByBranch,
+  taskWorktree,
+  type GraphNode,
+} from './graph';
 import { noFilters } from './filters';
 
 /**
@@ -30,25 +35,12 @@ export interface ListRow {
   task: TaskRow;
   onDesk: boolean;
   agent?: Agent;
-  /** The node of the task: its desk node's look, or the queued shape off the desk. */
-  look: NodeLook;
+  /** The task's node on the desk, which a row draws; none off the desk. */
+  node?: GraphNode;
   /** Where the task's work is: its agent's worktree, else the open one on its branch. */
   worktree?: Worktree;
   /** The task's registered PR, else its worktree's. */
   pr?: PrReading;
-}
-
-/** The look of a task off the desk: the queued shape, square once built. */
-function offDeskLook(task: TaskRow): NodeLook {
-  const built = task.status === 'built';
-  return {
-    zone: built ? 'built' : 'queued',
-    mark: 'queued',
-    built,
-    waits: undefined,
-    prominence: built ? 'ink' : 'slate',
-    cleanUp: undefined,
-  };
 }
 
 /** The rows the task list shows: by project, then oldest first, then id. */
@@ -79,7 +71,7 @@ export function listTasks(world: WorldView, filters: Filters, listFilters: ListF
         task,
         onDesk: deskIdForTask(task.id) in world.desk,
         agent,
-        look: node ? nodeLook(node) : offDeskLook(task),
+        node,
         worktree,
         pr: cardPr({ task, worktree }) ?? worktreePr(worktree),
       };
