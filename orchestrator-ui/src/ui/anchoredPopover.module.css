@@ -32,7 +32,8 @@
 }
 /*
  * Fallbacks for a popover right-aligned under its trigger. Near the bottom of the screen it
- * opens upward. With no room to its left, it pins to the screen's left edge. Named fallbacks,
+ * opens upward. With no room to its left, it pins to the screen's left edge. With no room
+ * below or above, it pins to the screen's bottom edge, over its trigger. Named fallbacks,
  * not `flip-block`, so no engine has to flip `anchor()` inside `calc()`. The names are global,
  * so they are declared once, in the file every anchored popover composes.
  */
@@ -49,4 +50,9 @@
   bottom: calc(anchor(top) + 2px);
   right: auto;
   left: var(--u);
+}
+/* For a popover that is too high for the space below and the space above its trigger. */
+@position-try --pin-bottom {
+  top: auto;
+  bottom: var(--u);
 }
