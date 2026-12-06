@@ -1,196 +1,116 @@
-/* Active rank is structural, not decorative: the tab in view takes the body's ground and an outline. */
-/* The tabs, then the **Tab picker**'s `+` just past the last of them. */
+/* The tab strip: 48 px, between two hairlines. The tabs, then the **Tab picker**'s `+`, then
+   the controls that hide the panel at the end. */
 .band {
   display: flex;
-  /* The band is the one tinted surface here. The tab in view leaves it for
-     the body's own ground. */
-  background: var(--bg-raised);
-  min-height: 32px;
-  /* Room above the tabs, so the tab in view is a shape standing in the band
-     rather than a block filling it to the edge. */
-  padding-top: var(--u-half);
+  align-items: stretch;
+  flex: none;
+  height: calc(var(--u) * 6);
+  padding: 0 var(--edge-small) 0 calc(var(--u) * 2.5);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
   min-width: 0;
 }
-/* The line's tail, past the `+`. Each tab draws its own segment, and the tabs
-   are sized to their contents, so without this the line stops wherever the
-   last one ends rather than at the panel's edge. */
-.band::after {
-  content: '';
-  /* Grows into the room left over and shrinks away when there is none, so the
-     tail never adds to the width the tabs themselves need to scroll. */
-  flex: 1 1 auto;
-  min-width: 0;
-  border-bottom: 1px solid var(--border-strong);
-}
-/* Sized to its tabs, and scrolls them when they outgrow the band: the `+`
-   stays in view at the end. */
+/* Sized to its tabs, and scrolls them when they outgrow the band: the `+` stays in view. */
 .strip {
   display: flex;
   flex: 0 1 auto;
+  gap: calc(var(--u) * 2.75);
   min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
 }
-/* The `+` draws its own segment of the line, as a tab does. */
 .picker {
   flex: none;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--border-strong);
+  margin-left: var(--unit);
 }
+.spacer {
+  flex: 1;
+}
+.controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--u-half);
+}
+/* A tab is small UI text at 500 in Slate. The open one is Ink at 700, with a 3 px Ink rule
+   below it. The rule above is the same width, so the text stays in the middle. */
 .tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--u);
-  padding: 0 var(--u);
-  /* The tab fills the band's full height, so the tab in view meets the body
-     along its bottom edge with no strip showing under it. */
-  align-self: stretch;
-  /* Held, not drawn: only the tab in view colours these edges, and reserving
-     their width here stops the strip shifting as the view moves. */
-  border: 1px solid transparent;
-  border-left: 4px solid transparent;
-  /* Each tab draws its own segment of the line under the strip; the tab in
-     view leaves its segment out. */
-  border-bottom: 1px solid var(--border-strong);
-  cursor: pointer;
+  gap: calc(var(--u) * 0.75);
   min-width: 0;
-  color: var(--fg-faint);
-  font-size: var(--text-sm);
-  /* The id recedes from the label, and brightens with the tab. It is passed
-     down rather than set on the chip, because the state lives here: an
-     inactive tab's id must not hold one tone through every state. */
-  --tab-id-color: var(--fg-faint);
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+  cursor: pointer;
 }
-/* The hairline between tabs. Drawn rather than a `border-right`, so it stops
-   short of the band's padded top edge instead of rising above the tabs. It is
-   left out beside the tab in view, whose own shape already separates it. */
-.tab::before {
-  content: '';
-  position: absolute;
-  right: -1px;
-  top: var(--u-half);
-  bottom: var(--u-half);
-  width: 1px;
-  background: var(--border);
-}
-.tab:last-child::before,
-.tab[data-active]::before,
-.tab:has(+ .tab[data-active])::before {
-  display: none;
+.tab > svg {
+  flex: none;
 }
 .tab:hover {
-  background: var(--bg-hover);
-  color: var(--fg-muted);
+  color: var(--ink);
 }
-/* Redrawn inset: a ring at -2px erases the phase border. */
 .tab:focus-visible {
-  outline: none;
-}
-.tab:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
-  /* The tab in view is rounded, and it is the only tab Tab reaches, so a
-     square ring would be the common case rather than the edge one. */
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 1;
 }
 .tab[data-active] {
-  color: var(--fg);
-  /* The body's own ground, and the status row below takes it too: the tab in
-     view is marked out by a line, not by a tone of its own. */
-  background: var(--bg);
-  /* The outline that does that marking, on the three edges facing the strip.
-     Nothing is drawn along the bottom, where the tab joins what it heads. */
-  border-color: var(--border-strong);
-  /* The phase edge marks the tab in view and only that tab. On every tab at
-     once it read as a row of swatches, and the strip lost its rank. */
-  border-left-color: var(--phase);
-  /* Tab-shaped: rounded where it leaves the strip, square where it meets the
-     body. The radius is the buttons' own, from `base.css`. */
-  border-radius: var(--radius) var(--radius) 0 0;
-  /* Open into what it heads: this tab leaves its own line segment out. The
-     line is drawn per tab rather than across the strip and masked, because
-     `.strip` has `overflow-x: auto` and so clips on both axes. */
-  border-bottom-color: transparent;
-  --tab-id-color: var(--fg-muted);
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
 }
-/* Stated, not inherited from source order: `.tab:hover` sets a dimmer colour,
-   and only its position above this block keeps it from winning. */
-.tab[data-active]:hover {
-  background: var(--bg);
-  color: var(--fg);
+/* The split tab shows in the body as much as the active one does. */
+.tab[data-split] {
+  border-bottom-color: var(--slate);
+  color: var(--ink);
+}
+.splitMark {
+  flex-shrink: 0;
+  opacity: 0.8;
 }
 /* Only the label truncates; the id never does (Mono Means Literal). */
 .label {
   flex: 0 1 auto;
   max-width: 200px;
 }
+/* The close button has its own place after the label, so it never covers it. Its icon
+   shows on the open tab, and on a tab under the pointer or in focus. It fades rather than
+   hides: `visibility: hidden` would take it out of the focus order. */
 .close {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--u-half);
-  /* Held clear, and coloured only on hover: the ring is the hover treatment,
-     not the control's resting shape. Reserving its width here stops the cross
-     shifting as the ring appears under the pointer. */
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  display: inline-grid;
+  place-items: center;
+  width: var(--u-2);
+  height: var(--u-2);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: none;
-  color: var(--fg-faint);
-  /* It fades rather than hides, because `visibility: hidden` takes an element
-     out of the focus order, leaving an inactive tab with no keyboard route to
-     closing it. */
+  color: var(--slate);
   opacity: 0;
   transition: opacity var(--duration-fast);
-  /* Lifted out of the flow and laid over the id's last characters: an
-     inactive tab must not pay width for a control nobody can see. */
-  position: absolute;
-  right: var(--u-half);
-  z-index: 1;
 }
-/* An invisible control must not take the pointer. `opacity: 0` alone leaves
-   the hit area live, so a click on the right third of an inactive tab closed
-   it instead of opening it. The tab takes the pointer back below, on hover. */
-.tab:not([data-active]) .close {
-  pointer-events: none;
-}
-.tab:not([data-active]):hover .close {
-  pointer-events: auto;
-}
-.tab[data-active] .close {
-  position: static;
-  margin-right: calc(var(--u-half) * -1);
-}
-/* An inactive tab reveals its cross under the cross itself, not anywhere on
-   the tab: a whole row that lights up reads as a row of controls. */
 .tab[data-active] .close,
-.close:hover,
-.close:focus-visible {
+.tab:hover .close,
+.tab:focus-within .close,
+.tab:focus-visible .close {
   opacity: 1;
 }
-/* The fill is what holds the glyph off the id it overlays. */
+/* An invisible control must not take the pointer: a click there opens the tab. */
+.tab:not([data-active]):not(:hover):not(:focus-within) .close {
+  pointer-events: none;
+}
 .close:hover,
 .close:focus-visible {
-  border-color: var(--border-strong);
-  background: var(--bg-raised);
-  color: var(--fg);
+  background: var(--bg-hover);
+  color: var(--ink);
 }
-/* The split tab shows in the body as much as the active one does, so it
-   reads as in view, not as a tab waiting behind the strip. */
-.tab[data-split] {
-  color: var(--fg-muted);
-}
-.splitMark {
-  flex-shrink: 0;
-  opacity: 0.8;
-}
-/* The cross keeps the 12px of the inline icons beside it. */
 .close > svg {
   width: 12px;
   height: 12px;

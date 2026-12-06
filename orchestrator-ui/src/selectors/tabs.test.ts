@@ -5,6 +5,7 @@ import {
   devEnvTab,
   documentTab,
   focusedTaskId,
+  foremanTab,
   groupKeyOf,
   groupTabs,
   nodeTabKeys,
@@ -231,6 +232,22 @@ describe('groupTabs', () => {
     ).toEqual(expected);
   });
 
+  it("puts the Foreman tab first in the panel, first in its project's no worktree group", () => {
+    const world = worldWith({ projects, worktrees, agents, tasks, documents });
+    expect(groupTabs(world, [...tabs, foremanTab])[0]).toEqual({
+      project: '',
+      label: 'Other',
+      worktrees: [
+        {
+          key: 'none:',
+          worktree: null,
+          label: 'no worktree',
+          tabs: [foremanTab, documentTab('vanished')],
+        },
+      ],
+    });
+  });
+
   // A row must not move when a tab opens: the rows follow names, not tab order.
   it('orders the rows the same whatever order the tabs opened in', () => {
     const world = worldWith({ projects, worktrees, agents, tasks, documents });
@@ -308,17 +325,12 @@ const orphaned = worldWith({
 const freeWorld = worldWith({ agents: [makeAgent({ id: 'd9a4c7f1', taskId: '' })] });
 
 describe('tabAttribution', () => {
-  it('names no phase for a tab whose entity has left the world', () => {
-    expect(tabAttribution(world, sessionTab('gone'))).toMatchObject({ id: 'gone', phase: null });
+  it('names a session tab whose agent has left the world by its agent id', () => {
+    expect(tabAttribution(world, sessionTab('gone'))).toMatchObject({ id: 'gone' });
   });
 
-  // The id and the phase must name the same task: a chip showing a phase colour
-  // beside an empty id says two different things about one tab.
   it("falls back to the agent's task for a document whose own task has gone", () => {
-    expect(tabAttribution(orphaned, documentTab('doc-1'))).toMatchObject({
-      id: 'NORT-7',
-      phase: 'plan',
-    });
+    expect(tabAttribution(orphaned, documentTab('doc-1'))).toMatchObject({ id: 'NORT-7' });
   });
 
   // An agent writes a document's title, so an empty one is reachable. A tab
@@ -351,29 +363,10 @@ describe('tabAttribution', () => {
     });
     expect(tabAttribution(qualified, sessionTab('agent-1'))).toEqual({
       id: 'NORT-7',
-      phase: 'plan',
       agentId: 'agent-1',
       label: '',
       title: 'Add order export',
     });
-  });
-
-  // The task's own agent decides, as on the canvas: an old run's tab and the
-  // document it wrote draw what the card draws.
-  it("reads a plan-mode task's phase through the task's live agent", () => {
-    const relaunched = (permissionMode: 'plan' | 'auto') =>
-      worldWith({
-        tasks: [makeTask({ id: 'NORT-7', command: '', mode: 'plan' })],
-        agents: [
-          makeAgent({ id: 'a-old', taskId: 'NORT-7', state: 'exited', permissionMode: 'plan' }),
-          makeAgent({ id: 'a-new', taskId: 'NORT-7', permissionMode }),
-        ],
-        documents: [makeDocument({ id: 'doc-1', agentId: 'a-old', taskId: 'NORT-7' })],
-      });
-    for (const tab of [sessionTab('a-old'), sessionTab('a-new'), documentTab('doc-1')]) {
-      expect(tabAttribution(relaunched('plan'), tab).phase).toBe('plan');
-      expect(tabAttribution(relaunched('auto'), tab).phase).toBe('build');
-    }
   });
 
   // The agent id is the failover task id: the same slot, filled from the next
@@ -381,7 +374,6 @@ describe('tabAttribution', () => {
   it('a free agent names its own agent id in the id slot', () => {
     expect(tabAttribution(freeWorld, sessionTab('d9a4c7f1'))).toEqual({
       id: 'd9a4c7f1',
-      phase: null,
       agentId: 'd9a4c7f1',
       label: '',
       title: '',
@@ -391,7 +383,6 @@ describe('tabAttribution', () => {
   it("a document tab labels itself with the document's title and carries its agent's task id", () => {
     expect(tabAttribution(world, documentTab('doc-1'))).toEqual({
       id: 'NORT-7',
-      phase: 'plan',
       agentId: 'agent-1',
       label: 'Plan',
       title: 'Add order export',

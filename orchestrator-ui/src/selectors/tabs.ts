@@ -1,9 +1,9 @@
 import type { TaskRow } from '../api/types';
-import type { Agent, Phase, Worktree } from '../protocol/entities';
+import type { Agent, Worktree } from '../protocol/entities';
 import type { WorldView } from './world';
 import type { AgentId, ProjectId, TaskId, WorktreeId } from '../protocol/ids';
-import { phaseForTask } from '../protocol/phase';
-import { agentsByTask, isLive } from './graph';
+import { foremanOf } from './agents';
+import { isLive } from './graph';
 import type { PanelTab } from '../store/uiSlice';
 import { worktreeName } from './worktrees';
 
@@ -198,6 +198,9 @@ export const devEnvTab = (worktreeId: WorktreeId, service: string): TabOf<'deven
   service,
 });
 
+/** The **Foreman tab**. */
+export const foremanTab: TabOf<'foreman'> = { key: 'foreman', kind: 'foreman' };
+
 export interface TabAttribution {
   /**
    * What the tab is, in one string the operator can match against: the
@@ -205,11 +208,9 @@ export interface TabAttribution {
    * id. The panel sidebar names the project, so the id need not.
    * The agent id is the failover task id, not a different kind of thing,
    * so a free agent's tab reads in the same slot and the same register.
-   * A changes tab and a dev env tab name their worktree instead.
+   * A changes tab and a dev env tab name their worktree instead. The Foreman tab has none.
    */
-  id: TaskId | AgentId;
-  /** Null when the entity has left the world: the chip then draws no phase. */
-  phase: Phase | null;
+  id: TaskId | AgentId | '';
   agentId: AgentId | null;
   /**
    * What the tab holds, where that is not already obvious: the document's
@@ -221,15 +222,7 @@ export interface TabAttribution {
   title: string;
 }
 
-/**
- * A tab can outlive its task, and a phase it cannot read is drawn as none. The
- * task's own agent decides, as on the canvas, so a subagent's tab or an old
- * run's tab draws the phase the card does.
- */
-const phaseOf = (world: WorldView, task: TaskRow | undefined): Phase | null =>
-  task ? phaseForTask(task, agentsByTask(world).get(task.id)) : null;
-
-/** Which task (and phase) a tab belongs to, so two tabs from two agents are told apart. */
+/** Which task a tab belongs to, so two tabs from two agents are told apart. */
 export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution {
   switch (tab.kind) {
     case 'session': {
@@ -237,7 +230,6 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
       const task = taskForTab(world, tab);
       return {
         id: task?.notebookId || agent?.taskId || tab.agentId,
-        phase: phaseOf(world, task),
         agentId: tab.agentId,
         label: '',
         title: task?.title ?? '',
@@ -250,7 +242,6 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
         // `tab.documentId` is the last resort, as `tab.agentId` is for a
         // session: a tab the world can tell nothing about still names itself.
         id: task?.notebookId || doc?.taskId || doc?.agentId || tab.documentId,
-        phase: phaseOf(world, task),
         agentId: doc?.agentId ?? null,
         // `||`, not `??`: a document's title is agent-authored, so an empty
         // one is possible, and a label-less document tab reads as a session.
@@ -263,7 +254,6 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
       const worktree = world.worktrees[tab.worktreeId];
       return {
         id: tab.worktreeId,
-        phase: null,
         agentId: null,
         label: 'changes',
         title: worktree?.branch ?? '',
@@ -272,10 +262,16 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
     case 'devenv':
       return {
         id: tab.worktreeId,
-        phase: null,
         agentId: null,
         label: tab.service,
         title: world.worktrees[tab.worktreeId]?.branch ?? '',
+      };
+    case 'foreman':
+      return {
+        id: '',
+        agentId: foremanOf(world.agents)?.id ?? null,
+        label: 'Foreman',
+        title: '',
       };
   }
 }
@@ -299,6 +295,7 @@ function taskForTab(world: WorldView, tab: PanelTab): TaskRow | undefined {
     }
     case 'changes':
     case 'devenv':
+    case 'foreman':
       return undefined;
   }
 }
@@ -342,6 +339,8 @@ function agentForTab(world: WorldView, tab: PanelTab): Agent | undefined {
       return world.agents[tab.agentId];
     case 'document':
       return agentForDocument(world, tab.documentId);
+    case 'foreman':
+      return foremanOf(world.agents);
     case 'changes':
     case 'devenv':
       return undefined;
@@ -366,6 +365,8 @@ function placeTab(
   world: WorldView,
   tab: PanelTab,
 ): { key: string; worktree: Worktree | null; project: ProjectId } {
+  // The foreman works in no project: its tab is in the "no worktree" group of no project.
+  if (tab.kind === 'foreman') return { key: 'none:', worktree: null, project: '' };
   const worktree = worktreeForTab(world, tab) ?? null;
   const project =
     worktree?.project || agentForTab(world, tab)?.project || taskForTab(world, tab)?.project || '';
@@ -395,12 +396,16 @@ export interface ProjectGroup {
 const worktreeRank = (g: TabGroup): [number, string] =>
   !g.worktree ? [2, ''] : g.worktree.nato === '_main' ? [0, ''] : [1, g.worktree.nato];
 
+/** The group that holds the **Foreman tab** comes first in the panel, and the tab first in it. */
+const holdsForeman = (tabs: PanelTab[]): boolean => tabs.some((t) => t.kind === 'foreman');
+
 /**
  * The open tabs, grouped by project and then by worktree, for the sidebar.
  *
  * The order depends on names only, never on the order the tabs opened or the
- * world arrived in, so a row does not move when a tab opens. `ownPrefix` is
- * this server's **Id prefix**, as `worktreeName` reads it.
+ * world arrived in, so a row does not move when a tab opens. The exception is the
+ * **Foreman tab**: it is first in the panel. `ownPrefix` is this server's **Id prefix**, as
+ * `worktreeName` reads it.
  */
 export function groupTabs(world: WorldView, tabs: PanelTab[], ownPrefix = ''): ProjectGroup[] {
   const projects = new Map<ProjectId, Map<string, TabGroup>>();
@@ -415,8 +420,10 @@ export function groupTabs(world: WorldView, tabs: PanelTab[], ownPrefix = ''): P
       tabs: [],
     };
     groups.set(key, group);
-    group.tabs.push(tab);
+    if (tab.kind === 'foreman') group.tabs.unshift(tab);
+    else group.tabs.push(tab);
   }
+  const foremanFirst = (tabs: PanelTab[]) => Number(!holdsForeman(tabs));
   return [...projects]
     .map(([project, groups]) => ({
       project,
@@ -427,7 +434,13 @@ export function groupTabs(world: WorldView, tabs: PanelTab[], ownPrefix = ''): P
         return ra - rb || na.localeCompare(nb) || a.label.localeCompare(b.label);
       }),
     }))
-    .sort((a, b) => Number(!a.project) - Number(!b.project) || a.label.localeCompare(b.label));
+    .sort(
+      (a, b) =>
+        foremanFirst(a.worktrees.flatMap((g) => g.tabs)) -
+          foremanFirst(b.worktrees.flatMap((g) => g.tabs)) ||
+        Number(!a.project) - Number(!b.project) ||
+        a.label.localeCompare(b.label),
+    );
 }
 
 /** A node on the desk, as its tabs are found: see `nodeTabKeys`. */
@@ -465,6 +478,7 @@ export function nodeTabKeys(world: WorldView, tabs: PanelTab[], node: TabNode): 
       }
       case 'changes':
       case 'devenv':
+      case 'foreman':
         return false;
     }
   };

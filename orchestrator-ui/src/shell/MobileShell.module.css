@@ -47,8 +47,7 @@
 }
 /*
  * The node's detail. It reads as the card's content given the whole width:
- * the phase edge stays, the floating card's shadow and radius do not, because
- * it overlaps nothing.
+ * the floating card's shadow and radius do not stay, because it overlaps nothing.
  */
 .detail {
   /* It grows with its content and the screen scrolls it, so the command bar
@@ -58,7 +57,6 @@
   flex-direction: column;
   gap: var(--u);
   padding: var(--u-2) var(--u-2) 0;
-  border-left: 4px solid var(--phase);
   color: var(--fg);
 }
 .gone {

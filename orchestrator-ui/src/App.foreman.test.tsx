@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { makeAgent } from './fake/fixtures';
 import type { FakeServer } from './fake/fakeServer';
-import { paneItem } from './test/appHelpers';
+import { paneItem, tabStrip } from './test/appHelpers';
 import { renderApp } from './test/renderApp';
 
-describe('the Foreman pane', () => {
-  const pane = () => within(screen.getByTestId('foreman-pane'));
+describe('the Foreman tab', () => {
+  const pane = () => within(screen.getByTestId('foreman-tab'));
   const foremanPosts = (server: FakeServer) =>
     server.requests.filter((r) => r.path === '/api/foreman' && r.method === 'POST');
   const foremanIds = (server: FakeServer) =>
@@ -19,7 +19,7 @@ describe('the Foreman pane', () => {
     const user = userEvent.setup();
     const { server, router } = await renderApp();
     await user.click(paneItem('Chat'));
-    expect(router.state.location.pathname).toBe('/foreman');
+    expect(router.state.location.search).toBe('?panel=foreman');
 
     await user.click(pane().getByRole('button', { name: 'Start the foreman' }));
     await waitFor(() =>
@@ -35,7 +35,7 @@ describe('the Foreman pane', () => {
 
   it('resumes a foreman that has exited, so its conversation goes on', async () => {
     const user = userEvent.setup();
-    const { server } = await renderApp({ url: '/foreman' });
+    const { server } = await renderApp({ url: '/desk/graph?panel=foreman' });
     server.change({ kind: 'agent', ids: ['fm1'] }, (w) => {
       w.agents['fm1'] = makeAgent({
         id: 'fm1',
@@ -56,27 +56,32 @@ describe('the Foreman pane', () => {
   });
 });
 
-describe('voice in the Foreman pane', () => {
+describe('voice in the Foreman tab', () => {
   it('shows the Voice toggle, and voice in a session tab turns the foreman voice off', async () => {
     const user = userEvent.setup();
-    // The Foreman pane on the left, and a task agent's session in the panel
-    // beside it: both views on screen at once.
-    await renderApp({ url: '/foreman?panel=session/d9a4c7f1' });
-    await user.keyboard('{Shift>}');
-    await user.click(paneItem('Chat'));
-    await user.keyboard('{/Shift}');
-    await user.click(paneItem('Tabs'));
-    const pane = () => within(screen.getByTestId('foreman-pane'));
+    const { server, router } = await renderApp({ url: '/desk/graph?panel=foreman' });
+    const pane = () => within(screen.getByTestId('foreman-tab'));
     await user.click(await pane().findByRole('button', { name: 'Start the foreman' }));
-    const foremanVoice = await pane().findByRole('button', { name: 'Voice' });
+    await pane().findByRole('button', { name: 'Voice' });
+
+    // A free agent of no project shares the Foreman tab's group, so the Foreman
+    // tab splits beside its session: both views on screen at once.
+    server.change({ kind: 'agent', ids: ['free1'] }, (w) => {
+      w.agents['free1'] = makeAgent({ id: 'free1', taskId: '', project: '', worktreeId: '' });
+    });
+    await act(() => router.navigate('/desk/graph?panel=session/free1'));
+    const session = within(await screen.findByTestId('session-tab'));
+    await user.keyboard('{Shift>}');
+    await user.click(tabStrip().querySelector<HTMLElement>('[data-tab-key="foreman"]')!);
+    await user.keyboard('{/Shift}');
+
+    const foremanVoice = pane().getByRole('button', { name: 'Voice' });
     await user.click(foremanVoice);
     expect(foremanVoice).toHaveAttribute('aria-pressed', 'true');
 
     // One mic and one speaker: a second session view takes voice over.
-    const tab = within(screen.getByTestId('panel'));
-    await user.click(await tab.findByRole('button', { name: 'Voice' }));
-    expect(tab.getByRole('button', { name: 'Voice' })).toHaveAttribute('aria-pressed', 'true');
-    expect(foremanVoice.isConnected).toBe(true);
+    await user.click(session.getByRole('button', { name: 'Voice' }));
+    expect(session.getByRole('button', { name: 'Voice' })).toHaveAttribute('aria-pressed', 'true');
     expect(foremanVoice).toHaveAttribute('aria-pressed', 'false');
   });
 });

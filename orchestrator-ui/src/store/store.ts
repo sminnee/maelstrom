@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ConnectionState } from '../live/changeStream';
 import type { TranscriptState } from '../live/transcriptReducer';
 import type { AgentId, OperationId } from '../protocol/ids';
-import type { NewWorkSeed, Pane, PanelTab, UiState } from './uiSlice';
+import type { NewWorkSeed, PanelShow, PanelTab, UiState } from './uiSlice';
 import { initialUiState } from './uiSlice';
 import {
   closeTabs as closeTabsIn,
@@ -11,11 +11,6 @@ import {
   toggleSplit as toggleSplitIn,
   type TabState,
 } from '../selectors/tabs';
-import {
-  moveAnchor as moveAnchorIn,
-  showPane as showPaneIn,
-  togglePane as togglePaneIn,
-} from '../selectors/slots';
 
 export interface AppStore {
   ui: UiState;
@@ -27,12 +22,8 @@ export interface AppStore {
   setTranscript(agentId: AgentId, state: TranscriptState): void;
   dropTranscript(agentId: AgentId): void;
   reset(): void;
-  /** Show a pane in the slot of its anchor. */
-  showPane(pane: Pane): void;
-  /** Show a pane, or close the slot of one that is showing. Wide layout only. */
-  togglePane(pane: Pane): void;
-  /** Move a pane's anchor to the other side. Wide layout only. */
-  moveAnchor(pane: Pane): void;
+  /** How the body draws the panel. See `layout/useBody.ts`. */
+  setPanel(panel: PanelShow): void;
   /**
    * Open a tab, or touch it as the active one, and show the panel. A split tab opened again
    * leaves the split and fills the body. The location names the active tab; this keeps the
@@ -122,14 +113,12 @@ export const useAppStore = create<AppStore>()(
           return { transcripts };
         }),
       reset: () => set({ ui: initialUiState(), transcripts: {}, connection: 'connecting' }),
-      showPane: (pane) => set((s) => ({ ui: { ...s.ui, ...showPaneIn(s.ui, pane) } })),
-      togglePane: (pane) => set((s) => ({ ui: { ...s.ui, ...togglePaneIn(s.ui, pane) } })),
-      moveAnchor: (pane) => set((s) => ({ ui: { ...s.ui, ...moveAnchorIn(s.ui, pane) } })),
+      setPanel: (panel) => set((s) => (s.ui.panel === panel ? s : { ui: { ...s.ui, panel } })),
       // Opening a tab always shows the panel: a link must show what it opened.
       openTab: (tab) =>
         set((s) => {
           const ui = withTabs(s.ui, openTabIn(tabState(s.ui, null), tab));
-          return { ui: { ...ui, ...showPaneIn(ui, 'tabs') } };
+          return { ui: { ...ui, panel: ui.panel === 'hidden' ? 'beside' : ui.panel } };
         }),
       toggleSplit: (key, groupOf, active) => {
         const next = toggleSplitIn(tabState(get().ui, active), key, groupOf);

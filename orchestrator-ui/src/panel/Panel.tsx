@@ -4,6 +4,7 @@ import type { PanelTab } from '../store/uiSlice';
 import { ChangesTab } from '../changes/ChangesTab';
 import { DevEnvTab } from '../devenv/DevEnvTab';
 import { DocumentTab } from '../documents/DocumentTab';
+import { ForemanTab } from '../foreman/ForemanTab';
 import { SessionTab } from '../session/SessionTab';
 import { PANEL_BODY_ID, PANEL_GROUP_ID, PanelTabs } from './PanelTabs';
 import { PanelSidebar } from './PanelSidebar';
@@ -13,17 +14,18 @@ import { WorktreeBar } from './WorktreeBar';
 import styles from './Panel.module.css';
 
 /**
- * The pane the top bar calls `Tabs`: a sidebar of worktrees, and beside it the
- * worktree in view's bar, its tab strip and the active tab's body — with the
- * group's split tab beside it in the right half, when it has one.
+ * The **Panel**: a sidebar of worktrees, and beside it the worktree in view's bar, its tab
+ * strip and the active tab's body — with the group's split tab beside it in the right half,
+ * when it has one.
  */
 export function Panel({
   hidden = false,
-  ...slot
+  className,
+  style,
 }: {
   hidden?: boolean;
+  className?: string;
   style?: CSSProperties;
-  'data-slot'?: string;
 }) {
   const tabs = useAppStore((s) => s.ui.tabs);
   const { groups, activeGroup, close } = usePanelGroups();
@@ -36,7 +38,12 @@ export function Panel({
   const sideOf = (tab: PanelTab): Side | null =>
     tab === active ? 'left' : tab === split ? 'right' : null;
   return (
-    <aside className={styles.panel} data-testid="panel" hidden={hidden} {...slot}>
+    <aside
+      className={`${styles.panel} ${className ?? ''}`}
+      data-testid="panel"
+      hidden={hidden}
+      style={style}
+    >
       <PanelSidebar groups={groups} activeGroup={activeGroup} onClose={close} />
       <div
         className={styles.group}
@@ -44,7 +51,7 @@ export function Panel({
         role={activeGroup ? 'tabpanel' : undefined}
         aria-labelledby={activeGroup ? rowId(activeGroup.key) : undefined}
       >
-        <WorktreeBar group={activeGroup} />
+        <WorktreeBar worktree={activeGroup?.worktree} />
         <PanelTabs group={activeGroup} onClose={close} />
         <div className={styles.body} role="tabpanel" id={PANEL_BODY_ID} data-testid="panel-body">
           {!active && (
@@ -110,5 +117,7 @@ function TabBody({ tab }: { tab: Exclude<PanelTab, { kind: 'devenv' }> }) {
     case 'changes':
       // Keyed: the tab holds the rev it shows, which belongs to one worktree.
       return <ChangesTab key={tab.worktreeId} worktreeId={tab.worktreeId} />;
+    case 'foreman':
+      return <ForemanTab />;
   }
 }

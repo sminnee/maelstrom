@@ -11,15 +11,15 @@ import { clickNode } from './renderApp';
  * app, and these read the DOM it produced or push the world past it.
  */
 
-/** A top bar menu item: a link to a main view, or the `Tabs` button. */
+/** A pane link of the top bar: a main view, or Chat. The narrow layout draws a group. */
 export const paneItem = (name: string) =>
-  screen.getByRole(name === 'Tabs' ? 'button' : 'link', { name });
+  within(
+    screen.queryByRole('navigation', { name: 'Views' }) ??
+      screen.getByRole('group', { name: 'Views' }),
+  ).getByRole('link', { name });
 
-/** Whether a top bar item's pane is on screen. */
-export const isShowing = (name: string) => {
-  const item = paneItem(name);
-  return item.getAttribute(item.tagName === 'A' ? 'aria-current' : 'aria-pressed') === 'true';
-};
+/** Whether a pane link's view is in front. */
+export const isShowing = (name: string) => paneItem(name).getAttribute('aria-current') === 'true';
 
 /** The one expanded node, as the card it grew into. */
 export const expanded = () => screen.getByRole('dialog');
@@ -59,16 +59,18 @@ export async function openSheet(user: UserEvent) {
 /** Open a node's session from its expanded card. */
 export async function openSession(user: UserEvent, taskId: string) {
   clickNode(taskId);
-  await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+  await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
 }
 
-/** The attention count the chip shows. */
-export const chipCount = () =>
-  Number(screen.getByTestId('attention-count').textContent?.replace(/\D/g, ''));
+/** Pick a tab from the tab picker of the worktree in view: the panel's, or the narrow detail's. */
+export async function pickTab(user: UserEvent, name: string | RegExp) {
+  await user.click(screen.getByRole('button', { name: 'Open a tab' }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
 
-/** The unanswered count the chip shows. */
-export const unansweredCount = () =>
-  Number(screen.queryByTestId('unanswered-count')?.textContent ?? 0);
+/** The count the attention tag reads: attention items and unanswered agents. 0 when it hides. */
+export const chipCount = () =>
+  Number(screen.queryByTestId('attention-count')?.textContent?.replace(/\D/g, '') ?? 0);
 
 /** The `data-state` a task's node draws with, or undefined when it draws none. */
 export const nodeState = (taskId: string) =>
@@ -107,20 +109,6 @@ export async function putAway(server: FakeServer, taskId: string) {
     delete w.desk[`task:${taskId}`];
   });
   await waitFor(() => expect(document.querySelector(`[data-task-id="${taskId}"]`)).toBeNull());
-}
-
-/**
- * Every control of the worktree area in `dialog`, in order: its label, and
- * whether it is held. One reading for both cards, so the two are compared whole.
- */
-export function worktreeControls(dialog: HTMLElement): [string | null, boolean][] {
-  const area = within(dialog).getByRole('region', { name: 'Worktree' });
-  return [...within(area).getAllByRole('link'), ...within(area).getAllByRole('button')].map(
-    (el) => [
-      el.getAttribute('aria-label') ?? el.textContent,
-      (el as HTMLButtonElement).disabled === true,
-    ],
-  );
 }
 
 /**
@@ -167,17 +155,6 @@ export function touchDrag(
   } finally {
     clock.mockRestore();
   }
-}
-
-/**
- * The (+) of a node on the board, by its task id: `after` sits below the left anchor, `before`
- * below the right one.
- */
-export function nodePlus(taskId: string, side: 'after' | 'before'): HTMLElement | null {
-  const node = document.querySelector<HTMLElement>(`[data-task-id="${taskId}"]`);
-  const wrapper = node?.closest<HTMLElement>('.react-flow__node');
-  if (!wrapper) return null;
-  return within(wrapper).queryByRole('button', { name: new RegExp(`^New task ${side} `) });
 }
 
 /**

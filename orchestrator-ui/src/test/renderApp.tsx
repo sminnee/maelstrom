@@ -7,6 +7,7 @@ import type { AppRouter } from '../nav/router';
 import { routes } from '../nav/routes';
 import { keys } from '../api/keys';
 import { resetToPageLoad } from '../store/store';
+import { useDeskViewStore } from '../canvas/deskViewStore';
 import { fakeDeps } from '../fake/fakeDeps';
 import type { FakeServer, FakeServerOptions, Refusal } from '../fake/fakeServer';
 import type { FakeVoiceDevices } from '../fake/fakeVoice';
@@ -81,6 +82,8 @@ export async function renderApp(
   // read back, as a page load reads them: `setup.ts` clears them between tests,
   // so only a second mount in one test finds any.
   resetToPageLoad();
+  // The view of the desk graph is a store of its own: a zoom must not leak either.
+  useDeskViewStore.getState().reset();
   const seed = SCENARIOS[opts.scenario ?? 'desk'].build();
   const { server, queryClient, deps, voice } = fakeDeps(
     { ...seed, transcripts: opts.transcripts ?? seed.transcripts },
@@ -137,11 +140,7 @@ export function resizeTo(viewport: keyof typeof VIEWPORTS | number) {
   setViewportWidth(typeof viewport === 'number' ? viewport : VIEWPORTS[viewport]);
 }
 
-/**
- * Click a canvas node. A plain click event, not a user-event pointer sequence:
- * d3-zoom under React Flow reads `event.view.document` on mousedown, and
- * jsdom mouse events from user-event carry a null view.
- */
+/** Click a canvas node: a plain click event, as the canvas reads it from `data-task-id`. */
 export function clickNode(taskId: string): Element {
   const node = document.querySelector(`[data-task-id="${taskId}"]`);
   if (!node) throw new Error(`No node for ${taskId}`);
