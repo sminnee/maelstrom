@@ -409,6 +409,7 @@ uptimerobot:
 | `github.orchestrator_token` | string | — | GitHub token the orchestrator uses for UI actions that write to GitHub. Read from this file only. See [API keys](#api-keys). |
 | `slack.webhooks` | map | `{}` | Named Slack webhook URLs. The first entry is the default channel for `mael slack post`. |
 | `hosts` | map | `{}` | Each remote host this orchestrator server can delegate a launch to: its name and the base URL of its orchestrator server, as `name: <url>` or `name: {url: <url>, token: <host key>}`. `token` is the remote host's **Host key**: without it, the remote host refuses each call. The name must be the remote host's own `host_name:`. A name is lower-case letters, digits and `-`. An entry with a bad name or a URL that is not `http://` or `https://` is ignored. See [Remote hosts](#remote-hosts). |
+| `parent` | string or map | — | The **Parent server** that holds this host's tasks, as `<url>` or `{url: <url>, token: <host key>}`. `token` is the parent's **Host key**. Each `mael` task, doc and PR command then calls the parent. A command that uses the local state database refuses. A URL that is not `http://` or `https://` is ignored. Only the CLI reads it. See [A host with a parent](#a-host-with-a-parent). |
 | `host_name` | string | — | This server's name, and so its id prefix: each agent, worktree, gate job and operation id it makes starts with `<host_name>:`. Unset, ids are bare. Lower-case letters, digits and `-`; any other value is ignored. See [Remote hosts](#remote-hosts). |
 
 ```yaml
@@ -496,8 +497,9 @@ hosts:
 
 The parent gives the remote host its own `orchestrator_url` with each launch, and refuses a
 remote launch when it has none. The agent gets it as `MAEL_PARENT_URL`, with a **Delegate key**
-of that launch alone as `MAEL_PARENT_KEY`. Nothing on the remote host names the parent, or holds
-a long-lived key for it.
+of that launch alone as `MAEL_PARENT_KEY`. So a delegated agent needs no config that names the
+parent. For a shell or a direct agent on the remote host, see
+[A host with a parent](#a-host-with-a-parent).
 
 Set `dev_host:` on the remote host too. The parent's UI opens the remote host's dev env URLs,
 and without `dev_host` they read `localhost`, which is the user's own machine. When the parent's
@@ -507,9 +509,37 @@ UI is served over HTTPS, set `dev_https:` too, so the Dev env tab can frame the 
 When a server with live agents gets a `host_name:`, it adopts those agents again under prefixed
 ids.
 
-A dev environment takes `host_name:` and `hosts:` from its own notebook root's `config.yaml`
-alone, as it takes `orchestrator_url:`. So a dev server never takes production's name or remote
-hosts.
+A dev environment takes `host_name:`, `hosts:` and `parent:` from its own notebook root's
+`config.yaml` alone, as it takes `orchestrator_url:`. So a dev server never takes production's
+name, remote hosts or parent.
+
+#### A host with a parent
+
+A `mael` command in a shell or a direct agent on the remote host has no `MAEL_PARENT_URL`. Name
+the parent with `parent:`, so its task calls go to the parent too:
+
+```yaml
+# ~/.maelstrom/config.yaml on the remote host (cobalt)
+host_name: cobalt
+parent:
+  url: https://monolith.tailnet.ts.net:2772
+  token: mael_...   # monolith's ~/.maelstrom/state/auth/host.key
+```
+
+With `parent:` set:
+
+- `mael task add`, `show`, `list`, `status`, `rm`, `mael doc` and the `mael gh` PR commands read
+  and write the parent's tasks.
+- `mael task add --run` and `mael task run` launch on the parent with `host: <host_name>`. The
+  agent runs on this host, and its task stays on the parent. With no `host_name:`, a launch
+  refuses before it writes. The parent must name this host under `hosts:`.
+- `mael task run` launches on the daemon by default. `--cli` refuses.
+- A command that still uses the local state database refuses, and names the parent. See the
+  list in [the CLI reference](cli.md).
+- `MAEL_PARENT_URL` wins over `parent:`, so a delegated agent keeps its **Delegate key**.
+
+The token is the parent's Host key, which opens each route of the parent. An agent on this host
+can read it from the config file.
 
 #### Use cmux from another machine
 

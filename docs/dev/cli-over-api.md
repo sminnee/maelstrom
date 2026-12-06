@@ -51,20 +51,31 @@ no domain in the package split below.
 
 ## The two targets
 
-A **Delegated agent** runs on a **Remote host**, and its task is on its **Parent server**. So its `mael`
-has two servers. The client chooses by the state a command touches:
+A **Remote host** can keep its tasks on a **Parent server**. Then its `mael` has two servers. Two
+sources name the parent, and `task_parent()` reads them in this order:
+
+1. `MAEL_PARENT_URL`, with the **Delegate key** in `MAEL_PARENT_KEY`. Only a **Delegated agent**
+   has it. It wins, because its key names its own launch.
+2. `parent: {url, token}` in the global config, with the parent's **Host key**. It covers a shell
+   and a direct agent on the host.
+
+The client chooses the server by the state a command touches:
 
 | State | Constructor | Server |
 |---|---|---|
-| Tasks, Task documents | `OrchestratorClient.for_tasks()` | `MAEL_PARENT_URL` when it is set, else `orchestrator_url:` |
+| Tasks, Task documents | `OrchestratorClient.for_tasks()` | The parent when `task_parent()` names one, else `orchestrator_url:` |
 | Worktrees, env, agents | `OrchestratorClient.from_config()` | `orchestrator_url:`: the own server, always |
 
-`for_tasks()` serves `task add/show/read/list/status/promote/load-many`, `doc *` and the launch. `mael gh
-create-pr` registers its PR on the parent with `PUT /api/tasks/{project}/{id}/pr`. `mael list`,
-`list-all`, `close` and `rm` use `from_config()`.
+`for_tasks()` serves `task add/show/read/list/status/rm/run/promote/load-many`, `doc *`, the
+launch, and the `gh` PR commands.
+`mael list`, `list-all`, `close` and `rm` use `from_config()`.
 
-A command that still uses the local state database cannot reach the parent's task. With
-`MAEL_PARENT_URL` set, `refuse_with_parent` makes it fail.
+A launch made with a parent names this host: `launch_host()` gives its `host_name:` as the
+launch's `host`. So the agent runs on this host, and its task stays on the parent. With no
+`host_name:`, `launch_host()` refuses before the command writes.
+
+A command that still uses the local state database cannot reach the parent's task. With a parent,
+`refuse_with_parent` makes it fail.
 [cli.md](../reference/cli.md#tasks) lists the guarded commands.
 
 Each guard goes when its command moves to the API and to `for_tasks()`. Then a delegated agent's
@@ -74,9 +85,9 @@ command works as a local one. See [remote-hosts.md](remote-hosts.md).
 
 | Class | Commands | Why |
 |---|---|---|
-| **A. Thin over REST: the routes exist** | `task show/read/list/status/rm/update`, `list`, `list-all`, `comms new/list/close/edit`, `close`, `rm`, `close --trash`, `agent cost`, `task run` (as a launch), `task add/promote/load-many`, `attention` (`GET /api/waiting`), `task list --search` (`GET /api/tasks/search`), `doc approve/request-changes` | The state is the server's. Both sides already call the same domain function. |
-| **B. Thin after API work** | `task next/log/reconcile`, `comms link/landings`, `sync`, `env start/stop/restart/reset/status`, `gh create-pr`, `gh link-pr`, `wiki list/read/update` | Each needs a new route or field. `sync`, `create-pr` and `env start` also need a streamed long command. |
-| **C. Stays local** | `self *`, `project check`, `session info/list`, `task edit`, `comms edit` with no options, `task add --run --cli`, `task add --edit`, `agent attach/tail` | Bootstrap must work with the server down: `self setup` installs it, and `self restart orchestrator` restarts it. The rest use the TTY or `$EDITOR`, or exec into the caller's shell. |
+| **A. Thin over REST: the routes exist** | `task update`, `list`, `list-all`, `comms new/list/close/edit`, `close`, `rm`, `close --trash`, `agent cost`, `attention` (`GET /api/waiting`), `task list --search` (`GET /api/tasks/search`), `doc approve/request-changes` | The state is the server's. Both sides already call the same domain function. |
+| **B. Thin after API work** | `task next/log/reconcile`, `comms link/landings`, `sync`, `env start/stop/restart/reset/status`, `gh create-pr` (the push), `wiki list/read/update` | Each needs a new route or field. `sync`, `create-pr` and `env start` also need a streamed long command. |
+| **C. Stays local** | `self *`, `project check`, `session info/list`, `task edit`, `comms edit` with no options, `task add --run --cli`, `task add --edit`, `task run --cli`, `agent attach/tail` | Bootstrap must work with the server down: `self setup` installs it, and `self restart orchestrator` restarts it. The rest use the TTY or `$EDITOR`, or exec into the caller's shell. |
 | **D. Not state: no reason to move** | `gh read-pr/check-log/download-artifact/show-code/has-pr/wait-for-pr`, `git status/squash-branch/uncommit-branch/merge`, `linear *` but `plan`, `sentry *`, `uptimerobot *`, `slack *` | They call git or a third-party API. The server holds none of that state, so a hop gains nothing. |
 | **E. Already a thin client** | `agent show/say/run/approve/…` | They speak the agent daemon's wire contract. |
 
@@ -96,6 +107,12 @@ client resolves the environment and the files:
   reply, and leaves them on a refusal.
 - `--run` sets `launch`, and the server starts the agent on the daemon. `--run --cli` and
   `--edit` stay local: they exec into the caller's shell or open `$EDITOR`.
+
+`mael task show`, `read`, `list`, `status` and `rm` call the task routes. `rm` keeps the server's
+refusal of a task whose agent runs. `mael task run` posts to `POST /api/tasks/{p}/{id}/launch`,
+with `newSession` for `--new-session`; `--cli` stays local. `mael gh create-pr`, `link-pr` and
+`withdraw-pr` call `PUT` and `DELETE /api/tasks/{p}/{id}/pr`. `withdraw-pr` with no number reads
+the task first, and names the PR that the reply no longer lists.
 
 ## API gaps
 
@@ -132,8 +149,7 @@ Foreman cannot take. The table lists each one, and whether it needs a command.
 | Operations | Mark seen, retry | `POST /api/operations/{id}/seen`, `/retry` | No command: console view state |
 | Tasks | Infer title and branch | `POST /api/tasks/infer` | No command: a form helper |
 
-Some CLI writes go past the server: `task update/edit/rm/log`, `comms *`,
-`gh create-pr/link-pr/withdraw-pr`, and `agent *`, which goes to the agent daemon. The migration
+Some CLI writes go past the server: `task update/edit/log`, `comms *`, and `agent *`, which goes to the agent daemon. The migration
 order below covers them.
 
 ## The package split
