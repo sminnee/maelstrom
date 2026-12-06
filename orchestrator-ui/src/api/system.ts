@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from './ApiProvider';
 import { hostPrefix } from './hosts';
 import { keys } from './keys';
@@ -27,7 +27,7 @@ export interface UpdateRecord {
   log: string;
 }
 
-/** What the server knows of its install, for the **Welcome dialog**. */
+/** What the server knows of its install, for the **About box**. */
 export interface SystemBody {
   /** `null` for a run from a checkout, with no release installed. */
   version: SystemVersion | null;
@@ -84,24 +84,34 @@ export function systemQuery(api: ReturnType<typeof useApi>, host?: string) {
 }
 
 /**
- * {@link useSystem} for `host`, and the job this client started there: set
- * `startedJob` with `markStarted` when the server accepts a job. Past
- * {@link JOB_START_MS} with no record of its own, the job is `stalled`.
+ * The jobs this client started, by host (`''` is this server): pass a host's
+ * entry to {@link useSystem} as its `startedJob`. Set one with `markStarted`
+ * when the server accepts the job. Past {@link JOB_START_MS} with no record of
+ * its own, a job is `stalled`.
  */
-export function useFollowedSystem(host?: string) {
-  const [startedJob, setStartedJob] = useState<StartedJob>();
-  const system = useSystem({ host, startedJob });
+export function useStartedJobs() {
+  const [started, setStarted] = useState<Record<string, StartedJob>>({});
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => {
-    if (!startedJob || startedJob.stalled) return;
-    const timer = setTimeout(
-      () => setStartedJob((job) => job && { ...job, stalled: true }),
-      JOB_START_MS,
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+  const markStarted = (host: string, info: SystemBody) => {
+    const job: StartedJob = { after: info.update?.startedAt ?? null };
+    setStarted((jobs) => ({ ...jobs, [host]: job }));
+    clearTimeout(timers.current.get(host));
+    timers.current.set(
+      host,
+      setTimeout(
+        () =>
+          setStarted((jobs) =>
+            jobs[host] === job ? { ...jobs, [host]: { ...job, stalled: true } } : jobs,
+          ),
+        JOB_START_MS,
+      ),
     );
-    return () => clearTimeout(timer);
-  }, [startedJob]);
-  const markStarted = (info: SystemBody) =>
-    setStartedJob({ after: info.update?.startedAt ?? null });
-  return { system, startedJob, markStarted };
+  };
+  return { started, markStarted };
 }
 
 /**

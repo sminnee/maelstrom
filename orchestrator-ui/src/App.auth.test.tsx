@@ -129,7 +129,7 @@ describe('a signed-in browser', () => {
     expect(await screen.findByTestId('sign-in')).toBeInTheDocument();
   });
 
-  it('signs out from the Welcome dialog', async () => {
+  it('signs out from the About box', async () => {
     const user = userEvent.setup();
     await renderApp();
 

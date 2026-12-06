@@ -67,7 +67,7 @@ export interface AppStore {
   /** Open the Budget chart on `account`'s seven-day window. Empty is the Claude account. */
   openUsage(account: string): void;
   closeUsage(): void;
-  dismissWelcome(): void;
+  dismissAbout(): void;
   /** Put a wait aside: see `UiState.later`. */
   answerLater(key: string): void;
   /** Bring a wait put aside back. */
@@ -157,7 +157,7 @@ export const useAppStore = create<AppStore>()(
       closeGates: () => set((s) => ({ ui: { ...s.ui, gates: { open: false, jobId: null } } })),
       openUsage: (account) => set((s) => ({ ui: { ...s.ui, usage: { open: true, account } } })),
       closeUsage: () => set((s) => ({ ui: { ...s.ui, usage: { open: false, account: '' } } })),
-      dismissWelcome: () => set((s) => ({ ui: { ...s.ui, welcomeDismissed: true } })),
+      dismissAbout: () => set((s) => ({ ui: { ...s.ui, aboutDismissed: true } })),
       answerLater: (key) =>
         set((s) =>
           s.ui.later.includes(key) ? s : { ui: { ...s.ui, later: [...s.ui.later, key] } },

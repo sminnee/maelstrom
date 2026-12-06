@@ -790,7 +790,7 @@ function transcript(): Seed {
   return seed;
 }
 
-/** A fresh install: no project, so the Welcome dialog opens itself. */
+/** A fresh install: no project, so the About box opens itself. */
 function firstRun(): Seed {
   return { world: worldWith({}), transcripts: {} };
 }
@@ -1458,7 +1458,7 @@ export const SCENARIOS = {
     },
   },
   empty: { about: 'An empty desk, with no worktree.', build: empty },
-  'first-run': { about: 'A fresh install with no project: the Welcome dialog.', build: firstRun },
+  'first-run': { about: 'A fresh install with no project: the About box.', build: firstRun },
   'host-down': { about: 'The agent host does not answer.', build: hostDown },
   'signed-out': { about: 'A browser with no sign-in: the Sign-in screen.', build: signedOut },
   'pending-passkey': {

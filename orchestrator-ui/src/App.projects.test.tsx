@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeSystem } from './fake/fakeServer';
 import { faultKey } from './fake/operations';
@@ -205,69 +205,69 @@ describe('the projects view', () => {
   });
 });
 
-/** The text of each line of the Welcome dialog's Hosts row. */
-const lines = (row: HTMLElement) => [...row.querySelectorAll('span')].map((l) => l.textContent);
+/** Each host row's words: its name, then its role and state. */
+const hostWords = (dialog: ReturnType<typeof within>) =>
+  dialog
+    .getAllByRole('listitem')
+    .map((row: HTMLElement) =>
+      [...row.querySelectorAll('b, b + span')].map((l) => l.textContent).join(' · '),
+    );
 
-describe('the Welcome dialog', () => {
-  const welcome = () => screen.queryByRole('dialog', { name: 'Welcome to maelstrom' });
+describe('the About box', () => {
+  const aboutBox = () => screen.queryByRole('dialog', { name: 'About maelstrom' });
 
   it('opens itself on a fresh install, and stays shut once closed', async () => {
     const user = userEvent.setup();
     await renderApp({ scenario: 'first-run' });
 
-    const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
     expect(await dialog.findByText('~/Projects')).toBeInTheDocument();
     expect(dialog.getByText('mael, plan-task, planning, watch-pr')).toBeInTheDocument();
     expect(dialog.getByText('~/.maelstrom/plugins/maelstrom/skills')).toBeInTheDocument();
-    expect(dialog.getByTestId('welcome-practices')).toHaveTextContent('minnstack');
+    expect(dialog.getByTestId('about-practices')).toHaveTextContent('minnstack');
     expect(dialog.getByText('~/.maelstrom')).toBeInTheDocument();
-    expect(dialog.getByTestId('welcome-version')).toHaveTextContent('v0.9.0 (3f2a9c1e7b4d)');
-    expect(dialog.getByTestId('welcome-host')).toHaveTextContent('reachable');
-    // No `hosts:`: only this server's line. No worktree read yet: no cmux word.
-    expect(lines(dialog.getByTestId('welcome-hosts'))).toEqual([
-      'monolith (this server) · no SSH: set dev_host',
-      'This browser is on monolith',
-    ]);
-    expect(dialog.getByTestId('welcome-machine')).toHaveTextContent('No samples yet');
+    expect(dialog.getByTestId('about-version')).toHaveTextContent(/^v0\.9\.03f2a9c1e7b4d/);
+    expect(dialog.getByTestId('about-agent-host')).toHaveTextContent('Reachable');
+    // No `hosts:`: only this server's row. No worktree read yet: no cmux word.
+    expect(hostWords(dialog)).toEqual(['monolith · This server · no SSH: set dev_host']);
+    expect(dialog.getByText('This browser is on monolith')).toBeInTheDocument();
+    expect(dialog.getByTestId('about-host-monolith')).toHaveTextContent('No samples yet');
+    // On a world with no project, Add project is the dock's Ink action.
+    expect(dialog.getByRole('button', { name: 'Add your first project' })).toHaveAttribute(
+      'data-variant',
+      'ink',
+    );
+    expect(dialog.getByRole('button', { name: 'Upgrade' })).toHaveAttribute(
+      'data-variant',
+      'ghost',
+    );
 
-    await user.click(dialog.getAllByRole('button', { name: 'Close' }).at(-1)!);
-    await waitFor(() => expect(welcome()).toBeNull());
+    await user.click(dialog.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(aboutBox()).toBeNull());
     await user.click(paneItem('Projects'));
-    expect(welcome()).toBeNull();
+    expect(aboutBox()).toBeNull();
   });
 
   it('does not open itself while the world has a project, and the logo opens it', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp();
-    expect(welcome()).toBeNull();
+    expect(aboutBox()).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'About maelstrom' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
-    expect(router.state.location.search).toBe('?welcome=1');
+    const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
+    expect(router.state.location.search).toBe('?about=1');
     expect(dialog.getByRole('button', { name: 'Add project' })).toBeInTheDocument();
+    // With a project, Update is the Ink action.
+    expect(dialog.getByRole('button', { name: 'Upgrade' })).toHaveAttribute('data-variant', 'ink');
 
-    // The seed's last sample: job 41 uses 212.3% of one core of 8, and 1.2G.
-    const now = await dialog.findByTestId('machine-now');
-    const chart = (name: string) => within(dialog.getByRole('group', { name }));
-    // Each chart's header names the latest figure.
-    expect(chart('CPU').getByText('47%')).toBeInTheDocument();
-    expect(chart('Memory').getByText('12G')).toBeInTheDocument();
-    expect(chart('Temp').getByText('62 °C')).toBeInTheDocument();
-    // The memory scale tops out at the window's largest total.
-    expect(chart('Memory').getByText('32G')).toBeInTheDocument();
-    expect(now).toHaveTextContent('maelstrom-alpha cpu 27% · mem 1.2G');
-    expect(now).toHaveTextContent('other cpu 20% · mem 11G');
+    // The seed's last sample: 12.5G of 32G in use, and 47% of the CPU.
+    const own = within(dialog.getByTestId('about-host-monolith'));
+    expect(await own.findByRole('img', { name: 'monolith Memory, last 15 minutes' })).toBeVisible();
+    expect(own.getByText('12G')).toBeInTheDocument();
 
-    // A pointer on one chart moves every header to the oldest sample, and back.
-    const cpuPlot = dialog.getByRole('img', { name: 'CPU, last 15 minutes' });
-    fireEvent.pointerMove(cpuPlot, { clientX: 0 });
-    expect(chart('CPU').getByText('12%')).toBeInTheDocument();
-    expect(chart('Memory').getByText('10G')).toBeInTheDocument();
-    expect(chart('Temp').getByText('48 °C')).toBeInTheDocument();
-    expect(dialog.queryByText('· last 15 min')).toBeNull();
-    fireEvent.pointerLeave(cpuPlot);
-    expect(chart('CPU').getByText('47%')).toBeInTheDocument();
-    expect(dialog.getByText('· last 15 min')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'CPU' }));
+    expect(own.getByRole('img', { name: 'monolith CPU, last 15 minutes' })).toBeInTheDocument();
+    expect(own.getByText('47%')).toBeInTheDocument();
   });
 
   it.each([
@@ -282,24 +282,28 @@ describe('the Welcome dialog', () => {
     server.world.client = client;
 
     await user.click(screen.getByRole('button', { name: 'About maelstrom' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
-    expect(lines(await dialog.findByTestId('welcome-hosts'))).toEqual([
-      'monolith (this server) · cmux · SSH',
-      expect.stringMatching(/^cobalt · online since .+ · cmux · no SSH: set dev_host$/),
-      expect.stringMatching(/^zinc · offline since .+ — Cannot connect to host zinc.ts.net:2772$/),
-      'tin · connecting…',
-      said,
+    const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
+    expect(await dialog.findByText(said)).toBeInTheDocument();
+    expect(hostWords(dialog)).toEqual([
+      'monolith · This server · cmux · SSH',
+      expect.stringMatching(
+        /^cobalt · Remote host · online since .+ · cmux · no SSH: set dev_host$/,
+      ),
+      expect.stringMatching(
+        /^zinc · Remote host · offline since .+ — Cannot connect to host zinc.ts.net:2772$/,
+      ),
+      'tin · Remote host · connecting…',
     ]);
   });
 
   it('adds the first project, then opens its Project dialog on its paths', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ scenario: 'first-run' });
-    const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
 
     await user.click(dialog.getByRole('button', { name: 'Add your first project' }));
     const add = within(await screen.findByRole('dialog', { name: 'Add project' }));
-    expect(welcome()).toBeNull();
+    expect(aboutBox()).toBeNull();
     await user.type(add.getByLabelText('Git URL'), 'git@github.com:acme/demo.git');
     await user.click(add.getByRole('button', { name: 'Add' }));
 
@@ -312,8 +316,8 @@ describe('the Welcome dialog', () => {
     expect(project.getByTestId('project-worktree-paths')).toHaveTextContent(
       '~/Projects/demo/demo-alpha..zulu',
     );
-    // The Welcome dialog does not come back over the new project.
-    expect(welcome()).toBeNull();
+    // The About box does not come back over the new project.
+    expect(aboutBox()).toBeNull();
 
     // The hand-over replaced Add project, so Back does not reopen it.
     await act(() => router.navigate(-1));
@@ -335,12 +339,12 @@ describe('the Welcome dialog', () => {
     expect(router.state.location.search).toBe('');
   });
 
-  /** This server's update row: the one outside each remote host's section. */
-  async function openWelcome(user: ReturnType<typeof userEvent.setup>) {
+  /** The About box, which holds the update state and the dock. */
+  async function openAbout(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole('button', { name: 'About maelstrom' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
-    const rows = await dialog.findAllByTestId('welcome-update');
-    return within(rows.find((row) => !row.closest('section'))!);
+    const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
+    await dialog.findByRole('button', { name: 'Upgrade' });
+    return dialog;
   }
 
   /**
@@ -359,10 +363,9 @@ describe('the Welcome dialog', () => {
         w.agents['e5b1d8c3'] = { ...w.agents['e5b1d8c3']!, host: 'cobalt' };
       });
     });
-    const own = await openWelcome(user);
-    const dialog = within(screen.getByRole('dialog', { name: 'Welcome to maelstrom' }));
-    const cobalt = within(await dialog.findByRole('region', { name: 'Remote host cobalt' }));
-    return { ...rendered, dialog, cobalt, own };
+    const own = await openAbout(user);
+    const cobalt = within(own.getByTestId('about-host-cobalt'));
+    return { ...rendered, cobalt, own };
   }
 
   const updatePosts = (server: { requests: { method: string; path: string }[] }) =>
@@ -370,27 +373,27 @@ describe('the Welcome dialog', () => {
       .filter((r) => r.method === 'POST' && r.path.endsWith('/self/update'))
       .map((r) => r.path);
 
-  it("shows each remote host's version, charts and state, and upgrades that host alone", async () => {
+  it("shows each remote host's release and line, and upgrades that host alone", async () => {
     const user = userEvent.setup();
-    const { server, dialog, cobalt } = await openWithRemoteHosts(user);
+    const { server, own, cobalt } = await openWithRemoteHosts(user);
 
-    expect(await cobalt.findByText('v0.8.0 (0a1b2c3d4e5f)')).toBeInTheDocument();
-    expect(cobalt.getByText('online')).toBeInTheDocument();
-    expect(await cobalt.findByRole('group', { name: 'CPU' })).toBeInTheDocument();
-    expect(server.sockets.map((s) => s.url)).toContain('/api/hosts/cobalt/machine/metrics/stream');
-    const zinc = within(dialog.getByRole('region', { name: 'Remote host zinc' }));
-    expect(zinc.getByText(/^offline/)).toBeInTheDocument();
-    expect(zinc.queryByTestId('welcome-update')).toBeNull();
-
-    await user.click(cobalt.getByRole('button', { name: 'Upgrade' }));
+    expect(await cobalt.findByText('v0.8.0')).toBeInTheDocument();
     expect(
-      await cobalt.findByText(
+      await cobalt.findByRole('img', { name: 'cobalt Memory, last 15 minutes' }),
+    ).toBeInTheDocument();
+    expect(server.sockets.map((s) => s.url)).toContain('/api/hosts/cobalt/machine/metrics/stream');
+    expect(own.getByTestId('about-host-zinc')).toHaveTextContent(/offline/);
+
+    await user.click(own.getByRole('button', { name: 'More upgrade actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Upgrade cobalt only' }));
+    expect(
+      await own.findByText(
         "The update restarts cobalt's orchestrator and agent daemon. 1 live agent stops. It resumes after the restart.",
       ),
     ).toBeInTheDocument();
-    await user.click(cobalt.getByRole('button', { name: 'Upgrade' }));
+    await user.click(own.getByRole('button', { name: 'Upgrade' }));
 
-    expect(await cobalt.findByText('Updating…')).toBeInTheDocument();
+    expect(await cobalt.findByText(/Updating…/)).toBeInTheDocument();
     expect(updatePosts(server)).toEqual(['/api/hosts/cobalt/self/update']);
   });
 
@@ -451,7 +454,7 @@ describe('the Welcome dialog', () => {
     const user = userEvent.setup();
     const { server } = await renderApp({ scenario: 'remote-host' });
     server.world.remoteSystems.cobalt = { ...fakeSystem(), canUpdate: false };
-    const row = await openWelcome(user);
+    const row = await openAbout(user);
 
     expect(row.getByRole('button', { name: 'Upgrade' })).toBeEnabled();
     expect(row.queryByRole('button', { name: 'More upgrade actions' })).toBeNull();
@@ -478,7 +481,7 @@ describe('the Welcome dialog', () => {
         w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'exited', exitCode: 0 };
       });
     });
-    const row = await openWelcome(user);
+    const row = await openAbout(user);
     expect(row.getByText('from the main channel')).toBeInTheDocument();
 
     await user.click(row.getByRole('button', { name: 'Upgrade' }));
@@ -518,7 +521,7 @@ describe('the Welcome dialog', () => {
       code: 'cannot_update',
       message: 'An update is running.',
     });
-    const row = await openWelcome(user);
+    const row = await openAbout(user);
 
     await user.click(row.getByRole('button', { name: 'Upgrade' }));
     await user.click(row.getByRole('button', { name: 'Upgrade' }));
@@ -530,7 +533,7 @@ describe('the Welcome dialog', () => {
   it('cancels the confirm without starting a job', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
-    const row = await openWelcome(user);
+    const row = await openAbout(user);
 
     await user.click(row.getByRole('button', { name: 'Upgrade' }));
     await user.click(row.getByRole('button', { name: 'Cancel' }));
@@ -563,9 +566,9 @@ describe('the Welcome dialog', () => {
       log: '/Users/dev/.maelstrom/logs/update.log',
       ...fields,
     };
-    const row = await openWelcome(user);
+    const row = await openAbout(user);
 
-    expect(screen.getByTestId('welcome-update')).toHaveTextContent(words);
+    expect(screen.getByTestId('about-update')).toHaveTextContent(words);
     expect(row.getByRole('button', { name: 'Upgrade' })).toBeEnabled();
     // A job this page did not start: the page already runs its bundle.
     expect(row.queryByRole('button', { name: 'Reload' })).toBeNull();
@@ -575,7 +578,7 @@ describe('the Welcome dialog', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     server.world.system.canUpdate = false;
-    const row = await openWelcome(user);
+    const row = await openAbout(user);
 
     expect(row.getByRole('button', { name: 'Upgrade' })).toBeDisabled();
     expect(row.getByText('development build')).toBeInTheDocument();
@@ -584,7 +587,7 @@ describe('the Welcome dialog', () => {
   it('says when the version is a development build and the host does not answer', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
-    // Nothing has read the install yet: only the Welcome dialog asks for it.
+    // Nothing has read the install yet: only the About box asks for it.
     server.world.system.version = null;
     await act(async () => {
       server.change({ kind: 'host', ids: ['agent-host'] }, (world) => {
@@ -594,10 +597,10 @@ describe('the Welcome dialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'About maelstrom' }));
 
-    const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
-    expect(await dialog.findByText('development build')).toBeInTheDocument();
+    const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
+    expect(await dialog.findByTestId('about-version')).toHaveTextContent(/^development build/);
     await waitFor(() =>
-      expect(dialog.getByTestId('welcome-host')).toHaveTextContent('not reachable'),
+      expect(dialog.getByTestId('about-agent-host')).toHaveTextContent('Not reachable'),
     );
   });
 });

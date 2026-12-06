@@ -18,6 +18,7 @@ const TOKENS = [
   'caption',
   'label',
   'body',
+  'title',
   'code',
   'code-gutter',
 ];

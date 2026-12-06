@@ -27,6 +27,8 @@ export interface Seed {
   transcripts: Record<AgentId, Transcript>;
   /** The machine metrics history the fake's metrics socket opens with; none when absent. */
   metrics?: MetricsSample[];
+  /** A remote host's own history, by name; a host with none shares `metrics`. */
+  hostMetrics?: Record<string, MetricsSample[]>;
 }
 
 /** A moment `minutesAgo` before {@link SEED_TIME}. Exported so a test can
