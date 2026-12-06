@@ -9,7 +9,13 @@ import asyncio
 
 import pytest
 from click.testing import CliRunner
-from served_orchestrator import PROJECT, mael_task, point_config_at, seed
+from served_orchestrator import (
+    PROJECT,
+    mael_task,
+    point_config_at,
+    point_parent_at,
+    seed,
+)
 
 from mael_cli.orchestrator_client import OrchestratorClient
 from mael_cli.task_cli import task
@@ -214,6 +220,29 @@ def test_add_run_starts_the_task_on_the_server(start_server):
         f"{PROJECT}/{task_id}",
     )
     assert "start_agent" in [step["name"] for step in operation["steps"]]
+
+
+def test_add_run_with_a_parent_launches_on_this_host(table, start_server):
+    """The launch names this host. The parent here has no such remote host."""
+    served = serve(start_server)
+    point_parent_at(served.url)
+
+    result = mael_task("add", "Run me", "-p", PROJECT, "-b", "feat/run", "--run")
+
+    assert result.exit_code == 1
+    assert "No remote host cobalt" in result.output
+    assert asyncio.run(table.list(PROJECT)) == []
+
+
+def test_add_run_with_a_parent_and_no_host_name_is_refused_first(table, start_server):
+    served = serve(start_server)
+    point_parent_at(served.url, host_name="")
+
+    result = mael_task("add", "Run me", "-p", PROJECT, "--run")
+
+    assert result.exit_code == 1
+    assert "Set `host_name:`" in result.output
+    assert asyncio.run(table.list(PROJECT)) == []
 
 
 def test_add_with_no_server_says_so(home):

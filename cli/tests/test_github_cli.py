@@ -1,17 +1,14 @@
 """Tests for mael_cli.github_cli module."""
 
-import asyncio
 import subprocess
 from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
 
-from mael_cli import github_cli, task_cli
+from mael_cli import github_cli
 from mael_cli.cli import cli
 from mael_cli.github_cli import _format_size, _render_pr_comments
-from mael_cli.orchestrator_client import PARENT_URL_ENV, OrchestratorClient
-from mael_domain import task as model
 from mael_domain.github_model import (
     GitHubCliMissing,
     GitHubCommandFailed,
@@ -24,169 +21,25 @@ from mael_domain.github_model import (
 from mael_domain.worktree_model import PrePushFailed
 
 
-@pytest.fixture
-def tasks(store, monkeypatch):
-    """The task table the gh commands register a PR on, in memory.
-
-    The project resolves to ``p`` and the repo to ``https://github.com/o/r``,
-    as the cwd's would in a real worktree.
-    """
-
-    async def _table():
-        return store
-
-    async def _repo_url(_path):
-        return "https://github.com/o/r"
-
-    monkeypatch.setattr(task_cli, "_table", _table)
-    monkeypatch.setattr(task_cli, "resolve_project", lambda project: project or "p")
-    monkeypatch.setattr(github_cli, "resolve_project", lambda project: project or "p")
-    monkeypatch.setattr(github_cli, "project_repo_url", _repo_url)
-    monkeypatch.delenv("MAEL_TASK_ID", raising=False)
-    return store
-
-
-async def _registered(store, id: str) -> list[tuple[int, str]]:
-    task = await model.load(store, "p", id)
-    return [(pr.number, pr.url) for pr in task.prs]
-
-
 class TestLinkPr:
-    """``mael gh link-pr`` registers an existing PR against a task."""
+    """``mael gh link-pr`` refusals that come before any call. The API suite
+    (``tests/test_cli_over_api.py``) owns the registration."""
 
-    @pytest.fixture
-    def task_id(self, tasks):
-        return asyncio.run(model.create(tasks, project="p", title="t")).id
-
-    @pytest.mark.parametrize("ref", ["118", "#118", "https://github.com/o/r/pull/118"])
-    def test_a_ref_registers_on_the_running_task(
-        self, tasks, task_id, ref, monkeypatch
-    ):
-        monkeypatch.setenv("MAEL_TASK_ID", task_id)
-        result = CliRunner().invoke(cli, ["gh", "link-pr", ref])
-        assert result.exit_code == 0, result.output
-        assert asyncio.run(_registered(tasks, task_id)) == [
-            (118, "https://github.com/o/r/pull/118")
-        ]
-
-    def test_task_overrides_the_running_task(self, tasks, task_id, monkeypatch):
-        monkeypatch.setenv("MAEL_TASK_ID", "elsewhere")
-        result = CliRunner().invoke(cli, ["gh", "link-pr", "5", "--task", task_id])
-        assert result.exit_code == 0, result.output
-        assert asyncio.run(_registered(tasks, task_id)) == [
-            (5, "https://github.com/o/r/pull/5")
-        ]
-
-    def test_an_unknown_task_is_a_clear_error(self, tasks):
-        result = CliRunner().invoke(cli, ["gh", "link-pr", "5", "--task", "nope"])
-        assert result.exit_code != 0
-        assert "Task not found: nope" in result.output
-
-    def test_no_task_id_is_a_clear_error(self, tasks):
+    def test_no_task_id_is_a_clear_error(self, monkeypatch):
+        monkeypatch.delenv("MAEL_TASK_ID", raising=False)
         result = CliRunner().invoke(cli, ["gh", "link-pr", "5"])
         assert result.exit_code != 0
         assert "MAEL_TASK_ID" in result.output
 
-    def test_nonsense_is_refused(self, tasks, task_id, monkeypatch):
-        monkeypatch.setenv("MAEL_TASK_ID", task_id)
+    def test_nonsense_is_refused(self, monkeypatch):
+        async def _repo_url(_path):
+            return "https://github.com/o/r"
+
+        monkeypatch.setattr(github_cli, "project_repo_url", _repo_url)
+        monkeypatch.setenv("MAEL_TASK_ID", "T-1")
         result = CliRunner().invoke(cli, ["gh", "link-pr", "abc"])
         assert result.exit_code != 0
         assert "Not a PR number or URL" in result.output
-
-
-class TestWithdrawPr:
-    """``mael gh withdraw-pr`` unlinks a PR from a task."""
-
-    @pytest.fixture
-    def task_id(self, tasks):
-        task = asyncio.run(model.create(tasks, project="p", title="t"))
-        asyncio.run(model.register_pr(tasks, "p", task.id, 12, "https://x/pull/12"))
-        asyncio.run(model.register_pr(tasks, "p", task.id, 118, "https://x/pull/118"))
-        return task.id
-
-    def test_withdraws_the_running_tasks_newest_pr(self, tasks, task_id, monkeypatch):
-        monkeypatch.setenv("MAEL_TASK_ID", task_id)
-        result = CliRunner().invoke(cli, ["gh", "withdraw-pr"])
-        assert result.exit_code == 0, result.output
-        assert f"Withdrew PR #118 from {task_id}" in result.output
-        assert asyncio.run(_registered(tasks, task_id)) == [(12, "https://x/pull/12")]
-
-    def test_a_number_names_the_pr(self, tasks, task_id, monkeypatch):
-        monkeypatch.setenv("MAEL_TASK_ID", "elsewhere")
-        result = CliRunner().invoke(cli, ["gh", "withdraw-pr", "12", "--task", task_id])
-        assert result.exit_code == 0, result.output
-        assert asyncio.run(_registered(tasks, task_id)) == [(118, "https://x/pull/118")]
-
-    def test_a_task_with_no_pr_is_a_clear_error(self, tasks):
-        bare = asyncio.run(model.create(tasks, project="p", title="t")).id
-        result = CliRunner().invoke(cli, ["gh", "withdraw-pr", "--task", bare])
-        assert result.exit_code != 0
-        assert "no registered PR" in result.output
-
-    def test_an_unknown_task_is_a_clear_error(self, tasks):
-        result = CliRunner().invoke(cli, ["gh", "withdraw-pr", "--task", "nope"])
-        assert result.exit_code != 0
-        assert "Task not found: nope" in result.output
-
-
-class TestCreatePrRegisters:
-    """``mael gh create-pr`` registers the PR it pushed to on the running task."""
-
-    def _push(self, pushed):
-        with (
-            patch("mael_cli.github_cli.resolve_context") as mock_ctx,
-            patch("mael_cli.github_cli.create_pr", return_value=pushed),
-        ):
-            mock_ctx.return_value.worktree_path = None
-            mock_ctx.return_value.project = None
-            result = CliRunner().invoke(cli, ["gh", "create-pr"])
-        return result
-
-    def test_the_running_task_registers_the_pr(self, tasks, monkeypatch):
-        task = asyncio.run(model.create(tasks, project="p", title="t"))
-        monkeypatch.setenv("MAEL_TASK_ID", task.id)
-        result = self._push(PushedPr("https://github.com/o/r/pull/9", 9, False))
-        assert result.exit_code == 0, result.output
-        assert asyncio.run(_registered(tasks, task.id)) == [
-            (9, "https://github.com/o/r/pull/9")
-        ]
-
-    def test_a_delegated_agent_registers_the_pr_on_the_parent(self, tasks, monkeypatch):
-        """The task is on the parent; the local table must not change."""
-        task = asyncio.run(model.create(tasks, project="p", title="t"))
-        monkeypatch.setenv("MAEL_TASK_ID", task.id)
-        monkeypatch.setenv(PARENT_URL_ENV, "https://parent:3030")
-        calls = []
-
-        def put(client, path, body):
-            calls.append((client.base_url, path, body))
-
-        monkeypatch.setattr(OrchestratorClient, "put", put)
-        result = self._push(PushedPr("https://github.com/o/r/pull/9", 9, False))
-        assert result.exit_code == 0, result.output
-        assert calls == [
-            (
-                "https://parent:3030",
-                f"/api/tasks/p/{task.id}/pr",
-                {"number": 9, "url": "https://github.com/o/r/pull/9"},
-            )
-        ]
-        assert asyncio.run(_registered(tasks, task.id)) == []
-
-    def test_no_running_task_registers_nothing(self, tasks):
-        task = asyncio.run(model.create(tasks, project="p", title="t"))
-        result = self._push(PushedPr("https://github.com/o/r/pull/9", 9, True))
-        assert result.exit_code == 0, result.output
-        assert asyncio.run(_registered(tasks, task.id)) == []
-
-    def test_an_unknown_running_task_warns_and_the_push_still_succeeds(
-        self, tasks, monkeypatch
-    ):
-        """The PR is on GitHub: a failure here must not read as a failed push."""
-        monkeypatch.setenv("MAEL_TASK_ID", "nope")
-        result = self._push(PushedPr("https://github.com/o/r/pull/9", 9, True))
-        assert result.exit_code == 0, result.output
-        assert "Task not found: nope" in result.output
 
 
 class TestFormatSize:

@@ -63,6 +63,8 @@ from .env_cli import refresh_worktree_env
 from .orchestrator_client import (
     OrchestratorClient,
     OrchestratorRefused,
+    launch_host,
+    parent_url,
     refuse_with_parent,
     wait_for_operation,
 )
@@ -446,18 +448,26 @@ def _resolve_task_id(id: str | None) -> str:
     return task_id
 
 
-def _task_call(project: str, id: str, action: str = "", body: dict | None = None):
-    """GET the task or its ``action``, or POST ``body`` to it, on the orchestrator server.
+def _task_call(
+    project: str,
+    id: str,
+    action: str = "",
+    body: dict | None = None,
+    *,
+    method: str = "",
+):
+    """Call the task or its ``action`` on the server that holds the task.
 
-    Each id is quoted, so an id with ``/`` or ``?`` in it names no other route.
-    An unknown id is "Task not found", as it was when the CLI read the notebook.
+    ``method`` defaults to POST with a ``body``, else GET. Each id is quoted,
+    so an id with ``/`` or ``?`` in it names no other route. An unknown id is
+    "Task not found".
     """
     path = f"/api/tasks/{quote(project, safe='')}/{quote(id, safe='')}"
-    client = OrchestratorClient.for_tasks()
+    if action:
+        path = f"{path}/{action}"
+    method = method or ("POST" if body is not None else "GET")
     try:
-        if body is not None:
-            return client.post(f"{path}/{action}", body)
-        return client.get(f"{path}/{action}" if action else path)
+        return OrchestratorClient.for_tasks().request(method, path, body)
     except OrchestratorRefused as exc:
         if exc.code == "unknown_id":
             raise click.ClickException(f"Task not found: {id}") from exc
@@ -502,46 +512,59 @@ def _follow_label(project: str, wire_id: str) -> str:
     )
 
 
-async def register_pr(
+def register_pr(
     task_id: str | None, number: int, url: str, project: str | None = None
 ) -> str:
     """Add a PR to a task's Registered PRs, and return the task's id.
 
     ``task_id`` falls back to ``MAEL_TASK_ID``, and ``project`` to the cwd's.
-    The one CLI path to :func:`~mael_domain.task.register_pr`, shared by
+    The one CLI path to ``PUT /api/tasks/{project}/{id}/pr``, shared by
     ``mael gh create-pr`` and ``mael gh link-pr``.
     """
     task_id = _resolve_task_id(task_id)
-    table = await _table()
-    try:
-        proj = resolve_project(project)
-    except ValueError as exc:
-        raise click.ClickException(str(exc)) from exc
-    try:
-        await model.register_pr(table, proj, task_id, number, url)
-    except KeyError as exc:
-        raise click.ClickException(f"Task not found: {task_id}") from exc
+    _task_call(
+        _project_or_fail(project),
+        task_id,
+        "pr",
+        {"number": number, "url": url},
+        method="PUT",
+    )
     return task_id
 
 
-async def withdraw_pr(
+def withdraw_pr(
     task_id: str | None, number: int | None = None, project: str | None = None
-) -> tuple[model.Task, model.LinkedPr]:
-    """Unlink PR ``number`` from a task (its newest without one), and return both.
+) -> tuple[str, int]:
+    """Unlink PR ``number`` from a task (its newest without one); return the task id and PR number.
 
     ``task_id`` falls back to ``MAEL_TASK_ID``, and ``project`` to the cwd's.
-    The CLI path to :func:`~mael_domain.task.withdraw_pr`.
+    The server picks the PR when ``number`` is ``None``, and its reply does not
+    name it: the PR that left is the one the reply no longer lists.
     """
     task_id = _resolve_task_id(task_id)
-    table = await _table()
+    proj = _project_or_fail(project)
+    before: TaskDetail | None = None if number else _task_call(proj, task_id)
+    after: TaskDetail = _task_call(
+        proj, task_id, "pr", {"number": number}, method="DELETE"
+    )
+    if number:
+        return task_id, number
+    assert before is not None
+    left = {pr["number"] for pr in before["prs"]} - {
+        pr["number"] for pr in after["prs"]
+    }
+    if len(left) != 1:
+        raise click.ClickException(
+            f"Withdrew a PR from {task_id}, but the task changed meanwhile: "
+            "check it with `mael task show`."
+        )
+    return task_id, left.pop()
+
+
+def _project_or_fail(project: str | None) -> str:
+    """``project``, or the cwd's, as a click refusal when there is none."""
     try:
-        proj = resolve_project(project)
-    except ValueError as exc:
-        raise click.ClickException(str(exc)) from exc
-    try:
-        return await model.withdraw_pr(table, proj, task_id, number)
-    except KeyError as exc:
-        raise click.ClickException(f"Task not found: {task_id}") from exc
+        return resolve_project(project)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
 
@@ -938,6 +961,12 @@ async def add_task(
     proj = resolve_project(project)
     if from_id is None and not (title and title.strip()):
         raise click.ClickException("A title is required (or pass --from <task-id>).")
+    # Each refusal comes before the create, so none leaves a task behind.
+    if edit:
+        refuse_with_parent("task add --edit")
+    if run and cli:
+        refuse_with_parent("task add --run --cli")
+    host = launch_host() if run else ""
     fields = {
         "title": title,
         "command": command,
@@ -972,6 +1001,8 @@ async def add_task(
     # With --edit or --cli, the launch runs after the create, not in it.
     if run and not cli and not edit:
         body["launch"] = True
+        if host:
+            body["host"] = host
     client = OrchestratorClient.for_tasks()
     reply = client.post("/api/tasks", body)
     task_id = _notebook_id(reply["taskId"])
@@ -1007,9 +1038,17 @@ def _qualified(project: str, task_id: str) -> str:
     return task_id if task_id == "*" or "/" in task_id else f"{project}/{task_id}"
 
 
-def _launch_on_server(project: str, task_id: str) -> str:
-    """Launch a task on the server, and return the launch operation's id."""
-    return _task_call(project, task_id, "launch", {})["operationId"]
+def _launch_on_server(project: str, task_id: str, *, new_session: bool = False) -> str:
+    """Launch a task on the server, and return the launch operation's id.
+
+    On a host with a parent, the launch names this host: see :func:`launch_host`.
+    """
+    body: dict = {}
+    if host := launch_host():
+        body["host"] = host
+    if new_session:
+        body["newSession"] = True
+    return _task_call(project, task_id, "launch", body)["operationId"]
 
 
 def _echo_started(task_id: str, operation_id: str) -> None:
@@ -1562,10 +1601,18 @@ async def task_run(
     daemon: bool,
     new_session: bool,
 ) -> None:
-    """Launch a task as a Claude session (ensures its worktree first)."""
-    refuse_with_parent("task run")
-    resolved = resolve_harness_or_fail(cli, daemon)
+    """Launch a task as a Claude session (ensures its worktree first).
+
+    The daemon launch runs on the server, which prepares the worktree. On a
+    host with a parent it is the default, as ``--cli`` needs the local table.
+    """
+    resolved = resolve_harness_or_fail(cli, daemon or (not cli and bool(parent_url())))
     proj = resolve_project(project)
+    if resolved == TRANSPORT_DAEMON:
+        operation_id = _launch_on_server(proj, id, new_session=new_session)
+        _echo_started(id, operation_id)
+        return
+    refuse_with_parent("task run --cli")
     table = await _table()
     try:
         t = await model.load(table, proj, id)
@@ -2132,14 +2179,11 @@ async def task_edit(id: str, project: str | None) -> None:
 @click.argument("id")
 @click.option("--project", default=None, help="Project name (default: from cwd).")
 async def task_rm(id: str, project: str | None) -> None:
-    """Delete a task and strip it from any dependents' follows lists."""
-    refuse_with_parent("task rm")
-    proj = resolve_project(project)
-    table = await _table()
-    try:
-        await model.delete(table, proj, id)
-    except KeyError:
-        raise click.ClickException(f"Task not found: {id}")
+    """Delete a task and strip it from any dependents' follows lists.
+
+    A task whose agent runs is refused: stop the agent first.
+    """
+    _task_call(resolve_project(project), id, method="DELETE")
     click.echo(f"Deleted {id}.")
 
 

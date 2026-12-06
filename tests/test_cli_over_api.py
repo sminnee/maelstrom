@@ -8,6 +8,7 @@ server on its own, as two processes would. So the wire is proven, not a fake.
 
 import asyncio
 import json
+from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
@@ -18,11 +19,15 @@ from served_orchestrator import (
     PROJECT,
     mael_task,
     point_config_at,
+    point_parent_at,
     seed,
 )
 
+from mael_cli import github_cli, task_cli
 from mael_cli.cli import cli
+from mael_cli.orchestrator_client import OrchestratorClient
 from mael_domain import task as model
+from mael_domain.github_model import PushedPr
 from mael_domain.task_table import InMemoryTaskTable
 from mael_orchestrator.sources import InMemoryWorktreeSource
 from mael_orchestrator.world_build import project_entity, worktree_entity
@@ -298,6 +303,229 @@ def test_list_status_template_shows_the_schedule(table, start_server):
     ]
     assert rows[1][:3] == ["NORT-9", "template", "medium"]
     assert rows[1][3:8] == ["0", "3", "*", "*", "*"]
+
+
+# --- run and rm ---
+
+
+def serve_project(start_server):
+    """Start the server, with the project in its world: a launch names one."""
+    return start_server(
+        InMemoryWorktreeSource(projects=[project_entity({"name": PROJECT})])
+    )
+
+
+def operations(url: str) -> list[dict]:
+    return OrchestratorClient(url).get("/api/operations")["operations"]
+
+
+def test_run_starts_the_task_on_the_server(table, start_server):
+    seed(table, title="Go", id="NORT-1", branch="feat/go")
+    served = serve_project(start_server)
+
+    result = mael_task("run", "NORT-1", "--project", PROJECT, "--daemon")
+
+    assert result.exit_code == 0, result.output
+    [operation] = operations(served.url)
+    assert (operation["kind"], operation["taskId"]) == ("launch", f"{PROJECT}/NORT-1")
+    assert result.output == (
+        "NORT-1 started in a separate claude session "
+        f"— do *not* work on it yourself. (operation {operation['id']})\n"
+    )
+
+
+def test_run_new_session_reaches_the_launch(table, start_server):
+    """A done task reopens on a new session only; a plain run is refused."""
+    seed(table, title="Go", id="NORT-1", branch="feat/go", status=model.STATUS_MERGED)
+    serve_project(start_server)
+
+    plain = mael_task("run", "NORT-1", "--project", PROJECT, "--daemon")
+    fresh = mael_task(
+        "run", "NORT-1", "--project", PROJECT, "--daemon", "--new-session"
+    )
+
+    assert plain.exit_code == 1
+    assert f"Task {PROJECT}/NORT-1 is not actionable" in plain.output
+    assert fresh.exit_code == 0, fresh.output
+
+
+def test_run_with_a_parent_launches_on_this_host(table, start_server):
+    """The launch names this host, and the parent here has no such remote host."""
+    seed(table, title="Go", id="NORT-1", branch="feat/go")
+    served = serve_project(start_server)
+    point_parent_at(served.url)
+
+    result = mael_task("run", "NORT-1", "--project", PROJECT)
+
+    assert result.exit_code == 1
+    assert "No remote host cobalt" in result.output
+
+
+def test_rm_deletes_the_task_on_the_server(table, start_server):
+    seed(table, title="Gone", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task("rm", "NORT-1", "--project", PROJECT)
+
+    assert result.output == "Deleted NORT-1.\n"
+    assert asyncio.run(table.load(PROJECT, "NORT-1")) is None
+
+
+def test_rm_of_an_unknown_task_says_so(start_server):
+    start_server()
+
+    result = CliRunner().invoke(cli, ["task", "rm", "NORT-9", "--project", PROJECT])
+
+    assert result.exit_code == 1
+    assert "Task not found: NORT-9" in result.output
+
+
+def test_rm_shows_the_refusal_of_a_task_with_a_running_agent(table, start_server):
+    task = seed(table, title="Busy", id="NORT-1", branch="feat/busy")
+    task.sessions = [model.TaskSession(id="sess-1", harness="claude")]
+    asyncio.run(table.save(task))
+    start_server(agents=[{"id": "ag1", "state": "idle", "session": "sess-1"}])
+
+    result = CliRunner().invoke(cli, ["task", "rm", "NORT-1", "--project", PROJECT])
+
+    assert result.exit_code == 1
+    assert f"ag1 is running on {PROJECT}/NORT-1" in result.output
+    assert asyncio.run(table.load(PROJECT, "NORT-1")) is not None
+
+
+# --- gh link-pr, withdraw-pr, create-pr ---
+
+
+@pytest.fixture
+def gh_cwd(monkeypatch):
+    """The cwd's project and repo, as a real worktree of the project gives them."""
+
+    async def _repo_url(_path):
+        return "https://github.com/o/r"
+
+    monkeypatch.setattr(task_cli, "resolve_project", lambda project: project or PROJECT)
+    monkeypatch.setattr(github_cli, "project_repo_url", _repo_url)
+
+
+def prs_of(table: InMemoryTaskTable, id: str) -> list[tuple[int, str]]:
+    task = asyncio.run(model.load(table, PROJECT, id))
+    return [(pr.number, pr.url) for pr in task.prs]
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_link_pr_registers_on_the_running_task(table, start_server, monkeypatch):
+    seed(table, title="t", id="NORT-1", branch="b")
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "NORT-1")
+
+    result = mael("gh", "link-pr", "#118")
+
+    assert result.output == "Registered PR #118 on NORT-1\n"
+    assert prs_of(table, "NORT-1") == [(118, "https://github.com/o/r/pull/118")]
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_link_pr_task_overrides_the_running_task(table, start_server, monkeypatch):
+    seed(table, title="t", id="NORT-1", branch="b")
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "elsewhere")
+
+    result = mael("gh", "link-pr", "5", "--task", "NORT-1")
+
+    assert result.exit_code == 0, result.output
+    assert prs_of(table, "NORT-1") == [(5, "https://github.com/o/r/pull/5")]
+
+
+def with_prs(table: InMemoryTaskTable, id: str, *numbers: int) -> None:
+    seed(table, title="t", id=id, branch="b")
+    for n in numbers:
+        asyncio.run(model.register_pr(table, PROJECT, id, n, f"https://x/pull/{n}"))
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_withdraw_pr_unlinks_the_running_tasks_newest_pr(
+    table, start_server, monkeypatch
+):
+    with_prs(table, "NORT-1", 12, 118)
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "NORT-1")
+
+    result = mael("gh", "withdraw-pr")
+
+    assert result.output == "Withdrew PR #118 from NORT-1\n"
+    assert prs_of(table, "NORT-1") == [(12, "https://x/pull/12")]
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_withdraw_pr_number_names_the_pr(table, start_server):
+    with_prs(table, "NORT-1", 12, 118)
+    start_server()
+
+    result = mael("gh", "withdraw-pr", "12", "--task", "NORT-1")
+
+    assert result.output == "Withdrew PR #12 from NORT-1\n"
+    assert prs_of(table, "NORT-1") == [(118, "https://x/pull/118")]
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_withdraw_pr_of_a_task_with_no_pr_says_so(table, start_server):
+    with_prs(table, "NORT-1")
+    start_server()
+
+    result = mael("gh", "withdraw-pr", "--task", "NORT-1")
+
+    assert result.exit_code == 1
+    assert "no registered PR" in result.output
+
+
+def push(pushed: PushedPr):
+    """``mael gh create-pr``, with the push itself stubbed: it reaches GitHub."""
+    with (
+        patch("mael_cli.github_cli.resolve_context") as ctx,
+        patch("mael_cli.github_cli.create_pr", return_value=pushed),
+    ):
+        ctx.return_value.worktree_path = None
+        ctx.return_value.project = PROJECT
+        return mael("gh", "create-pr")
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_create_pr_registers_the_pr_on_the_running_task(
+    table, start_server, monkeypatch
+):
+    seed(table, title="t", id="NORT-1", branch="b")
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "NORT-1")
+
+    result = push(PushedPr("https://github.com/o/r/pull/9", 9, False))
+
+    assert result.exit_code == 0, result.output
+    assert prs_of(table, "NORT-1") == [(9, "https://github.com/o/r/pull/9")]
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_create_pr_with_no_running_task_registers_nothing(table, start_server):
+    seed(table, title="t", id="NORT-1", branch="b")
+    start_server()
+
+    result = push(PushedPr("https://github.com/o/r/pull/9", 9, True))
+
+    assert result.exit_code == 0, result.output
+    assert prs_of(table, "NORT-1") == []
+
+
+@pytest.mark.usefixtures("gh_cwd")
+def test_create_pr_on_an_unknown_task_warns_and_the_push_still_succeeds(
+    start_server, monkeypatch
+):
+    """The PR is on GitHub: a failure here must not read as a failed push."""
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "nope")
+
+    result = push(PushedPr("https://github.com/o/r/pull/9", 9, True))
+
+    assert result.exit_code == 0, result.output
+    assert "Task not found: nope" in result.output
 
 
 def status_of(table: InMemoryTaskTable, id: str) -> str:

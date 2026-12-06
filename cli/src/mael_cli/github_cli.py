@@ -4,12 +4,11 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import quote
 
 import click
 
 from mael_common.cli_async import AsyncGroup
-from mael_domain.context import resolve_context, resolve_project
+from mael_domain.context import resolve_context
 from mael_domain.github import (
     create_pr,
     download_artifact,
@@ -33,9 +32,6 @@ from mael_domain.worktree_model import PrePushFailed
 
 from . import task_cli
 from .orchestrator_client import (
-    OrchestratorClient,
-    parent_url,
-    refuse_with_parent,
     tell_pr_changed,
 )
 
@@ -162,7 +158,7 @@ async def create_pr_command(
         else:
             click.echo(f"Pushed to existing PR: {url}")
         if task_id and pushed.number:
-            await _register_pushed_pr(task_id, pushed.number, url, ctx.project)
+            _register_pushed_pr(task_id, pushed.number, url, ctx.project)
         # The PR is in no world until something looks it up, and the next
         # worktree poll is up to a minute away — landing on exactly the moment
         # the user looks at the card for it. Never raises; see tell_orchestrator.
@@ -199,36 +195,20 @@ async def create_pr_command(
         _handle_wait_for_review(cwd)
 
 
-async def _register_pushed_pr(
+def _register_pushed_pr(
     task_id: str, number: int, url: str, project: str | None
 ) -> None:
     """Register the PR ``create-pr`` pushed to, warning rather than failing.
 
     The PR is on GitHub already, so a failed registration must not read as a
-    failed push: an agent would push again. A delegated agent's task is on
-    the parent, so the PR is registered there.
+    failed push: an agent would push again.
     """
     try:
-        if parent_url():
-            _register_on_parent(task_id, number, url, project)
-        else:
-            await task_cli.register_pr(task_id, number, url, project)
+        task_cli.register_pr(task_id, number, url, project)
     except click.ClickException as e:
         click.echo(
             f"Warning: PR #{number} is not registered on a task: {e.message}", err=True
         )
-
-
-def _register_on_parent(
-    task_id: str, number: int, url: str, project: str | None
-) -> None:
-    """Register the PR on the parent orchestrator's task, over its API."""
-    try:
-        proj = resolve_project(project)
-    except ValueError as exc:
-        raise click.ClickException(str(exc)) from exc
-    path = f"/api/tasks/{quote(proj, safe='')}/{quote(task_id, safe='')}/pr"
-    OrchestratorClient.for_tasks().put(path, {"number": number, "url": url})
 
 
 @gh.command("link-pr")
@@ -245,12 +225,11 @@ async def gh_link_pr(ref, task_id):
     REF is a PR number, #number, or a GitHub PR URL. A PR the task links
     already is left as it is.
     """
-    refuse_with_parent("gh link-pr")
     try:
         number, url = parse_pr_ref(ref, await project_repo_url(Path.cwd()))
     except ValueError as e:
         raise click.ClickException(str(e))
-    task_id = await task_cli.register_pr(task_id, number, url)
+    task_id = task_cli.register_pr(task_id, number, url)
     click.echo(f"Registered PR #{number} on {task_id}")
 
 
@@ -274,9 +253,8 @@ async def gh_withdraw_pr(number, task_id):
 
 async def withdraw_pr_command(task_id: str | None, number: int | None = None) -> None:
     """``gh withdraw-pr``'s work; ``mael merge withdraw`` calls it in a GitHub project."""
-    refuse_with_parent("gh withdraw-pr")
-    task, gone = await task_cli.withdraw_pr(task_id, number)
-    click.echo(f"Withdrew PR #{gone.number} from {task.id}")
+    task_id, gone = task_cli.withdraw_pr(task_id, number)
+    click.echo(f"Withdrew PR #{gone} from {task_id}")
 
 
 @gh.command("wait-for-pr")
