@@ -8,10 +8,10 @@
   height: var(--chip);
   padding: 0 var(--u);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   background: transparent;
-  color: var(--fg-muted);
-  font-family: var(--mono);
+  color: var(--slate);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: var(--text-sm);
   white-space: nowrap;
@@ -20,6 +20,6 @@ button.chip {
   cursor: pointer;
 }
 button.chip:hover {
-  border-color: var(--fg-faint);
+  border-color: var(--slate);
 }
 /* A running gate throbs: see `[data-throb]` in base.css. */

@@ -44,6 +44,6 @@
    `li.group` to outrank the shared `.list li` row rule. */
 li.group {
   font-size: var(--text-caption);
-  color: var(--fg-faint);
+  color: var(--slate);
   cursor: default;
 }

@@ -44,19 +44,19 @@ html {
   }
 }
 body {
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--ground);
+  color: var(--ink);
   font-family: var(--font-ui);
   font-size: var(--text-ui);
   line-height: 1.4;
-  scrollbar-color: var(--border-strong) transparent;
-  accent-color: var(--accent);
+  scrollbar-color: var(--hairline) transparent;
+  accent-color: var(--ink);
   /* No double-tap zoom, so a tap is not delayed. Pinch zoom stays. */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 ::selection {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
 }
 /* Visible to a screen reader only. Standard clip-based hiding: `display: none`
    would drop it from the accessibility tree along with the page. */
@@ -92,7 +92,7 @@ button {
   color: inherit;
   /* Filled, not outlined: an outline marks a chip. The border stays, in the
      fill's own colour, so a variant can colour it without a size change. */
-  background: var(--bg-control);
+  background: var(--bg-hover);
   border: 1px solid transparent;
   /* A pill: the radius is half the height, whatever the height is. */
   border-radius: var(--radius-pill);
@@ -105,7 +105,7 @@ button {
 /* `:where`, so a button whose class sets its own ground (a tab, a menu item)
    keeps that ground on hover. */
 :where(button:hover:not(:disabled)) {
-  background: var(--bg-control-hover);
+  background: var(--bg-hover);
 }
 /* An icon from `ui/actionIcons.ts` draws at its line's size, not lucide's own
    24px. `:where`, so one class at a call site sizes it instead. */
@@ -124,7 +124,7 @@ button:disabled {
 :where(input:not([type='checkbox'], [type='radio']), select, textarea) {
   min-height: var(--control);
   padding: 0 var(--u);
-  border-radius: var(--radius-field);
+  border-radius: var(--radius-code);
 }
 :where(textarea) {
   padding: var(--u-half) var(--u);
@@ -144,14 +144,14 @@ input[readonly],
 textarea[readonly],
 select:disabled {
   background: transparent;
-  border: 1px dotted var(--field-fill, var(--bg-field));
+  border: 1px dotted var(--field-fill, var(--ground));
 }
 a {
-  color: var(--accent);
+  color: var(--ink);
 }
 code,
 pre {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 /*
@@ -180,8 +180,8 @@ summary::-webkit-details-marker {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: repeating-linear-gradient(135deg, var(--border-strong) 0 1px, transparent 1px 6px) 0
-    0 / var(--hatch-tile) var(--hatch-tile);
+  background: repeating-linear-gradient(135deg, var(--hairline) 0 1px, transparent 1px 6px) 0 0 /
+    var(--hatch-tile) var(--hatch-tile);
   animation: hatch-drift 20s linear infinite;
 }
 /* Ten tiles in twenty seconds: a whole number of tiles, so the loop has no seam. */
@@ -195,17 +195,17 @@ summary::-webkit-details-marker {
    hue: amber is kept for attention and blue for affordance. 1.6s is StepMeter's rhythm. The global
    reduced-motion rule stops it. */
 [data-throb] {
-  color: var(--fg);
+  color: var(--ink);
   animation: throb 1.6s ease-in-out infinite;
 }
 /* Both ends named: a module's own colour on the element would otherwise be the throb's base. */
 @keyframes throb {
   0%,
   100% {
-    color: var(--fg);
+    color: var(--ink);
   }
   50% {
-    color: var(--fg-faint);
+    color: var(--slate);
   }
 }
 

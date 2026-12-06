@@ -14,10 +14,10 @@
      below it. */
   max-height: 240px;
   overflow-y: auto;
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  box-shadow: var(--shadow-float);
 }
 .list li {
   display: flex;
@@ -25,18 +25,18 @@
   gap: var(--u);
   padding: var(--u-half) var(--u);
   font-size: var(--text-sm);
-  color: var(--fg);
+  color: var(--ink);
   cursor: pointer;
 }
 .active {
   background: var(--bg-hover);
 }
 .value {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   white-space: nowrap;
 }
 /* The label explains the value, so it gives way first when the row is tight. */
 .label {
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }

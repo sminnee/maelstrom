@@ -27,7 +27,7 @@
 .cap {
   margin: 0;
   padding: 0 var(--u-2) var(--u-half);
-  color: var(--fg-faint);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 /* The Changes tab is the container. Its narrow strip is short, and the file

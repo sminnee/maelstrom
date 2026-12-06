@@ -239,7 +239,7 @@ export const quietBlockElements: TranscriptItem[] = [
     62,
   ),
   say(
-    '<user-attention low>\n| Token | Value |\n| --- | --- |\n| `--text-ui` | 13px |\n| `--fg-recessed` | tracks `--fg-faint` |\n\nProse after the table.',
+    '<user-attention low>\n| Token | Value |\n| --- | --- |\n| `--text-ui` | 13px |\n| `--slate` | the second rank |\n\nProse after the table.',
     63,
   ),
 ];

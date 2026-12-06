@@ -35,7 +35,7 @@ const worktree = (running: boolean) =>
 function Frame({ children }: { children: ReactNode }) {
   return (
     <ApiProvider api={api} queryClient={queryClient}>
-      <div style={{ height: '24rem', border: '1px solid var(--border)' }}>{children}</div>
+      <div style={{ height: '24rem', border: '1px solid var(--hairline)' }}>{children}</div>
     </ApiProvider>
   );
 }

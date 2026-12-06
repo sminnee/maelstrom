@@ -34,8 +34,8 @@
   min-width: 0;
   padding: 0 var(--bar-pad);
   padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid var(--border);
-  background: var(--bg-raised);
+  border-top: 1px solid var(--hairline);
+  background: var(--panel);
   overflow: hidden;
 }
 /* An entry reads as a line of the log, not as a pill: no fill until hover. */
@@ -48,9 +48,9 @@
   max-width: calc(var(--u) * 52);
   padding: 0 var(--u);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-chip);
   background: transparent;
-  color: var(--fg);
+  color: var(--ink);
   font: inherit;
   font-size: var(--text-ui);
   text-align: left;
@@ -69,7 +69,7 @@
   left: calc(var(--u-half) * -1);
   top: 25%;
   bottom: 25%;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--hairline);
 }
 .words {
   flex: 1 1 auto;
@@ -79,22 +79,22 @@
 }
 .entry[data-state='refused'] .words,
 .entry[data-state='failed'] .words {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 .entry[data-state='done'] .words {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .target,
 .step {
   flex: none;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 .target {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .step {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .more {
   flex: none;
@@ -102,13 +102,13 @@
   padding: 0 var(--u);
   border: 0;
   background: transparent;
-  color: var(--fg-muted);
+  color: var(--slate);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 }
 .more:hover {
-  color: var(--fg);
+  color: var(--ink);
 }
 
 /* A phone: one entry, which takes the row, and the count after it. */

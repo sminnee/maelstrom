@@ -34,7 +34,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--bg);
+  background: var(--ground);
 }
 .screenBody {
   flex: 1;
@@ -57,12 +57,12 @@
   flex-direction: column;
   gap: var(--u);
   padding: var(--u-2) var(--u-2) 0;
-  color: var(--fg);
+  color: var(--ink);
 }
 .gone {
   margin: 0;
   padding: var(--u-3) var(--u-2);
-  color: var(--fg-faint);
+  color: var(--slate);
   text-align: center;
 }
 /* The pushed screen's own part of the side sheet, under the readings and New. */

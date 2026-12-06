@@ -57,7 +57,7 @@
 }
 .time {
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
   white-space: nowrap;
 }
 /* The panel is resizable, so this is the panel's width, not the viewport's.
@@ -88,13 +88,13 @@
    note that can be clicked rather than a bar across the panel. */
 .showMore {
   align-self: flex-start;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 .note,
 .system {
   font-size: var(--text-sm);
-  color: var(--fg-faint);
-  font-family: var(--mono);
+  color: var(--slate);
+  font-family: var(--font-mono);
 }
 /* A boundary, drawn as the one thing a rule is for: the line runs the full
    width and the words sit in it. The `.note`/`.system` register, so it recedes
@@ -104,39 +104,39 @@
   align-items: center;
   gap: var(--u);
   font-size: var(--text-sm);
-  color: var(--fg-faint);
-  font-family: var(--mono);
+  color: var(--slate);
+  font-family: var(--font-mono);
 }
 .compact::before,
 .compact::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
-/* The `.compact` rule's shape, in `--ok`: a closed stage is done work. Never amber, and never a glow. */
+/* The `.compact` rule's shape, in `--code-string`: a closed stage is done work. Never amber, and never a glow. */
 .milestone {
   display: flex;
   align-items: center;
   gap: var(--u);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
-  font-family: var(--mono);
+  color: var(--slate);
+  font-family: var(--font-mono);
 }
 .milestone::before,
 .milestone::after {
   content: '';
   flex: 1;
-  border-top: 1px solid color-mix(in srgb, var(--ok) 40%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--code-string) 40%, transparent);
 }
 .milestone[data-recognised='false'] {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .milestone[data-recognised='false']::before,
 .milestone[data-recognised='false']::after {
-  border-top-color: var(--border);
+  border-top-color: var(--hairline);
 }
 .milestoneName {
-  color: var(--ok);
+  color: var(--code-string);
 }
 .milestone[data-recognised='false'] .milestoneName {
   color: inherit;
@@ -148,19 +148,19 @@
   align-items: center;
   padding: var(--u) var(--u);
   border: 1px solid var(--ink);
-  border-radius: var(--radius);
+  border-radius: var(--radius-code);
 }
 .plan[data-decision],
 .plan[data-stale] {
-  border-color: var(--border);
+  border-color: var(--hairline);
 }
 .decision {
   margin-left: auto;
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .error {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 .reason {
   flex-basis: 100%;
@@ -173,43 +173,38 @@
   gap: var(--u-half) var(--u);
   align-items: baseline;
   padding: var(--u) var(--u);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--radius-code);
 }
 .deferredAsk {
   min-width: 0;
   flex: 1;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .deferredWhere {
   font-size: var(--text-sm);
-  color: var(--attention);
+  color: var(--seal-text);
 }
 /* The same ledger row a tool call draws: both are collapsed disclosures of
    something the agent did, so neither outranks the prose between them. */
 .skill,
 .rawEvent {
   border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: var(--fg-faint);
+  border-radius: var(--radius-code);
+  color: var(--slate);
 }
 .skill[open],
 .rawEvent[open] {
-  border-color: var(--border);
-  background: var(--bg-sunken);
-  color: var(--fg-muted);
-  /* `--fg-recessed` tracks `--fg-faint`, which misses AA on this ground in
-     light — see `tokens.css`. One grep point when a third sunken surface
-     appears. */
-  --fg-recessed: var(--fg-muted);
+  border-color: var(--hairline);
+  background: var(--ground);
+  color: var(--slate);
 }
 /* An External event: the open skill's sunken block, never folded. */
 .externalEvent {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-sunken);
-  color: var(--fg-muted);
-  --fg-recessed: var(--fg-muted);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  color: var(--slate);
 }
 /* The label is padded by `.skillHead`; the body matches it. */
 .externalEventBody {
@@ -224,16 +219,16 @@
   line-height: var(--leading-ui);
 }
 .skillLabel {
-  font-family: var(--mono);
-  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  color: var(--slate);
 }
 .skillName {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-weight: var(--weight-semibold);
 }
 .rawEventHead {
   padding: 0 var(--u);
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: var(--leading-ui);
 }
@@ -241,8 +236,8 @@
   overflow-x: auto;
   margin: 0;
   padding: var(--u);
-  border-top: 1px solid var(--border);
-  font-family: var(--mono);
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: var(--leading-ui);
   white-space: pre;

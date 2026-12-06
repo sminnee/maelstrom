@@ -8,12 +8,12 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
   cursor: pointer;
 }
 .link:hover {
-  color: var(--fg);
+  color: var(--ink);
 }
 /* The trigger half of the anchor pair — see `useAnchorName`. */
 .trigger {
@@ -30,5 +30,5 @@
 .item {
   gap: var(--u);
   min-width: 0;
-  color: var(--fg);
+  color: var(--ink);
 }

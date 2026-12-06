@@ -1,5 +1,6 @@
+/* The table of the list panes: on the panel, hairlines between rows, a ground wash on hover. */
 .view {
-  background: var(--bg);
+  background: var(--panel);
 }
 .toolbar {
   display: flex;
@@ -17,25 +18,27 @@
 .table td {
   text-align: left;
   padding: var(--u-half) var(--u-2);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 .table th {
-  font-size: var(--text-sm);
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .table tbody tr:hover {
-  background: var(--bg-raised);
+  background: color-mix(in srgb, var(--ground) 50%, transparent);
 }
 /* A closed worktree is listed only when asked for, and reads as parked. */
 .table tbody tr[data-closed='true'] {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .mono {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 .faint {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 /* The operation on the worktree: a second line under its name. Its floor keeps the column
    wider than the name above it, so the words break at spaces; the cap keeps the commands in
@@ -48,13 +51,13 @@
   max-width: 28ch;
   gap: var(--u);
   margin-top: var(--u-half);
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-weight: normal;
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .operation[data-ended] {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 /* The global hatch is for the board; a row of the table takes none. */
 .table tr[data-operation]::after {
@@ -76,7 +79,7 @@
 .terminal {
   margin: 0;
   padding: var(--u-2);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 
 /*
@@ -97,7 +100,7 @@
     align-items: center;
     gap: var(--u-half) var(--u-2);
     padding: var(--u) var(--u-2);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--hairline);
   }
   .table td {
     display: block;
@@ -120,15 +123,15 @@
   .table td:nth-child(2) {
     order: 1;
     flex: 1 1 100%;
-    color: var(--fg-muted);
+    color: var(--slate);
   }
   .table td[data-label] {
     order: 2;
-    color: var(--fg-muted);
+    color: var(--slate);
   }
   .table td[data-label]::before {
     content: attr(data-label) ' ';
-    color: var(--fg-faint);
+    color: var(--slate);
   }
   .table td:nth-child(7) {
     order: 3;

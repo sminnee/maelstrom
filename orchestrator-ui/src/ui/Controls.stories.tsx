@@ -44,7 +44,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
           fontSize: 'var(--text-sm)',
           letterSpacing: 'var(--tracking-micro)',
           textTransform: 'uppercase',
-          color: 'var(--fg-faint)',
+          color: 'var(--slate)',
         }}
       >
         {label}
@@ -253,7 +253,13 @@ function Board({ control, heading }: { control: string; heading: string }) {
         />
       </Row>
       <Row label="A dialog footer">
-        <div style={{ flex: 1, border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
+        <div
+          style={{
+            flex: 1,
+            border: '1px solid var(--hairline)',
+            borderRadius: 'var(--radius-code)',
+          }}
+        >
           <DialogFooter aside={<AppButton variant="quiet">Clear</AppButton>}>
             <AppButton icon={actionIcon('save')}>Save</AppButton>
             <AppButton variant="ink" icon={actionIcon('start')}>

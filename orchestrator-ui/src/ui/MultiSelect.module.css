@@ -11,14 +11,14 @@
   max-width: 180px;
   padding: 0 var(--u);
   font: inherit;
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-field);
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
 }
 .trigger:hover:not(:disabled) {
-  background: var(--bg);
-  border-color: var(--border-strong);
+  background: var(--ground);
+  border-color: var(--hairline);
 }
 .caret {
   flex: none;
@@ -45,13 +45,13 @@
   flex: none;
   width: var(--u-2);
   height: var(--u-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-chip);
   font-size: var(--text-sm);
   line-height: 1;
 }
 .item[aria-checked='true'] .box {
-  color: var(--fg-on-hue);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--ground);
+  background: var(--ink);
+  border-color: var(--ink);
 }

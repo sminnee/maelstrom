@@ -35,8 +35,8 @@ function Panel({ width = 460, children }: { width?: number; children: React.Reac
         maxWidth: '100%',
         height: '100vh',
         overflow: 'auto',
-        borderLeft: '1px solid var(--border)',
-        background: 'var(--bg)',
+        borderLeft: '1px solid var(--hairline)',
+        background: 'var(--ground)',
       }}
     >
       <MemoryNav>{children}</MemoryNav>
@@ -85,7 +85,7 @@ export const Partial: Story = () => (
 /**
  * The milestone bar between work either side of it.
  *
- * Check: it reads as a boundary and not as an alert, the `--ok` rule is
+ * Check: it reads as a boundary and not as an alert, the `--code-string` rule is
  * visible without competing with an amber attention prompt, and the flagged
  * name sits a register below the lit one.
  */
@@ -187,10 +187,8 @@ export const QuietShort: Story = () => (
 );
 
 /**
- * Quiet prose inside an open `skill` row, on `--bg-sunken`. Point a contrast
- * tool at this one in the light scheme — `--fg-faint` on `--bg-sunken` is
- * 4.15:1 there, under AA, which is why `.skill[open]` re-points
- * `--fg-recessed` to `--fg-muted`.
+ * Quiet prose inside an open `skill` row, in Slate on `--ground`. Point a
+ * contrast tool at this one in the light scheme: it must meet AA.
  */
 export const QuietOnSunken: Story = () => (
   <Panel>

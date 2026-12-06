@@ -3,7 +3,7 @@
 .note {
   margin: 0;
   padding: var(--u) var(--u-2);
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 
@@ -16,7 +16,7 @@
 .gap {
   height: 1px;
   margin: var(--u) 0;
-  background: var(--border);
+  background: var(--hairline);
 }
 
 /* -- Gherkin -------------------------------------------------------------- */
@@ -34,19 +34,19 @@
 /* One hue per change, set where `data-change` is. The contents mark, the
    badge, the letter and the spine read `--change`, so they cannot drift. */
 .featureView [data-change='unchanged'] {
-  --change: var(--border-strong);
+  --change: var(--slate);
 }
 .featureView [data-change='added'] {
-  --change: var(--ok);
+  --change: var(--code-string);
 }
 .featureView [data-change='removed'] {
-  --change: var(--danger);
+  --change: var(--seal-text);
 }
 .featureView [data-change='modified'] {
-  --change: var(--diff-modified);
+  --change: var(--slate);
 }
 .featureView [data-change='renamed'] {
-  --change: var(--diff-renamed);
+  --change: var(--slate);
 }
 .featureLayout {
   display: grid;
@@ -98,24 +98,24 @@
   padding-left: var(--u-2);
 }
 .contents a {
-  color: var(--fg-muted);
+  color: var(--slate);
   text-decoration: none;
 }
 .contents a:hover {
-  color: var(--fg);
+  color: var(--ink);
   text-decoration: underline;
 }
 .mark {
   display: inline-block;
   width: 1.5ch;
   margin-left: -1.5ch;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 .mark {
   color: var(--change);
 }
 .contents a[aria-current] {
-  color: var(--fg);
+  color: var(--ink);
   font-weight: var(--weight-semibold);
 }
 
@@ -142,7 +142,7 @@
 }
 .summary {
   margin: 0 0 var(--prose-gap);
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 
@@ -171,10 +171,10 @@
 .blockName {
   position: relative;
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   line-height: var(--prose-row);
   font-weight: var(--weight-semibold);
-  color: var(--fg);
+  color: var(--ink);
 }
 .featureName {
   font-size: var(--text-xl);
@@ -188,20 +188,20 @@
   font-size: var(--text-md);
 }
 .keyword {
-  color: var(--fg-muted);
+  color: var(--slate);
   font-weight: var(--weight-semibold);
 }
 .oldName {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 /* One pill for every label on a heading row: a change badge and a tag. */
 .badge,
 .feature .tags > .tag {
   padding: 0 var(--u);
   border-radius: var(--radius-pill);
-  background: var(--bg-control);
-  color: var(--fg-muted);
-  font-family: var(--font);
+  background: var(--bg-hover);
+  color: var(--slate);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   line-height: var(--leading-tight);
@@ -218,7 +218,7 @@
 .ruleBreak {
   margin: var(--prose-gap-loose) 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 
 /* The keyword as one letter in a square, filled with its change's hue. It
@@ -234,22 +234,22 @@
   left: calc(-1 * var(--axis));
   width: var(--chip);
   height: var(--chip);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-chip);
   background: var(--change);
-  color: var(--fg-on-hue);
-  font-family: var(--font);
+  color: var(--ground);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--chip);
   text-align: center;
 }
 .kindMark[data-change='unchanged'] {
-  color: var(--fg);
+  color: var(--ink);
 }
 /* The feature's letter outranks the others while nothing tints it. */
 .kindMark[data-type='feature'][data-change='unchanged'] {
-  background: var(--fg-muted);
-  color: var(--bg);
+  background: var(--slate);
+  color: var(--ground);
 }
 
 /* Per scenario: Previous and Next, right-aligned on the feature's row. */
@@ -290,7 +290,7 @@
  * The negative margin below keeps its text in line with the untinted sections.
  */
 :is(.feature, .section:not(.block)):is([data-change='added'], [data-change='removed']) {
-  border-radius: var(--radius);
+  border-radius: var(--radius-code);
 }
 .section:not(.block):is([data-change='added'], [data-change='removed']) {
   margin: var(--prose-gap) 0 0 calc(-1 * (var(--gutter) + var(--chip)));
@@ -299,7 +299,7 @@
 }
 .block:is([data-change='added'], [data-change='removed']) {
   padding-block: var(--prose-gap-tight);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  border-radius: 0 var(--radius-code) var(--radius-code) 0;
 }
 /* Untinted inside a wholly added or removed parent, so no inset either. */
 :is(.feature, .section):is([data-change='added'], [data-change='removed']) .block {
@@ -317,11 +317,11 @@
 }
 .feature[data-change='added'],
 .section[data-change='added'] {
-  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  background: color-mix(in srgb, var(--code-string) 12%, transparent);
 }
 .feature[data-change='removed'],
 .section[data-change='removed'] {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  background: color-mix(in srgb, var(--seal) 12%, transparent);
 }
 
 .steps {
@@ -359,31 +359,31 @@
 .sign {
   width: 1ch;
   flex-shrink: 0;
-  font-family: var(--mono);
-  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  color: var(--slate);
 }
 /* Scoped under a local class: a bare attribute selector is global, and every
    diff row in the app carries `data-kind`. */
 .feature [data-kind='add'] {
-  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  background: color-mix(in srgb, var(--code-string) 15%, transparent);
 }
 .feature [data-kind='remove'] {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  background: color-mix(in srgb, var(--seal) 15%, transparent);
   text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--seal) 50%, transparent);
 }
 .feature [data-kind='add'] > .sign {
-  color: var(--ok);
+  color: var(--code-string);
 }
 .feature [data-kind='remove'] > .sign {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 :is(.feature, .section):is([data-change='added'], [data-change='removed']) [data-kind] {
   background: none;
   text-decoration: none;
 }
 :is(.feature, .section):is([data-change='added'], [data-change='removed']) [data-kind] > .sign {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 :is(.feature, .section):is([data-change='added'], [data-change='removed']) .section {
   background: none;
@@ -402,12 +402,12 @@
 /* An added or removed tag takes the badge's hue. It keeps its pill where a
    wholly added or removed block drops the row tints. */
 .feature .tags > .tag[data-kind='add'] {
-  background: color-mix(in srgb, var(--ok) 18%, transparent);
-  color: var(--ok);
+  background: color-mix(in srgb, var(--code-string) 18%, transparent);
+  color: var(--code-string);
 }
 .feature .tags > .tag[data-kind='remove'] {
-  background: color-mix(in srgb, var(--danger) 18%, transparent);
-  color: var(--danger);
+  background: color-mix(in srgb, var(--seal) 18%, transparent);
+  color: var(--seal-text);
   text-decoration: line-through;
 }
 
@@ -422,13 +422,13 @@
 }
 .table {
   border-collapse: collapse;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 0.92em;
 }
 .table th,
 .table td {
   padding: var(--u-half) var(--u);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   text-align: left;
   vertical-align: top;
   /* A cell is a literal, often a date or an id: it does not wrap at its
@@ -437,7 +437,7 @@
 }
 .table th {
   font-weight: var(--weight-semibold);
-  background: var(--bg-sunken);
+  background: var(--ground);
 }
 .table td.sign {
   border: 0;
@@ -448,10 +448,10 @@
 .docString {
   margin: var(--prose-gap-tight) 0;
   padding: calc(var(--prose-row) / 2 - 1px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-sunken);
-  font-family: var(--mono);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  font-family: var(--font-mono);
   font-size: 0.92em;
   line-height: var(--prose-row);
   white-space: pre-wrap;
@@ -470,13 +470,13 @@
 }
 .document:is([data-change='added'], [data-change='removed']) {
   margin: var(--u-2) var(--u-3);
-  border-radius: var(--radius);
+  border-radius: var(--radius-code);
 }
 .document[data-change='added'] {
-  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  background: color-mix(in srgb, var(--code-string) 12%, transparent);
 }
 .document[data-change='removed'] {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  background: color-mix(in srgb, var(--seal) 12%, transparent);
 }
 .markdownBlock {
   --change: transparent;
@@ -485,12 +485,12 @@
   border-left: var(--spine) solid var(--change);
 }
 .markdownBlock[data-kind='add'] {
-  --change: var(--ok);
-  background: color-mix(in srgb, var(--ok) 8%, transparent);
+  --change: var(--code-string);
+  background: color-mix(in srgb, var(--code-string) 8%, transparent);
 }
 .markdownBlock[data-kind='remove'] {
-  --change: var(--danger);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  --change: var(--seal-text);
+  background: color-mix(in srgb, var(--seal) 8%, transparent);
 }
 .markdownBlock[data-kind='remove'] > * {
   opacity: 0.75;
@@ -514,21 +514,21 @@
 }
 .image:is([data-change='added'], [data-change='removed']) {
   padding: var(--u);
-  border-radius: var(--radius);
+  border-radius: var(--radius-code);
 }
 .image[data-change='added'] {
-  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  background: color-mix(in srgb, var(--code-string) 12%, transparent);
 }
 .image[data-change='removed'] {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  background: color-mix(in srgb, var(--seal) 12%, transparent);
 }
 /* A transparent image shows its alpha against the squares. */
 .checkerboard {
   display: flex;
   justify-content: center;
   padding: var(--u);
-  border-radius: var(--radius);
-  background: repeating-conic-gradient(var(--bg-sunken) 0% 25%, var(--bg) 0% 50%) 0 0 / 16px 16px;
+  border-radius: var(--radius-code);
+  background: repeating-conic-gradient(var(--ground) 0% 25%, var(--ground) 0% 50%) 0 0 / 16px 16px;
 }
 .checkerboard img {
   max-height: 60vh;
@@ -536,10 +536,10 @@
 .imageCaption {
   display: flex;
   gap: var(--u);
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 .imageLabel {
-  color: var(--fg);
+  color: var(--ink);
   font-weight: var(--weight-semibold);
 }

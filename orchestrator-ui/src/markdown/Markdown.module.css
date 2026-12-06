@@ -34,10 +34,10 @@
 .markdown h5,
 .markdown h6 {
   margin: var(--prose-gap-loose) 0 var(--prose-gap);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   line-height: var(--prose-row);
   font-weight: var(--weight-semibold);
-  color: var(--fg);
+  color: var(--ink);
 }
 .markdown h1 {
   font-size: var(--text-xl);
@@ -94,13 +94,13 @@
 }
 .markdown strong {
   font-weight: var(--weight-semibold);
-  color: var(--fg);
+  color: var(--ink);
 }
 .markdown hr {
   /* A section break, not a block break: two rows either side. */
   margin: var(--prose-gap-loose) 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 
 /*
@@ -109,9 +109,9 @@
  * `--text-sm` is too small for code that is read, not scanned.
  */
 .markdown pre {
-  background: var(--bg-sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
   padding: calc(var(--prose-row) / 2 - 1px);
   margin: 0 0 var(--prose-gap);
   overflow-x: auto;
@@ -124,7 +124,7 @@
  * stays relative: mono runs large against sans at the same nominal size.
  */
 .markdown code {
-  color: var(--fg-literal);
+  color: var(--ink);
   font-size: 0.92em;
   /* A path breaks at a seam rather than mid-token, which is what the
      container's `anywhere` would do to it. */
@@ -151,8 +151,8 @@
 .markdown blockquote {
   margin: 0 0 var(--prose-gap);
   padding-left: var(--u);
-  border-left: 2px solid var(--border-strong);
-  color: var(--fg-muted);
+  border-left: 2px solid var(--hairline);
+  color: var(--slate);
 }
 /*
  * Quiet self-talk is prose, not a listing, so it takes none of the `pre` chrome
@@ -196,7 +196,7 @@
  */
 .markdown th,
 .markdown td {
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   padding: var(--u-half) var(--u);
   text-align: left;
   vertical-align: top;
@@ -206,7 +206,7 @@
 }
 .markdown th {
   font-weight: var(--weight-semibold);
-  background: var(--bg-sunken);
+  background: var(--ground);
 }
 
 /* A drawn `svg` fence: a block, spaced as a paragraph is. */
@@ -220,6 +220,6 @@
   display: block;
   max-width: 100%;
   max-height: 480px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
 }

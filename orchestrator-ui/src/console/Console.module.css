@@ -76,7 +76,7 @@
 }
 .console[data-layout='screen'] .side {
   border-right: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 .filters {
   flex: none;
@@ -125,20 +125,20 @@
   box-shadow: inset 3px 0 0 var(--ink);
 }
 .option[data-state='done'] .line {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .option[data-unseen] .line {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 .target {
   max-width: calc(var(--u) * 20);
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .when {
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
   font-variant-numeric: tabular-nums;
 }
 
@@ -155,7 +155,7 @@
 .empty {
   margin: 0;
   padding: var(--u-3) var(--u-2);
-  color: var(--fg-faint);
+  color: var(--slate);
   text-align: center;
   list-style: none;
 }

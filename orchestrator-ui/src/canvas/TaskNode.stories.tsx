@@ -33,7 +33,7 @@ function Board({ children }: { children: ReactNode }) {
       <div
         style={{
           padding: 'var(--u-3)',
-          fontFamily: 'var(--font)',
+          fontFamily: 'var(--font-ui)',
           display: 'flex',
           flexDirection: 'column',
           gap: 'var(--u-3)',
@@ -53,7 +53,7 @@ function Label({ children }: { children: ReactNode }) {
         fontSize: 'var(--text-sm)',
         letterSpacing: 'var(--tracking-micro)',
         textTransform: 'uppercase',
-        color: 'var(--fg-faint)',
+        color: 'var(--slate)',
       }}
     >
       {children}

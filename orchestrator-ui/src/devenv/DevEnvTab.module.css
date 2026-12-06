@@ -12,17 +12,17 @@
   padding: 0 var(--u-2);
   /* One height whether or not the service runs, so the bar does not jump on a stop. */
   min-height: calc(var(--control) + var(--u));
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
   font-size: var(--text-sm);
 }
 .service {
-  font-family: var(--mono);
-  color: var(--fg);
+  font-family: var(--font-mono);
+  color: var(--ink);
 }
 /* The URL is the one part that can run long, so it is the part that gives. */
 .url {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 .frame {
   flex: 1;
@@ -30,7 +30,7 @@
   width: 100%;
   border: 0;
   /* The framed app paints its own ground; until it does, the panel's shows. */
-  background: var(--bg);
+  background: var(--ground);
 }
 .stopped {
   display: flex;
@@ -38,5 +38,5 @@
   align-items: center;
   gap: var(--u-2);
   padding: var(--u-3);
-  color: var(--fg-faint);
+  color: var(--slate);
 }

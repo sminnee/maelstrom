@@ -14,7 +14,7 @@
   gap: var(--unit);
   flex: none;
   padding: calc(var(--u) * 1.75) calc(var(--u) * 2.5) calc(var(--u) * 1.5) calc(var(--u) * 1.125);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 /* The node box is 14 px larger than its shape, so it hangs into the padding. */
 .icon {
@@ -77,16 +77,16 @@
 }
 .empty {
   padding: var(--u-3);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .subagents {
   display: flex;
   flex-direction: column;
   gap: var(--u-half);
   padding: var(--u) var(--u-2);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   font-size: var(--text-sm);
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 /* An escape hatch, not a feature: pale, and quieter than the strip above it. */
 .finished {
@@ -94,14 +94,14 @@
   flex-direction: column;
   gap: var(--u-half);
   padding: var(--u) var(--u-2);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   font-size: var(--text-sm);
-  font-family: var(--mono);
-  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  color: var(--slate);
 }
 .finished > summary {
   cursor: pointer;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .subagent {
   display: flex;
@@ -114,11 +114,11 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--mark-neutral);
+  background: var(--slate);
 }
 .dot[data-state='processing'],
 .dot[data-state='background'] {
-  background: var(--accent);
+  background: var(--ink);
   animation: pulse 1.6s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -132,7 +132,7 @@
 }
 .subagentId {
   flex: none;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 /* Shrinkable, and `truncate` in the TSX cuts it: `flex: none` overflowed the
    row instead, and `min-width: 0` alone does not beat a flex item's automatic
@@ -144,7 +144,7 @@
    this row is where the user learns which subagent needs them. */
 .subagentWaiting {
   flex: 1;
-  color: var(--attention);
+  color: var(--seal-text);
 }
 
 /* The head, in the side sheet on a phone: one group to a row. */

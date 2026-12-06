@@ -15,8 +15,8 @@
 .message[data-role='user'],
 .settled {
   padding: var(--u) var(--u);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-raised));
+  border-radius: var(--radius-code);
+  background: color-mix(in srgb, var(--ink) 12%, var(--panel));
 }
 /* Not yet confirmed by the daemon's own echo of the turn. */
 .message[data-pending] {
@@ -35,25 +35,25 @@
   height: 1em;
   margin-left: var(--u-half);
   vertical-align: text-bottom;
-  background: var(--fg-faint);
+  background: var(--slate);
 }
 /*
  * A tool call: an icon and the command, in mono, between two hairlines. Two
  * rows in a run share one hairline. Only a failed result shows on the row.
  */
 .tool {
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
 }
 .tool[open] {
-  background: var(--bg-sunken);
+  background: var(--ground);
 }
 .toolHead {
   display: flex;
   gap: var(--u);
   align-items: center;
   padding: calc(var(--u) / 4) 0;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 400;
   line-height: calc(var(--u) * 2.25);
@@ -86,9 +86,9 @@
  * takes the accent wash a user turn takes rather than the agent's ledger rule.
  */
 .shell {
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg-raised));
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: var(--radius-code);
+  background: color-mix(in srgb, var(--ink) 7%, var(--panel));
   overflow: hidden;
 }
 .shellHead {
@@ -99,11 +99,11 @@
   font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
-  color: color-mix(in srgb, var(--accent) 80%, var(--fg));
+  color: color-mix(in srgb, var(--ink) 80%, var(--ink));
 }
 /* The command sits on the field ground, so it reads as the literal typed. */
 .shell .command {
-  border-top: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
 }
 .code,
 .command,
@@ -112,21 +112,21 @@
   padding: var(--u) var(--u);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   max-height: 260px;
   overflow: auto;
 }
 .command {
-  color: var(--fg);
+  color: var(--ink);
 }
 .output {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .output[data-error] {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 .diff {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 /* The picture an image `Read` returned, under the card's body. */
 .readImage {
@@ -135,42 +135,42 @@
   align-items: flex-start;
   gap: var(--u-half);
   padding: var(--u);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 /* Why the picture is missing or differs: the transcript's note register. */
 .imageNote {
   margin: 0;
   font-size: var(--text-sm);
-  font-family: var(--mono);
-  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  color: var(--slate);
 }
 .tool > .imageNote {
   padding: var(--u);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 .prompt {
   padding: var(--u) var(--u);
-  border: 1px solid var(--attention);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));
+  border: 1px solid var(--seal);
+  border-radius: var(--radius-code);
+  background: color-mix(in srgb, var(--seal) 8%, var(--panel));
   display: flex;
   flex-direction: column;
   gap: var(--u);
 }
 .prompt[data-decision],
 .prompt[data-stale] {
-  border-color: var(--border);
-  background: var(--bg-raised);
+  border-color: var(--hairline);
+  background: var(--panel);
 }
 .qhead {
   font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
-  color: var(--attention);
+  color: var(--seal-text);
 }
 .prompt[data-decision] .qhead,
 .prompt[data-stale] .qhead {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 /*
  * A settled question is a structured user message — the operator's voice, so
@@ -179,11 +179,11 @@
  */
 .settledQuestion {
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .settledAnswer {
   display: block;
-  color: var(--fg);
+  color: var(--ink);
 }
 /*
  * Nobody answered, so this is not the operator's voice — the `.note`
@@ -204,13 +204,13 @@
   margin-left: auto;
 }
 .answer {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .result {
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
   text-align: right;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 /* The field takes the width; the buttons sit under it. `align-self` because
    the dock centres the prompt's children. One line, not `.options`' wrap: a
@@ -226,8 +226,8 @@
   box-sizing: border-box;
   font: inherit;
   color: inherit;
-  background: var(--bg-field);
-  border: 1px solid var(--border);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
   padding: 0 var(--u);
 }
 /* Under the field, at the right edge: under the thumb on a phone. A button
@@ -257,15 +257,15 @@
   align-items: center;
   gap: var(--u-half);
   border-radius: var(--radius-pill);
-  background: var(--bg-sunken);
-  color: var(--fg-muted);
+  background: var(--ground);
+  color: var(--slate);
 }
 .stepChip[data-current] {
-  border-color: var(--attention);
-  color: var(--fg);
+  border-color: var(--seal);
+  color: var(--ink);
 }
 .stepChip[data-answered] {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .stepChip:disabled {
   opacity: 0.5;
@@ -274,17 +274,17 @@
   font-weight: var(--weight-semibold);
 }
 .stepAnswer {
-  color: var(--fg);
+  color: var(--ink);
 }
 .stepAnswer::before {
   content: '·';
   margin-right: var(--u-half);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .stepCount {
   margin-left: auto;
-  color: var(--fg-faint);
-  font-family: var(--mono);
+  color: var(--slate);
+  font-family: var(--font-mono);
 }
 .questionText {
   font-weight: var(--weight-medium);
@@ -300,24 +300,24 @@
   gap: var(--u);
   align-items: baseline;
   padding: var(--u-half) var(--u);
-  border-radius: var(--radius);
+  border-radius: var(--radius-code);
   cursor: pointer;
 }
 .option:hover {
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .option[data-chosen] {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .option input[type='radio'],
 .option input[type='checkbox'] {
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 .optionKey {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .optionBody {
   display: flex;
@@ -326,18 +326,18 @@
   min-width: 0;
 }
 .optionLabel {
-  color: var(--fg);
+  color: var(--ink);
 }
 .optionDesc {
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 .otherInput {
   margin-top: 0;
   font: inherit;
   color: inherit;
-  background: var(--bg-field);
-  border: 1px solid var(--border);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
   padding: 0 var(--u);
   width: 100%;
 }

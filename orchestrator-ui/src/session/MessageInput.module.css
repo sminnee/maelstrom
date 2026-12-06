@@ -11,7 +11,7 @@
   /* The bottom of a pushed session screen, so it clears the home indicator. */
   margin-bottom: max(var(--edge), env(safe-area-inset-bottom));
   padding: calc(var(--u) * 1.5) var(--edge) var(--edge) var(--u-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-box);
   background: var(--ground);
 }
@@ -66,7 +66,7 @@
 .voiceError {
   flex-basis: 100%;
   margin: var(--u) 0 0;
-  color: var(--danger);
+  color: var(--seal-text);
   font-size: var(--text-sm);
 }
 /* The toggle reads on while voice is on. */

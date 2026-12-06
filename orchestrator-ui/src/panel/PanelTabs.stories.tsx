@@ -73,10 +73,10 @@ function Strip({
       <MemoryNav url={urlOf(strip)}>
         <div
           style={{
-            fontFamily: 'var(--font)',
-            background: 'var(--bg)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius)',
+            fontFamily: 'var(--font-ui)',
+            background: 'var(--ground)',
+            border: '1px solid var(--hairline)',
+            borderRadius: 'var(--radius-code)',
             overflow: 'hidden',
             width: width ? `${width}px` : '100%',
             maxWidth: '100%',
@@ -95,9 +95,9 @@ function Strip({
                 justifyContent: 'space-between',
                 gap: 'var(--u)',
                 padding: '6px 12px',
-                borderBottom: '1px solid var(--border)',
-                color: 'var(--fg-muted)',
-                fontFamily: 'var(--mono)',
+                borderBottom: '1px solid var(--hairline)',
+                color: 'var(--slate)',
+                fontFamily: 'var(--font-mono)',
                 fontSize: 'var(--text-sm)',
               }}
             >
@@ -107,7 +107,7 @@ function Strip({
             <div
               style={{
                 padding: 'var(--u-3)',
-                color: 'var(--fg-faint)',
+                color: 'var(--slate)',
                 fontSize: 'var(--text-sm)',
               }}
             >

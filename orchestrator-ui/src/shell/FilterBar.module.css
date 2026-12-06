@@ -26,13 +26,13 @@
   align-items: center;
   gap: var(--u-half);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .field select {
   font: inherit;
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
   max-width: 180px;
 }
 .stack .field {

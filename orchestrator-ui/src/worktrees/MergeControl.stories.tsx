@@ -51,8 +51,8 @@ const queryClient = new QueryClient({
 
 function Row({ label, worktree }: { label: string; worktree: Worktree }) {
   return (
-    <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-      <span style={{ width: '14em', color: 'var(--fg-faint)' }}>{label}</span>
+    <div style={{ display: 'flex', gap: 'calc(var(--u) * 1.5)', alignItems: 'center' }}>
+      <span style={{ width: '14em', color: 'var(--slate)' }}>{label}</span>
       <MergeControl worktree={worktree} />
     </div>
   );
@@ -64,11 +64,11 @@ function Board({ children }: { children: ReactNode }) {
       <div
         style={{
           // The question opens leftward from its button, so the rows sit clear of the edge.
-          padding: 'var(--space-5) var(--space-5) var(--space-5) 16em',
-          fontFamily: 'var(--font)',
+          padding: 'var(--u-3) var(--u-3) var(--u-3) 16em',
+          fontFamily: 'var(--font-ui)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 'var(--space-6)',
+          gap: 'calc(var(--u) * 4)',
         }}
       >
         {children}

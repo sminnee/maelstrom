@@ -51,7 +51,7 @@
 }
 .none {
   margin: 0;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .taskList {
   margin: 0;
@@ -65,28 +65,28 @@
   align-items: center;
   gap: 0 var(--u);
   padding: var(--u-half) 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 .task:last-child {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 .taskId {
-  font-family: var(--mono);
-  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  color: var(--slate);
 }
 .taskTitle {
   flex: 1 1 12rem;
-  color: var(--fg);
+  color: var(--ink);
 }
 .strip {
   font-variant-numeric: tabular-nums;
-  color: var(--fg-muted);
+  color: var(--slate);
   white-space: nowrap;
 }
 /* An env not reached yet reads a step back from one that has landed. */
 .strip [data-mark='○'],
 .strip [data-mark='?'] {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .linkRow {
   display: flex;
@@ -128,14 +128,14 @@
   gap: var(--u-half);
 }
 .updateMeta {
-  font-family: var(--mono);
-  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  color: var(--slate);
 }
 /* A sent update keeps the line breaks it was sent with. */
 .sent {
   margin: 0;
   white-space: pre-wrap;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 /* The codename beside the id in the header, in the one comm colour. */
 .codename {

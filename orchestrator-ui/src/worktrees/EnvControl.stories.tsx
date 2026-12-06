@@ -35,7 +35,7 @@ function worktree(state: EnvStateName, ladleRunning: boolean): Worktree {
 function Row({ label, worktree }: { label: string; worktree: Worktree }) {
   return (
     <div style={{ display: 'flex', gap: 'var(--u)', alignItems: 'center' }}>
-      <span style={{ width: '12em', color: 'var(--fg-faint)' }}>{label}</span>
+      <span style={{ width: '12em', color: 'var(--slate)' }}>{label}</span>
       <EnvControl worktree={worktree} />
       <DevEnvLinks worktree={worktree} />
     </div>
@@ -48,7 +48,7 @@ function Board({ children }: { children: ReactNode }) {
       <div
         style={{
           padding: 'var(--u-3)',
-          fontFamily: 'var(--font)',
+          fontFamily: 'var(--font-ui)',
           display: 'flex',
           flexDirection: 'column',
           gap: 'var(--u-2)',

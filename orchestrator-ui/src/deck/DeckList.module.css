@@ -3,15 +3,15 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--ground);
 }
 /* A tab is full-height and the row divides the width evenly, so every zone is
    one thumb-width target. */
 .tabs {
   display: flex;
   flex: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-raised);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
 }
 .tab {
   flex: 1;
@@ -25,7 +25,7 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--fg-muted);
+  color: var(--slate);
   background: none;
   border: none;
   /* The active mark is an inset underline, as the panel's tabs use. */
@@ -33,16 +33,16 @@
   cursor: pointer;
 }
 .tab[aria-selected='true'] {
-  color: var(--fg);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 .count {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .tab[aria-selected='true'] .count {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .rows {
   flex: 1;
@@ -56,7 +56,7 @@
 .empty {
   margin: 0;
   padding: var(--u-3) var(--u-2);
-  color: var(--fg-faint);
+  color: var(--slate);
   font-size: var(--text-ui);
   text-align: center;
 }
@@ -68,7 +68,7 @@
   justify-content: center;
   height: 100%;
   padding: var(--u-2);
-  color: var(--fg-muted);
+  color: var(--slate);
   text-align: center;
 }
 /* A project's subheading stays at the top while its rows scroll under it. */
@@ -81,9 +81,9 @@
   gap: var(--u);
   margin: 0;
   padding: var(--u-half) var(--u-2);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-raised);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--fg);
+  color: var(--ink);
 }
