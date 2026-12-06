@@ -1337,9 +1337,34 @@ the desk, or it has a live agent, so running work is always visible.
 _Avoid_: board
 
 **Lane**:
-One project's line on the **Canvas**, across every zone, in the project's lane colour. In each
-zone, the project's rows of nodes hang from the line. `canvas/lanes.ts` gives the geometry.
+One project's line on the **Canvas**, across every zone, in the project's lane colour. The line
+holds no node. Each **Follows row** and each **Loose row** of the project is a branch of the
+line. `canvas/lanes.ts` gives the geometry.
 _Avoid_: Swimlane, track, band
+
+**Follows row**:
+A row of nodes of one **Lane** that the lane line joins: each node follows the node to its right.
+The row can cross zones. It turns back to the lane line at the end of the zone of its rightmost
+node. A second follower of one node sits on a row below, and a 45° branch joins it to that node.
+_Avoid_: Track, chain row
+
+**Loose node**:
+A task node that no **Follows row** holds. It follows no drawn node of its **Lane** in its zone
+or a later zone, and no drawn node of the lane in its zone or an earlier zone follows it. It
+hangs on a short stub below the line of a **Loose row**. On the line means an order. Below the
+line means no order.
+_Avoid_: Unlinked node, orphan
+
+**Loose row**:
+A branch of the lane line in one zone, with the **Loose nodes** of that zone below it. The Loose
+rows of a zone sit below its Follows rows.
+
+**Follows link**:
+A thin line on the **Canvas** from a node to a node that it follows, for a link that no
+**Follows row** and no branch shows: a second followed task, a task of another project, or a
+followed task that is left of its follower. A link that a path through unfinished tasks implies
+draws nothing.
+_Avoid_: Wire, edge
 
 **Can close row**:
 The row of chips below a **Lane** that lists each open worktree that holds no node, or only done
@@ -1359,8 +1384,8 @@ stripes. A zone is a stage of progress; a lane is one project's line.
 _Avoid_: Band, column group, stage, phase
 
 **Worktree box**:
-A dashed outline round a run of nodes of one worktree, in one row of a **Lane**. The nodes of one
-worktree stay in one row when they fit, so a worktree usually has one box. A node with no
+A dashed outline round a run of nodes of one worktree, side by side in one row of one zone. The
+**Loose nodes** of one worktree stay in one row when they fit, so a worktree often has one box. A node with no
 worktree sits in no box. A worktree that holds no node is a chip in the **Can close row**, not a
 box. The box's label names the worktree, and the PR when the box holds a built node. The label is
 a control: it opens the **Worktree card**.

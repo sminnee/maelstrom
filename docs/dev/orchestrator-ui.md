@@ -607,9 +607,12 @@ agent linked to a task draws as that task's node, so nothing appears twice. Edge
 `task.follows`, so a free agent is never an endpoint. A subagent, an agent with a `parent`, is
 never a node's agent and never a node: it is reached through its parent's session tab.
 
-The canvas draws no follows wire and no (+) on a node. The order in a row is the follows order,
-and the expanded card names the unfinished task that a task follows: "After <id> <title>". The
-task editor edits follows. `followsAfterConnect` and `followsAfterDisconnect` in
+A follower sits on the **Follows row** of the task it follows, left of it. A link that no row
+shows is a thin **Follows link**. `reduceEdges` in
+`canvas/reduce.ts` drops a link that a path through unfinished tasks implies, so the canvas draws
+fewer links than the Task tracker holds. The expanded card names the unfinished task that a task
+follows: "After <id> <title>". The canvas has no (+) on a node, and the task editor edits
+follows. `followsAfterConnect` and `followsAfterDisconnect` in
 `selectors/follows.ts` compute the new `follows` list for the editor.
 
 The expanded card (`canvas/ExpandedCard.tsx`) shows the title; the facts row (the task id, the
@@ -1508,17 +1511,30 @@ which is what keeps a finished task showing its pull request. `selectors/graph.t
 steps.
 
 The canvas draws one **Lane** per project, in the five zones — queued, next, running, built,
-done. `canvas/lanes.ts` holds the geometry, a port of `drawGraph` in
-`brand/mockups/desk.js`, so the app and the mockup draw the same desk:
+done. `canvas/lanes.ts` holds the geometry, and is the reference for it. The mockup
+page `brand/mockups/desk.html` keeps an older packing:
 
 - `deskLanes` gives each lane its nodes, each with its look, its **Can close row**, and its lane
   colour. The colour comes from the project's place among all the projects, which
   `canvas/projectOrder.ts` reads from the world, so a filter does not change it.
-- `packLanes` gives each node, lane line, **Worktree box** and Can close row its place. A zone has
-  a fixed number of columns, 160 px apart: Queued 3, the others 2. A row is 120 px high, or 160 px
-  when it holds a card. A row wraps at the zone's columns. The nodes of one worktree stay in one
-  row when they fit. Running sorts by attention, then unanswered, then working. A free agent sits
-  below the rows of its zone, on no line.
+- `packLanes` gives each node, lane line, **Worktree box** and Can close row its place. It also
+  gives each thin **Follows link** its path, and each lane the gaps where a row passes over a
+  riser. It reads the follows links from `graph.edges`, after `reduceEdges`, and ignores a link
+  to a node that is not drawn.
+  - **Columns.** `assignColumns` in `canvas/columns.ts` gives each task its depth along the
+    follows links of its zone. A follower sits left of the task it follows. The zone wins over
+    follows: a link to a task in an earlier zone gives no row, and draws as a thin link.
+  - **Follows rows.** `packFollowsRows` in `canvas/followsRows.ts` packs the linked tasks of one
+    lane in rows that the zones share. Its docstring gives the order of the rows.
+  - **Loose rows.** The **Loose nodes** of a zone pack in rows below the Follows rows of that
+    zone, from the right. A row wraps at the zone's columns. The nodes of one worktree stay in
+    one row when they fit. Running sorts by attention, then unanswered, then working. The riser
+    of a Loose row can cross a Follows row: the row passes over it with a gap.
+  - **Zone width.** Columns are 160 px apart. A zone has the largest of three numbers: its least
+    columns (Queued 3, the others 2), its longest run of linked tasks in any lane, and the step
+    for the Loose nodes of its fullest lane (3 columns above 12 nodes, 4 above 30).
+  - **Row height.** A row is 120 px high, or 160 px when it holds a card. The first row is 80 px
+    below the lane line. A free agent sits below the rows of its zone, on no line.
 
 `canvas/DeskWorld.tsx` draws the world: one SVG holds the zone rules, the lane lines and the
 worktree boxes, and placed `div`s hold the nodes, the lane heads, the box labels and the Can close
@@ -2452,9 +2468,10 @@ Colours, light mode, glow, the grow animation, pan and zoom, pixel positions and
 fidelity are not tested.
 
 The canvas view is tested at `canvas/useDeskView.ts`, with a frame of a fixed size: the drag
-threshold, the zoom steps about the pointer, Fit and `showPoint`. The geometry of a row, a
-turn and a box is tested at `packLanes`. How the world looks at a zoom is checked in a browser
-on the `mockup` fake scenario, beside `brand/mockups/desk.html`.
+threshold, the zoom steps about the pointer, Fit and `showPoint`. The geometry of a Follows row, a
+Loose row, a branch, a thin link and a box is tested at `packLanes`. `assignColumns` and
+`reduceEdges` are pure engines with tests of their own. How the world looks at a zoom is checked
+in a browser on the `mockup` fake scenario.
 
 Canvas nodes are clicked with `fireEvent.click`, not user-event — see `clickNode` in
 `src/test/renderApp.tsx` for why. Everything outside the canvas uses user-event.
