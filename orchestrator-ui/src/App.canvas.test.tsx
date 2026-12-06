@@ -840,7 +840,7 @@ describe('grouping and filters', () => {
     await waitFor(() => expect(deskIds().sort()).toEqual(['NORT-7', 'NORT-7.1']));
 
     await user.click(paneItem('Tasks'));
-    expect(screen.getByLabelText('Search')).toHaveValue('ORDER EXPORT');
+    expect(screen.getByLabelText('Search the tasks')).toHaveValue('ORDER EXPORT');
     const rowIds = [...screen.getByTestId('task-list').querySelectorAll('[data-task-id]')].map(
       (row) => row.getAttribute('data-task-id'),
     );

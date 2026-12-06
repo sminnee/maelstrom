@@ -33,7 +33,8 @@ export function KnobSwitch<T extends string>({
     e.preventDefault();
     const at = options.findIndex((o) => o.id === value);
     // With no knob, the first arrow press picks the option the key points at from the start.
-    const next = at < 0 ? (step > 0 ? 0 : options.length - 1) : (at + step + options.length) % options.length;
+    const next =
+      at < 0 ? (step > 0 ? 0 : options.length - 1) : (at + step + options.length) % options.length;
     onChange(options[next]!.id);
     group.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };

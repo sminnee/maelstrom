@@ -2,7 +2,7 @@ import type { View } from '../store/uiSlice';
 import type { Filters } from './filters';
 import { searching } from './filters';
 import type { ListFilters } from './taskList';
-import { LIVE_STATUSES } from './taskList';
+import { OPEN_STATUSES } from './taskList';
 
 /**
  * How many of `view`'s filters are off their default: the narrow Filters
@@ -17,7 +17,7 @@ export function activeFilterCount(view: View, filters: Filters, listFilters: Lis
     view === 'desk' && (filters.agentStatus ?? 'all') !== 'all',
     work && searching(filters),
     work && !!filters.comm,
-    view === 'list' && !sameStatuses(listFilters.statuses, LIVE_STATUSES),
+    view === 'list' && !sameStatuses(listFilters.statuses, OPEN_STATUSES),
   ].filter(Boolean).length;
 }
 

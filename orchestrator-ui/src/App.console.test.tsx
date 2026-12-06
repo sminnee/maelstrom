@@ -256,7 +256,6 @@ describe('the console keys', () => {
     expect(consoleRegion()).toBeNull();
 
     await user.click(paneItem('Tasks'));
-    await user.click(screen.getByRole('button', { name: 'Open the search' }));
     const field = screen.getAllByRole('searchbox')[0]!;
     field.focus();
     ctrlBacktick(field);

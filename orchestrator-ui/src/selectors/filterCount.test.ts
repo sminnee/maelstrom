@@ -28,7 +28,7 @@ describe('activeFilterCount', () => {
     expect(count('desk', { text: '   ' })).toBe(0);
   });
 
-  it('counts the live statuses in any order as the default', () => {
-    expect(count('list', {}, { statuses: ['todo', 'in-progress'] })).toBe(0);
+  it('counts the Open statuses in any order as the default', () => {
+    expect(count('list', {}, { statuses: ['built', 'todo', 'in-progress'] })).toBe(0);
   });
 });

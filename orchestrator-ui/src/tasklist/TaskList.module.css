@@ -2,85 +2,175 @@
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--bg);
+  background: var(--panel);
 }
-/* The filter tools, at the top of Tasks, as the desk tools are at the top of the desk. */
+/* The list head: search, the Open or All switch, Filter, and the count on the right. */
 .head {
   position: sticky;
-  z-index: 2;
+  z-index: 3;
   top: 0;
   display: flex;
   align-items: center;
+  gap: calc(var(--u) * 1.25);
   height: calc(var(--u) * 6);
-  padding: 0 var(--edge-small) 0 var(--unit);
+  padding: 0 var(--edge-small) 0 var(--edge);
   border-bottom: 1px solid var(--hairline);
   background: var(--panel);
+}
+.search {
+  flex: 0 1 calc(var(--u) * 30);
+  min-width: 0;
+}
+.count {
+  margin-left: auto;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+  white-space: nowrap;
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--u);
-  border-top: 1px solid var(--border);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
 }
 .table th {
-  font-size: var(--text-sm);
+  position: sticky;
+  top: calc(var(--u) * 6);
+  z-index: 1;
+  padding: var(--u) calc(var(--u) * 1.75) calc(var(--u) * 0.75) 0;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--fg-faint);
+  text-align: left;
+  color: var(--slate);
 }
-.table tbody tr:hover {
-  background: var(--bg-raised);
+.table td {
+  height: calc(var(--u) * 5);
+  padding: 0 calc(var(--u) * 1.75) 0 0;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+  color: var(--slate);
+}
+.table tbody tr:hover td,
+.table tbody tr:focus-within td {
+  background: color-mix(in srgb, var(--ground) 50%, transparent);
+}
+/* The open task: a ground fill and an Ink rule at its left edge. */
+.table tbody tr[data-open] td {
+  background: var(--ground);
+}
+.table tbody tr[data-open] td:first-child {
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+/* The node of a row is its checkbox: the box shows in its place on hover, on
+   focus, and while any row is ticked. */
+.node {
+  width: calc(var(--u) * 6.5);
+  text-align: center;
+}
+.table th.node,
+.table td.node {
+  padding: 0;
+  text-align: center;
+}
+.icon {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.check {
+  display: none;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--ink);
+}
+.table th.node input {
+  accent-color: var(--ink);
+}
+.table tbody tr:is(:hover, :focus-within) .icon,
+.table[data-ticking] .icon {
+  display: none;
+}
+.table tbody tr:is(:hover, :focus-within) .check,
+.table[data-ticking] .check {
+  display: inline-block;
+}
+
+.titleCell {
+  width: 40%;
+  max-width: 0;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  min-width: 0;
 }
 /* The whole row opens the task, so the title carries the keyboard's way in: a
    table row is not focusable and a click handler on it reaches no keyboard. */
 .title {
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
+  min-width: 0;
   padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
-/* A desk task's id opens its card: a link, in the id's own mono face. */
+/* The title of a task on the desk is 700. */
+tr[data-on-desk='true'] .title {
+  font-weight: 700;
+}
+/* A desk task's id opens its card. */
 .idLink {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--border);
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 .idLink:hover {
-  color: var(--accent);
-  text-decoration-color: currentColor;
+  text-decoration: underline;
+  text-decoration-color: var(--code-number);
 }
-/* A narrow column wraps the commands rather than squeezing the other cells. */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
+.project {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--u);
+  gap: calc(var(--u) * 0.75);
+  color: var(--ink);
 }
-.mono {
-  font-family: var(--mono);
+/* The lane tick: the project's lane colour, an illustration beside its name. */
+.tick {
+  flex: none;
+  width: calc(var(--u) * 1.5);
+  height: 4px;
+  border-radius: var(--radius-pill);
+}
+.tick[data-dashed] {
+  background-image: linear-gradient(90deg, transparent 50%, var(--panel) 50%);
+  background-size: 6px 4px;
+}
+.where {
+  max-width: calc(var(--u) * 24);
+  overflow: hidden;
 }
 .empty {
-  color: var(--fg-faint);
+  padding-left: var(--u-2) !important;
+  color: var(--slate);
 }
-
 .drift {
-  color: var(--attention);
+  color: var(--seal-text);
   font-size: 0.75em;
 }
 
 /*
- * The narrow layout: a row is a stack, not a line of eight cells. The title
- * and the status lead; the id, the project and the branch follow in the quiet
- * register; the commands end the row. The header row has nothing to head.
+ * The narrow layout: a row is a stack, not a line of seven cells. The title
+ * and the status lead; the id, the project and the worktree follow in the
+ * quiet register; the desk toggle ends the row. The header row has nothing to
+ * head. Brand UI 5 owns its look.
  */
 @media (--narrow) {
   .table,
@@ -96,10 +186,11 @@
     align-items: center;
     gap: 0 var(--u);
     padding: var(--u) var(--u-2);
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--hairline);
   }
   .table td {
     display: block;
+    height: auto;
     min-width: 0;
     padding: 0;
     border: 0;
@@ -114,6 +205,7 @@
     order: 2;
     /* Wide enough that only the status fits beside it. */
     flex: 1 1 calc(100% - var(--control) - 5.5rem);
+    max-width: none;
     font-size: var(--text-ui);
     font-weight: var(--weight-medium);
   }
@@ -122,20 +214,23 @@
   }
   .table td:nth-child(2),
   .table td:nth-child(4),
-  .table td:nth-child(5),
-  .table td:nth-child(7) {
+  .table td:nth-child(5) {
     order: 4;
-    color: var(--fg-muted);
   }
-  /* The project and the state break a long token; the id stays whole. */
-  .table td:nth-child(4),
-  .table td:nth-child(7) {
+  .table td:nth-child(4) {
     overflow-wrap: anywhere;
   }
-  .table td:nth-child(8) {
+  .table td:nth-child(7) {
     order: 5;
     flex: 1 1 100%;
     padding-top: var(--u);
+  }
+  /* A touch screen has no hover: the checkbox shows in place of the node. */
+  .icon {
+    display: none;
+  }
+  .check {
+    display: inline-block;
   }
   /* The checkbox is small. Its cell is the target the thumb gets. */
   .table td:nth-child(1) {

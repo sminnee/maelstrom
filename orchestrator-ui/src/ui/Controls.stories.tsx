@@ -2,7 +2,7 @@ import type { Story } from '@ladle/react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import cardStyles from '../canvas/ExpandedCard.module.css';
-import { makeTask, makeWorktree } from '../fake/fixtures';
+import { makeWorktree } from '../fake/fixtures';
 import tabStyles from '../panel/PanelTabs.module.css';
 import { TASK_STATUSES, type TaskStatus } from '../protocol/entities';
 import chipStyles from '../shell/AttentionChip.module.css';
@@ -20,7 +20,6 @@ import { MultiSelect } from './MultiSelect';
 import { SearchField } from './SearchField';
 import { SegmentedControl } from './SegmentedControl';
 import { SplitButton } from './SplitButton';
-import { StatusPicker } from './StatusPicker';
 import { Tag } from './Tag';
 
 export default { title: 'UI / Controls' };
@@ -72,10 +71,8 @@ function StatusFilter() {
 
 function Board({ control, heading }: { control: string; heading: string }) {
   const [asking, setAsking] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [search, setSearch] = useState('');
   const [listed, setListed] = useState<'changed' | 'all'>('changed');
-  const [status, setStatus] = useState(makeTask({ status: 'in-progress' }));
   const worktree = makeWorktree({
     prNumber: 118,
     prCommits: 4,
@@ -170,17 +167,6 @@ function Board({ control, heading }: { control: string; heading: string }) {
         </ConfirmButton>
       </Row>
       <Row label="The node card's links, chips and status">
-        <StatusPicker
-          task={status}
-          picking={picking}
-          onPick={() => setPicking(true)}
-          onDone={() => setPicking(false)}
-          onChange={(next) => {
-            setStatus({ ...status, status: next });
-            setPicking(false);
-          }}
-          label="Status"
-        />
         <PanelLink tab={{ key: 'session:a', kind: 'session', agentId: 'a' }}>Session</PanelLink>
         <PanelLink tab={{ key: 'changes:w', kind: 'changes', worktreeId: 'w' }}>Changes</PanelLink>
         <ExternalLink href="https://example.org">cmux</ExternalLink>

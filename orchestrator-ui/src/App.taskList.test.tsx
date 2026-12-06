@@ -40,9 +40,20 @@ describe('the task list', () => {
     await user.keyboard('{Escape}');
     await user.keyboard('{Escape}');
   };
-  /** Tick every status back on, so finished tasks are listed too. */
+  const filterChips = () => screen.queryAllByTestId('filter-chip').map((c) => c.textContent);
+  /** Switch to All, so finished tasks are listed too. */
   const showEveryStatus = (user: ReturnType<typeof userEvent.setup>) =>
-    toggleStatuses(user, 'built', 'merged', 'published', 'cancelled', 'template');
+    user.click(screen.getByRole('radio', { name: 'All' }));
+  /** The status tag of a row: the first pill of its Status cell. */
+  const statusOf = (taskId: string) =>
+    listRow(taskId)?.querySelector('[data-needs-you], td:nth-child(6) span')?.firstChild
+      ?.textContent;
+  /** Move the ticked rows through the bulk bar's status menu. */
+  const bulkStatus = async (user: ReturnType<typeof userEvent.setup>, status: string) => {
+    const bar = screen.getByRole('region', { name: 'Bulk actions' });
+    await user.click(within(bar).getByRole('button', { name: /Set status/ }));
+    await user.click(screen.getByRole('menuitem', { name: status }));
+  };
   /**
    * How each of the dialog's fields is locked: `readonly` for the ones that
    * take it, `disabled` for the selects it is not a thing on, `null` when the
@@ -74,16 +85,6 @@ describe('the task list', () => {
     await user.click(within(listRow(taskId) as HTMLElement).getByRole('button', { name }));
     return screen.findByRole('dialog', { name });
   };
-  /** Move a task from its own row's status picker. */
-  const pickStatus = async (
-    user: ReturnType<typeof userEvent.setup>,
-    taskId: string,
-    from: string,
-    to: string,
-  ) => {
-    await user.click(within(listRow(taskId) as HTMLElement).getByRole('button', { name: from }));
-    await user.selectOptions(within(listRow(taskId) as HTMLElement).getByRole('combobox'), to);
-  };
   /** Open a task's dialog and press Edit, leaving its fields editable. */
   const openForEditing = async (
     user: ReturnType<typeof userEvent.setup>,
@@ -95,28 +96,40 @@ describe('the task list', () => {
     return editor;
   };
 
-  it('opens on live work, and ticking the rest lists every task in the world', async () => {
+  it('opens on Open, built included, and All lists every task in the world', async () => {
     const user = userEvent.setup();
-    await renderApp();
+    const { server } = await renderApp();
+    act(() => {
+      server.change({ kind: 'task', ids: ['NORT-20'] }, (w) => {
+        w.tasks['NORT-20'] = { ...w.tasks['NORT-20']!, status: 'built' };
+      });
+    });
     await goToList(user);
-    const tasks = Object.values(seedWorld().world.tasks);
-    const live = tasks.filter((t) => ['todo', 'in-progress'].includes(t.status));
-    expect(live.length).toBeLessThan(tasks.length);
-    expect(listedIds()).toEqual(live.map((t) => t.id).sort());
+    const tasks = Object.values(server.world.tasks);
+    const open = tasks.filter((t) => ['todo', 'in-progress', 'built'].includes(t.status));
+    expect(open.map((t) => t.id)).toContain('NORT-20');
+    expect(open.length).toBeLessThan(tasks.length);
+    await waitFor(() => expect(listedIds()).toEqual(open.map((t) => t.id).sort()));
+    expect(screen.getByRole('radio', { name: 'Open' })).toBeChecked();
 
     await showEveryStatus(user);
     expect(listedIds()).toEqual(tasks.map((t) => t.id).sort());
+    expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
   });
 
-  it('reads an empty status pick as every status, on the trigger as in the list', async () => {
+  it('shows a Filter pick that is neither Open nor All as a chip, and the switch has no knob', async () => {
     const user = userEvent.setup();
     await renderApp();
     await goToList(user);
-    const trigger = await statusTrigger(user);
-    expect(trigger).toHaveTextContent(/^todo, in-progress$/);
+    expect(filterChips()).toEqual([]);
 
-    await toggleStatuses(user, 'todo', 'in-progress');
-    expect(trigger).toHaveTextContent(/^all$/);
+    await toggleStatuses(user, 'built');
+    expect(screen.getByRole('radio', { name: 'Open' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'All' })).not.toBeChecked();
+    expect(filterChips()).toEqual(['Status: todo, in-progress']);
+
+    await user.click(screen.getByRole('radio', { name: 'All' }));
+    expect(filterChips()).toEqual([]);
     expect(listedIds()).toEqual(Object.keys(seedWorld().world.tasks).sort());
   });
 
@@ -124,10 +137,30 @@ describe('the task list', () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/tasks?status=all' });
     expect(listedIds()).toEqual(Object.keys(seedWorld().world.tasks).sort());
-    await user.click(screen.getByRole('button', { name: 'Open the search' }));
-    await user.type(screen.getByLabelText('Search'), 'NORT');
+    expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
+    await user.type(screen.getByLabelText('Search the tasks'), 'NORT');
     await waitFor(() => expect(router.state.location.search).toBe('?status=all&q=NORT'));
     expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  it('draws the worktree chip and the PR of a task, else its branch', async () => {
+    await renderApp({ url: '/tasks' });
+    const rotate = listRow('NORT-12') as HTMLElement;
+    expect(within(rotate).getByText('delta')).toBeInTheDocument();
+    expect(within(rotate).getByRole('link', { name: /118/ })).toBeInTheDocument();
+    // No worktree is open on its branch: the branch stands in.
+    expect(
+      within(listRow('NORT-20') as HTMLElement).getByText('feat/order-search'),
+    ).toBeInTheDocument();
+  });
+
+  it('puts the status and the state words in one cell, an attention item as Needs you', async () => {
+    await renderApp({ url: '/tasks' });
+    expect(statusOf('NORT-9')).toBe('in-progress');
+    // NORT-7 holds a plan review: its tag reads Needs you, and its words take the Seal text.
+    const cell = listRow('NORT-7')!.querySelector('[data-needs-you]')!;
+    expect(cell.firstChild).toHaveTextContent('Needs you');
+    expect(cell).toHaveTextContent(/needs you/i);
   });
 
   it('adds a task to the desk, and it is then drawn on the canvas', async () => {
@@ -186,47 +219,20 @@ describe('the task list', () => {
     expect(document.querySelector('[data-task-id="NORT-9"]')).toBeInTheDocument();
   });
 
-  it('shows a status as text until it is clicked, then moves the task', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await goToList(user);
-    const row = () => listRow('NORT-9') as HTMLElement;
-    expect(within(row()).queryByRole('combobox')).toBeNull();
-
-    await pickStatus(user, 'NORT-9', 'in-progress', 'todo');
-
-    expect(await within(row()).findByRole('button', { name: 'todo' })).toBeInTheDocument();
-    expect(within(row()).queryByRole('combobox')).toBeNull();
-  });
-
   it('a task moved to merged leaves the list, and the merged filter brings it back', async () => {
     const user = userEvent.setup();
     await renderApp();
     await goToList(user);
 
-    await pickStatus(user, 'NORT-9', 'in-progress', 'merged');
+    await user.click(screen.getByRole('checkbox', { name: 'Select NORT-9' }));
+    await bulkStatus(user, 'merged');
 
     // The default filter hides done work, so the row goes. That is the filter
     // doing its job, not the move failing.
     await waitFor(() => expect(listRow('NORT-9')).toBeNull());
     await toggleStatuses(user, 'merged');
     expect(listRow('NORT-9')).not.toBeNull();
-    expect(
-      within(listRow('NORT-9') as HTMLElement).getByRole('button', { name: 'merged' }),
-    ).toBeInTheDocument();
-  });
-
-  it('closes the status picker on Escape without moving the task', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await goToList(user);
-    const row = () => listRow('NORT-9') as HTMLElement;
-
-    await user.click(within(row()).getByRole('button', { name: 'in-progress' }));
-    await user.keyboard('{Escape}');
-
-    expect(within(row()).queryByRole('combobox')).toBeNull();
-    expect(within(row()).getByRole('button', { name: 'in-progress' })).toBeInTheDocument();
+    expect(statusOf('NORT-9')).toBe('merged');
   });
 
   it('opens the editor seeded from the task, and saving writes the new title', async () => {
@@ -427,23 +433,26 @@ describe('the task list', () => {
     const { server } = await renderApp();
     await goToList(user);
 
-    const editor = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    const editor = await openForEditing(user, 'NORT-9.1', 'Watch the migration PR');
     const title = within(editor).getByLabelText('Title');
     await user.clear(title);
-    await user.type(title, 'Migrate to Postgres 17');
+    await user.type(title, 'Watch the migration PR again');
     // The world moves while the editor is open: the branch changes elsewhere.
-    server.change({ kind: 'task', ids: ['NORT-9'] }, (w) => {
-      w.tasks['NORT-9'] = { ...w.tasks['NORT-9']!, branch: 'feat/db-migrate-2' };
+    // NORT-9.1 has no agent, and no worktree is open on the new branch: the row shows it.
+    server.change({ kind: 'task', ids: ['NORT-9.1'] }, (w) => {
+      w.tasks['NORT-9.1'] = { ...w.tasks['NORT-9.1']!, branch: 'feat/db-migrate-2' };
     });
-    await waitFor(() => expect(listRow('NORT-9')).toHaveTextContent('feat/db-migrate-2'));
+    await waitFor(() => expect(listRow('NORT-9.1')).toHaveTextContent('feat/db-migrate-2'));
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
     // The title the user typed lands; the branch they never touched is not
     // overwritten with the value the editor opened on.
-    await waitFor(() => expect(listRow('NORT-9')).toHaveTextContent('Migrate to Postgres 17'));
-    expect(listRow('NORT-9')).toHaveTextContent('feat/db-migrate-2');
+    await waitFor(() =>
+      expect(listRow('NORT-9.1')).toHaveTextContent('Watch the migration PR again'),
+    );
+    expect(listRow('NORT-9.1')).toHaveTextContent('feat/db-migrate-2');
     const patch = server.requests.find((r) => r.method === 'PATCH');
-    expect(patch?.body).toEqual({ title: 'Migrate to Postgres 17' });
+    expect(patch?.body).toEqual({ title: 'Watch the migration PR again' });
   });
 
   it('saves a changed status through its own route, batched with the rest', async () => {
@@ -688,26 +697,6 @@ describe('the task list', () => {
     await waitFor(() => expect(listRow('NORT-9')).toBeNull());
   });
 
-  it('asks before it deletes from a row, and the row goes once it has', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await goToList(user);
-    const row = () => listRow('NORT-9') as HTMLElement;
-
-    await user.click(within(row()).getByRole('button', { name: 'Delete' }));
-    // The confirmation replaces the row's buttons, so the table does not move.
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(row()).getByRole('button', { name: 'Delete it' })).toBeInTheDocument();
-
-    await user.click(within(row()).getByRole('button', { name: 'Delete it' }));
-
-    await waitFor(() => expect(listRow('NORT-9')).toBeNull());
-    // The dependent stays listed. That its `follows` loses the id is the
-    // notebook's doing, asserted at the HTTP seam: the editor omits `follows`,
-    // so this surface cannot see it.
-    expect(listRow('NORT-9.1')).not.toBeNull();
-  });
-
   it('a delete the dialog cannot make says why, and keeps the task', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
@@ -729,44 +718,6 @@ describe('the task list', () => {
     expect(listRow('NORT-9')).not.toBeNull();
   });
 
-  it('a delete the server refuses leaves the row and its buttons', async () => {
-    const user = userEvent.setup();
-    const { server } = await renderApp();
-    server.refuse(/^DELETE \/api\/tasks\/NORT-9$/, {
-      status: 409,
-      code: 'invalid',
-      message: 'refused',
-    });
-    await goToList(user);
-    const row = () => listRow('NORT-9') as HTMLElement;
-
-    await user.click(within(row()).getByRole('button', { name: 'Delete' }));
-    await user.click(within(row()).getByRole('button', { name: 'Delete it' }));
-
-    // The row stays, and the confirmation clears so the delete can be retried.
-    await waitFor(() =>
-      expect(within(row()).getByRole('button', { name: 'Delete' })).toBeInTheDocument(),
-    );
-    expect(listRow('NORT-9')).not.toBeNull();
-  });
-
-  it('deleting from a row closes that task’s open dialog', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await goToList(user);
-    // The dialog is open on the task the row is about to delete.
-    await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
-
-    const row = () => listRow('NORT-9') as HTMLElement;
-    await user.click(within(row()).getByRole('button', { name: 'Delete' }));
-    await user.click(within(row()).getByRole('button', { name: 'Delete it' }));
-
-    // Without this the dialog stays mounted, refetches a task that is gone,
-    // and settles on "Could not load" over a delete that worked.
-    await waitFor(() => expect(listRow('NORT-9')).toBeNull());
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
   describe('bulk actions', () => {
     const tick = (user: ReturnType<typeof userEvent.setup>, taskId: string) =>
       user.click(screen.getByRole('checkbox', { name: `Select ${taskId}` }));
@@ -784,6 +735,10 @@ describe('the task list', () => {
 
       expect(bar()).toHaveTextContent('2 selected');
       expect(screen.queryByRole('dialog')).toBeNull();
+      // While a row is ticked, every row's node is its checkbox.
+      expect(within(screen.getByTestId('task-list')).getByRole('table')).toHaveAttribute(
+        'data-ticking',
+      );
 
       await user.click(within(bar()).getByRole('button', { name: 'Clear' }));
       noBar();
@@ -832,16 +787,11 @@ describe('the task list', () => {
       // NORT-9 is already in progress.
       for (const id of ['NORT-9', 'NORT-9.1', 'NORT-15']) await tick(user, id);
 
-      await user.selectOptions(
-        within(bar()).getByRole('combobox', { name: 'Set status' }),
-        'in-progress',
-      );
+      await bulkStatus(user, 'in-progress');
 
       await waitFor(noBar);
       for (const id of ['NORT-9.1', 'NORT-15']) {
-        expect(
-          await within(listRow(id) as HTMLElement).findByRole('button', { name: 'in-progress' }),
-        ).toBeInTheDocument();
+        await waitFor(() => expect(statusOf(id)).toBe('in-progress'));
       }
       const posts = server.requests.filter(
         (r) => r.method === 'POST' && r.path.endsWith('/status'),
@@ -864,7 +814,7 @@ describe('the task list', () => {
       // NORT-9 goes first, so NORT-7 moving proves the run did not stop.
       for (const id of ['NORT-9', 'NORT-7']) await tick(user, id);
 
-      await user.selectOptions(within(bar()).getByRole('combobox', { name: 'Set status' }), 'todo');
+      await bulkStatus(user, 'todo');
 
       expect(await within(bar()).findByRole('alert')).toHaveTextContent(
         '1 of 2 failed: NORT-9 has a running agent',
@@ -872,9 +822,7 @@ describe('the task list', () => {
       expect(bar()).toHaveTextContent('1 selected');
       expect(screen.getByRole('checkbox', { name: 'Select NORT-9' })).toBeChecked();
       expect(screen.getByRole('checkbox', { name: 'Select NORT-7' })).not.toBeChecked();
-      expect(
-        await within(listRow('NORT-7') as HTMLElement).findByRole('button', { name: 'todo' }),
-      ).toBeInTheDocument();
+      await waitFor(() => expect(server.world.tasks['NORT-7']?.status).toBe('todo'));
 
       // A new selection is not the one that failed.
       await tick(user, 'NORT-7');
@@ -887,7 +835,7 @@ describe('the task list', () => {
       await goToList(user);
       const all = screen.getByRole('checkbox', { name: 'Select all' });
       const live = Object.values(seedWorld().world.tasks).filter((t) =>
-        ['todo', 'in-progress'].includes(t.status),
+        ['todo', 'in-progress', 'built'].includes(t.status),
       );
 
       await tick(user, 'NORT-9');
@@ -907,12 +855,16 @@ describe('the task list', () => {
 
     it('a ticked row that leaves the filter leaves the selection', async () => {
       const user = userEvent.setup();
-      await renderApp();
+      const { server } = await renderApp();
       await goToList(user);
       await tick(user, 'NORT-9');
 
-      // Moved from its own row, not the bar, so only the filter drops it.
-      await pickStatus(user, 'NORT-9', 'in-progress', 'merged');
+      // Moved elsewhere, not by the bar, so only the filter drops it.
+      act(() => {
+        server.change({ kind: 'task', ids: ['NORT-9'] }, (w) => {
+          w.tasks['NORT-9'] = { ...w.tasks['NORT-9']!, status: 'merged' };
+        });
+      });
 
       await waitFor(() => expect(listRow('NORT-9')).toBeNull());
       noBar();
