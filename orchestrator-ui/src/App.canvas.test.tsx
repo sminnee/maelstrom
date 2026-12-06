@@ -646,7 +646,8 @@ describe('App', () => {
     });
     await waitFor(() => {
       const node = document.querySelector('[data-task-id="NORT-12"]') as HTMLElement;
-      expect(node).not.toHaveTextContent('#118');
+      expect(within(node).queryByLabelText(/^PR #118/)).toBeNull();
+      expect(node).toBeInTheDocument();
     });
   });
 

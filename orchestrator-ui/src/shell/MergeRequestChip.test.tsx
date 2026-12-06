@@ -11,10 +11,10 @@ describe('MergeRequestChip', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('names the request and its status, in the status colour', () => {
+  it('names the request and its status, in Seal when it waits on the user', () => {
     render(<MergeRequestChip mr={mr({ status: 'failed' })} />);
     const chip = screen.getByLabelText('Merge request mr3, failed');
-    expect(chip).toHaveAttribute('data-tone', 'bad');
+    expect(chip.querySelector('[data-tone]')).toHaveAttribute('data-tone', 'attention');
     expect(chip.closest('[data-state]')).toHaveAttribute('data-state', 'failed');
   });
 

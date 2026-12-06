@@ -170,7 +170,6 @@ function Board({ control, heading }: { control: string; heading: string }) {
         <PanelLink tab={{ key: 'session:a', kind: 'session', agentId: 'a' }}>Session</PanelLink>
         <PanelLink tab={{ key: 'changes:w', kind: 'changes', worktreeId: 'w' }}>Changes</PanelLink>
         <ExternalLink href="https://example.org">cmux</ExternalLink>
-        <PrChip pr={worktreePr(worktree)} size="large" />
         <PrChip pr={worktreePr(worktree)} />
       </Row>
       <Row label="The node card's command row">

@@ -1,46 +1,24 @@
 import type { PrReading } from '../selectors/cardPr';
-import { describePrState, prLabel, prTone } from '../selectors/status';
-import { GitHubIcon } from './GitHubIcon';
-import { HueChip } from '../ui/HueChip';
+import { PrRef } from '../ui/meta/PrRef';
 
 /**
- * `#118` in the colour GitHub gives the same fact, opening to say it in words.
- *
- * The one place a pull request is drawn, on a collapsed node, a deck row and
- * the card's footer alike, so the same PR reads the same everywhere. It is the
- * PR-shaped adapter over `HueChip`: it decides which reading a state is and
- * which mark it draws, and the chip knows none of it. A reading with no state
- * draws the number and link alone.
+ * A worktree's pull request as a `PrRef`, or nothing when the reading has no number. `link`
+ * false drops the link and keeps the reading.
  */
 export function PrChip({
   pr,
-  size,
   link = true,
   className,
 }: {
   pr?: PrReading;
-  size?: 'small' | 'large';
   /**
-   * Set false where the chip sits inside a button. An anchor may not nest in
-   * one: the HTML is invalid and focus behaviour is undefined. The reading
-   * survives — only the link goes, and the row's own click still opens it.
+   * Set false where the reference sits inside a button or a link. An anchor may not nest in
+   * one: the HTML is invalid and focus behaviour is undefined. The reading survives — only the
+   * link goes, and the row's own click still opens it.
    */
   link?: boolean;
   className?: string;
 }) {
   if (!pr?.number) return null;
-  const words = describePrState(pr.state, pr.draft);
-  return (
-    <HueChip
-      href={(link && pr.url) || undefined}
-      brand={GitHubIcon}
-      word={words}
-      tone={prTone(pr.state, pr.draft)}
-      label={prLabel(pr)}
-      size={size}
-      className={className}
-    >
-      #{pr.number}
-    </HueChip>
-  );
+  return <PrRef pr={link ? pr : { ...pr, url: '' }} className={className} />;
 }

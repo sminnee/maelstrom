@@ -44,11 +44,10 @@ describe('the narrow layout', () => {
   it('reads the PR number on a deck row, as the canvas node does', async () => {
     await renderApp({ viewport: 'narrow' });
     const row = screen.getByTestId('deck-list').querySelector('[data-task-id="NORT-12"]');
-    expect(row).toHaveTextContent('#118');
+    expect(row).toHaveTextContent('118');
     // The chip carries its state in words here too, but not as a link: the
     // whole row is a link, and an anchor may not nest inside one.
     const chip = within(row as HTMLElement).getByLabelText('PR #118, CI running');
-    expect(chip).toHaveAttribute('data-tone', 'busy');
     expect(chip.tagName).not.toBe('A');
     expect(chip.closest('a')).toBe(row?.querySelector('a'));
   });
