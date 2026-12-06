@@ -128,9 +128,8 @@ function Chart({
 }
 
 /**
- * The one place the Budget chart draws. A seven-day usage chip opens it through
- * the store. Each shell mounts it, because the narrow bar shows its chips in
- * the Welcome dialog.
+ * The one place the Budget chart draws. The usage popout opens it through
+ * the store. Each shell mounts it.
  */
 export function UsageOverlay() {
   const { data } = useHost();

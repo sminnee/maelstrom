@@ -19,7 +19,7 @@ export function HostBanner() {
     ? host.since
     : since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return (
-    <div className={styles.banner} role="status" data-host="unreachable">
+    <div className={styles.banner} role="status" aria-label="Agent host" data-host="unreachable">
       Agent host unreachable since {at}, showing the last known agents. Run{' '}
       <code>mael self restart</code>.
     </div>

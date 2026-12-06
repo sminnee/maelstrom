@@ -1,22 +1,23 @@
-/* The bar grows rather than clips: two main views can show together, and each
-   brings its own filters. */
+/* The bar is on the ground, over the two blocks of the body. */
 .bar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--u);
-  padding: var(--bar-pad);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-raised);
+  flex: none;
+  gap: calc(var(--u) * 2.25);
+  min-height: calc(var(--u) * 6.5);
+  padding: 0 calc(var(--unit) + var(--u));
+  background: var(--ground);
 }
+/* The lockup: the mark in the three-ring cut, then the name at 800. */
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--u-half);
-  font-size: var(--text-control);
-  font-weight: 700;
+  gap: 0.3em;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1;
   margin: 0;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.03em;
 }
 .brandButton {
   display: flex;
@@ -28,11 +29,8 @@
   cursor: pointer;
 }
 .mark {
-  /* As tall as the bar's buttons; the mark sits in it at the 32 cut. */
   display: grid;
   place-items: center;
-  width: var(--control);
-  height: var(--control);
   color: var(--ink);
 }
 .spacer {
@@ -40,19 +38,10 @@
   display: flex;
   justify-content: flex-end;
 }
-/* The one way to start new work, so it reads as the bar's action rather than
-   another view toggle. */
-/* The readings, as one group: they are read together and must not be split
-   across a wrap boundary while the bar is still wide enough to hold them. */
-.readings {
-  display: flex;
-  align-items: center;
-  gap: var(--u);
-}
+/* The narrow layout's menu, until Brand UI 5 gives it the pane links. */
 .views {
   composes: group from '../ui/SegmentedControl.module.css';
 }
-/* A view's item is a link and the panel's a button: one look for both. */
 .view {
   composes: segment from '../ui/SegmentedControl.module.css';
 }
@@ -67,8 +56,18 @@
     flex-wrap: wrap;
     align-items: stretch;
     gap: 0;
+    min-height: 0;
     padding: 0;
     padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-raised);
+  }
+  .brand {
+    font-size: var(--text-control);
+  }
+  .mark {
+    width: var(--control);
+    height: var(--control);
   }
   .row {
     flex: 1 1 auto;
@@ -104,7 +103,6 @@
   }
   /* The raised fill does not show on a raised bar, so the view in front takes
      the rule the deck's zone tabs use. */
-  .view[aria-pressed='true'],
   .view[aria-current='true'] {
     background: transparent;
     box-shadow: inset 0 -2px 0 var(--accent);

@@ -34,7 +34,9 @@ describe('the change stream', () => {
   it('shows "Connecting…" at once, before any data', async () => {
     await renderApp({ ready: false });
     // The app mounts once the sign-in status reads, which a held server still answers.
-    expect(await screen.findByRole('status')).toHaveTextContent(/^Connecting…$/);
+    expect(await screen.findByRole('status', { name: 'Connection' })).toHaveTextContent(
+      /^Connecting…$/,
+    );
   });
 
   it('waits out a short drop, then shows a grey and then an orange banner, and keeps the nodes', async () => {
@@ -42,28 +44,33 @@ describe('the change stream', () => {
     try {
       const { server } = await renderApp();
       await act(async () => {});
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Connection' })).toBeNull();
       await act(async () => {
         server.dropStream();
       });
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Connection' })).toBeNull();
       await act(async () => {
         vi.advanceTimersByTime(SILENT_DROP_MS);
       });
-      expect(screen.getByRole('status')).toHaveTextContent(/^Reconnecting…$/);
-      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'quiet');
+      expect(screen.getByRole('status', { name: 'Connection' })).toHaveTextContent(
+        /^Reconnecting…$/,
+      );
+      expect(screen.getByRole('status', { name: 'Connection' })).toHaveAttribute(
+        'data-tone',
+        'quiet',
+      );
       await act(async () => {
         vi.advanceTimersByTime(STALE_DROP_MS - SILENT_DROP_MS);
       });
-      expect(screen.getByRole('status')).toHaveTextContent(
+      expect(screen.getByRole('status', { name: 'Connection' })).toHaveTextContent(
         'Reconnecting… showing the last known state',
       );
-      expect(screen.getByRole('status')).not.toHaveAttribute('data-tone');
+      expect(screen.getByRole('status', { name: 'Connection' })).not.toHaveAttribute('data-tone');
       expect(screen.getAllByTestId('task-node').length).toBeGreaterThan(0);
       await act(async () => {
         server.openStreams();
       });
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Connection' })).toBeNull();
       // The next drop starts quiet, and a short one never shows.
       await act(async () => {
         server.dropStream();
@@ -71,11 +78,11 @@ describe('the change stream', () => {
       await act(async () => {
         vi.advanceTimersByTime(SILENT_DROP_MS / 2);
       });
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Connection' })).toBeNull();
       await act(async () => {
         server.openStreams();
       });
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Connection' })).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -86,7 +93,7 @@ describe('the agent host', () => {
   it('says when the host stopped answering, keeps the agents, and clears when it is back', async () => {
     const { server } = await renderApp();
     await act(async () => {});
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Agent host' })).toBeNull();
     await act(async () => {
       server.change({ kind: 'host', ids: ['agent-host'] }, (world) => {
         world.host = {
@@ -104,7 +111,7 @@ describe('the agent host', () => {
         };
       });
     });
-    const banner = await screen.findByRole('status');
+    const banner = await screen.findByRole('status', { name: 'Agent host' });
     expect(banner).toHaveTextContent('Agent host unreachable since');
     expect(banner).toHaveTextContent('showing the last known agents');
     expect(banner).toHaveTextContent('mael self restart');
@@ -115,6 +122,6 @@ describe('the agent host', () => {
         world.host = { ...world.host!, reachable: true, since: '2026-06-11T09:06:00Z' };
       });
     });
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Agent host' })).toBeNull());
   });
 });

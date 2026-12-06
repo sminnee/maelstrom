@@ -86,7 +86,7 @@ const CALENDAR: Record<UsageKey, WorkCalendar | null> = {
   sevenDay: WORKING_WEEK,
 };
 
-/** What one usage chip shows. */
+/** What one usage reading shows. */
 export interface UsageChip {
   percent: string;
   tone: ChipTone;
@@ -185,7 +185,7 @@ export function usageTone(quotient: number | null): ChipTone {
  *
  * Notable means ahead of pace, which is what `usageTone` already reads. A
  * window keeping up says nothing that changes whether to start more work.
- * A reading whose window has reset is out whatever its tone: `SplitChip`
+ * A reading whose window has reset is out whatever its tone: `Reading`
  * greys it, and it is about a window that ended. An aged reading is not out:
  * its tone is read against the time now.
  */
@@ -216,7 +216,7 @@ export function usageChip(
   const tone = usageTone(quotient);
   return {
     percent,
-    // What the reading deserves, said plainly. `SplitChip` is what refuses to
+    // What the reading deserves, said plainly. `Reading` is what refuses to
     // draw it loud once its window has reset.
     tone,
     stale,
