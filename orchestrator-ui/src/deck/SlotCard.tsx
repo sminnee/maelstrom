@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
-import { NodeCardBody } from '../canvas/NodeCardBody';
+import { ExpandedCard } from '../canvas/ExpandedCard';
+import { nodeLook } from '../canvas/nodeLook';
 import { useCard } from '../nav/useCard';
 import { nodeTitle } from '../selectors/graph';
 import { useEscape } from '../ui/useEscape';
@@ -9,7 +10,7 @@ import { useDeck } from './useDeck';
 import { CollapseButton } from '../canvas/CollapseButton';
 import styles from './SlotCard.module.css';
 
-/** The open node's card in kanban and list mode: fixed to the right edge of the desk slot, over the view. */
+/** The open node's card in kanban and list mode: the expanded node, at the right edge of the desk, over the view. */
 export function SlotCard() {
   const { status } = useWorld();
   const { expandedNodeId, collapse } = useCard();
@@ -39,11 +40,11 @@ export function SlotCard() {
       aria-label={nodeTitle(node, idPrefix)}
       tabIndex={-1}
       data-testid="slot-card"
-      data-phase={node.phase ?? undefined}
       data-state={node.progress.state}
+      data-waits={nodeLook(node).waits}
     >
       <div className={styles.inner}>
-        <NodeCardBody node={node} onDone={() => collapse()} closeControl={<CollapseButton />} />
+        <ExpandedCard node={node} onDone={() => collapse()} closeControl={<CollapseButton />} />
       </div>
     </div>
   );

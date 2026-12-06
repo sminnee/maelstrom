@@ -1,0 +1,64 @@
+/* One node on the kanban: the `.kb-item` rules of brand/mockups/desk.css. */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--slate);
+}
+.item[data-prominence='ink'] .quietTitle {
+  color: var(--ink);
+}
+.live {
+  align-items: flex-start;
+  margin: calc(var(--u) * 0.375) 0;
+  padding: calc(var(--u) * 0.75) calc(var(--u) * 1.25) calc(var(--u) * 0.875) 0;
+}
+.live > svg {
+  margin: calc(var(--u) * -0.5) calc(var(--u) / 4) 0;
+}
+.item:not(.live) > svg {
+  margin: calc(var(--u) * -0.375) calc(var(--u) * -0.25);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.live .text > [data-testid='node-facts'] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.quietTitle {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.5);
+  color: var(--slate);
+}
+/* The link fills the card. Each link inside the card sits over it. */
+.open {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+}
+.open:focus-visible {
+  outline: 2px solid var(--ink);
+}
+.item > :not(.open),
+.text a {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.item a[href]:not(.open) {
+  pointer-events: auto;
+}
+.item > [role='img'] {
+  margin-left: var(--u-half);
+}
+.pr {
+  margin: 0 calc(var(--u) * 0.75) 0 var(--u-half);
+}
+.item[draggable='true'] {
+  cursor: grab;
+}

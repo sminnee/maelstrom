@@ -1,35 +1,29 @@
-/* The node card's look, fixed to the slot's right edge rather than grown from a node. It
-   opens below the floating mode switch, so the switch stays in reach. */
+/* The expanded node's look, as `.expanded` in brand/mockups/desk.css, fixed to the right edge of
+   the desk rather than grown from a node. */
 .card {
   position: absolute;
-  top: calc(var(--desk-switch-strip, var(--u)) + var(--u));
+  top: var(--u);
   right: var(--u-2);
   z-index: var(--z-card);
-  width: min(440px, calc(100% - var(--u-2) * 2));
-  max-height: calc(100% - var(--desk-switch-strip, var(--u)) - var(--u-2));
+  width: min(340px, calc(100% - var(--u-2) * 2));
+  max-height: calc(100% - var(--u-3));
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
-  border-left: 4px solid var(--phase);
-  box-shadow: var(--shadow-card);
-  color: var(--fg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
 }
-.card[data-state='needs-attention'] {
-  border-color: var(--attention);
-  border-left-color: var(--phase);
-}
-.card[data-state='unanswered'] {
-  border-color: var(--unanswered);
-  border-left-color: var(--phase);
+.card[data-waits='attention'] {
+  border-color: var(--seal);
 }
 .inner {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--u);
-  padding: var(--u-2);
+  padding: var(--edge-small) var(--edge) var(--edge);
   min-height: 0;
   overflow: auto;
 }

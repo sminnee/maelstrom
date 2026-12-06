@@ -1,41 +1,43 @@
-import { useState, type DragEvent } from 'react';
+import { useMemo, useState, type DragEvent } from 'react';
 import { useSetStatus } from '../api/tasks';
 import { useWorld } from '../api/useWorld';
-import { useUnitOperation } from '../console/useConsole';
+import { deskLanes, rank, type DeskLane } from '../canvas/lanes';
+import { LaneHead } from '../canvas/LaneHead';
+import { projectOrder } from '../canvas/projectOrder';
 import { ZONES, type Zone } from '../protocol/progress';
-import { dropStatus, emptyZoneWords, zoneLabel } from '../selectors/deck';
-import { showsProject } from '../selectors/filters';
-import type { GraphNode } from '../selectors/graph';
-import { nodeUnit } from '../selectors/operations';
-import { cardOf } from '../nav/useCard';
+import { dropStatus, zoneLabel } from '../selectors/deck';
+import { deriveGraph, type GraphNode } from '../selectors/graph';
+import { cardOf, useCard } from '../nav/useCard';
 import { toHref, withLoc } from '../nav/location';
 import { useLoc } from '../nav/useNav';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
-import { DeckRow } from './DeckRow';
-import { useDeck } from './useDeck';
+import { KanbanCard } from './KanbanCard';
 import listStyles from './DeckList.module.css';
 import styles from './DeskKanban.module.css';
 
-/** The drag's data type. The value is the node id. */
-const DRAG_TYPE = 'application/x-mael-node';
+/** The rows the Done zone shows. The rest fold into a count. */
+const DONE_SHOWN = 3;
 
 /**
- * The desk in kanban mode: one column of cards per zone, in board order. With
- * the deck's lanes, one lane per project crosses the five columns. `dropStatus`
+ * The desk in kanban mode: one lane per project, across one column per zone.
+ * The lanes, their colours and the nodes they draw are the graph's. `dropStatus`
  * rules each drop.
  */
 export function DeskKanban() {
   const { world, status, errors, retry } = useWorld();
-  const deck = useDeck();
   const loc = useLoc();
+  const { expandedNodeId } = useCard();
   const setStatus = useSetStatus();
-  const showProject = showsProject(loc.filters);
+  const lanes = useMemo(
+    () => deskLanes(deriveGraph(world, { filters: loc.filters }), projectOrder(world)),
+    [world, loc.filters],
+  );
   // The node in the drag. `dataTransfer` cannot be read during a drag over, only on the drop.
   const [dragged, setDragged] = useState<GraphNode | null>(null);
-  const [over, setOver] = useState<{ zone: Zone; lane: string | null } | null>(null);
-  // A refused write says so over the board, as a refused rewire does on the canvas.
+  const [over, setOver] = useState<{ zone: Zone; lane: string } | null>(null);
+  // A refused write says so over the board.
   const [dropError, setDropError] = useState<string | null>(null);
 
   if (status === 'loading') {
@@ -56,25 +58,19 @@ export function DeskKanban() {
     );
   }
 
-  /**
-   * Whether a drop of the dragged card on the cell of `zone` in `lane` sets a
-   * status. A drop cannot move a task to another project, so a lane's cell
-   * takes only its own lane's cards. `lane` is null on the board with no lanes.
-   */
-  const target = (zone: Zone, lane: string | null) =>
-    dragged && (lane === null || dragged.groupId === lane)
-      ? dropStatus(dragged, zone, world.tasks)
-      : null;
+  /** The status a drop of the dragged card on a cell sets. A drop stays in its own lane. */
+  const target = (zone: Zone, lane: string) =>
+    dragged && dragged.groupId === lane ? dropStatus(dragged, zone, world.tasks) : null;
   const endDrag = () => {
     setDragged(null);
     setOver(null);
   };
 
-  const dropCell = (zone: Zone, lane: string | null) => {
+  const dropCell = (zone: Zone, lane: string) => {
     const accepts = target(zone, lane) !== null;
     return {
       'data-zone': zone,
-      'data-lane': lane ?? undefined,
+      'data-lane': lane,
       'data-drop': (accepts && over?.zone === zone && over.lane === lane) || undefined,
       onDragOver: (e: DragEvent) => {
         if (!accepts) return;
@@ -100,140 +96,87 @@ export function DeskKanban() {
     };
   };
 
-  const cards = (rows: GraphNode[], named: boolean) =>
-    rows.map((node) => (
-      <KanbanCard
-        key={node.id}
-        node={node}
-        showProject={named}
-        to={toHref(withLoc(loc, { card: cardOf(node) }))}
-        onDragStart={() => setDragged(node)}
-        onDragEnd={endDrag}
-      />
-    ));
+  const count = (zone: Zone) =>
+    lanes.reduce((n, lane) => n + lane.nodes.filter(({ look }) => look.zone === zone).length, 0);
 
-  const zoneHead = (zone: Zone) => (
-    <h2 className={styles.head}>
-      <span className="nowrap">{zoneLabel(zone)}</span>
-      <span className={listStyles.count} data-testid="zone-count">
-        {deck.counts[zone]}
-      </span>
-    </h2>
-  );
-
-  const error = dropError && (
-    <div className={styles.dropError} role="alert">
-      {dropError}
-      <AppButton icon={actionIcon('dismiss')} variant="quiet" onClick={() => setDropError(null)}>
-        Dismiss
-      </AppButton>
-    </div>
-  );
-
-  if (deck.lanes.length > 0) {
+  const cell = (lane: DeskLane, zone: Zone) => {
+    const list = lane.nodes
+      .filter(({ look }) => look.zone === zone)
+      .sort((a, b) => rank(a) - rank(b));
+    // The Done zone folds to three rows and a count.
+    const shown = zone === 'done' ? list.slice(0, DONE_SHOWN) : list;
+    const more = list.length - shown.length;
+    const close = zone === 'done' ? lane.closable.length : 0;
     return (
-      // The laned board scrolls, so the error sits in a frame round it that does not.
-      <div className={styles.frame} data-testid="desk-kanban">
-        {error}
-        <div className={`${styles.board} ${styles.laned}`}>
+      <section
+        key={zone}
+        className={styles.cell}
+        aria-label={`${zoneLabel(zone)}, ${lane.label}`}
+        {...dropCell(zone, lane.id)}
+      >
+        {shown.map(({ node, look }) => (
+          <KanbanCard
+            key={node.id}
+            node={node}
+            look={look}
+            selected={node.id === expandedNodeId}
+            to={toHref(withLoc(loc, { card: cardOf(node) }))}
+            onDragStart={() => setDragged(node)}
+            onDragEnd={endDrag}
+          />
+        ))}
+        {more > 0 && <div className={styles.more}>{more} more done</div>}
+        {close > 0 && <div className={styles.more}>{close} can close</div>}
+      </section>
+    );
+  };
+
+  return (
+    // The board scrolls, so the error sits in a frame round it that does not.
+    <div className={styles.frame} data-testid="desk-kanban">
+      {dropError && (
+        <div className={styles.dropError} role="alert">
+          {dropError}
+          <AppButton
+            icon={actionIcon('dismiss')}
+            variant="quiet"
+            onClick={() => setDropError(null)}
+          >
+            Dismiss
+          </AppButton>
+        </div>
+      )}
+      <div className={styles.board}>
+        <div className={styles.heads}>
           {ZONES.map((zone) => (
-            <div key={zone} className={styles.zoneHead} data-zone={zone}>
-              {zoneHead(zone)}
-            </div>
-          ))}
-          {deck.lanes.map((lane) => (
-            <div
-              key={lane.id}
-              role="group"
-              aria-label={lane.label}
-              className={styles.lane}
-              data-lane={lane.id}
-            >
-              <h3 className={styles.laneHead}>
-                <span className="nowrap">{lane.label}</span>
-                <ProjectWarningMark warnings={lane.warnings} />
-                <span className={listStyles.count} data-testid="lane-count">
-                  {lane.count}
-                </span>
-              </h3>
-              {ZONES.map((zone) => (
-                <section
-                  key={zone}
-                  className={`${styles.column} ${styles.cell}`}
-                  aria-label={`${zoneLabel(zone)}, ${lane.label}`}
-                  {...dropCell(zone, lane.id)}
-                >
-                  {/* A card in a lane does not name its project: the lane does. */}
-                  {cards(lane.zones[zone], false)}
-                </section>
-              ))}
-            </div>
+            <h2 key={zone} className={styles.zoneHead} data-zone={zone}>
+              {zoneLabel(zone)}
+              <b data-testid="zone-count">{count(zone)}</b>
+            </h2>
           ))}
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.board} data-testid="desk-kanban">
-      {error}
-      {ZONES.map((zone) => {
-        const rows = deck.zones[zone];
-        return (
-          <section
-            key={zone}
-            className={styles.column}
-            aria-label={zoneLabel(zone)}
-            {...dropCell(zone, null)}
+        {lanes.map((lane) => (
+          <div
+            key={lane.id}
+            role="group"
+            aria-label={lane.label}
+            className={styles.lane}
+            data-lane={lane.id}
           >
-            {zoneHead(zone)}
-            <div className={styles.cards}>
-              {rows.length === 0 ? (
-                <p className={listStyles.empty}>{emptyZoneWords(zone)}</p>
-              ) : (
-                cards(rows, showProject)
-              )}
-            </div>
-          </section>
-        );
-      })}
+            <h3 className={styles.laneHead}>
+              <LaneHead lane={lane} />
+              <ProjectWarningMark warnings={lane.warnings} />
+              <span
+                className={styles.laneBar}
+                data-dashed={lane.dashed || undefined}
+                style={{ '--lane': lane.colour } as React.CSSProperties}
+                aria-hidden="true"
+              />
+            </h3>
+            <div className={styles.row}>{ZONES.map((zone) => cell(lane, zone))}</div>
+          </div>
+        ))}
+      </div>
     </div>
-  );
-}
-
-/** One card on the board: a deck row that drags while no operation runs on its unit. */
-function KanbanCard({
-  node,
-  showProject,
-  to,
-  onDragStart,
-  onDragEnd,
-}: {
-  node: GraphNode;
-  showProject: boolean;
-  to: string;
-  onDragStart: () => void;
-  onDragEnd: () => void;
-}) {
-  const op = useUnitOperation(nodeUnit(node));
-  const draggable = node.kind === 'task' && op?.state !== 'running';
-  return (
-    <DeckRow
-      node={node}
-      showProject={showProject}
-      to={to}
-      drag={
-        draggable
-          ? {
-              onDragStart: (e: DragEvent) => {
-                e.dataTransfer.setData(DRAG_TYPE, node.id);
-                e.dataTransfer.effectAllowed = 'move';
-                onDragStart();
-              },
-              onDragEnd,
-            }
-          : undefined
-      }
-    />
   );
 }

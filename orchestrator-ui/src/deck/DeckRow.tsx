@@ -17,16 +17,17 @@ import { CommChips } from '../comms/CommChip';
 import { useSwipeAction } from '../gesture/useSwipeAction';
 import { useUnitOperation } from '../console/useConsole';
 import { nodeUnit, unitWords } from '../selectors/operations';
+import { nodeLook } from '../canvas/nodeLook';
+import { NodeIcon } from '../ui/NodeIcon';
 import styles from './DeckRow.module.css';
 import { useRowAction } from './useRowAction';
 
 /**
  * One node in the deck list.
  *
- * It reads the same three registers the canvas node does — the title, the
- * state in words, then the identity — and carries the same `data-state` and
- * `data-phase`, so it inherits the node's whole state vocabulary rather than
- * inventing a second one. The row is a link: a tap opens the node.
+ * It reads three registers: the title, the node shape and the state in
+ * words, then the identity. The shape comes from `nodeLook`, as on the
+ * canvas. The row is a link: a tap opens the node.
  *
  * A row whose work can start or has ended swipes left to Launch or Dismiss
  * (CONTEXT.md, "Swipe action"). The action shows behind the row as it moves.
@@ -59,6 +60,7 @@ export function DeckRow({
   const action = op?.state === 'running' ? null : rowAction;
   const words = op ? unitWords(op) : node.reason || node.progress.words;
   const swipe = useSwipeAction(action?.run ?? null);
+  const look = nodeLook(node);
   return (
     <div
       className={styles.row}
@@ -66,7 +68,6 @@ export function DeckRow({
       data-swiping={swipe.offset !== 0 || undefined}
       data-testid="deck-row"
       data-task-id={node.id}
-      data-phase={node.phase ?? undefined}
       data-state={node.progress.state}
       data-operation={op?.state}
       draggable={drag !== undefined}
@@ -103,7 +104,7 @@ export function DeckRow({
       >
         <span className={styles.title}>{nodeTitle(node, idPrefix)}</span>
         <span className={styles.status}>
-          <span className={styles.dot} aria-hidden="true" />
+          <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={14} decorative />
           <span className={`${styles.state} truncate`} title={words}>
             {words}
           </span>

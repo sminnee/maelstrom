@@ -10,9 +10,11 @@ import { clickNode, renderApp } from './test/renderApp';
  * northwind-delta (NORT-12), and a sync runs on northwind-bravo (NORT-9).
  */
 const node = (id: string) => document.querySelector<HTMLElement>(`[data-task-id="${id}"]`);
-/** The state of each segment of a step meter, in order. */
-const segments = (meter: HTMLElement) =>
-  Array.from(meter.children).map((s) => s.getAttribute('data-state'));
+/** The operation a task node marks, on its text, or null when it marks none. */
+const marked = (id: string) =>
+  document
+    .querySelector(`[data-task-id="${id}"] [data-operation]`)
+    ?.getAttribute('data-operation') ?? null;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -21,26 +23,24 @@ afterEach(() => {
 describe('a task node under an operation', () => {
   it('hatches while a close runs, with its words and the step it is on', async () => {
     await renderApp({ scenario: 'operations-board' });
-    await waitFor(() => expect(node('MAEL-52')).toHaveAttribute('data-operation', 'running'));
+    await waitFor(() => expect(marked('MAEL-52')).toBe('running'));
     const running = node('MAEL-52')!;
     expect(running).toHaveTextContent('Closing alpha · 3/6');
-    const meter = within(running).getByRole('img', { name: '2 of 6 steps done' });
-    expect(segments(meter)).toEqual(['done', 'done', 'running', 'pending', 'pending', 'pending']);
   });
 
   it('reads Close refused and why once the close is refused', async () => {
     await renderApp({ scenario: 'operations-board' });
-    await waitFor(() => expect(node('MAEL-40.1')).toHaveAttribute('data-operation', 'refused'));
+    await waitFor(() => expect(marked('MAEL-40.1')).toBe('refused'));
     expect(node('MAEL-40.1')).toHaveTextContent(
       'Close refused · Worktree has 2 commit(s) not merged to origin/main',
     );
-    expect(node('NORT-12')).toHaveAttribute('data-operation', 'failed');
+    expect(marked('NORT-12')).toBe('failed');
   });
 
   it('stays unmarked while a sync runs on its worktree', async () => {
     await renderApp({ scenario: 'operations-board' });
-    await waitFor(() => expect(node('MAEL-52')).toHaveAttribute('data-operation'));
-    expect(node('NORT-9')).not.toHaveAttribute('data-operation');
+    await waitFor(() => expect(marked('MAEL-52')).not.toBeNull());
+    expect(marked('NORT-9')).toBeNull();
     expect(node('NORT-9')).toHaveAttribute('data-state', 'working');
     expect(within(node('NORT-9')!).queryByRole('img', { name: /steps done/ })).toBeNull();
   });
@@ -49,34 +49,37 @@ describe('a task node under an operation', () => {
 describe('the card of a node under an operation', () => {
   it('disables its commands while the operation runs', async () => {
     await renderApp({ scenario: 'operations-board' });
-    await waitFor(() => expect(node('MAEL-52')).toHaveAttribute('data-operation', 'running'));
+    await waitFor(() => expect(marked('MAEL-52')).toBe('running'));
     clickNode('MAEL-52');
     const card = screen.getByRole('dialog');
     expect(card).toHaveTextContent('Closing alpha · 3/6');
     const commands = within(within(card).getByTestId('node-commands'));
-    expect(commands.getByRole('button', { name: 'Edit task' })).toBeDisabled();
-    expect(commands.getByRole('button', { name: 'Dismiss' })).toBeDisabled();
+    // Edit and Dismiss are in the menu, so its trigger is held.
+    expect(commands.getByRole('button', { name: 'More actions' })).toBeDisabled();
   });
 
-  it('disables its worktree commands while a sync runs, though the node is not marked', async () => {
+  it('disables the worktree bar while a sync runs, though the node is not marked', async () => {
     await renderApp({ scenario: 'operations-board' });
     await waitFor(() => expect(box('northwind-bravo')).toHaveAttribute('data-operation'));
     clickNode('NORT-9');
     const card = screen.getByRole('dialog');
-    expect(within(card).getByRole('button', { name: 'Sync' })).toBeDisabled();
+    await userEvent.click(within(card).getByRole('link', { name: 'Open the session' }));
+    const bar = within(screen.getByTestId('worktree-bar'));
+    expect(bar.getByRole('button', { name: 'Sync' })).toBeDisabled();
+    expect(bar.getByRole('button', { name: 'Worktree actions' })).toBeDisabled();
     const commands = within(within(card).getByTestId('node-commands'));
-    expect(commands.getByRole('button', { name: 'Edit task' })).toBeEnabled();
+    expect(commands.getByRole('button', { name: 'More actions' })).toBeEnabled();
   });
 
   it('marks a refused close seen as it opens, and still offers the closes that do not refuse', async () => {
     const { server } = await renderApp({ scenario: 'operations-board' });
-    await waitFor(() => expect(node('MAEL-40.1')).toHaveAttribute('data-operation', 'refused'));
+    await waitFor(() => expect(marked('MAEL-40.1')).toBe('refused'));
     const before = server.requests.length;
     clickNode('MAEL-40.1');
     await waitFor(() =>
       expect(commandsSince(server, before)).toEqual(['POST /api/operations/op2/seen']),
     );
-    await waitFor(() => expect(node('MAEL-40.1')).not.toHaveAttribute('data-operation'));
+    await waitFor(() => expect(marked('MAEL-40.1')).toBeNull());
 
     // The card holds what it opened on: the reader is still reading it.
     const card = screen.getByRole('dialog');
@@ -87,18 +90,17 @@ describe('the card of a node under an operation', () => {
       'Trash',
       'Delete',
     ]);
-    expect(
-      within(within(card).getByTestId('node-commands')).getByRole('button', { name: 'Dismiss' }),
-    ).toBeEnabled();
+    await userEvent.click(within(card).getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Dismiss' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('ends a next chain off the desk, as the Dismiss it stands in for', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp({ scenario: 'operations-board' });
-    await waitFor(() => expect(node('MAEL-40.1')).toHaveAttribute('data-operation', 'refused'));
+    await waitFor(() => expect(marked('MAEL-40.1')).toBe('refused'));
     clickNode('MAEL-40.1');
     const card = screen.getByRole('dialog');
-    await waitFor(() => expect(node('MAEL-40.1')).not.toHaveAttribute('data-operation'));
+    await waitFor(() => expect(marked('MAEL-40.1')).toBeNull());
     const before = server.requests.length;
     await user.click(within(card).getByRole('button', { name: 'Shelve' }));
     await user.click(within(card).getByRole('button', { name: 'Shelve it' }));
@@ -113,12 +115,10 @@ describe('a worktree box under an operation', () => {
     await waitFor(() =>
       expect(box('maelstrom-alpha')).toHaveAttribute('data-operation', 'running'),
     );
-    expect(within(box('maelstrom-alpha')!).getByRole('button')).toHaveTextContent(
-      /^alpha .* · closing 3\/6$/,
-    );
+    expect(box('maelstrom-alpha')).toHaveTextContent(/^alpha.*closing 3\/6$/);
     // A sync marks the box, though it leaves the node in it unmarked.
     expect(box('northwind-bravo')).toHaveAttribute('data-operation', 'running');
-    expect(within(box('northwind-bravo')!).getByRole('button')).toHaveTextContent('· syncing 2/3');
+    expect(box('northwind-bravo')).toHaveTextContent(/syncing 2\/3$/);
   });
 
   it('says how an operation ended badly, until its card shows it', async () => {
@@ -127,9 +127,7 @@ describe('a worktree box under an operation', () => {
     await waitFor(() =>
       expect(box('maelstrom-bravo')).toHaveAttribute('data-operation', 'refused'),
     );
-    expect(within(box('maelstrom-bravo')!).getByRole('button')).toHaveTextContent(
-      '· close refused',
-    );
+    expect(box('maelstrom-bravo')).toHaveTextContent(/close refused$/);
     expect(box('northwind-delta')).toHaveAttribute('data-operation', 'failed');
 
     const before = server.requests.length;
@@ -242,17 +240,16 @@ describe('a Dismiss that runs a close', () => {
     await putAway(server, 'NORT-7.1');
     clickNode('NORT-7');
     const card = screen.getByRole('dialog');
-    const commands = within(within(card).getByTestId('node-commands'));
-    await waitFor(() => expect(commands.getByRole('button', { name: 'Dismiss' })).toBeEnabled());
-    await user.click(commands.getByRole('button', { name: 'Dismiss' }));
+    await user.click(within(card).getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Dismiss' }));
 
-    await waitFor(() => expect(node('NORT-7')).toHaveAttribute('data-operation', 'running'));
+    await waitFor(() => expect(marked('NORT-7')).toBe('running'));
     // The close's six steps, then off the desk: one operation.
     expect(node('NORT-7')).toHaveTextContent('Dismissing Plan the order export · 1/7');
 
     // The server runs the chain, so a reload keeps the hatch.
     await reload();
-    await waitFor(() => expect(node('NORT-7')).toHaveAttribute('data-operation', 'running'));
+    await waitFor(() => expect(marked('NORT-7')).toBe('running'));
     for (let step = 0; step < 7; step++) {
       act(() => {
         vi.advanceTimersByTime(60_000);
@@ -268,11 +265,11 @@ describe('a launch that fails', () => {
     await renderApp({ scenario: 'launch-fails' });
     clickNode('NORT-7.1');
     const card = screen.getByRole('dialog');
-    await user.click(within(card).getByRole('button', { name: 'Launch' }));
+    await user.click(within(card).getByRole('button', { name: 'Start' }));
 
     // The node is marked failed until the open card shows the failure, which
     // the card then holds once it marks it seen.
-    await waitFor(() => expect(node('NORT-7.1')).toHaveAttribute('data-operation', 'failed'));
+    await waitFor(() => expect(marked('NORT-7.1')).toBe('failed'));
     await waitFor(() =>
       expect(card).toHaveTextContent('Launch failed · .env is not writable: Permission denied'),
     );
