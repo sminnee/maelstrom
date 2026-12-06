@@ -13,12 +13,15 @@ const SEARCH_COMMIT_MS = 200;
  * text in the field, such as an edit or a Back.
  */
 export function SearchField({
+  label = 'Search',
   className,
   labelVisible = true,
   autoFocus = false,
   onDraft,
   onBlur,
 }: {
+  /** The field's name and placeholder. */
+  label?: string;
   className?: string;
   labelVisible?: boolean;
   autoFocus?: boolean;
@@ -65,7 +68,7 @@ export function SearchField({
   );
   const input = (
     <Field
-      label="Search"
+      label={label}
       value={draft}
       autoFocus={autoFocus}
       onBlur={onBlur}
@@ -83,7 +86,7 @@ export function SearchField({
   if (!labelVisible) return <span className={className}>{input}</span>;
   return (
     <label className={className}>
-      <span>Search</span>
+      <span>{label}</span>
       {input}
     </label>
   );

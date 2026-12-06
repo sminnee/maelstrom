@@ -32,8 +32,8 @@ const rows = (over = {}, shared = {}) =>
 const anyStatus = (over = {}, shared = {}) => rows({ statuses: [], ...over }, shared);
 
 describe('listTasks', () => {
-  it('opens on the live statuses, hiding finished work', () => {
-    expect(noListFilters().statuses).toEqual(['todo', 'in-progress']);
+  it('opens on Open, hiding finished work', () => {
+    expect(noListFilters().statuses).toEqual(['todo', 'in-progress', 'built']);
     expect(rows()).toEqual(['maelstrom/MAEL-1', 'northwind/NORT-7']);
   });
 

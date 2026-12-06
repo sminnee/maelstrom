@@ -3,7 +3,7 @@ import type { ProjectId, TaskId } from '../protocol/ids';
 import { ZONES, type Zone } from '../protocol/progress';
 import { TASK_STATUSES, type TaskStatus } from '../protocol/entities';
 import { AGENT_STATUS_LABELS, noFilters, type Filters } from '../selectors/filters';
-import { LIVE_STATUSES, noListFilters, type ListFilters } from '../selectors/taskList';
+import { OPEN_STATUSES, noListFilters, type ListFilters } from '../selectors/taskList';
 import { noWorktreeFilters, type WorktreeFilters } from '../selectors/worktrees';
 import { changesTab, devEnvTab, documentTab, foremanTab, sessionTab } from '../selectors/tabs';
 import type { PanelTab, View } from '../store/uiSlice';
@@ -202,17 +202,17 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x) => b.includes(x));
 
 function parseStatuses(value: string | null): TaskStatus[] {
-  if (value === null) return [...LIVE_STATUSES];
+  if (value === null) return [...OPEN_STATUSES];
   if (value === EVERY_STATUS) return [];
   const statuses = value
     .split(',')
     .filter((s): s is TaskStatus => (TASK_STATUSES as readonly string[]).includes(s));
   // An empty pick is every status, so a value that names none is the default, not that.
-  return statuses.length > 0 ? statuses : [...LIVE_STATUSES];
+  return statuses.length > 0 ? statuses : [...OPEN_STATUSES];
 }
 
 function statusValue(statuses: TaskStatus[]): string | null {
-  if (sameSet(statuses, LIVE_STATUSES)) return null;
+  if (sameSet(statuses, OPEN_STATUSES)) return null;
   return statuses.length === 0 ? EVERY_STATUS : statuses.join(',');
 }
 

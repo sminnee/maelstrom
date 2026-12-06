@@ -6,7 +6,7 @@ import { TASK_STATUSES } from '../protocol/entities';
 import { commLabel } from '../selectors/comms';
 import { filterOptions } from '../selectors/filterOptions';
 import { AGENT_STATUS_LABELS, type AgentStatusFilter, type Filters } from '../selectors/filters';
-import { LIVE_STATUSES } from '../selectors/taskList';
+import { OPEN_STATUSES } from '../selectors/taskList';
 import type { View } from '../store/uiSlice';
 import { AppButton } from '../ui/AppButton';
 import { Icon } from '../ui/Icon';
@@ -86,9 +86,18 @@ function usePopout() {
  * The filter tools of the desk and of Tasks: the Filter button with its
  * popout, a chip for each chosen filter, and the search. `view` is the view
  * they filter: the desk offers Agent state, Tasks offers Status. The URL
- * holds each filter.
+ * holds each filter. Tasks draws its own search field, so it passes `search` false.
+ *
+ * Tasks' Open or All switch sets the status; the Status chip shows only a pick
+ * that is neither.
  */
-export function FilterTools({ view }: { view: Extract<View, 'desk' | 'list'> }) {
+export function FilterTools({
+  view,
+  search = true,
+}: {
+  view: Extract<View, 'desk' | 'list'>;
+  search?: boolean;
+}) {
   const { world, status } = useWorld();
   const { filters, listFilters } = useLoc();
   const go = useGo();
@@ -141,10 +150,11 @@ export function FilterTools({ view }: { view: Extract<View, 'desk' | 'list'> }) 
       remove: () => setFilters({ comm: null }),
     },
     view === 'list' &&
-      !sameStatuses(listFilters.statuses, LIVE_STATUSES) && {
+      listFilters.statuses.length > 0 &&
+      !sameStatuses(listFilters.statuses, OPEN_STATUSES) && {
         field: 'Status',
-        value: listFilters.statuses.length === 0 ? 'all' : listFilters.statuses.join(', '),
-        remove: () => go({ listFilters: { statuses: [...LIVE_STATUSES] } }),
+        value: listFilters.statuses.join(', '),
+        remove: () => go({ listFilters: { statuses: [...OPEN_STATUSES] } }),
       },
   ].filter((chip): chip is Chip => !!chip);
 
@@ -241,7 +251,7 @@ export function FilterTools({ view }: { view: Extract<View, 'desk' | 'list'> }) 
           </button>
         </span>
       ))}
-      <Search />
+      {search && <Search />}
     </div>
   );
 }

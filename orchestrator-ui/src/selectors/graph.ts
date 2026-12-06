@@ -470,7 +470,7 @@ function listEmptyWorktrees(
  * worktree on its branch. A task with no branch matches no worktree, so it
  * never lands in a detached one.
  */
-function taskWorktree(
+export function taskWorktree(
   world: WorldView,
   task: TaskRow,
   agent: Agent | undefined,
@@ -536,7 +536,7 @@ export function worktreeHolders(world: WorldView, worktree: Worktree): Map<DeskI
 }
 
 /** The open worktree on each branch, keyed by `branchKey`. */
-function openWorktreesByBranch(world: WorldView): Map<string, Worktree> {
+export function openWorktreesByBranch(world: WorldView): Map<string, Worktree> {
   const index = new Map<string, Worktree>();
   for (const w of Object.values(world.worktrees)) {
     const key = branchKey(w.project, w.branch);

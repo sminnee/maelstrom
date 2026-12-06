@@ -1,49 +1,71 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TaskRow } from '../api/types';
-import { useDeleteTask, useSetStatus } from '../api/tasks';
+import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
+import { laneColour } from '../canvas/lanes';
+import { CommRefs } from '../canvas/NodeText';
+import { projectOrder } from '../canvas/projectOrder';
 import type { Attention } from '../protocol/attention';
 import type { Agent, WorktreeGate } from '../protocol/entities';
-import type { TaskId } from '../protocol/ids';
+import type { TaskId as TaskIdValue } from '../protocol/ids';
 import { driftLabel, progressOf } from '../protocol/progress';
 import { gateOf } from '../selectors/gate';
 import { sessionTab } from '../selectors/tabs';
-import { listTasks } from '../selectors/taskList';
+import { listTasks, OPEN_STATUSES, type ListRow } from '../selectors/taskList';
+import { worktreeName } from '../selectors/worktrees';
 import { PanelLink } from '../shell/PanelLink';
 import { Link } from 'react-router';
 import { toHref, withLoc } from '../nav/location';
-import { useLinkState, useLoc } from '../nav/useNav';
+import { useGo, useLinkState, useLoc } from '../nav/useNav';
 import { useEditor } from '../nav/useOverlays';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
-import { ConfirmButton } from '../ui/ConfirmButton';
-import { StatusPicker } from '../ui/StatusPicker';
+import { KnobSwitch } from '../ui/KnobSwitch';
+import { NodeIcon } from '../ui/NodeIcon';
+import { BranchRef } from '../ui/meta/BranchRef';
+import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
+import { PrRef } from '../ui/meta/PrRef';
+import { StatusState } from '../ui/meta/StatusState';
+import { TaskId } from '../ui/meta/TaskId';
+import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { FilterTools } from '../shell/FilterTools';
+import { SearchField } from '../shell/SearchField';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { BulkActions } from './BulkActions';
 import { DeskToggle } from './DeskToggle';
 import styles from './TaskList.module.css';
 
-/** Every task in the world, each with its desk toggle. */
+const COLUMNS = 7;
+
+type Show = 'open' | 'all';
+const SHOW_OPTIONS = [
+  { id: 'open', label: 'Open' },
+  { id: 'all', label: 'All' },
+] as const;
+
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/** Which switch option a status set is: Open, All (no status picked), or neither. */
+function showOf(statuses: readonly string[]): Show | null {
+  if (statuses.length === 0) return 'all';
+  return sameSet(statuses, OPEN_STATUSES) ? 'open' : null;
+}
+
+/** Every task in the world, each with its node, its status and state, and its desk toggle. */
 export function TaskList() {
   const { world, status, errors, retry } = useWorld();
-  const { filters, listFilters } = useLoc();
-  const { open: editTask, closeIf: closeEditorIf } = useEditor();
-  const loc = useLoc();
-  const linkState = useLinkState();
-  const setStatus = useSetStatus();
-  const deleteTask = useDeleteTask();
-  // Which row's status is being picked.
-  const [picking, setPicking] = useState<TaskId | null>(null);
-  // Which row is asking whether to delete.
-  const [deleting, setDeleting] = useState<TaskId | null>(null);
+  const { filters, listFilters, edit } = useLoc();
+  const go = useGo();
+  const { open: editTask } = useEditor();
   const attention = useMemo(() => Object.values(world.attention), [world.attention]);
   // Re-derived only when the world or the filters move, not on every frame
   // the server publishes.
   const rows = useMemo(() => listTasks(world, filters, listFilters), [world, filters, listFilters]);
+  const lanes = useMemo(() => projectOrder(world), [world]);
   // The ticked rows, only ever listed ones: a task the filter hides is
   // unticked, so the bar never acts on a row the user cannot see.
-  const [ticked, setTicked] = useState<ReadonlySet<TaskId>>(new Set());
+  const [ticked, setTicked] = useState<ReadonlySet<TaskIdValue>>(new Set());
   // Why the last bulk run failed. It describes that run's rows, so any tick clears it.
   const [failure, setFailure] = useState<string | null>(null);
   // Pruned while rendering, not in an effect, so no frame draws a hidden tick.
@@ -61,24 +83,38 @@ export function TaskList() {
   useEffect(() => {
     if (tickAll.current) tickAll.current.indeterminate = selected.length > 0 && !allTicked;
   }, [selected.length, allTicked]);
-  const retick = (change: (prev: ReadonlySet<TaskId>) => ReadonlySet<TaskId>) => {
+  const retick = (change: (prev: ReadonlySet<TaskIdValue>) => ReadonlySet<TaskIdValue>) => {
     setFailure(null);
     setTicked(change);
   };
   // The narrow layout keeps its filters in the Filters side sheet.
   const narrow = useLayoutMode() === 'narrow';
-  const toggle = (taskId: TaskId) =>
+  const toggle = (taskId: TaskIdValue) =>
     retick((prev) => {
       const next = new Set(prev);
       if (!next.delete(taskId)) next.add(taskId);
       return next;
     });
+  const show = showOf(listFilters.statuses);
 
   return (
     <div className={styles.view} data-testid="task-list">
       {!narrow && (
         <div className={styles.head}>
-          <FilterTools view="list" />
+          <SearchField label="Search the tasks" className={styles.search} labelVisible={false} />
+          <KnobSwitch
+            label="Show"
+            options={SHOW_OPTIONS}
+            value={show}
+            onChange={(next) =>
+              go({ listFilters: { statuses: next === 'all' ? [] : [...OPEN_STATUSES] } })
+            }
+          />
+          <FilterTools view="list" search={false} />
+          <span className={styles.count}>
+            {rows.length} {show === 'open' ? 'open ' : ''}
+            {rows.length === 1 ? 'task' : 'tasks'}
+          </span>
         </div>
       )}
       {selected.length > 0 && (
@@ -94,10 +130,10 @@ export function TaskList() {
           onClear={() => retick(() => new Set())}
         />
       )}
-      <table className={styles.table}>
+      <table className={styles.table} data-ticking={selected.length > 0 || undefined}>
         <thead>
           <tr>
-            <th>
+            <th className={styles.node}>
               <input
                 ref={tickAll}
                 type="checkbox"
@@ -106,110 +142,37 @@ export function TaskList() {
                 onChange={() => retick(() => new Set(allTicked ? [] : rows.map((r) => r.task.id)))}
               />
             </th>
-            <th>id</th>
-            <th>title</th>
-            <th>project</th>
-            <th>branch</th>
-            <th>status</th>
-            <th>state</th>
-            <th />
+            <th>Id</th>
+            <th>Title</th>
+            <th>Project</th>
+            <th>Worktree or branch</th>
+            <th>Status</th>
+            <th>Desk</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ task, onDesk, agent }) => (
-            <tr
-              key={task.id}
-              data-task-id={task.id}
-              data-on-desk={onDesk}
-              // A click on a control in the row is that control's, not the
-              // row's. Asked of the target rather than stopped per cell, so a
-              // control added later needs no guard of its own.
-              onClick={(e) => {
-                if (!(e.target as HTMLElement).closest('button, select, input, a')) {
-                  editTask(task.id);
-                }
-              }}
-            >
-              <td>
-                <input
-                  type="checkbox"
-                  aria-label={`Select ${task.id}`}
-                  checked={ticked.has(task.id)}
-                  onChange={() => toggle(task.id)}
-                />
-              </td>
-              <td className={styles.mono}>
-                {/* On the desk, the id opens the task's card. */}
-                {onDesk ? (
-                  <Link
-                    to={toHref(withLoc(loc, { card: { kind: 'task', id: task.id } }))}
-                    state={linkState}
-                    className={styles.idLink}
-                  >
-                    {task.id}
-                  </Link>
-                ) : (
-                  task.id
-                )}
-              </td>
-              <td>
-                {/* A real button: a row reaches no keyboard. */}
-                <button
-                  type="button"
-                  className={`${styles.title} wrap`}
-                  onClick={() => editTask(task.id)}
-                >
-                  {task.title}
-                </button>
-              </td>
-              <td>{task.project}</td>
-              <td className={`${styles.mono} wrap`}>{task.branch}</td>
-              <td>
-                <StatusPicker
-                  task={task}
-                  picking={picking === task.id}
-                  onPick={() => setPicking(task.id)}
-                  onDone={() => setPicking(null)}
-                  onChange={(status) => {
-                    setPicking(null);
-                    return setStatus.mutateAsync({ taskId: task.id, status });
-                  }}
-                />
-              </td>
-              <td>{stateCell(task, agent, attention, gateOf(world, agent))}</td>
-              <td>
-                <div className={styles.actions}>
-                  <DeskToggle taskId={task.id} onDesk={onDesk} />
-                  {/* One question open at a time: two rows asking at once is two
-                    destructive actions one click apart. */}
-                  <ConfirmButton
-                    question="Delete this task?"
-                    confirm="Delete it"
-                    asking={deleting === task.id}
-                    onAsk={() => setDeleting(task.id)}
-                    onDismiss={() => setDeleting(null)}
-                    onConfirm={async () => {
-                      await deleteTask.mutateAsync({ taskId: task.id });
-                      // An editor left open on the task refetches a task that is gone.
-                      closeEditorIf(task.id);
-                    }}
-                  >
-                    Delete
-                  </ConfirmButton>
-                </div>
-              </td>
-            </tr>
+          {rows.map((row) => (
+            <Row
+              key={row.task.id}
+              row={row}
+              open={edit === row.task.id}
+              ticked={ticked.has(row.task.id)}
+              onTick={() => toggle(row.task.id)}
+              onOpen={() => editTask(row.task.id)}
+              lane={Math.max(0, lanes.indexOf(row.task.project))}
+              stateCell={stateCell(row.task, row.agent, attention, gateOf(world, row.agent))}
+            />
           ))}
           {status === 'loading' && (
             <tr>
-              <td colSpan={8} className={styles.empty}>
+              <td colSpan={COLUMNS} className={styles.empty}>
                 Loading…
               </td>
             </tr>
           )}
           {status === 'error' && (
             <tr>
-              <td colSpan={8} className={styles.empty} role="alert">
+              <td colSpan={COLUMNS} className={styles.empty} role="alert">
                 Could not load the tasks: {errors[0]?.message ?? 'unknown error'}{' '}
                 <AppButton icon={actionIcon('retry')} onClick={retry}>
                   Retry
@@ -219,7 +182,7 @@ export function TaskList() {
           )}
           {status === 'ready' && rows.length === 0 && (
             <tr>
-              <td colSpan={8} className={styles.empty}>
+              <td colSpan={COLUMNS} className={styles.empty}>
                 No task matches these filters.
               </td>
             </tr>
@@ -230,7 +193,118 @@ export function TaskList() {
   );
 }
 
-/** The state in words, plus the caret when the status and the agent disagree. */
+/** One task: its node (the checkbox on hover), id, title, project, where, status and desk. */
+function Row({
+  row,
+  open,
+  ticked,
+  onTick,
+  onOpen,
+  lane,
+  stateCell,
+}: {
+  row: ListRow;
+  open: boolean;
+  ticked: boolean;
+  onTick: () => void;
+  onOpen: () => void;
+  lane: number;
+  stateCell: React.ReactNode;
+}) {
+  const { task, onDesk, look, worktree, pr } = row;
+  const loc = useLoc();
+  const linkState = useLinkState();
+  const { idPrefix } = useOwnHost();
+  const live = look.prominence === 'card';
+  const tick = laneColour(lane);
+  return (
+    <tr
+      data-task-id={task.id}
+      data-on-desk={onDesk}
+      data-open={open || undefined}
+      aria-selected={open || undefined}
+      // A click on a control in the row is that control's, not the
+      // row's. Asked of the target rather than stopped per cell, so a
+      // control added later needs no guard of its own.
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('button, select, input, a')) onOpen();
+      }}
+    >
+      <td className={styles.node}>
+        <span className={styles.icon}>
+          <NodeIcon
+            state={look.mark}
+            built={look.built}
+            waits={look.waits}
+            size={live ? 16 : 12}
+            decorative
+          />
+        </span>
+        <input
+          type="checkbox"
+          className={styles.check}
+          aria-label={`Select ${task.id}`}
+          checked={ticked}
+          onChange={onTick}
+        />
+      </td>
+      <td>
+        {/* On the desk, the id opens the task's card. */}
+        {onDesk ? (
+          <Link
+            to={toHref(withLoc(loc, { card: { kind: 'task', id: task.id } }))}
+            state={linkState}
+            className={styles.idLink}
+          >
+            <TaskId id={task.id} />
+          </Link>
+        ) : (
+          <TaskId id={task.id} />
+        )}
+      </td>
+      <td className={styles.titleCell}>
+        <div className={styles.line}>
+          {/* A real button: a row reaches no keyboard. */}
+          <button type="button" className={`${styles.title} truncate`} onClick={onOpen}>
+            {task.title}
+          </button>
+          {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
+          <CommRefs ids={task.comms} interactive />
+        </div>
+      </td>
+      <td>
+        <span className={styles.project}>
+          <span
+            className={styles.tick}
+            style={{ background: tick.colour }}
+            data-dashed={tick.dashed || undefined}
+            aria-hidden="true"
+          />
+          {task.project}
+        </span>
+      </td>
+      <td className={styles.where}>
+        <span className={styles.line}>
+          {worktree ? (
+            <WorktreeChip name={worktreeName(worktree, idPrefix)} />
+          ) : (
+            task.branch && <BranchRef branch={task.branch} />
+          )}
+          {pr && <PrRef pr={pr} />}
+        </span>
+      </td>
+      <td>{stateCell}</td>
+      <td>
+        <DeskToggle taskId={task.id} onDesk={onDesk} />
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * The status tag, then the state in words, plus the caret when the status and
+ * the agent disagree. The words are dropped where they only restate the status.
+ */
 function stateCell(
   task: TaskRow,
   agent: Agent | undefined,
@@ -238,22 +312,26 @@ function stateCell(
   gate: WorktreeGate | null,
 ) {
   const progress = progressOf(task, agent, attention, gate);
+  const words = progress.echoesStatus ? '' : progress.words;
   return (
-    <>
-      {/* The list's one way into the panel: the state is the agent's, so it
-          opens the agent's session. */}
-      {agent ? <PanelLink tab={sessionTab(agent.id)}>{progress.words}</PanelLink> : progress.words}
-      {progress.drift && (
-        <span
-          className={styles.drift}
-          role="img"
-          aria-label={driftLabel(progress)}
-          data-drift={progress.drift}
-        >
-          {' '}
-          ▲
-        </span>
-      )}
-    </>
+    <StatusState
+      status={task.status}
+      needsYou={progress.state === 'needs-attention'}
+      // The list's one way into the panel: the state is the agent's, so it
+      // opens the agent's session.
+      words={agent && words ? <PanelLink tab={sessionTab(agent.id)}>{words}</PanelLink> : words}
+      after={
+        progress.drift && (
+          <span
+            className={styles.drift}
+            role="img"
+            aria-label={driftLabel(progress)}
+            data-drift={progress.drift}
+          >
+            ▲
+          </span>
+        )
+      }
+    />
   );
 }
