@@ -650,19 +650,21 @@ function Capture({
     <>
       <ProjectField names={names} inView={inView} project={project} setProject={setProject} />
 
-      <SegmentedControl
-        label="Kind"
-        items={[
-          { id: 'task', label: 'Task' },
-          { id: 'agent', label: 'Free agent' },
-          { id: 'investigate', label: 'Investigation' },
-          // Only where a Linear team is configured. Everything else about
-          // this kind is walled off in `LinearFields`.
-          ...(hasLinear ? [{ id: 'linear' as const, label: 'Linear' }] : []),
-        ]}
-        pressed={kind}
-        onPress={setKind}
-      />
+      <div className={styles.kind}>
+        <SegmentedControl
+          label="Kind"
+          items={[
+            { id: 'task', label: 'Task' },
+            { id: 'agent', label: 'Free agent' },
+            { id: 'investigate', label: 'Investigation' },
+            // Only where a Linear team is configured. Everything else about
+            // this kind is walled off in `LinearFields`.
+            ...(hasLinear ? [{ id: 'linear' as const, label: 'Linear' }] : []),
+          ]}
+          pressed={kind}
+          onPress={setKind}
+        />
+      </div>
 
       {kind === 'linear' && (
         <>

@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useHost } from '../api/host';
 import styles from './ConnectionBanner.module.css';
 
@@ -20,6 +21,7 @@ export function HostBanner() {
     : since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return (
     <div className={styles.banner} role="status" aria-label="Agent host" data-host="unreachable">
+      <Icon name="warn" size={13} />
       Agent host unreachable since {at}, showing the last known agents. Run{' '}
       <code>mael self restart</code>.
     </div>

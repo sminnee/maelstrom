@@ -1,64 +1,63 @@
+/* The sign-in screen: one box on the ground, the lockup at its head. */
 .screen {
   display: grid;
   place-items: center;
   min-height: 100dvh;
   padding: var(--u-2);
-  background: var(--bg-sunken);
-  font-family: var(--font);
-  color: var(--fg);
+  background: var(--ground);
+  font-family: var(--font-ui);
+  color: var(--ink);
 }
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--u-2);
-  width: min(100%, 360px);
-  padding: var(--u-3);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  width: min(100%, calc(var(--u) * 45));
+  padding: calc(var(--u) * 3.5);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
 }
 .title {
-  display: flex;
-  align-items: center;
-  gap: var(--u);
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
+  margin: 0 0 var(--u);
+  font-size: var(--text-xl);
 }
 .rule {
   display: flex;
   align-items: center;
   gap: var(--u);
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .rule::before,
 .rule::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 .lede {
   margin: 0;
+  font-size: var(--text-ui);
 }
 .command {
   display: flex;
   align-items: center;
   gap: var(--u);
   padding: var(--u) var(--u-2);
-  background: var(--bg-sunken);
-  border-radius: var(--radius);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
 }
 /* Mono Means Literal: the command is typed as shown. */
 .command code {
   flex: 1;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--fg-literal);
+  color: var(--ink);
   user-select: all;
 }
 .faint {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
 }

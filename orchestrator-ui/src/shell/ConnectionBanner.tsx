@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../store/store';
 import styles from './ConnectionBanner.module.css';
@@ -33,6 +34,7 @@ export function ConnectionBanner({ hasData }: { hasData: boolean }) {
       aria-label="Connection"
       data-tone={quiet ? 'quiet' : undefined}
     >
+      {!quiet && <Icon name="warn" size={13} />}
       {text}
     </div>
   );

@@ -12,7 +12,7 @@ import {
   type ConsoleFilter,
 } from '../selectors/operations';
 import { useAppStore } from '../store/store';
-import { actionIcon } from '../ui/actionIcons';
+import { IconButton } from '../ui/IconButton';
 import { SearchField } from '../ui/SearchField';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { OperationLog } from './OperationLog';
@@ -136,14 +136,12 @@ export function Console({
       {layout === 'drawer' && (
         <>
           <Grip />
-          <button
-            type="button"
-            className={`bareButton ${styles.close}`}
-            aria-label="Close console"
+          <IconButton
+            label="Close console"
+            icon="close"
+            className={styles.close}
             onClick={closeConsole}
-          >
-            {actionIcon('close')}
-          </button>
+          />
         </>
       )}
       <div className={styles.side}>
