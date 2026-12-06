@@ -72,6 +72,8 @@ export interface AppStore {
   answerLater(key: string): void;
   /** Bring a wait put aside back. */
   review(key: string): void;
+  /** Keep the reading tab `key` beside the main view: see `UiState.splitHeldFor`. */
+  holdSplit(key: string | null): void;
 }
 
 /** The store's tabs, with the active one the location names. */
@@ -168,6 +170,8 @@ export const useAppStore = create<AppStore>()(
             ? { ui: { ...s.ui, later: s.ui.later.filter((k) => k !== key) } }
             : s,
         ),
+      holdSplit: (splitHeldFor) =>
+        set((s) => (s.ui.splitHeldFor === splitHeldFor ? s : { ui: { ...s.ui, splitHeldFor } })),
     }),
     {
       name: TABS_STORAGE_KEY,
