@@ -1,0 +1,64 @@
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  min-width: 0;
+}
+.trigger {
+  anchor-name: var(--anchor-name);
+}
+/* The popout opens below the Filter button, from its left edge. */
+.popout:popover-open {
+  gap: var(--u);
+  min-width: 210px;
+  left: anchor(left);
+  right: auto;
+}
+.popout :global(label),
+.popout > span {
+  justify-content: space-between;
+}
+/* A chosen filter: an Ink chip, with its remove control. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-half);
+  min-width: 0;
+  max-width: 240px;
+  padding: 0 var(--u-half) 0 var(--u);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 3);
+  color: var(--ground);
+  white-space: nowrap;
+}
+.remove {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--u-2);
+  min-width: 0;
+  height: var(--u-2);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.remove:hover {
+  background: color-mix(in srgb, var(--ground) 20%, transparent);
+}
+.search input {
+  width: 200px;
+  height: var(--control-small);
+  padding: 0 var(--unit);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--ground);
+  font: inherit;
+  color: var(--ink);
+}

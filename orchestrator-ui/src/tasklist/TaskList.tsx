@@ -18,6 +18,8 @@ import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { StatusPicker } from '../ui/StatusPicker';
+import { FilterTools } from '../shell/FilterTools';
+import { useLayoutMode } from '../layout/useLayoutMode';
 import { BulkActions } from './BulkActions';
 import { DeskToggle } from './DeskToggle';
 import styles from './TaskList.module.css';
@@ -63,6 +65,8 @@ export function TaskList() {
     setFailure(null);
     setTicked(change);
   };
+  // The narrow layout keeps its filters in the Filters side sheet.
+  const narrow = useLayoutMode() === 'narrow';
   const toggle = (taskId: TaskId) =>
     retick((prev) => {
       const next = new Set(prev);
@@ -72,6 +76,11 @@ export function TaskList() {
 
   return (
     <div className={styles.view} data-testid="task-list">
+      {!narrow && (
+        <div className={styles.head}>
+          <FilterTools view="list" />
+        </div>
+      )}
       {selected.length > 0 && (
         <BulkActions
           rows={selected}

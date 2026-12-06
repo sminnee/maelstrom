@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router';
+import { useEffect, useMemo } from 'react';
 import type { AgentStatusFilter, Filters } from '../selectors/filters';
 import { AGENT_STATUS_LABELS } from '../selectors/filters';
 import { filterOptions } from '../selectors/filterOptions';
@@ -8,9 +7,9 @@ import { commLabel } from '../selectors/comms';
 import { useWorld } from '../api/useWorld';
 import { TASK_STATUSES } from '../protocol/entities';
 import { MultiSelect } from '../ui/MultiSelect';
-import { useShowing } from '../layout/useShowing';
 import { useGo, useLoc } from '../nav/useNav';
 import type { View } from '../store/uiSlice';
+import { SearchField } from './SearchField';
 import styles from './FilterBar.module.css';
 
 const TASK_STATUS_OPTIONS = TASK_STATUSES.map((status) => ({ value: status, label: status }));
@@ -21,16 +20,17 @@ const AGENT_STATUS_OPTIONS = Object.entries(AGENT_STATUS_LABELS).map(([value, la
 }));
 
 /**
- * The shared filters, plus the controls of each main view on screen. `stack`
- * draws them as a column, for the narrow layout's Filters side sheet.
+ * The narrow layout's filters: the shared filters, plus the controls of the
+ * view on screen. `stack` draws them as a column, for the Filters side sheet.
+ * The wide and medium layouts use `FilterTools` in place of this.
  */
 export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
   const { world, status } = useWorld();
-  const showing = useShowing();
-  const { filters, listFilters } = useLoc();
+  const { filters, listFilters, view } = useLoc();
+  const showing: readonly View[] = useMemo(() => [view], [view]);
   const go = useGo();
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
-  const views = useMemo(() => showing.filter((p): p is View => p !== 'tabs'), [showing]);
+  const views = showing;
   const { project, branch } = filters;
   // The canvas options run the graph over every task, so build them only on a change.
   const options = useMemo(
@@ -49,11 +49,8 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
     if (stale) go({ filters: { branch: null } }, { replace: true });
   }, [stale, go]);
 
-  // The Comms, Projects and Foreman views do not filter by project, so they have no use for this
-  // control.
-  const projectApplies = !(
-    views.length > 0 && views.every((v) => v === 'comms' || v === 'projects' || v === 'foreman')
-  );
+  // The Comms and Projects views do not filter by project, so they have no use for this control.
+  const projectApplies = !views.every((v) => v === 'comms' || v === 'projects');
 
   return (
     <div className={layout === 'stack' ? styles.stack : styles.bar}>
@@ -119,13 +116,15 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
       {(showing.includes('desk') || showing.includes('list')) && (
         <CommField value={filters.comm} onChange={(comm) => setFilters({ comm })} />
       )}
-      {(showing.includes('desk') || showing.includes('list')) && <SearchField />}
+      {(showing.includes('desk') || showing.includes('list')) && (
+        <SearchField className={styles.field} />
+      )}
     </div>
   );
 }
 
 /** The Comm filter: the open comms, and the one in force even when it is closed. */
-function CommField({
+export function CommField({
   value,
   onChange,
 }: {
@@ -147,69 +146,6 @@ function CommField({
           </option>
         ))}
       </select>
-    </label>
-  );
-}
-
-/** How long typing pauses before the Search text reaches the URL. */
-const SEARCH_COMMIT_MS = 200;
-
-/**
- * The Search field. It holds what is typed and commits it after a pause, so a
- * keystroke does not re-derive every view and refit the canvas.
- */
-function SearchField() {
-  const committed = useLoc().filters.text;
-  const { key } = useLocation();
-  const go = useGo();
-  const [draft, setDraft] = useState(committed);
-  // The text the URL holds as far as this field knows: its own last commit, or
-  // the last text it took from the URL. A URL text that differs is a change
-  // made elsewhere, such as Back, and the field takes it.
-  const [sent, setSent] = useState(committed);
-  // Each navigation, by its key rather than its text: a Back can land on the
-  // text last rendered when the commit between was never rendered.
-  const [seenKey, setSeenKey] = useState(key);
-  if (seenKey !== key) {
-    setSeenKey(key);
-    if (committed !== sent) {
-      setSent(committed);
-      setDraft(committed);
-    }
-  }
-  const latest = useRef(draft);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // One entry for a search, not one per pause: Back leaves the search, not a word.
-  const commit = (text: string) => {
-    setSent(text);
-    go({ filters: { text } }, { replace: true });
-  };
-  useEffect(
-    () => () => {
-      // Closing the Filters side sheet inside the pause must not drop the text.
-      if (timer.current === null) return;
-      clearTimeout(timer.current);
-      go({ filters: { text: latest.current } }, { replace: true });
-    },
-    [go],
-  );
-  return (
-    <label className={styles.field}>
-      <span>Search</span>
-      <input
-        type="search"
-        value={draft}
-        onChange={(e) => {
-          const text = e.target.value;
-          setDraft(text);
-          latest.current = text;
-          if (timer.current !== null) clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            timer.current = null;
-            commit(text);
-          }, SEARCH_COMMIT_MS);
-        }}
-      />
     </label>
   );
 }

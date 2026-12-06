@@ -20,15 +20,24 @@ describe('the task list', () => {
       .map((r) => r.getAttribute('data-task-id'))
       .filter(Boolean);
   const listedIds = () => rowOrder().sort();
-  /** Toggle statuses in the Status menu, then close it. */
+  /** The Status trigger, in the Filter popout of the Tasks head. */
+  const statusTrigger = async (user: ReturnType<typeof userEvent.setup>) => {
+    const popout = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Filter"]')!;
+    if (popout.style.display !== 'block') {
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+    }
+    return within(popout).getByRole('button', { name: /^Status/ });
+  };
+  /** Toggle statuses in the Status menu of the Filter popout, then close both. */
   const toggleStatuses = async (
     user: ReturnType<typeof userEvent.setup>,
     ...statuses: string[]
   ) => {
-    await user.click(screen.getByRole('button', { name: /^Status/ }));
+    await user.click(await statusTrigger(user));
     for (const status of statuses) {
       await user.click(screen.getByRole('menuitemcheckbox', { name: status }));
     }
+    await user.keyboard('{Escape}');
     await user.keyboard('{Escape}');
   };
   /** Tick every status back on, so finished tasks are listed too. */
@@ -103,7 +112,7 @@ describe('the task list', () => {
     const user = userEvent.setup();
     await renderApp();
     await goToList(user);
-    const trigger = screen.getByRole('button', { name: /^Status/ });
+    const trigger = await statusTrigger(user);
     expect(trigger).toHaveTextContent(/^todo, in-progress$/);
 
     await toggleStatuses(user, 'todo', 'in-progress');
@@ -115,6 +124,7 @@ describe('the task list', () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/tasks?status=all' });
     expect(listedIds()).toEqual(Object.keys(seedWorld().world.tasks).sort());
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
     await user.type(screen.getByLabelText('Search'), 'NORT');
     await waitFor(() => expect(router.state.location.search).toBe('?status=all&q=NORT'));
     expect(router.state.historyAction).toBe('REPLACE');
