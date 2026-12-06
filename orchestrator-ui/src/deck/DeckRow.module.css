@@ -1,11 +1,10 @@
-/* A full-width band rather than a card on a board. The 4px left edge carries
-   phase, as it does everywhere else. */
+/* A full-width band rather than a card on a board. The node shape before the state words
+   carries the state, as on the canvas. */
 .row {
   position: relative;
   display: flex;
   align-items: stretch;
   border-bottom: 1px solid var(--border);
-  border-left: 4px solid var(--phase);
   background: var(--bg-raised);
   /* The sink into the sunken plane crossfades, as it does on the node. */
   transition: background 0.2s;
@@ -105,18 +104,15 @@
   min-width: 0;
   font-size: var(--text-sm);
 }
+/* The node shape has room round it for its ring. The row does not need that room. */
+.status > svg {
+  margin: calc(var(--u) * -0.75) calc(var(--u) * -0.5);
+}
 /* `flex: 1` with the `min-width: 0` of `truncate` is what lets it shrink below
    its content; `min-width` alone loses to the flex item's automatic minimum. */
 .state {
   flex: 1;
   color: var(--fg-muted);
-}
-.dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--mark-neutral);
 }
 .meta {
   display: flex;
@@ -162,34 +158,6 @@
   color: var(--attention);
 }
 
-/* The state channel, read from the same attribute the canvas node uses. */
-.row[data-state='working'] .dot {
-  background: var(--phase);
-}
-.row[data-state='ready'] .dot,
-.row[data-state='awaiting-merge'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--phase);
-}
-.row[data-state='done'] .dot {
-  background: var(--ok);
-}
-.row[data-state='finalising'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--ok);
-}
-.row[data-state='exited'] .dot {
-  background: var(--danger);
-}
-/* Hollow says the process is not running, the way `ready` says it has not
-   started. `--tone-dormant` is the token written for exactly this reading. */
-.row[data-state='stopped'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--tone-dormant);
-}
-.row[data-state='needs-attention'] .dot {
-  background: var(--attention);
-}
 /* A wash and an amber rule, not the board's glow: a row cannot glow without lighting its neighbours. */
 .row[data-state='needs-attention'] {
   background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));
@@ -200,9 +168,6 @@
   font-weight: 500;
 }
 /* The ask's wash and rule, in Reply Yellow. */
-.row[data-state='unanswered'] .dot {
-  background: var(--unanswered);
-}
 .row[data-state='unanswered'] {
   background: color-mix(in srgb, var(--unanswered) 8%, var(--bg-raised));
   border-bottom-color: color-mix(in srgb, var(--unanswered) 40%, var(--border));
@@ -214,11 +179,10 @@
 .row[data-state='idle'] {
   opacity: 0.8;
 }
-/* Parked — the sunken plane, not a fade. See `TaskNode.module.css`. */
+/* Parked: the sunken plane, not a fade. */
 .row[data-state='stopped'] {
   opacity: 0.9;
   background: var(--bg-sunken);
-  border-left-color: var(--phase-dormant);
 }
 /* The title alone: `.state` is already muted at rest here, unlike the canvas,
    where the status row carries `--fg` and steps down with the rest. */
@@ -234,12 +198,10 @@
 }
 
 /* Under an operation. A running one hatches the band;
-   one that ended badly takes the danger rule and words. The left
-   edge stays the phase alone. */
+   one that ended badly takes the danger rule and words. */
 .row[data-operation='refused'],
 .row[data-operation='failed'] {
   border-color: var(--danger);
-  border-left-color: var(--phase);
 }
 .row[data-operation='refused'] .state,
 .row[data-operation='failed'] .state {

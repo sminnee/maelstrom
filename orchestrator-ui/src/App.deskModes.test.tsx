@@ -10,14 +10,18 @@ const ONE_PROJECT = '/desk/kanban?project=northwind';
 
 const WARNING = 'main is 3 commits behind origin/main — run `mael project check northwind`';
 
-const column = (name: string) => screen.getByRole('region', { name });
 const board = () => within(screen.getByTestId('desk-kanban'));
 const lane = (name: string) => board().getByRole('group', { name });
 /** The cell of zone `name` in the lane of project `project`. */
 const cell = (project: string, name: string) =>
   within(lane(project)).getByRole('region', { name: `${name}, ${project}` });
 const card = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-testid="deck-row"][data-task-id="${id}"]`)!;
+  document.querySelector<HTMLElement>(`[data-testid="kanban-card"][data-task-id="${id}"]`)!;
+/** The task ids of the cards in a cell, top to bottom. */
+const cardIds = (cellEl: HTMLElement) =>
+  within(cellEl)
+    .queryAllByTestId('kanban-card')
+    .map((c) => c.getAttribute('data-task-id'));
 
 /** jsdom has no drag: a stub carries the data the way a browser would. */
 function dataTransfer() {
@@ -47,51 +51,82 @@ describe('the desk modes', () => {
   it('switches the drawn view and the path', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp();
-    const modes = screen.getByRole('navigation', { name: 'Desk mode' });
-    await user.click(within(modes).getByRole('link', { name: 'Kanban' }));
+    const modes = screen.getByRole('group', { name: 'Desk mode' });
+    expect(within(modes).getByRole('button', { name: 'Graph' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(within(modes).getByRole('button', { name: 'Kanban' }));
     expect(router.state.location.pathname).toBe('/desk/kanban');
     expect(screen.getByTestId('desk-kanban')).toBeInTheDocument();
     expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
-    await user.click(within(modes).getByRole('link', { name: 'List' }));
+    await user.click(within(modes).getByRole('button', { name: 'List' }));
     expect(router.state.location.pathname).toBe('/desk/list');
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
 
-  it('draws one column per zone in board order, each with its count', async () => {
+  it('draws one lane with work of one project, under one head per zone with its count', async () => {
     await renderApp({ url: ONE_PROJECT });
-    const heads = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
-    expect(heads).toEqual(['Queued', 'Next', 'Running', 'Built', 'Done']);
+    const heads = board().getAllByRole('heading', { level: 2 });
+    expect(heads.map((h) => h.firstChild?.textContent)).toEqual([
+      'Queued',
+      'Next',
+      'Running',
+      'Built',
+      'Done',
+    ]);
     // NORT-20 follows nothing, so it is the one task ready to start.
-    expect(within(column('Next')).getByTestId('zone-count')).toHaveTextContent('1');
-    expect(within(column('Next')).getAllByTestId('deck-row')).toHaveLength(1);
-    expect(board().queryByRole('group')).not.toBeInTheDocument();
+    expect(within(heads[1]!).getByTestId('zone-count')).toHaveTextContent('1');
+    expect(
+      board()
+        .getAllByRole('group')
+        .map((g) => g.getAttribute('aria-label')),
+    ).toEqual(['northwind']);
+    expect(cardIds(cell('northwind', 'Next'))).toEqual(['NORT-20']);
   });
 
-  it('draws a lane per project across the zone columns, with work of two projects', async () => {
-    await renderApp({ url: '/desk/kanban' });
+  it('draws a lane per project across the zone columns: a card for live work, a quiet row for the rest', async () => {
+    const { server } = await renderApp({ url: '/desk/kanban' });
     const lanes = board()
       .getAllByRole('group')
       .map((g) => g.getAttribute('aria-label'));
     expect(lanes).toEqual(['maelstrom', 'northwind']);
-    // The zone heads draw once, over all the lanes.
-    expect(
-      board()
-        .getAllByRole('heading', { level: 2 })
-        .map((h) => h.textContent),
-    ).toEqual([
-      expect.stringMatching(/^Queued/),
-      expect.stringMatching(/^Next/),
-      expect.stringMatching(/^Running/),
-      expect.stringMatching(/^Built/),
-      expect.stringMatching(/^Done/),
-    ]);
     for (const name of lanes) {
       const zones = within(lane(name!)).getAllByRole('region');
       expect(zones.map((r) => r.getAttribute('aria-label'))).toEqual(
         ['Queued', 'Next', 'Running', 'Built', 'Done'].map((zone) => `${zone}, ${name}`),
       );
     }
-    expect(within(cell('northwind', 'Next')).getAllByTestId('deck-row')).toHaveLength(1);
+    // An agent works or waits: a card with its facts and its note. Attention leads.
+    expect(cardIds(cell('northwind', 'Running'))).toEqual(['NORT-12', 'NORT-7', 'NORT-9']);
+    expect(card('NORT-9')).toHaveAttribute('data-prominence', 'card');
+    expect(card('NORT-9')).toHaveTextContent('Rewriting the migration for the new collation.');
+
+    // A built task with no agent is a quiet row that ends with its PR. Four done
+    // tasks fold to three and a count; a worktree that holds no node can close.
+    await act(async () => {
+      server.change({ kind: 'task', ids: ['NORT-9.1', 'NORT-7.1', 'NORT-15', 'NORT-20'] }, (w) => {
+        for (const id of ['NORT-9.1', 'NORT-7.1', 'NORT-15'])
+          w.tasks[id] = { ...w.tasks[id]!, status: 'merged', done: true };
+        w.tasks['NORT-20'] = {
+          ...w.tasks['NORT-20']!,
+          status: 'built',
+          prs: [{ number: 130, url: '' }],
+        };
+      });
+      server.change({ kind: 'desk', ids: ['task:NORT-3'] }, (w) => {
+        w.desk['task:NORT-3'] = { id: 'task:NORT-3', addedAt: '2026-01-01T00:00:00Z' };
+      });
+      server.change({ kind: 'worktree', ids: ['northwind-charlie'] }, (w) => {
+        w.worktrees['northwind-charlie']!.isClosed = false;
+      });
+    });
+    await waitFor(() => expect(cardIds(cell('northwind', 'Built'))).toEqual(['NORT-20']));
+    expect(within(card('NORT-20')).getByLabelText('PR #130')).toBeInTheDocument();
+    const done = cell('northwind', 'Done');
+    expect(cardIds(done)).toHaveLength(3);
+    expect(done).toHaveTextContent('1 more done');
+    expect(done).toHaveTextContent('1 can close');
   });
 
   it('marks a lane head whose project has a Project warning, in the board and the list', async () => {
@@ -129,9 +164,9 @@ describe('the desk modes', () => {
     const before = server.requests.length;
     const transfer = dataTransfer();
     fireEvent.dragStart(card('NORT-20'), { dataTransfer: transfer });
-    fireEvent.dragOver(column('Running'), { dataTransfer: transfer });
-    expect(column('Running')).not.toHaveAttribute('data-drop');
-    fireEvent.drop(column('Running'), { dataTransfer: transfer });
+    fireEvent.dragOver(cell('northwind', 'Running'), { dataTransfer: transfer });
+    expect(cell('northwind', 'Running')).not.toHaveAttribute('data-drop');
+    fireEvent.drop(cell('northwind', 'Running'), { dataTransfer: transfer });
     fireEvent.dragEnd(card('NORT-20'), { dataTransfer: transfer });
     // A write goes out after an await, so let one land before asserting there is none.
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -141,7 +176,7 @@ describe('the desk modes', () => {
   it('opens a clicked card at the slot edge, on the mode’s own path', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/desk/kanban' });
-    await user.click(within(card('NORT-20')).getByRole('link'));
+    await user.click(within(card('NORT-20')).getByRole('link', { name: /Add a search/ }));
     expect(router.state.location.pathname).toBe('/desk/kanban/task/NORT-20');
     const dialog = screen.getByTestId('slot-card');
     expect(dialog).toHaveAccessibleName(/Add a search to the orders table/);

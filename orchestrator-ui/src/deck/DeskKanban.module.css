@@ -1,52 +1,94 @@
-/* Four columns side by side, each scrolling on its own. The columns share the slot, so all
-   four fit down to a narrow slot; only below 4 × 128px does the board scroll sideways. */
-.board {
+/* The kanban: the `.kb` rules of brand/mockups/desk.css. */
+.frame {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(128px, 1fr));
-  gap: var(--u);
   height: 100%;
   min-height: 0;
-  padding: var(--u);
-  overflow-x: auto;
+}
+.board {
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  padding-bottom: var(--u-3);
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   box-sizing: border-box;
-  background: var(--bg);
 }
-.column {
+/* The zone heads stay at the top while the lanes scroll. */
+.heads {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--u);
+  padding: calc(var(--u) * 0.875) var(--unit) calc(var(--u) * 0.75) calc(var(--u) * 2.75);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+.zoneHead {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 2.25);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+/* The count of a zone is a quiet fact. */
+.zoneHead b {
+  margin-left: var(--u);
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.lane {
+  padding: calc(var(--u) * 1.75) var(--unit) var(--u-half);
+}
+.laneHead {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-sunken);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-/* Only a column that accepts the dragged card lights. */
-.column[data-drop] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
-}
-.head {
-  display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--u);
   margin: 0;
-  padding: var(--u) var(--u-2);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--fg-muted);
 }
-.cards {
+/* The lane colour runs across the row's head as the lane line. */
+.laneBar {
   flex: 1;
-  min-height: 0;
-  overflow: hidden auto;
-  /* A narrow column lets its rows wrap their identity line: see `DeckRow.module.css`. */
-  container-type: inline-size;
+  height: var(--lane-width);
+  border-radius: var(--radius-pill);
+  background: var(--lane);
 }
-/* Over the board: the card it refers to stayed in its column. */
+.laneBar[data-dashed] {
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--lane) 0 20px, transparent 20px 30px);
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--u);
+  align-items: start;
+  margin-top: var(--u);
+}
+/* A cell is never shorter than one row, so an empty one still takes a drop. */
+.cell {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  min-width: 0;
+  min-height: calc(var(--u) * 3);
+  border-radius: var(--radius-code);
+}
+/* Only a cell that takes the dragged card lights. */
+.cell[data-drop] {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.more {
+  padding-left: calc(var(--u) * 2.75);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.5);
+  color: var(--slate);
+}
+/* Over the board: the card it refers to stayed in its cell. */
 .dropError {
   position: absolute;
   z-index: var(--z-card);
@@ -57,70 +99,9 @@
   align-items: center;
   gap: var(--u);
   padding: var(--u-half) var(--u);
-  border: 1px solid var(--attention);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
-  color: var(--attention);
+  border: 1px solid var(--seal);
+  border-radius: var(--radius-code);
+  background: var(--panel);
+  color: var(--seal-text);
   font-size: var(--text-sm);
-}
-/* Round the laned board, which scrolls: it holds the drop error in view. */
-.frame {
-  position: relative;
-  height: 100%;
-  min-height: 0;
-}
-.laned {
-  grid-auto-rows: auto;
-  align-content: start;
-  overflow: auto;
-}
-.zoneHead {
-  position: sticky;
-  z-index: 2;
-  top: 0;
-  /* A fixed height, so each lane head knows where to stick below it. */
-  box-sizing: border-box;
-  height: var(--control);
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-sunken);
-  /* Fills the board's padding and the column gaps round the stuck heads, so no card shows
-     through above them. */
-  box-shadow: 0 calc(-1 * var(--u-half)) 0 var(--u) var(--bg);
-}
-.zoneHead .head {
-  flex: 1;
-  padding-block: 0;
-  border-bottom: none;
-}
-.lane {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  row-gap: var(--u-half);
-  margin-top: var(--u);
-}
-/* A lane's head sticks under the zone row while its cards scroll, and the next lane's head
-   pushes it out: the lane is its containing block. */
-.laneHead {
-  position: sticky;
-  z-index: 1;
-  top: var(--control);
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: var(--u);
-  margin: 0;
-  padding: var(--u-half);
-  background: var(--bg);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--fg);
-}
-/* A cell is never shorter than one card's height, so an empty one still takes a drop. */
-.cell {
-  min-height: calc(var(--u) * 6);
-  container-type: inline-size;
 }
