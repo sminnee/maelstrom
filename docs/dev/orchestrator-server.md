@@ -2102,8 +2102,8 @@ memory, and a server-side filter would fragment the client's cache.
 Every error is `{"error": {"code", "message"}}`. The codes are the command codes below plus
 `not_implemented`, and each has one status: `unknown_id` 404, `invalid` 400, the five conflict
 codes 409, `not_implemented` 501. A route that does not exist is 404 `unknown_id`; a body that
-is not JSON is 400 `invalid`. The document comment and review routes and shaping answer 501: the
-UI keeps its controls, and the button shows the refusal.
+is not JSON is 400 `invalid`. `POST /api/shaping` answers 501: the UI keeps its control,
+and the button shows the refusal.
 
 ## Change notices
 
@@ -2535,9 +2535,6 @@ message goes without it.
 | `instruction` | `text`, `element` (optional) | A plain message: the agent prompt keys on its "From the jig for" opening. `format_instruction` opens "From the jig for {branch}", lists the **Pick**'s fields when there is an `element`, then gives the text. Blank text is refused. An `element` must be an object with a non-blank string `selector`. Any other field of the wrong shape is left out, not refused. |
 | `pick` | `scope`, `element`, `note` (optional) | A `jig.pick` External event. `format_pick` says the user asks for controls for this element, elements like this or this area, by `scope` (`element`, `similar`, `area`). It lists the **Pick**'s fields, then tells the agent to write a **Control set** and wire it in the Monkeypatch. The `element` is checked as for `instruction`, and is required. |
 | `controls` | `title`, `changes`, `css` (optional), `note` (optional) | A `jig.controls` External event. `format_controls` lists each change as `--var: from → to;`, with the label when it differs from the var. A change with no `from` reads `--var: to;  (label, was unset)`. It quotes `css` as the wiring. Then it tells the agent to apply each value, decide whether each is a token or a plain number, and delete `jig-controls.json`, `jig-values.json` and the wiring in `monkeypatch.css`. Each change needs a string `var` and `to`. An empty `changes` is refused. |
-
-`comment.add` and `comment.resolve` still answer 501 — an anchored selection has its own storage
-question.
 
 A create adds its task to the desk whether or not it launches: work the user has just ordered
 belongs on the canvas either way. A launch adds its task to the desk too. A second
