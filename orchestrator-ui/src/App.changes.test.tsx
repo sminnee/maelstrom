@@ -171,7 +171,8 @@ const strip = () => screen.getByRole('navigation', { name: 'Changes to show' });
 const entries = () =>
   within(strip())
     .getAllByRole('button')
-    .filter((b) => !b.closest('[role="group"]'))
+    // The revs are list items: the tree's tools are not.
+    .filter((b) => b.closest('li'))
     .map((b) => b.textContent);
 const current = () => within(strip()).getByRole('button', { current: true }).textContent;
 const pick = (name: RegExp) => userEvent.click(within(strip()).getByRole('button', { name }));
@@ -213,13 +214,13 @@ describe('the Changes tab', () => {
     ]);
   });
 
-  it('lists each commit, then the whole branch and the uncommitted changes, and opens on the first commit', async () => {
+  it('lists the whole branch, then each commit, then the uncommitted changes, and opens on the first commit', async () => {
     const { server, panel } = await openAsOpened();
     // The commits keep the order the server sent: oldest first.
     expect(entries()).toEqual([
+      'All commits 2',
       'c0ffee1 feat: rotate on expiry',
       'decade1 fix: keep the old token a minute',
-      'All commits 2',
       'Uncommitted 2',
     ]);
 
@@ -392,9 +393,9 @@ describe('the Changes tab', () => {
       change: (c: Changes) => (c.changes.dirtyFiles = []),
       then: 'c0ffee1 feat: rotate on expiry',
       strip: [
+        'All commits 2',
         'c0ffee1 feat: rotate on expiry',
         'decade1 fix: keep the old token a minute',
-        'All commits 2',
       ],
     },
   ])('falls back to the default rev when $why', async ({ picked, change, then, strip: left }) => {
@@ -466,7 +467,7 @@ describe('the Changes tab', () => {
   it('says a binary or a cut file is not shown whole, and names both paths of a rename', async () => {
     const { panel } = await openChanges((c) => {
       c.diffs.uncommitted = [
-        file('logo.png', '', { status: 'added', binary: true, hunks: [] }),
+        file('logo.png', '', { status: 'added', binary: true, hunks: [], deletions: 0 }),
         file('dist.zip', '', { status: 'added', binary: true, hunks: [] }),
         file('pnpm-lock.yaml', 'lock', { truncated: true }),
         file('auth/keys.py', 'keys', { status: 'renamed', oldPath: 'auth/secrets.py' }),
@@ -477,6 +478,9 @@ describe('the Changes tab', () => {
     expect(region('logo.png')).toHaveTextContent('Binary file, not shown.');
     expect(region('pnpm-lock.yaml')).toHaveTextContent('The rest is cut.');
     expect(region('auth/keys.py')).toHaveTextContent('auth/secrets.py → auth/keys.py');
+    // A count of no removed lines is not drawn: "+1", not "+1 −0".
+    expect(within(region('logo.png')).getByRole('heading')).toHaveTextContent(/\+1(?!.*−)/);
+    expect(within(region('auth/keys.py')).getByRole('heading')).toHaveTextContent('+1 −1');
     // A binary file has nothing to render unless it is an image; every other file has a View.
     expect(within(region('dist.zip')).queryByRole('button', { name: /^View/ })).toBeNull();
     for (const path of ['logo.png', 'pnpm-lock.yaml', 'auth/keys.py'])
@@ -810,6 +814,8 @@ describe('pins', () => {
       );
     });
     await showAll();
+    // The search button opens the field.
+    await userEvent.click(within(strip()).getByRole('button', { name: 'Search files' }));
     const search = within(strip()).getByRole('searchbox', { name: 'Search files' });
     await userEvent.type(search, 'tokens');
     expect(items()).toEqual(['Mauth/tokens.py']);
@@ -916,7 +922,7 @@ describe('pins', () => {
     await userEvent.click(await within(card).findByRole('button', { name: 'Line 2' }));
     await userEvent.type(within(panel).getByRole('textbox'), 'why world?');
     await userEvent.click(within(panel).getByRole('button', { name: 'Add comment' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Post comments' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Post the comment' }));
 
     await waitFor(() =>
       expect(
@@ -1837,7 +1843,7 @@ describe('change comments', () => {
       within(region(panel, 'auth/expiry.py')).getByRole('button', { name: 'Edit' }),
     ).toBeDisabled();
 
-    await userEvent.click(within(dock()).getByRole('button', { name: 'Post comments' }));
+    await userEvent.click(within(dock()).getByRole('button', { name: 'Post the comments' }));
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Change comments' })).toBeNull(),
     );
@@ -1883,7 +1889,7 @@ describe('change comments', () => {
     await waitFor(() =>
       expect(dock()).toHaveTextContent('1 comment. No agent is running in this worktree.'),
     );
-    expect(within(dock()).getByRole('button', { name: 'Post comments' })).toBeDisabled();
+    expect(within(dock()).getByRole('button', { name: 'Post the comment' })).toBeDisabled();
 
     // Clear is the other way out.
     await userEvent.click(within(dock()).getByRole('button', { name: 'Clear' }));
@@ -1902,7 +1908,7 @@ describe('change comments', () => {
     await addComment(panel, 'Line 5', 'rotate the old one too');
     await waitFor(() => expect(dock()).toHaveTextContent('1 comment to Rotate auth tokens, free1'));
 
-    await userEvent.click(within(dock()).getByRole('button', { name: 'Post comments' }));
+    await userEvent.click(within(dock()).getByRole('button', { name: 'Post the comment' }));
     const notice = await within(panel).findByRole('status');
     expect(notice).toHaveTextContent('Posted, but not to free1 (agent free1 has exited).');
     expect(screen.queryByRole('region', { name: 'Change comments' })).toBeNull();
@@ -1919,7 +1925,7 @@ describe('change comments', () => {
       code: 'agent_exited',
       message: 'Agent e5b1d8c3 has exited',
     });
-    await userEvent.click(within(dock()).getByRole('button', { name: 'Post comments' }));
+    await userEvent.click(within(dock()).getByRole('button', { name: 'Post the comment' }));
     expect(await within(dock()).findByRole('alert')).toHaveTextContent(/exited/);
     expect(within(region(panel)).getByText('rotate the old one too')).toBeVisible();
     expect(dock()).toHaveTextContent('1 comment');

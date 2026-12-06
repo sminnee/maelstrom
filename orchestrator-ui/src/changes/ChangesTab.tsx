@@ -44,6 +44,8 @@ import type { WorktreeId } from '../protocol/ids';
 import { clockTime } from '../protocol/time';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { Icon } from '../ui/Icon';
+import { BranchRef } from '../ui/meta/BranchRef';
 import { trackedAgents } from '../selectors/worktrees';
 import { ChunkedRows, type RowBreak } from '../ui/ChunkedRows';
 import { DiffBlock, type NameClick } from '../ui/DiffRow';
@@ -279,14 +281,16 @@ export function ChangesTab({ worktreeId }: { worktreeId: WorktreeId }) {
   const header = (
     <header className={styles.header}>
       <span className={styles.where}>
-        <span className={`${styles.branch} truncate`} title={worktree?.branch || worktreeId}>
-          {worktree?.branch || worktreeId}
-        </span>
+        <BranchRef branch={worktree?.branch || worktreeId} />
       </span>
       {worktree?.prNumber != null && worktree.prMatch && <PrMatch worktree={worktree} />}
+      {commit && !chrome && (
+        <CommitStep prev={prev} next={next} onPick={setPicked} labels={['Prev', 'Next']} />
+      )}
       <AppButton
         icon={actionIcon('refresh')}
         variant="quiet"
+        size="small"
         processingChildren="Refreshing"
         onClick={() =>
           queryClient.invalidateQueries({ queryKey: keys.worktreeChanges.of(worktreeId) })
@@ -355,9 +359,6 @@ export function ChangesTab({ worktreeId }: { worktreeId: WorktreeId }) {
             onFold={setFold}
             empty={emptyText(rev)}
             commit={commit}
-            prev={prev}
-            next={next}
-            onPick={setPicked}
             holdFile={holdFile}
             scrollToFile={scrollToFile}
             reveal={reveal}
@@ -376,6 +377,7 @@ export function ChangesTab({ worktreeId }: { worktreeId: WorktreeId }) {
         <CommentDock
           count={held.comments.length}
           recipients={recipients}
+          worktree={worktree?.nato ?? worktreeId}
           onPost={postComments}
           onClear={clear}
         />
@@ -445,23 +447,22 @@ function RevNav({
   if (dirtyFiles.length === 0 && commits.length === 0) return null;
   return (
     <nav className={styles.strip} aria-label="Changes to show">
-      {commits.length > 0 && (
-        <ul className={styles.revs}>
-          {commits.map((c) => (
-            <RevEntry key={c.sha} rev={c.sha} current={rev} onPick={onPickRev} title={c.subject}>
-              <span className={styles.sha}>{c.shortSha}</span>{' '}
-              <span className="truncate">{c.subject}</span>
-            </RevEntry>
-          ))}
-        </ul>
-      )}
-      <ul className={`${styles.revs} ${styles.summary}`}>
+      <span className={`${styles.railTitle} eyebrow`} aria-hidden="true">
+        Changes to show
+      </span>
+      <ul className={styles.revs}>
         {commits.length > 0 && (
           <RevEntry rev={BRANCH} current={rev} onPick={onPickRev}>
             <span className="truncate">All commits</span>{' '}
             <span className={styles.revCount}>{commits.length}</span>
           </RevEntry>
         )}
+        {commits.map((c) => (
+          <RevEntry key={c.sha} rev={c.sha} current={rev} onPick={onPickRev} title={c.subject}>
+            <span className={styles.sha}>{c.shortSha}</span>{' '}
+            <span className="truncate">{c.subject}</span>
+          </RevEntry>
+        ))}
         {dirtyFiles.length > 0 && (
           <RevEntry rev={UNCOMMITTED} current={rev} onPick={onPickRev}>
             <span className="truncate">Uncommitted</span>{' '}
@@ -619,9 +620,6 @@ const Files = memo(function Files({
   onFold,
   empty,
   commit,
-  prev,
-  next,
-  onPick,
   holdFile,
   scrollToFile,
   reveal,
@@ -646,10 +644,6 @@ const Files = memo(function Files({
   onFold: (key: string, open: boolean) => void;
   empty: string;
   commit: BranchCommit | undefined;
-  /** The shas of the commit before and the commit after, where there is one. */
-  prev: string | undefined;
-  next: string | undefined;
-  onPick: (rev: string) => void;
   holdFile: (path: string, el: HTMLElement | null) => void;
   scrollToFile: (path: string) => void;
   /** Opens the folds over `path`'s card. */
@@ -844,7 +838,6 @@ const Files = memo(function Files({
                 {commit.subject}
               </span>
             </Fold>
-            <CommitStep prev={prev} next={next} onPick={onPick} labels={['Prev', 'Next']} />
           </div>
           <CommitMessage commit={commit} id={messageId} open={messageOpen} />
         </>
@@ -946,20 +939,29 @@ function ViewButton({ file, onView }: { file: FileDiff; onView: (file: FileDiff)
     return <span className={styles.view} aria-hidden="true" />;
   return (
     <AppButton
-      icon={actionIcon('view')}
+      icon={<Icon name="doc" size={14} />}
       variant="quiet"
+      size="small"
       className={styles.view}
       aria-label={`View ${file.path}`}
-      title="View"
       onClick={() => onView(file)}
-    />
+    >
+      View
+    </AppButton>
   );
 }
 
+/** The added and removed line counts. A count of no removed lines is not drawn. */
 function Counts({ add, remove }: { add: number; remove: number }) {
   return (
     <span className={styles.counts}>
-      <span className={styles.add}>+{add}</span> <span className={styles.remove}>−{remove}</span>
+      <span className={styles.add}>+{add}</span>
+      {remove > 0 && (
+        <>
+          {' '}
+          <span className={styles.remove}>−{remove}</span>
+        </>
+      )}
     </span>
   );
 }
