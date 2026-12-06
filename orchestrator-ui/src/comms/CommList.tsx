@@ -12,6 +12,7 @@ import { useCommDetail } from '../nav/useOverlays';
 import { OpenItemSplit } from '../shell/OpenItem';
 import { CommChip } from './CommChip';
 import { CommEditor } from './CommEditor';
+import { guarded } from '../nav/openGuard';
 import styles from './CommList.module.css';
 
 const SHOW_OPTIONS = [
@@ -28,9 +29,11 @@ export function CommList({ place }: { place: 'slot' | 'centre' }) {
   const { world } = useWorld();
   const [show, setShow] = useState<'open' | 'all'>('open');
   const showClosed = show === 'all';
-  // A new comm's form is the list's own; a comm's editor is the location's.
-  const [creating, setCreating] = useState(false);
+  // A new comm's form is the list's own; a comm's editor is the location's. The form holds
+  // the comm that was open when it started, so a row click that opens another ends it.
   const detail = useCommDetail();
+  const [creatingOver, setCreatingOver] = useState<string | null | false>(false);
+  const creating = creatingOver !== false && creatingOver === detail.commId;
   const rows = useMemo(
     () => listComms(comms.data?.comms ?? [], showClosed),
     [comms.data, showClosed],
@@ -44,10 +47,10 @@ export function CommList({ place }: { place: 'slot' | 'centre' }) {
       commId={null}
       place={place}
       onCreated={(id) => {
-        setCreating(false);
+        setCreatingOver(false);
         detail.open(id);
       }}
-      onClose={() => setCreating(false)}
+      onClose={() => setCreatingOver(false)}
     />
   ) : detail.commId ? (
     <CommEditor key={detail.commId} commId={detail.commId} place={place} onClose={detail.close} />
@@ -71,7 +74,11 @@ export function CommList({ place }: { place: 'slot' | 'centre' }) {
           >
             {queued === 0 ? 'Draft updates' : `Draft updates (${queued})`}
           </AppButton>
-          <AppButton variant="ink" icon={actionIcon('new')} onClick={() => setCreating(true)}>
+          <AppButton
+            variant="ink"
+            icon={actionIcon('new')}
+            onClick={() => guarded(() => setCreatingOver(detail.commId))}
+          >
             New comm
           </AppButton>
         </div>
