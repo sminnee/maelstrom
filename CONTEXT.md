@@ -1417,7 +1417,7 @@ _Avoid_: Touch size, button size
 
 **Expanded node**:
 A node grown in place into a card. It shows the title, the facts, the worktree, "After" the task
-it follows when that task is unfinished, the note, then the **Stage tools**. One node is expanded
+it follows when that task is unfinished, the note, the documents, then the **Stage tools**. One node is expanded
 at a time. The narrow layout has no canvas to grow on, so
 the same reading fills the screen as a pushed screen instead.
 _Avoid_: Popup, detail panel, summary tab, dialog

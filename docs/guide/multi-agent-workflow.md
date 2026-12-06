@@ -221,12 +221,12 @@ report, and makes a task for each row you choose. See
 
 When the work has a result you can see, the session also writes a **verification** at
 `.drafts/verification.md`. It says what the session checked, with screenshots and Playwright
-video in the body. Open it from the Verifications heading on the task's expanded node.
+video in the body. Open it from the Documents row on the task's expanded node.
 
 Maelstrom stores each document and each plan a task session shows as a **Task document**, with
 every version and its verdict. You can read them after the agent stops, after the worktree
 closes, and after the orchestrator server restarts. The node also lists the documents the task
-links, each marked `· linked`, and puts archived documents under a closed `Archived (n)` toggle.
+links, each named with the heading it links. Archived documents do not show on the node.
 To store a file with no review, run `mael doc add PATH`. See [the CLI reference](../reference/cli.md).
 
 The document tab shows the latest version and follows each new one. Pick an earlier version in

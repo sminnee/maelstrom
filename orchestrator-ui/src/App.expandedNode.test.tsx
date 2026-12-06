@@ -4,8 +4,8 @@ import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import type { Agent } from './protocol/entities';
 import type { FakeServer } from './fake/fakeServer';
-import { askQuestion, endTurn } from './fake/moves';
-import { chipCount, expanded, nodeState, tabBody } from './test/appHelpers';
+import { addLinkedAndArchived, askQuestion, endTurn } from './fake/moves';
+import { chipCount, expanded, nodeState, tabBody, tabStrip } from './test/appHelpers';
 import { clickNode, pressKey, renderApp } from './test/renderApp';
 
 describe('the expanded node', () => {
@@ -86,7 +86,7 @@ describe('the expanded node', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('names the worktree and its branch, and draws no worktree row on a node with none', async () => {
+  it('names the worktree and its branch, and draws no worktree or Documents row on a node with none', async () => {
     await renderApp();
     clickNode('NORT-12');
     expect(within(expanded()).getByTestId('node-worktree')).toHaveTextContent(
@@ -94,6 +94,8 @@ describe('the expanded node', () => {
     );
     clickNode('NORT-15');
     expect(within(expanded()).queryByTestId('node-worktree')).toBeNull();
+    // NORT-15 has no document either: no Documents row.
+    expect(within(expanded()).queryByTestId('node-documents')).toBeNull();
   });
 
   it('has one primary button: the first tool of an attention card with no Decision on it', async () => {
@@ -110,6 +112,42 @@ describe('the expanded node', () => {
     clickNode('NORT-9');
     expect(within(expanded()).getByRole('link', { name: 'Open the session' })).toBeInTheDocument();
     expect(lead()).toBe('ink');
+  });
+
+  it("lists the node's documents in a quiet row, each opening its tab", async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    clickNode('NORT-12');
+    const row = within(expanded()).getByTestId('node-documents');
+    expect(
+      within(row)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['What is red on PR #118 v1 · draft', 'Iteration 2 v1 · awaiting review']);
+
+    await user.click(within(row).getByRole('link', { name: 'What is red on PR #118 v1 · draft' }));
+
+    await waitFor(() =>
+      expect(
+        within(tabStrip()).getByRole('tab', { selected: true }).getAttribute('data-tab-key'),
+      ).toBe('document:doc-nort12-notes'),
+    );
+  });
+
+  it('a linked document on the row opens at the heading it links', async () => {
+    const user = userEvent.setup();
+    const { server, router } = await renderApp();
+    addLinkedAndArchived(server);
+    clickNode('NORT-7');
+    const row = await within(expanded()).findByTestId('node-documents');
+
+    await user.click(await within(row).findByRole('link', { name: 'Setup #install v1 · draft' }));
+
+    await waitFor(() =>
+      expect(new URLSearchParams(router.state.location.search).get('panel')).toBe(
+        'document/stored-setup#install',
+      ),
+    );
   });
 
   it('approving a plan from the expanded node clears the attention on the node and the chip', async () => {

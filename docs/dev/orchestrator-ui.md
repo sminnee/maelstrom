@@ -614,10 +614,16 @@ task editor edits follows. `followsAfterConnect` and `followsAfterDisconnect` in
 
 The expanded card (`canvas/ExpandedCard.tsx`) shows the title; the facts row (the task id, the
 state words, the PR, the **Clean-up flag**, the comm); the worktree chip and the branch; "After"
-when it applies; the note; then the **Stage tools**. The note is the agent's note when it wrote
+when it applies; the note; the documents; then the **Stage tools**. The note is the agent's note when it wrote
 one, and its last message otherwise: a note is the agent's own account of its work. The age
 beside it is dated from the last message, never the note, because silence means the agent said
 nothing. An agent that noted once would otherwise look alive for ever.
+
+A row of quiet links opens each document of the node: the documents the task or free agent owns,
+then the documents the task links, with no archived document. Each link reads as the **Tab
+picker** reads it, `<title> v<n> · <status>`, because `nodeDocuments` and `documentLabel` in
+`selectors/documents.ts` build both lists. The picker keeps only the documents that open in its
+worktree. A document that awaits review also stays the target of the Review first tool.
 
 `canvas/nodeLook.ts` gives the look of a node from its `NodeState` and its zone: the outline, the
 inner mark, the ring, the prominence and the clean-up flag. `canvas/stageTools.ts` gives the stage
