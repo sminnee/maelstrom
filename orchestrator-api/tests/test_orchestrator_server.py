@@ -3519,21 +3519,18 @@ def test_an_agent_waiting_on_nothing_has_no_pending_request(harness):
     assert run(scenario())["pendingRequests"] == []
 
 
-def test_the_document_routes_and_the_stubs_answer(harness):
+def test_the_document_routes_answer_and_an_unknown_route_is_404(harness):
     async def scenario():
         async with harness.client() as api:
             return (
                 await api.get_json("/api/documents"),
                 await api.get("/api/documents/nope"),
-                await api.post("/api/documents/nope/comments", {"body": "x"}),
                 await api.get("/api/nothing-here"),
             )
 
-    documents, missing, comment, unknown = run(scenario())
+    documents, missing, unknown = run(scenario())
     assert documents == {"documents": []}
     assert missing.status == 404
-    assert comment.status == 501
-    assert comment.body["error"]["code"] == "not_implemented"
     assert unknown.status == 404
     assert unknown.body["error"]["code"] == "unknown_id"
 

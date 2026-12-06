@@ -302,11 +302,7 @@ def _web_handler(root: Path) -> Handler:
 
 
 #: Routes the UI has controls for and this server does not serve.
-_NOT_IMPLEMENTED = (
-    ("POST", "/api/documents/{id}/comments"),
-    ("POST", "/api/documents/{id}/comments/{cid}/resolve"),
-    ("POST", "/api/shaping"),
-)
+_NOT_IMPLEMENTED = (("POST", "/api/shaping"),)
 
 
 # -- errors --
