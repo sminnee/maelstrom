@@ -1,5 +1,5 @@
 .block {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-code);
   overflow-x: auto;
 }
@@ -7,7 +7,7 @@
 .path {
   display: block;
   padding: calc(var(--u) * 0.625) var(--u) var(--u-half);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
   font-size: var(--text-label);
   letter-spacing: 0.04em;
   color: var(--slate);
@@ -40,7 +40,7 @@
 .sign {
   width: 1ch;
   flex-shrink: 0;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .row[data-kind='add'] .sign,
 .row[data-kind='remove'] .sign {
@@ -55,7 +55,7 @@
   flex-shrink: 0;
   text-align: left;
   font-variant-numeric: tabular-nums;
-  color: var(--fg-faint);
+  color: var(--slate);
   user-select: none;
 }
 /* The numbers and the sign as one button: it selects the row, for a change comment. */
@@ -76,7 +76,7 @@
 }
 .gutter:hover .number,
 .gutter:focus-visible .number {
-  color: var(--fg);
+  color: var(--ink);
 }
 /* A picked row: the Highlight ground with a 2 px Lamp rule under it, as the guide's
    selected text. */
@@ -114,7 +114,7 @@
 }
 @keyframes flash {
   from {
-    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 30%, transparent);
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--ink) 30%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {

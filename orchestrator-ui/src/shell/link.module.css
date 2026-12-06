@@ -9,7 +9,7 @@
   align-items: center;
   gap: var(--u-half);
   min-height: var(--control);
-  color: var(--accent);
+  color: var(--ink);
   text-decoration: none;
   cursor: pointer;
 }

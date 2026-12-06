@@ -4,8 +4,8 @@
   position: relative;
   display: flex;
   align-items: stretch;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-raised);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
   /* The sink into the sunken plane crossfades, as it does on the node. */
   transition: background 0.2s;
 }
@@ -60,16 +60,16 @@
   padding: 0 var(--u-2);
   font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--fg-muted);
-  background: var(--bg-sunken);
+  color: var(--slate);
+  background: var(--ground);
   transition:
     background 0.15s,
     color 0.15s;
 }
 /* Past the threshold: the reveal fills with the accent, and a release acts. */
 .reveal[data-armed='true'] {
-  color: var(--fg-on-hue);
-  background: var(--accent);
+  color: var(--ground);
+  background: var(--ink);
 }
 .revealIcon {
   display: flex;
@@ -87,7 +87,7 @@
 .title {
   font-size: var(--text-ui);
   font-weight: 500;
-  color: var(--fg);
+  color: var(--ink);
   /* Two lines, then the ellipsis: a phone's width makes one line too little to
      tell two tasks apart, and the row has the height to spare. */
   white-space: normal;
@@ -112,16 +112,16 @@
    its content; `min-width` alone loses to the flex item's automatic minimum. */
 .state {
   flex: 1;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .meta {
   display: flex;
   align-items: baseline;
   gap: var(--u);
   min-width: 0;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .project,
 .id,
@@ -155,25 +155,25 @@
 .drift {
   flex: none;
   font-size: 0.75em;
-  color: var(--attention);
+  color: var(--seal-text);
 }
 
 /* A wash and an amber rule, not the board's glow: a row cannot glow without lighting its neighbours. */
 .row[data-state='needs-attention'] {
-  background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));
-  border-bottom-color: color-mix(in srgb, var(--attention) 40%, var(--border));
+  background: color-mix(in srgb, var(--seal) 8%, var(--panel));
+  border-bottom-color: color-mix(in srgb, var(--seal) 40%, var(--hairline));
 }
 .row[data-state='needs-attention'] .state {
-  color: var(--attention);
+  color: var(--seal-text);
   font-weight: 500;
 }
 /* The ask's wash and rule, in Reply Yellow. */
 .row[data-state='unanswered'] {
-  background: color-mix(in srgb, var(--unanswered) 8%, var(--bg-raised));
-  border-bottom-color: color-mix(in srgb, var(--unanswered) 40%, var(--border));
+  background: color-mix(in srgb, var(--ink) 8%, var(--panel));
+  border-bottom-color: color-mix(in srgb, var(--ink) 40%, var(--hairline));
 }
 .row[data-state='unanswered'] .state {
-  color: var(--unanswered);
+  color: var(--ink);
   font-weight: 500;
 }
 .row[data-state='idle'] {
@@ -182,12 +182,12 @@
 /* Parked: the sunken plane, not a fade. */
 .row[data-state='stopped'] {
   opacity: 0.9;
-  background: var(--bg-sunken);
+  background: var(--ground);
 }
 /* The title alone: `.state` is already muted at rest here, unlike the canvas,
-   where the status row carries `--fg` and steps down with the rest. */
+   where the status row carries `--ink` and steps down with the rest. */
 .row[data-state='stopped'] .title {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .row[data-state='queued'] {
   opacity: 0.65;
@@ -201,11 +201,11 @@
    one that ended badly takes the danger rule and words. */
 .row[data-operation='refused'],
 .row[data-operation='failed'] {
-  border-color: var(--danger);
+  border-color: var(--seal);
 }
 .row[data-operation='refused'] .state,
 .row[data-operation='failed'] .state {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 
 /* The badge opens the document the agent waits on: a second destination. */
@@ -217,6 +217,6 @@
   width: var(--control);
   align-self: stretch;
   font-weight: 700;
-  color: var(--attention);
+  color: var(--seal-text);
   text-decoration: none;
 }

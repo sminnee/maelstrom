@@ -50,7 +50,7 @@
 }
 .item[aria-disabled='true'] {
   cursor: default;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .item[aria-disabled='true']:hover {
   background: none;
@@ -72,7 +72,7 @@
 }
 .detail {
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 
 /* On the narrow layout the chevron is a thumb target of its own. */

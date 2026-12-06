@@ -38,7 +38,7 @@
 /* A row that passes over a riser: a gap in the riser, then the row again. */
 .gap {
   fill: none;
-  stroke: var(--bg);
+  stroke: var(--ground);
   stroke-width: calc(var(--lane-width) + 10px);
 }
 .over {

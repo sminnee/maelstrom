@@ -36,10 +36,10 @@ function Frame() {
         display: 'grid',
         gridTemplateColumns: 'auto minmax(0, 1fr)',
         height: 360,
-        fontFamily: 'var(--font)',
-        background: 'var(--bg)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius)',
+        fontFamily: 'var(--font-ui)',
+        background: 'var(--ground)',
+        border: '1px solid var(--hairline)',
+        borderRadius: 'var(--radius-code)',
         overflow: 'hidden',
       }}
     >
@@ -47,7 +47,7 @@ function Frame() {
       <div style={{ minWidth: 0 }}>
         <WorktreeBar worktree={activeGroup?.worktree} />
         <PanelTabs group={activeGroup} onClose={close} />
-        <div style={{ padding: 'var(--u-3)', color: 'var(--fg-faint)' }}>The tab body.</div>
+        <div style={{ padding: 'var(--u-3)', color: 'var(--slate)' }}>The tab body.</div>
       </div>
     </div>
   );

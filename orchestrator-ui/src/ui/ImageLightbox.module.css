@@ -4,15 +4,15 @@
   /* A button, drawn as the picture it opens. */
   display: block;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
   background: none;
   cursor: zoom-in;
   overflow: hidden;
   line-height: 0;
 }
 .thumb:hover {
-  border-color: var(--border-strong);
+  border-color: var(--ink);
 }
 .thumb img {
   /* Capped so a full-size screenshot cannot blow out the column it sits in.

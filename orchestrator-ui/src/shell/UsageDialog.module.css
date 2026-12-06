@@ -8,43 +8,43 @@
   overflow: visible;
 }
 .grid {
-  stroke: var(--border);
+  stroke: var(--hairline);
   stroke-width: 1;
 }
 .tick {
   font-size: 0.75em;
-  fill: var(--fg-faint);
+  fill: var(--slate);
   font-variant-numeric: tabular-nums;
 }
 .curve {
   fill: none;
-  stroke: var(--fg-muted);
+  stroke: var(--slate);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 .guide {
   fill: none;
-  stroke: var(--fg-faint);
+  stroke: var(--slate);
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
 /* The spend now, in the chip's tone, with a ring of the surface where it sits on the curve. */
 .spent {
-  fill: var(--fg);
-  stroke: var(--bg-raised);
+  fill: var(--ink);
+  stroke: var(--panel);
   stroke-width: 2;
 }
 .spent[data-tone='busy'] {
-  fill: var(--attention);
+  fill: var(--seal);
 }
 .spent[data-tone='bad'] {
-  fill: var(--danger);
+  fill: var(--seal);
 }
 .caption {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .faint {
-  color: var(--fg-faint);
+  color: var(--slate);
 }

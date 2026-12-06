@@ -33,6 +33,6 @@
 /* Mono Means Literal: the id is a literal. */
 .prefix {
   flex: none;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   color: var(--slate);
 }

@@ -23,7 +23,7 @@ function Field({
 }) {
   const [value, setValue] = useState(initial);
   return (
-    <div style={{ width: 420, padding: 20, background: 'var(--bg-raised)' }}>
+    <div style={{ width: 420, padding: 20, background: 'var(--panel)' }}>
       <LabelledField label={label}>
         {(id) => (
           <ComboBox
@@ -35,7 +35,7 @@ function Field({
           />
         )}
       </LabelledField>
-      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--fg-muted)' }}>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--slate)' }}>
         Value: <code>{value || '(empty)'}</code>
       </p>
     </div>
@@ -90,12 +90,12 @@ export const InAScrollingBox: Story = () => (
     style={{
       height: 160,
       overflow: 'auto',
-      border: '1px dashed var(--border-strong)',
-      background: 'var(--bg-raised)',
+      border: '1px dashed var(--hairline)',
+      background: 'var(--panel)',
     }}
   >
     <Field label="Branch" options={BRANCHES} />
-    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--fg-muted)', padding: '0 20px 20px' }}>
+    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--slate)', padding: '0 20px 20px' }}>
       The dashed edge is the scroll box. The offer draws past it.
     </p>
   </div>

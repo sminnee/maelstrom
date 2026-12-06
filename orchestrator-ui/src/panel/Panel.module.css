@@ -34,11 +34,11 @@
 }
 .half[data-side='right'] {
   order: 1;
-  border-left: 1px solid var(--border-strong);
+  border-left: 1px solid var(--hairline);
 }
 .empty {
   flex: 1;
   padding: var(--u-3);
-  color: var(--fg-faint);
+  color: var(--slate);
   text-align: center;
 }

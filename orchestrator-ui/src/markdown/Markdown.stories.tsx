@@ -95,7 +95,7 @@ export const WideTableBreakout: Story = () => (
       display: 'flex',
       maxWidth: 900,
       margin: '0 auto',
-      outline: '1px dashed var(--border)',
+      outline: '1px dashed var(--hairline)',
     }}
   >
     <div className={docStyles.body}>

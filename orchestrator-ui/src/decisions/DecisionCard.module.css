@@ -10,8 +10,8 @@
  * so the count alone does not bound the height — the clamp below does.
  */
 .context {
-  border-left: 2px solid var(--border-strong);
-  color: var(--fg-muted);
+  border-left: 2px solid var(--hairline);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 /* The heading is the fold's control, so it takes the whole row and a pointer. */
@@ -23,10 +23,10 @@
   font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .contextHead:hover {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 /*
  * The clamp. A long message would otherwise push the thing being reviewed off
@@ -42,8 +42,8 @@
   overflow: hidden;
   /* A mask reads only alpha, so any opaque token serves; no file outside
      `tokens.css` names a colour. */
-  -webkit-mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 1.5em), transparent);
-  mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 1.5em), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 1.5em), transparent);
+  mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 1.5em), transparent);
 }
 /* Opened out, the rail shows everything and scrolls if it must. */
 .contextBody[data-expanded] {
@@ -129,11 +129,11 @@
   max-height: 50vh;
   overflow: auto;
   padding: var(--u-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-raised);
-  box-shadow: var(--shadow-card);
-  color: var(--fg-muted);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 

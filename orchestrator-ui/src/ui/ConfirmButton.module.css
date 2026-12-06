@@ -15,11 +15,11 @@
   gap: var(--u);
   padding: var(--u);
   font-size: var(--text-sm);
-  color: var(--fg);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  box-shadow: var(--shadow-float);
 }
 /* Under `:popover-open`, not on the bare class — the pseudo-class is what wins
    the tie against the composed `inset: unset`. See `anchoredPopover.module.css`. */
@@ -46,7 +46,7 @@
   max-height: 20rem;
   overflow: auto;
   padding: var(--u);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--ground);
 }

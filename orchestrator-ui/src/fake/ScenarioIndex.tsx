@@ -9,11 +9,11 @@ export function ScenarioIndex() {
         {Object.entries(SCENARIOS).map(([name, { about }]) => (
           <li key={name} style={{ marginBottom: 'var(--u-2)' }}>
             <a href={`/scenario/${name}${screenOf(name as ScenarioName)}`}>{name}</a>
-            <div style={{ color: 'var(--fg-muted)' }}>{about}</div>
+            <div style={{ color: 'var(--slate)' }}>{about}</div>
           </li>
         ))}
       </ul>
-      <p style={{ color: 'var(--fg-muted)' }}>
+      <p style={{ color: 'var(--slate)' }}>
         Add <code>?hold=1</code> for the loading state, or <code>?refuse=/api/tasks</code> for an
         error state.
       </p>

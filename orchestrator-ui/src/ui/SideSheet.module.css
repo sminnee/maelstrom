@@ -5,15 +5,15 @@
   flex-wrap: wrap;
   gap: var(--u);
   padding-bottom: var(--u-2);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 /* Bare, as the screen strip's Close is: a close needs no caption. */
 .close {
   height: var(--control);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .title {
   margin: 0;
   font-size: var(--text-md);
-  color: var(--fg-muted);
+  color: var(--slate);
 }

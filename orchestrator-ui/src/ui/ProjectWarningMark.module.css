@@ -2,5 +2,5 @@
 .mark {
   display: inline-flex;
   align-self: center;
-  color: var(--attention);
+  color: var(--seal-text);
 }

@@ -37,8 +37,8 @@
   align-items: baseline;
   gap: var(--u);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .operation[data-ended] {
-  color: var(--danger);
+  color: var(--seal-text);
 }

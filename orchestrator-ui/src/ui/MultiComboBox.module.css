@@ -26,9 +26,9 @@
   gap: var(--u-half);
   padding: var(--u-half) var(--u);
   font-size: var(--text-sm);
-  color: var(--fg);
+  color: var(--ink);
   background: var(--bg-hover);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-pill);
 }
 .remove {
@@ -36,14 +36,14 @@
   min-height: 0;
   font: inherit;
   line-height: 1;
-  color: var(--fg-muted);
+  color: var(--slate);
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
 }
 .remove:hover {
-  color: var(--fg);
+  color: var(--ink);
 }
 /* The shared offer core — see `comboBoxOffer.module.css`. On the bare class
    because `composes` needs a simple selector; the offsets below keep their

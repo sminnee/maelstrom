@@ -12,8 +12,8 @@
   overflow: auto;
   /* A plugin can size a sticky part against the body: 100cqh is its height. */
   container-type: size;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
 }
 /* The base ring, drawn inset: the box's edge clips a ring drawn outside the pane. */
 .body:focus-visible {
@@ -22,6 +22,6 @@
 .note {
   margin: 0;
   padding: var(--u) var(--u-2);
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }

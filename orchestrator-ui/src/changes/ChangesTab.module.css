@@ -31,11 +31,11 @@
   align-items: center;
   gap: var(--u);
   font-size: var(--text-sm);
-  color: var(--ok);
+  color: var(--code-string);
   white-space: nowrap;
 }
 .prMatch[data-differs] {
-  color: var(--attention);
+  color: var(--seal-text);
 }
 .prMatch button {
   min-height: 0;
@@ -120,7 +120,7 @@
     /* Three rows and a half, so the cut row says the strip scrolls. */
     max-height: max(8.5rem, calc(var(--control) * 3.5));
     border-right: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--hairline);
   }
 }
 
@@ -161,8 +161,8 @@
   align-items: center;
   gap: var(--u);
   padding: 0 var(--u-2);
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
+  background: var(--ground);
+  border-bottom: 1px solid var(--hairline);
 }
 .titleLine {
   top: 0;
@@ -194,7 +194,7 @@
 .fold::before {
   content: '▸';
   flex-shrink: 0;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .fold[aria-expanded='true']::before {
   content: '▾';
@@ -223,14 +223,14 @@
 /* -- the commit message -- */
 .message {
   padding: var(--u) var(--u-2);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 /* The Markdown surface sizes for a document; a message sits at the diff's
    size, with the Decision card's tighter gaps. */
 .messageBody {
   margin: 0 0 var(--u);
   max-width: var(--measure-prose);
-  color: var(--fg);
+  color: var(--ink);
   font-size: var(--text-sm);
   line-height: var(--leading-prose);
 
@@ -241,12 +241,12 @@
 .byline {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 
 .empty {
   padding: var(--u-3);
-  color: var(--fg-faint);
+  color: var(--slate);
   text-align: center;
 }
 
@@ -255,7 +255,7 @@
   list-style: none;
   margin: 0;
   padding: var(--u-half) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 .entryRow {
   display: flex;
@@ -273,18 +273,18 @@
   border: 0;
   border-radius: 0;
   background: none;
-  color: var(--fg);
-  font-family: var(--mono);
+  color: var(--ink);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
 .entry:hover,
 .entry:focus-visible {
-  background: var(--bg-raised);
+  background: var(--panel);
 }
 .entry .path {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 /* The file list's group names: a plain sub-heading, in the status column. */
@@ -293,7 +293,7 @@
   padding: var(--u-half) var(--head-inset) 0;
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  color: var(--fg-faint);
+  color: var(--slate);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -313,7 +313,7 @@
   height: var(--group-h);
   padding-inline: var(--u-2)
     calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-width));
-  background: var(--bg);
+  background: var(--ground);
   border-bottom: 1px solid var(--hairline);
   font-size: var(--text-ui);
   color: var(--slate);
@@ -352,7 +352,7 @@
   gap: calc(var(--u) * 1.25);
   margin: 0;
   padding: calc(var(--u) * 0.625) calc(var(--u) * 1.25) calc(var(--u) * 0.625) calc(var(--u) * 1.5);
-  background: var(--bg);
+  background: var(--ground);
   border-bottom: 1px solid var(--hairline);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -445,20 +445,20 @@
   padding: 0 var(--u-half);
   border: 0;
   background: none;
-  color: var(--fg-faint);
+  color: var(--slate);
   font: inherit;
   cursor: pointer;
 }
 .unpin:hover,
 .unpin:focus-visible {
-  color: var(--fg);
+  color: var(--ink);
 }
 /* A pinned card's head: no status and no counts, and a bare × at its end. */
 .notInDiff {
   margin-left: auto;
   flex-shrink: 0;
-  color: var(--fg-faint);
-  font-family: var(--font);
+  color: var(--slate);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
 .unpinCard {
@@ -473,13 +473,13 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--fg-muted);
+  color: var(--slate);
   font: inherit;
   cursor: pointer;
 }
 .unpinCard:hover,
 .unpinCard:focus-visible {
-  color: var(--fg);
+  color: var(--ink);
 }
 /* A size container, so a comment box takes the block's width, not the longest line's. */
 .diff {
@@ -496,7 +496,7 @@
 .note {
   margin: 0;
   padding: var(--u) var(--u-2);
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
 }
 
@@ -527,7 +527,7 @@
     border-radius: 0;
   }
   .file + .file {
-    border-block-start: 1px solid var(--border);
+    border-block-start: 1px solid var(--hairline);
   }
   .fileHead {
     border-radius: 0;
@@ -544,9 +544,9 @@
   inset-inline: 0;
   top: 100%;
   padding: var(--u-half) var(--u-2);
-  background: var(--bg-raised);
-  border-bottom: 1px solid var(--border);
-  color: var(--fg-muted);
-  font-family: var(--font);
+  background: var(--panel);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--slate);
+  font-family: var(--font-ui);
   font-weight: normal;
 }

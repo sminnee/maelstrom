@@ -5,25 +5,25 @@
   gap: var(--u);
   min-width: 0;
   padding-top: var(--u);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }
 /* The same head the card's document kinds use. */
 .head {
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 /* The branch gives way: a long one wraps rather than pushing the card wider. */
 .name {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: 1.4;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .nato,
 .usedBy {
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .links {
   min-width: 0;

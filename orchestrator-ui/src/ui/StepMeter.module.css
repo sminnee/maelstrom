@@ -19,18 +19,18 @@
 .segment {
   flex: 1;
   border-radius: 1px;
-  background: var(--border-strong);
+  background: var(--hairline);
 }
 .segment[data-state='done'] {
-  background: var(--fg-muted);
+  background: var(--slate);
 }
 .segment[data-state='running'] {
-  background: var(--fg);
+  background: var(--ink);
   animation: lit 1.6s ease-in-out infinite;
 }
 .segment[data-state='refused'],
 .segment[data-state='failed'] {
-  background: var(--danger);
+  background: var(--seal);
 }
 @keyframes lit {
   50% {

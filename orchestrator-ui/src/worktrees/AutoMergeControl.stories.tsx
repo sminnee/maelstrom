@@ -19,8 +19,8 @@ const queryClient = new QueryClient({
 
 function Row({ label, worktree }: { label: string; worktree: Worktree }) {
   return (
-    <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-      <span style={{ width: '16em', color: 'var(--fg-faint)' }}>{label}</span>
+    <div style={{ display: 'flex', gap: 'calc(var(--u) * 1.5)', alignItems: 'center' }}>
+      <span style={{ width: '16em', color: 'var(--slate)' }}>{label}</span>
       <AutoMergeControl worktree={worktree} />
     </div>
   );
@@ -34,11 +34,11 @@ export const States: Story = () => (
   <ApiProvider api={server.api} queryClient={queryClient}>
     <div
       style={{
-        padding: 'var(--space-5)',
-        fontFamily: 'var(--font)',
+        padding: 'var(--u-3)',
+        fontFamily: 'var(--font-ui)',
         display: 'flex',
         flexDirection: 'column',
-        gap: 'var(--space-5)',
+        gap: 'var(--u-3)',
       }}
     >
       <Row label="CI running, off" worktree={makeWorktree(waiting)} />

@@ -6,12 +6,12 @@
   display: flex;
   width: fit-content;
   margin-block: var(--u);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-panel);
   font-size: var(--text-ui);
   max-width: 100%;
-  --card-rule: var(--border);
-  --card-mark: var(--accent);
+  --card-rule: var(--hairline);
+  --card-mark: var(--ink);
 }
 
 .link {
@@ -21,7 +21,7 @@
   gap: var(--u);
   min-width: 0;
   padding: calc(var(--u) * 0.875) calc(var(--u) * 1.75);
-  color: var(--fg);
+  color: var(--ink);
   text-decoration: none;
 }
 .link:hover {
@@ -53,9 +53,9 @@
 
 .detail {
   flex: none;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 
 .meta {
@@ -64,12 +64,12 @@
   align-items: center;
   gap: var(--u);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 
 .action {
   margin-left: auto;
-  color: var(--accent);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -79,7 +79,7 @@
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
-  background: var(--mark-neutral);
+  background: var(--slate);
 }
 
 /* The state channel: the deck row's readings, from the same attribute. */
@@ -92,36 +92,36 @@
   box-shadow: inset 0 0 0 2px var(--card-mark);
 }
 .card[data-state='done'] .dot {
-  background: var(--ok);
+  background: var(--code-string);
 }
 .card[data-state='finalising'] .dot {
   background: transparent;
-  box-shadow: inset 0 0 0 2px var(--ok);
+  box-shadow: inset 0 0 0 2px var(--code-string);
 }
 .card[data-state='exited'] .dot {
-  background: var(--danger);
+  background: var(--seal);
 }
 .card[data-state='stopped'] .dot {
   background: transparent;
-  box-shadow: inset 0 0 0 2px var(--tone-dormant);
+  box-shadow: inset 0 0 0 2px var(--slate);
 }
 .card[data-state='needs-attention'] {
-  background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));
-  border-color: color-mix(in srgb, var(--attention) 40%, var(--border));
+  background: color-mix(in srgb, var(--seal) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--seal) 40%, var(--hairline));
 }
 .card[data-state='needs-attention'] .dot {
-  background: var(--attention);
+  background: var(--seal);
 }
 .card[data-state='needs-attention'] .words {
-  color: var(--attention);
+  color: var(--seal-text);
   font-weight: 500;
 }
 .card[data-state='unanswered'] {
-  background: color-mix(in srgb, var(--unanswered) 8%, var(--bg-raised));
-  border-color: color-mix(in srgb, var(--unanswered) 40%, var(--border));
+  background: color-mix(in srgb, var(--ink) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--ink) 40%, var(--hairline));
 }
 .card[data-state='unanswered'] .dot {
-  background: var(--unanswered);
+  background: var(--ink);
 }
 
 .card[data-missing] {
@@ -133,5 +133,5 @@
   display: flex;
   align-items: center;
   padding: calc(var(--u) * 0.875) calc(var(--u) * 1.75);
-  color: var(--fg-faint);
+  color: var(--slate);
 }

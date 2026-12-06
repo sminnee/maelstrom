@@ -17,9 +17,9 @@
   align-items: center;
   gap: var(--u);
   padding: 0 var(--u);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-sunken);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--ground);
   font-size: 0.85em;
 }
 .thumb img {
@@ -43,7 +43,7 @@
   margin-left: auto;
 }
 .error {
-  color: var(--danger);
+  color: var(--seal-text);
   font-size: 0.85em;
 }
 /* A non-image file's stand-in for a thumbnail. */
@@ -53,10 +53,10 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  color: var(--fg-muted);
+  color: var(--slate);
 }
 .size {
-  color: var(--fg-muted);
+  color: var(--slate);
   white-space: nowrap;
 }
 .note {

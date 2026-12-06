@@ -2,7 +2,7 @@
   /* Wide enough for the 100-column content the notebook holds. `ch` is the
      dialog's own font, so the width is set in the monospace the textarea
      uses, plus the padding and border either side of it. */
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   width: min(calc(100ch + 2 * var(--u-2) + 2 * var(--u) + 2px), 100%);
   /* The UA stylesheet caps a dialog well short of the viewport, so the cap is
      replaced here. The 40px is the gap the dialog keeps top and bottom: the
@@ -32,7 +32,7 @@
   background: color-mix(in srgb, var(--ground) 72%, transparent);
 }
 .dialog > * {
-  font-family: var(--font);
+  font-family: var(--font-ui);
 }
 .header {
   display: flex;
@@ -64,7 +64,7 @@
 }
 .leave {
   font: inherit;
-  color: var(--fg-muted);
+  color: var(--slate);
   background: none;
   border: none;
   cursor: pointer;
@@ -218,9 +218,9 @@
   padding-top: max(var(--u-2), env(safe-area-inset-top));
   padding-bottom: max(var(--u-2), env(safe-area-inset-bottom));
   border: none;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--hairline);
   border-radius: 0;
-  font-family: var(--font);
+  font-family: var(--font-ui);
   /* The browser keeps vertical scroll; a sideways drag is the sheet's close. */
   touch-action: pan-y;
   transition: transform 0.2s ease-out;
