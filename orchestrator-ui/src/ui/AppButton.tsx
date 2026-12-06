@@ -17,9 +17,9 @@ export interface AppButtonProps extends Omit<
    * `primary` is the Seal button: only the action that answers an attention
    * item takes it, at most one in a view. `ink` is the main action of a view
    * with no attention item. `ghost` is an Ink outline. `danger` is a Seal
-   * outline. `quiet` is an icon and a word in Slate. `link` is text.
+   * outline. `quiet` is an icon and a word in Slate.
    */
-  variant?: 'primary' | 'ink' | 'ghost' | 'danger' | 'quiet' | 'link';
+  variant?: 'primary' | 'ink' | 'ghost' | 'danger' | 'quiet';
   /** `small` is 28 px high; the default is the control height, 32 px. */
   size?: 'default' | 'small';
   /**
@@ -67,12 +67,10 @@ export function AppButton({
     void run(() => onClick(e));
   };
 
-  // A label that wraps makes a pill a blob: the row wraps, not the label. A link
-  // is text, so it wraps.
-  const pill = variant !== 'link';
+  // A label that wraps makes a pill a blob: the row wraps, not the label.
   const label = (content: ReactNode) =>
-    pill && textOf(content) !== undefined ? <span className="truncate">{content}</span> : content;
-  const classes = [styles.button, pill ? 'nowrap' : null, className].filter(Boolean).join(' ');
+    textOf(content) !== undefined ? <span className="truncate">{content}</span> : content;
+  const classes = [styles.button, 'nowrap', className].filter(Boolean).join(' ');
   return (
     <button
       {...rest}
@@ -84,9 +82,7 @@ export function AppButton({
       data-variant={variant}
       data-size={size}
       data-icon={icon === undefined ? undefined : ''}
-      title={
-        state.kind === 'error' ? state.message : (title ?? (pill ? textOf(children) : undefined))
-      }
+      title={state.kind === 'error' ? state.message : (title ?? textOf(children))}
       onClick={handleClick}
     >
       {state.kind === 'processing' ? (

@@ -210,7 +210,10 @@ describe('the Worktree card of a worktree with no node', () => {
     await user.click(within(alpha).getByRole('button', { name: 'Start free agent' }));
 
     const form = screen.getByRole('dialog', { name: 'New work' });
-    expect(within(form).getByRole('radio', { name: 'Free agent' })).toBeChecked();
+    expect(within(form).getByRole('button', { name: 'Free agent' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(within(form).getByRole('radio', { name: 'northwind' })).toBeChecked();
     expect(within(form).getByLabelText('Branch')).toHaveValue('feat/orders');
     expect(within(form).getByLabelText('What needs doing?')).toHaveValue('Tidy the index');
@@ -241,14 +244,16 @@ describe('the Worktree card of a worktree with no node', () => {
     clickLabel('northwind-alpha');
     await user.click(screen.getByRole('button', { name: 'Start free agent' }));
     const form = screen.getByRole('dialog', { name: 'New work' });
-    await user.click(within(form).getByRole('radio', { name: 'Task' }));
+    await user.click(within(form).getByRole('button', { name: 'Task' }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
 
     await user.click(screen.getByRole('button', { name: 'New' }));
     expect(
-      within(screen.getByRole('dialog', { name: 'New work' })).getByRole('radio', { name: 'Task' }),
-    ).toBeChecked();
+      within(screen.getByRole('dialog', { name: 'New work' })).getByRole('button', {
+        name: 'Task',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     expect(useAppStore.getState().ui.newWorkSeed).toBeNull();
   });
 });

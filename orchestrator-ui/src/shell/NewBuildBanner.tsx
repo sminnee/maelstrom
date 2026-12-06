@@ -10,7 +10,7 @@ export function NewBuildBanner() {
   return (
     <div className={styles.banner} role="status" data-build="new">
       A new version of maelstrom is available.{' '}
-      <AppButton variant="link" className={styles.action} onClick={() => window.location.reload()}>
+      <AppButton variant="quiet" className={styles.action} onClick={() => window.location.reload()}>
         Reload
       </AppButton>
     </div>

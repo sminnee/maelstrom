@@ -116,7 +116,7 @@ export function DocumentTab({
         {gone && version !== undefined ? (
           <>
             This document has no version {version}.{' '}
-            <AppButton variant="link" onClick={() => show({ fragment })}>
+            <AppButton variant="quiet" onClick={() => show({ fragment })}>
               show latest
             </AppButton>
           </>
@@ -184,7 +184,7 @@ export function DocumentTab({
       {earlier && (
         <p className={styles.note} data-testid="earlier-version">
           Earlier version —{' '}
-          <AppButton variant="link" onClick={() => show({ fragment })}>
+          <AppButton variant="quiet" onClick={() => show({ fragment })}>
             show latest
           </AppButton>
         </p>
@@ -316,7 +316,7 @@ function SiblingNav({
       </div>
       {expanded && (
         <AppButton
-          variant="link"
+          variant="quiet"
           className={styles.siblingsMore}
           aria-controls={bodyProps.id}
           onClick={collapse}

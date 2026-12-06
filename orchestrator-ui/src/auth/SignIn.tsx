@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useRegisterPasskey, useSignIn, type AuthStatus } from '../api/auth';
 import { AppButton } from '../ui/AppButton';
 import { Mark } from '../ui/Mark';
-import fieldStyles from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
 import styles from './SignIn.module.css';
 
 /** A name for a new passkey, from the browser and the OS it runs on. */
@@ -53,7 +53,6 @@ export function SignInScreen({
   onCreate: (label: string) => Promise<unknown>;
 }) {
   const [label, setLabel] = useState(() => deviceLabel(navigator.userAgent));
-  const labelId = useId();
   return (
     <main className={styles.screen} data-testid="sign-in">
       <section className={styles.card}>
@@ -75,11 +74,14 @@ export function SignInScreen({
               Sign in with a passkey
             </AppButton>
             <div className={styles.rule}>or</div>
-            <label className={fieldStyles.field} htmlFor={labelId}>
-              <span>Name of this device</span>
-              <input id={labelId} value={label} onChange={(e) => setLabel(e.target.value)} />
-            </label>
-            <AppButton onClick={() => onCreate(label.trim())} errorChildren={failure}>
+            <Field label="Name of this device">
+              {(id) => <input id={id} value={label} onChange={(e) => setLabel(e.target.value)} />}
+            </Field>
+            <AppButton
+              variant="ghost"
+              onClick={() => onCreate(label.trim())}
+              errorChildren={failure}
+            >
               Create a passkey
             </AppButton>
           </>

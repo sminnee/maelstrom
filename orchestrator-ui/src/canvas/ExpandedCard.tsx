@@ -96,7 +96,7 @@ function OpeningCard({ node, closeControl, open = true }: ExpandedCardProps) {
       </div>
       <StepMeter op={op} />
       <div className={styles.tools}>
-        <AppButton variant="link" onClick={() => openConsole(op.id)}>
+        <AppButton variant="quiet" onClick={() => openConsole(op.id)}>
           Log
         </AppButton>
       </div>

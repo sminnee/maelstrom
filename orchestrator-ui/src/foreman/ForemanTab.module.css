@@ -4,28 +4,35 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--panel);
 }
-/* Start or Resume, over the conversation that stopped. */
+/* The idle state: centred Slate words, then the Ink Start or Resume. Over a conversation that
+   stopped it is a band with a hairline below; with none, it fills the tab. */
 .start {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: var(--u);
-  padding: var(--u);
-  border-bottom: 1px solid var(--border);
+  gap: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 3) var(--edge);
+  border-bottom: 1px solid var(--hairline);
+  text-align: center;
+}
+.start[data-fill] {
+  flex: 1;
+  justify-content: center;
+  border-bottom: 0;
 }
 .words {
+  max-width: calc(var(--u) * 50);
   margin: 0;
-  flex: 1 1 16rem;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
 }
 .error {
   margin: 0;
-  flex-basis: 100%;
   font-size: var(--text-sm);
-  color: var(--danger);
+  color: var(--seal-text);
 }
 .session {
   flex: 1;

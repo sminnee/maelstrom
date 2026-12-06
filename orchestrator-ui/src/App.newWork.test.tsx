@@ -54,7 +54,7 @@ describe('new work', () => {
     const user = userEvent.setup();
     await renderApp();
     const form = await openNewWork(user);
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.click(within(form).getByLabelText('Branch'));
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
 
@@ -88,12 +88,12 @@ describe('new work', () => {
     await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    expect(within(form).getByRole('radio', { name: 'Linear' })).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Linear' })).toBeInTheDocument();
     // `riverbend` sets no team, so planning a Linear issue is not on offer. It
     // has nothing on the canvas either, so it is reached behind Other.
     await user.click(within(form).getByRole('radio', { name: 'Other' }));
     await user.selectOptions(within(form).getByLabelText('Other project'), 'riverbend');
-    expect(within(form).queryByRole('radio', { name: 'Linear' })).toBeNull();
+    expect(within(form).queryByRole('button', { name: 'Linear' })).toBeNull();
   });
 
   it('falls back to a task when the chosen project drops the Linear kind', async () => {
@@ -101,11 +101,14 @@ describe('new work', () => {
     await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
     await user.click(within(form).getByRole('radio', { name: 'Other' }));
     await user.selectOptions(within(form).getByLabelText('Other project'), 'riverbend');
     // The kind it was on is gone, so the form must land somewhere legal.
-    expect(within(form).getByRole('radio', { name: 'Task' })).toBeChecked();
+    expect(within(form).getByRole('button', { name: 'Task' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('offers the cycle by issue id, showing each title to choose by', async () => {
@@ -113,7 +116,7 @@ describe('new work', () => {
     await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
 
     const issue = await within(form).findByLabelText('Issue');
     await user.click(issue);
@@ -129,7 +132,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
     await user.click(await within(form).findByLabelText('Issue'));
     await user.click(await screen.findByRole('option', { name: /Add a Linear kind/ }));
     await user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -149,7 +152,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
     const planning = within(form).getByRole('group', { name: 'Planning' });
     expect(within(planning).getByRole('radio', { name: 'High' })).toBeChecked();
     await user.click(within(planning).getByRole('radio', { name: 'Regular' }));
@@ -167,7 +170,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
     await user.click(await within(form).findByLabelText('Issue'));
     await user.click(await screen.findByRole('option', { name: /Add a Linear kind/ }));
     await user.click(within(form).getByRole('button', { name: 'Start' }));
@@ -187,7 +190,7 @@ describe('new work', () => {
     // belong to.
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
     await user.click(await within(form).findByLabelText('Issue'));
     await user.click(await screen.findByRole('option', { name: /Add a Linear kind/ }));
     expect(within(form).getByLabelText('Issue')).toHaveValue('MAEL-70');
@@ -203,7 +206,7 @@ describe('new work', () => {
     await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+    await user.click(within(form).getByRole('button', { name: 'Linear' }));
     expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(within(form).getByRole('button', { name: 'Start' })).toBeDisabled();
     // The prose field belongs to the other kinds: the brief comes from Linear.
@@ -291,7 +294,7 @@ describe('new work', () => {
     const user = userEvent.setup();
     await renderApp();
     const form = await openNewWork(user);
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the logs');
     await user.click(within(form).getByRole('button', { name: 'Suggest' }));
 
@@ -400,7 +403,7 @@ describe('new work', () => {
     const before = Object.keys(server.world.tasks).length;
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'northwind' }));
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('Branch'), 'feat/orders');
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the logs');
     await user.click(within(form).getByRole('button', { name: 'Start' }));
@@ -421,7 +424,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'northwind' }));
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('Branch'), 'feat/orders');
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the logs');
     server.stepMs = 300;
@@ -447,7 +450,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'northwind' }));
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the logs');
     const startButton = within(form).getByRole('button', { name: 'Start' });
     expect(startButton).toBeEnabled();
@@ -467,7 +470,7 @@ describe('new work', () => {
     server.change({ kind: 'worktree', ids: ['_main'] });
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Investigation' }));
+    await user.click(within(form).getByRole('button', { name: 'Investigation' }));
     // No branch typed: the main branch is the default, and nothing is named.
     await waitFor(() =>
       expect(within(form).getByLabelText('Branch')).toHaveAttribute('placeholder', 'trunk'),
@@ -496,7 +499,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.click(within(form).getByRole('radio', { name: 'northwind' }));
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('Branch'), 'feat/orders');
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the logs');
     await user.selectOptions(within(form).getByLabelText('Mode'), 'auto');
@@ -518,7 +521,7 @@ describe('new work', () => {
     const { server } = await renderApp();
     server.refuse(/api\/agents$/, { status: 400, code: 'invalid', message: 'No such branch' });
     const form = await openNewWork(user);
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('Branch'), 'feat/nope');
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the logs');
     await user.click(within(form).getByRole('button', { name: 'Start' }));
@@ -545,7 +548,7 @@ describe('new work', () => {
         'The CSV export drops the last row',
       );
       if (how === 'Escape') await user.keyboard('{Escape}');
-      else await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+      else await user.click(within(form).getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
 
       const reopened = await openNewWork(user);
@@ -658,7 +661,10 @@ describe('new work', () => {
         kind: 'agent',
       });
       expect(within(form).getByRole('radio', { name: 'northwind' })).toBeChecked();
-      expect(within(form).getByRole('radio', { name: 'Free agent' })).toBeChecked();
+      expect(within(form).getByRole('button', { name: 'Free agent' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
 
     it('sets the branch a Branch filter names', async () => {
@@ -863,7 +869,7 @@ describe('new work', () => {
       await renderApp();
       const form = await openNewWork(user);
       await user.click(within(form).getByRole('radio', { name: 'northwind' }));
-      await user.click(within(form).getByRole('radio', { name: 'Linear' }));
+      await user.click(within(form).getByRole('button', { name: 'Linear' }));
       const planning = within(form).getByRole('group', { name: 'Planning' });
       expect(
         within(planning).getByRole('radio', { name: 'Provision project' }),
@@ -1049,7 +1055,7 @@ describe('new work', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     const form = await openNewWork(user);
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
+    await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('Branch'), 'feat/logs');
 
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {

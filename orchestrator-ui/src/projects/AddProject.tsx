@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAddProject } from '../api/projects';
 import { useWorld } from '../api/useWorld';
 import { useAddProjectDialog } from '../nav/useOverlays';
@@ -6,7 +6,7 @@ import type { OperationId } from '../protocol/ids';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { Dialog, DialogFooter, DialogHeader } from '../ui/Dialog';
-import fieldStyles from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
 import { Spinner } from '../ui/Spinner';
 import { useSetUpProject } from './useSetUpProject';
 import styles from './AddProject.module.css';
@@ -29,7 +29,6 @@ export function AddProject() {
   const setUp = useSetUpProject();
   // The operation whose end was acted on: the world re-renders a done operation many times.
   const finished = useRef<OperationId | null>(null);
-  const urlId = useId();
   const operation = operationId ? world.operations?.[operationId] : undefined;
   // The operation list may not hold the new id yet: until it does, the clone is still running.
   const ended = operation !== undefined && operation.state !== 'running';
@@ -69,23 +68,24 @@ export function AddProject() {
   return (
     <Dialog label="Add project" onClose={onClose} testId="add-project">
       <DialogHeader title="Add project" onClose={onClose} />
-      <div className={fieldStyles.field}>
-        <label htmlFor={urlId}>Git URL</label>
-        <input
-          id={urlId}
-          value={gitUrl}
-          placeholder="https://github.com/org/repo.git"
-          spellCheck={false}
-          autoComplete="off"
-          disabled={running}
-          onChange={(e) => setGitUrl(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' || !gitUrl.trim() || running) return;
-            e.preventDefault();
-            void submit().catch(() => {});
-          }}
-        />
-      </div>
+      <Field label="Git URL">
+        {(id) => (
+          <input
+            id={id}
+            value={gitUrl}
+            placeholder="https://github.com/org/repo.git"
+            spellCheck={false}
+            autoComplete="off"
+            disabled={running}
+            onChange={(e) => setGitUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !gitUrl.trim() || running) return;
+              e.preventDefault();
+              void submit().catch(() => {});
+            }}
+          />
+        )}
+      </Field>
       <label className={styles.check}>
         <input
           type="checkbox"
@@ -106,14 +106,8 @@ export function AddProject() {
           {failure}
         </p>
       )}
-      <DialogFooter
-        aside={
-          // A running clone goes on without the dialog: Close, not Cancel.
-          <AppButton variant="link" onClick={onClose}>
-            {running ? 'Close' : 'Cancel'}
-          </AppButton>
-        }
-      >
+      {/* A running clone goes on without the dialog: the corner close leaves it running. */}
+      <DialogFooter>
         {setUpFailed ? (
           <AppButton variant="ink" icon={actionIcon('retry')} onClick={retrySetUp}>
             Retry set-up

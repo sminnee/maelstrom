@@ -66,7 +66,7 @@ export function ChangeCommentBox(props: Props) {
       <DialogFooter
         className={styles.composing}
         aside={
-          <AppButton variant="link" onClick={onCancel}>
+          <AppButton variant="quiet" onClick={onCancel}>
             Cancel
           </AppButton>
         }

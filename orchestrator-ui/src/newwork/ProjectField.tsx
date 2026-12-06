@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import styles from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
+import styles from '../tasklist/TaskFields.module.css';
 
 /**
  * Which project the work belongs to: a radio per project on the canvas, and
@@ -25,7 +26,6 @@ export function ProjectField({
 }) {
   // Document-global, so nothing else on the page may share them.
   const name = useId();
-  const otherId = useId();
   // Nothing drawn means no view to read a project off, so every project is
   // offered rather than an empty fieldset.
   const offered = inView.length > 0 ? inView : names;
@@ -66,16 +66,17 @@ export function ProjectField({
       </fieldset>
 
       {other && (
-        <div className={styles.field}>
-          <label htmlFor={otherId}>Other project</label>
-          <select id={otherId} value={project} onChange={(e) => setProject(e.target.value)}>
-            {rest.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Field label="Other project">
+          {(id) => (
+            <select id={id} value={project} onChange={(e) => setProject(e.target.value)}>
+              {rest.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       )}
     </>
   );
