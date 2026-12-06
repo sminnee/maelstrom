@@ -282,26 +282,6 @@ function restatesStatus(task: TaskFacts | undefined, state: NodeState): boolean 
   return isTerminal(task);
 }
 
-/**
- * The disagreement in one sentence, naming both values. A view that shows the
- * task status beside it still gets both, because the sentence is what says
- * which way the two disagree.
- */
-export function driftSentence(progress: Progress, status: Task['status']): string {
-  switch (progress.drift) {
-    case 'finished':
-      return 'The agent has stopped, but the task is still in-progress.';
-    case 'never-ran':
-      return 'The task is in-progress, but this session has seen no agent run it.';
-    case 'orphan-session':
-      return progress.fixStatus
-        ? `An agent is running, but the task is ${status}.`
-        : `An agent is still running on a ${status} task.`;
-    case null:
-      return '';
-  }
-}
-
 /** The caret's label. It has no adjacent text repeating what it says. */
 export function driftLabel(progress: Progress): string {
   switch (progress.drift) {
@@ -344,9 +324,10 @@ export function zoneForState(state: NodeState): Zone {
     case 'idle':
     case 'unanswered':
     case 'stopped':
-    case 'finalising':
     case 'exited':
       return 'running';
+    // A finalising agent works on a built task, so it sits with the built work.
+    case 'finalising':
     case 'awaiting-merge':
       return 'built';
     case 'ready':

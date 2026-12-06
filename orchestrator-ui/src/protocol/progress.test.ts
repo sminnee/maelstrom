@@ -706,8 +706,9 @@ describe('zoneForState', () => {
     // A stopped session is resumable, so it is unfinished work in the running
     // zone rather than history.
     ['stopped', 'running'],
-    // Work is not settled until CI is green, so finalising stays out of done.
-    ['finalising', 'running'],
+    // A finalising agent works on a built task: its PR is pushed, and work is not
+    // settled until CI is green, so it sits in built and not in done.
+    ['finalising', 'built'],
     // A run that stopped without the task being marked done is unfinished
     // work, not history.
     ['exited', 'running'],
