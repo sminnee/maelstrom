@@ -257,7 +257,7 @@ describe('the About box', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));
     expect(router.state.location.search).toBe('?about=1');
     expect(dialog.getByRole('button', { name: 'Add project' })).toBeInTheDocument();
-    // With a project, Update is the Ink action.
+    // With a project, Upgrade is the Ink action.
     expect(dialog.getByRole('button', { name: 'Upgrade' })).toHaveAttribute('data-variant', 'ink');
 
     // The seed's last sample: 12.5G of 32G in use, and 47% of the CPU.
@@ -395,6 +395,31 @@ describe('the About box', () => {
 
     expect(await cobalt.findByText(/Updating…/)).toBeInTheDocument();
     expect(updatePosts(server)).toEqual(['/api/hosts/cobalt/self/update']);
+  });
+
+  it("says a remote host's failed last update in its row", async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ scenario: 'remote-host' });
+    server.world.remoteSystems.cobalt = {
+      ...fakeSystem(),
+      update: {
+        pid: 1,
+        startedAt: 't0',
+        finishedAt: 't1',
+        fromTag: 'v1',
+        toTag: 'v1',
+        exitCode: 2,
+        log: '/Users/dev/.maelstrom/logs/update.log',
+        state: 'failed',
+      },
+    };
+    const own = await openAbout(user);
+
+    expect(
+      await within(own.getByTestId('about-host-cobalt')).findByText(
+        /the last update failed \(exit 2\)/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('upgrades each remote host, then this server, from the split button', async () => {

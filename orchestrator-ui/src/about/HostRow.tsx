@@ -78,10 +78,18 @@ function OnlineRow({
     : jobStalled(info, startedJob)
       ? 'the update job did not start'
       : `online since ${clockTime(remote.since, now)}`;
+  // A failed job on a remote host shows nowhere else: its log is on that host.
+  const trouble = system.isError
+    ? 'could not read its install'
+    : !updating && info?.update?.state === 'failed'
+      ? `the last update failed (exit ${info.update.exitCode})`
+      : !updating && info?.update?.state === 'interrupted'
+        ? 'the last update stopped before it ended'
+        : '';
   return (
     <Row
       name={remote.name}
-      words={['Remote host', state, ...facts(remote.cmux, remote.ssh)]}
+      words={['Remote host', state, trouble, ...facts(remote.cmux, remote.ssh)].filter(Boolean)}
       release={info ? versionWords(info.version) : system.isError ? '—' : '…'}
       load={<Load name={remote.name} host={remote.name} figure={figure} />}
     />

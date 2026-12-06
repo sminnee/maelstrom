@@ -18,8 +18,23 @@ export function TaskView({ task, content }: { task: Task; content: string }) {
         <dd className={styles.ids}>
           {task.follows.length > 0 ? task.follows.map((id) => <TaskId key={id} id={id} />) : '—'}
         </dd>
+        {task.command && (
+          <>
+            <dt>Command</dt>
+            <dd className={styles.mono}>{task.command}</dd>
+          </>
+        )}
         <dt>Mode</dt>
         <dd>{task.mode}</dd>
+        {task.model && (
+          <>
+            <dt>Model</dt>
+            <dd>
+              {task.model}
+              {task.executeModel && `, then ${task.executeModel} once the plan is approved`}
+            </dd>
+          </>
+        )}
         <dt>Priority</dt>
         <dd>{task.priority}</dd>
         {task.schedule && (
