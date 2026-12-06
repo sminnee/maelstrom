@@ -7,26 +7,24 @@
   min-height: 0;
   container-type: inline-size;
 }
+/* The facts row: the branch, the PR match, Prev and Next, and Refresh. */
 .header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--u);
-  padding: var(--u) var(--u-2);
-  border-bottom: 1px solid var(--border);
+  gap: var(--u-half);
+  padding: calc(var(--u) * 1.5) var(--u-2);
+  border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
+  font-size: var(--text-ui);
+  color: var(--slate);
 }
 .where {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--u);
   flex: 1 1 14rem;
   min-width: 0;
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-}
-.branch {
-  color: var(--fg);
 }
 .prMatch {
   display: flex;
@@ -51,58 +49,65 @@
 }
 
 /* -- the strip of revs -- */
+/* The mockup's `.chg-rail`: Changes to show, the revs, then the file tree. */
 .strip {
-  flex: 0 0 16rem;
+  flex: 0 0 280px;
+  box-sizing: border-box;
   overflow-y: auto;
-  border-right: 1px solid var(--border);
-  background: var(--bg-sunken);
+  scrollbar-width: none;
+  padding: var(--u-2) var(--u) var(--u-2) calc(var(--u) * 1.5);
+  border-right: 1px solid var(--hairline);
+  font-size: var(--text-ui);
 }
-/* The commits, then the summary: the whole branch and the uncommitted changes. */
+.railTitle {
+  display: block;
+  padding: 0 var(--u) var(--u-half);
+}
+/* All commits, then each commit, then the uncommitted changes. */
 .revs {
+  display: grid;
+  /* A track that shrinks, so a long subject truncates in the rail. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
   list-style: none;
   margin: 0;
-  padding: var(--u-half) 0;
-}
-.summary {
-  padding-bottom: var(--u-2);
-}
-.revs + .summary {
-  border-top: 1px solid var(--border);
+  padding: 0;
 }
 .rev {
   display: flex;
   align-items: center;
   gap: var(--u);
   width: 100%;
-  padding: 0 var(--u-2);
+  min-height: 0;
+  padding: var(--u-half) var(--u);
   border: 0;
-  border-radius: 0;
+  border-radius: calc(var(--u) * 0.75);
   background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  font-size: var(--text-sm);
+  color: var(--slate);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
   text-align: left;
   cursor: pointer;
 }
 .rev:hover,
 .rev:focus-visible {
-  background: var(--bg-hover);
-  color: var(--fg);
+  color: var(--ink);
 }
 .rev[aria-current='true'] {
-  background: var(--bg-raised);
-  color: var(--fg);
-  font-weight: var(--weight-medium);
+  background: var(--ground);
+  color: var(--ink);
 }
 .revCount {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .sha {
   flex-shrink: 0;
-  font-family: var(--mono);
-  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--code-number);
 }
 
 /* A narrow panel stacks the strip over the diff, short enough to leave room. */
@@ -137,6 +142,7 @@
      file list's columns under the file heads': the file's margin, its
      border, and its head's padding. */
   --view-size: 22px;
+  --view-width: calc(var(--u) * 10);
   --view-gap: var(--u-half);
   --head-inset: calc(var(--u-2) * 2 + 1px);
 }
@@ -166,9 +172,10 @@
   top: var(--title-h);
   height: var(--stats-h);
   /* The counts sit in the list's count column, left of the eyes. */
-  padding-inline: var(--u-2) calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-size));
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+  padding-inline: var(--u-2)
+    calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-width));
+  font-size: var(--text-ui);
+  color: var(--slate);
 }
 .fold {
   display: flex;
@@ -304,15 +311,16 @@
   display: flex;
   align-items: center;
   height: var(--group-h);
-  padding-inline: var(--u-2) calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-size));
+  padding-inline: var(--u-2)
+    calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-width));
   background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-ui);
+  color: var(--slate);
 }
 .groupName {
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 /* -- one file -- */
@@ -322,8 +330,8 @@
   /* A jump from the list or the tree lands the head below the two lines and the group head. */
   scroll-margin-top: calc(var(--title-h) + var(--stats-h) + var(--group-h));
   margin: var(--u-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
   overflow: clip;
 }
 /* The head keeps its text height: a button's control height would grow it. */
@@ -335,65 +343,69 @@
   margin-block-start: 0;
 }
 .fileHead {
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-radius: var(--radius-code) var(--radius-code) 0 0;
   position: sticky;
   top: calc(var(--title-h) + var(--stats-h) + var(--group-h));
   z-index: 1;
   display: flex;
   align-items: baseline;
-  gap: var(--u);
+  gap: calc(var(--u) * 1.25);
   margin: 0;
-  padding: var(--u-half) var(--u-2);
-  background: var(--bg-raised);
-  border-bottom: 1px solid var(--border);
-  font-family: var(--mono);
+  padding: calc(var(--u) * 0.625) calc(var(--u) * 1.25) calc(var(--u) * 0.625) calc(var(--u) * 1.5);
+  background: var(--bg);
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
 /* A small circle that hangs over the line, so it sets no row's height. A
    binary file's empty one keeps the place, so the counts line up. */
+/* View, a named quiet action that hangs over the line, so it sets no row's height. A
+   binary file's empty one keeps the place, so the counts line up. */
 .view {
   flex-shrink: 0;
   align-self: center;
-  width: var(--view-size);
+  box-sizing: border-box;
+  width: var(--view-width);
   height: var(--view-size);
   min-width: 0;
   min-height: 0;
   /* Centred on a 2u line, so it hangs over the line's edges. */
   margin-block: calc((var(--u-2) - var(--view-size)) / 2);
   margin-inline-start: var(--view-gap);
-  padding: 0;
+  padding: 0 var(--u);
+  font-family: var(--font-ui);
 }
-.view > svg {
-  width: 14px;
-  height: 14px;
-}
-.view:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 15%, var(--bg-control));
-  color: var(--accent);
-}
+/* The status letter: plain mono Slate, as the mockup's `.letter`. */
 .status {
-  width: 1ch;
+  width: 14px;
   flex-shrink: 0;
-  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: 700;
+  text-align: center;
+  color: var(--slate);
 }
 .counts {
   margin-left: auto;
   flex-shrink: 0;
-  font-family: var(--mono);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-medium);
 }
 .add {
-  color: var(--ok);
+  color: var(--code-string);
 }
 .remove {
-  color: var(--danger);
+  color: var(--seal-text);
 }
 .hunk {
-  padding: 0 var(--u-2);
-  background: var(--bg-sunken);
-  color: var(--fg-muted);
+  padding: calc(var(--u) / 4) calc(var(--u) * 1.5);
+  border-block: 1px solid var(--hairline);
+  background: var(--panel);
+  color: var(--slate);
+  font-size: var(--text-label);
   white-space: pre;
   min-width: max-content;
 }
@@ -403,19 +415,20 @@
   width: 100%;
   min-width: max-content;
   min-height: 0;
-  padding: 0 var(--u-2);
+  padding: calc(var(--u) / 4) calc(var(--u) * 1.5);
   border: 0;
   border-radius: 0;
-  background: var(--bg-sunken);
-  color: var(--fg-faint);
-  font: inherit;
+  background: none;
+  color: var(--slate);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
 .gap:hover,
 .gap:focus-visible {
-  background: var(--bg-hover);
-  color: var(--fg);
+  background: var(--panel);
+  color: var(--ink);
 }
 /* A pin's ×, over the old-number column of its first row. It takes no height. */
 .pinMark {
@@ -451,7 +464,7 @@
 .unpinCard {
   flex-shrink: 0;
   align-self: center;
-  width: var(--view-size);
+  width: var(--view-width);
   height: var(--view-size);
   min-width: 0;
   min-height: 0;

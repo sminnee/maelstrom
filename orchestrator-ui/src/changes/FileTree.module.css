@@ -1,23 +1,19 @@
-/* A rev's files as a tree, in the Changes tab's strip: Changed | All, the
-   search, then the tree. */
+/* A rev's files as a tree, in the Changes tab's rail: the tools (Changed | All and the search
+   button), the search field when open, then the tree. The mockup's `.tree-tools`. */
 .files {
-  border-top: 1px solid var(--border-strong);
+  margin-top: calc(var(--u) * 1.75);
+  border-top: 1px solid var(--hairline);
 }
 .controls {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--u);
-  padding: var(--u-2) var(--u-2) 0;
-}
-.controls > [role='group'] {
-  align-self: stretch;
-}
-.controls > [role='group'] > button {
-  flex: 1;
+  padding: calc(var(--u) * 1.25) calc(var(--u) / 4) var(--u-half) var(--u);
 }
 .search {
-  width: 100%;
-  min-width: 0;
+  display: flex;
+  margin: var(--u-half) var(--u) 0;
 }
 .tree,
 .tree ul {
@@ -44,32 +40,37 @@
 .item {
   display: flex;
   align-items: center;
-  gap: var(--u-half);
+  gap: var(--u);
   width: 100%;
-  padding: 0 var(--u-2);
-  padding-left: calc(var(--u-2) + var(--depth) * var(--u-2));
+  padding: var(--u-half) var(--u);
+  padding-left: calc(var(--u) + var(--depth) * var(--u-2));
   border: 0;
-  border-radius: 0;
+  border-radius: calc(var(--u) * 0.75);
   background: none;
-  color: var(--fg-muted);
-  font-family: var(--mono);
+  color: var(--slate);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.25);
   text-align: left;
   cursor: pointer;
 }
 .item:hover,
 .item:focus-visible {
-  background: var(--bg-hover);
-  color: var(--fg);
+  background: var(--ground);
+  color: var(--ink);
 }
-/* One slot width for the status letter and the folder icon, so the names stay in line. */
+/* One slot width for the status letter and the folder icon, so the names stay in line. The
+   letter is plain mono Slate, as the mockup's `.letter`. */
 .status,
 .folder {
-  width: 12px;
+  width: 14px;
   flex-shrink: 0;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .status {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: 700;
   text-align: center;
 }
 .folder {
@@ -83,5 +84,5 @@
   width: 12px;
   height: 12px;
   margin-left: auto;
-  color: var(--accent);
+  color: var(--slate);
 }

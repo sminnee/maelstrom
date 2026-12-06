@@ -37,24 +37,6 @@
   margin-top: var(--u-half);
 }
 
-/* The dock: the Review Dock's chassis, settled, because nothing waits on the user. */
-.dock {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--u);
-  border-top: 1px solid var(--border);
-  background: var(--bg-raised);
-  padding: var(--bar-pad);
-  padding-bottom: max(var(--bar-pad), env(safe-area-inset-bottom));
-}
-.summary {
-  flex: 1 1 12ch;
-  min-width: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-}
 .notice {
   flex: none;
   display: flex;
@@ -66,8 +48,8 @@
   font-size: var(--text-sm);
 }
 
-/* Writing a comment on a phone: the dock gives its room to the box and the
-   lines it is on. The dock's parent is the tab that holds the box. */
+/* The comment dock is a `ui/Dock`. Writing a comment on a phone: the dock gives its room to
+   the box and the lines it is on. The dock's parent is the tab that holds the box. */
 @media (--narrow) {
   :has(textarea:focus) > .dock {
     display: none;

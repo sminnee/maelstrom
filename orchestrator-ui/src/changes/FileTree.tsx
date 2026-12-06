@@ -3,6 +3,8 @@ import { useWorktreeTree } from '../api/worktreeChanges';
 import type { FileDiff } from '../protocol/entities';
 import type { WorktreeId } from '../protocol/ids';
 import { actionIcon } from '../ui/actionIcons';
+import { IconButton } from '../ui/IconButton';
+import { SearchField } from '../ui/SearchField';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { STATUS_LETTER } from './fileStatus';
 import { fileTree, type TreeNode } from './tree';
@@ -20,8 +22,8 @@ const MATCH_CAP = 200;
 
 /**
  * A rev's files as a directory tree: the files the diff changes, or every
- * file of the rev's new side. A search replaces the tree with the matching
- * paths. A directory folds; a file calls `onPick` with its path. Every
+ * file of the rev's new side. The search button opens a field, and a search
+ * replaces the tree with the matching paths. A field with text stays open. A directory folds; a file calls `onPick` with its path. Every
  * directory is shut at first. A file can give way to a directory of the same
  * path in one diff, so a key names the kind too.
  */
@@ -41,6 +43,7 @@ export const FileTree = memo(function FileTree({
 }) {
   const [shown, setShown] = useState<Shown>('changed');
   const [search, setSearch] = useState('');
+  const [searching, setSearching] = useState(false);
   const all = useWorktreeTree(worktreeId, rev, { enabled: shown === 'all' });
   const status = useMemo(() => new Map(files.map((f) => [f.path, f.status])), [files]);
   const paths = useMemo(
@@ -110,16 +113,27 @@ export const FileTree = memo(function FileTree({
   return (
     <div className={styles.files}>
       <div className={styles.controls}>
-        <SegmentedControl label="Files to list" items={SHOWN} pressed={shown} onPress={setShown} />
-        <input
-          type="search"
-          className={styles.search}
-          aria-label="Search files"
-          placeholder="Search files"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+        <SegmentedControl
+          label="Files to list"
+          size="small"
+          items={SHOWN}
+          pressed={shown}
+          onPress={setShown}
         />
+        {!searching && search === '' && (
+          <IconButton label="Search files" icon="search" onClick={() => setSearching(true)} />
+        )}
       </div>
+      {(searching || search !== '') && (
+        <SearchField
+          className={styles.search}
+          label="Search files"
+          value={search}
+          autoFocus={searching}
+          onChange={setSearch}
+          onBlur={() => setSearching(false)}
+        />
+      )}
       <ul
         role="tree"
         aria-label={shown === 'all' ? 'All files' : 'Changed files'}
