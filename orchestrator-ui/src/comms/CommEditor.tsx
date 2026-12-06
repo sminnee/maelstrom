@@ -18,8 +18,11 @@ import { categories, defaultProject, landingStrip } from '../selectors/comms';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ComboBox } from '../ui/ComboBox';
-import { Dialog, DialogFooter, DialogHeader } from '../ui/Dialog';
-import fieldStyles from '../ui/Dialog.module.css';
+import { OpenItem, OpenItemBody, OpenItemHead, type OpenItemPlace } from '../shell/OpenItem';
+import { DialogFooter, DialogHeader } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { IconButton } from '../ui/IconButton';
+import { Tag } from '../ui/Tag';
 import { useRecent } from '../ui/recent';
 import { TextArea } from '../ui/TextArea';
 import { useNow } from '../ui/useNow';
@@ -37,14 +40,16 @@ interface Draft {
 /**
  * Edits one comm, or writes a new one when `commId` is `null`. A new comm
  * links to no task, so once it is written the editor opens on it, where the
- * links are.
+ * links are. It is an open item: `place` says where it draws.
  */
 export function CommEditor({
   commId,
+  place,
   onCreated,
   onClose,
 }: {
   commId: string | null;
+  place: OpenItemPlace;
   onCreated?: (id: string) => void;
   onClose: () => void;
 }) {
@@ -54,30 +59,31 @@ export function CommEditor({
   useEffect(() => {
     if (commId !== null) touch(commId);
   }, [commId, touch]);
-  if (commId === null) return <CommForm comm={null} onCreated={onCreated} onClose={onClose} />;
-  if (comm.data) return <CommForm comm={comm.data} onCreated={onCreated} onClose={onClose} />;
+  const form = { place, onCreated, onClose };
+  if (commId === null) return <CommForm comm={null} {...form} />;
+  if (comm.data) return <CommForm comm={comm.data} {...form} />;
   return (
-    <Dialog label={commId} onClose={onClose} testId="comm-editor-wait">
-      <p role={comm.isError ? 'alert' : undefined}>
-        {comm.isError ? `Could not load ${commId}: ${comm.error.message}` : 'Loading…'}
-      </p>
-      <DialogFooter
-        aside={
-          <AppButton variant="link" onClick={onClose}>
-            Cancel
-          </AppButton>
-        }
-      />
-    </Dialog>
+    <OpenItem place={place} label={commId} onClose={onClose} testId="comm-editor-wait">
+      <OpenItemHead>
+        <DialogHeader title={commId} onClose={onClose} />
+      </OpenItemHead>
+      <OpenItemBody>
+        <p className={styles.wait} role={comm.isError ? 'alert' : undefined}>
+          {comm.isError ? `Could not load ${commId}: ${comm.error.message}` : 'Loading…'}
+        </p>
+      </OpenItemBody>
+    </OpenItem>
   );
 }
 
 function CommForm({
   comm,
+  place,
   onCreated,
   onClose,
 }: {
   comm: Comm | null;
+  place: OpenItemPlace;
   onCreated?: (id: string) => void;
   onClose: () => void;
 }) {
@@ -126,12 +132,6 @@ function CommForm({
   // What the recipient field holds but has not added yet. Save adds it too.
   const [recipient, setRecipient] = useState('');
   const [confirming, setConfirming] = useState(false);
-  const titleId = useId();
-  const contentId = useId();
-  const recipientId = useId();
-  const categoryId = useId();
-  const projectId = useId();
-  const codenameId = useId();
 
   const withPending = (d: Draft): Draft => {
     const extra = recipient.trim();
@@ -172,121 +172,140 @@ function CommForm({
   };
 
   return (
-    <Dialog label={comm ? comm.title : 'New comm'} onClose={leave}>
-      <DialogHeader title={comm ? comm.id : 'New comm'} onClose={leave}>
-        {comm?.codename && <span className={styles.codename}>{comm.codename}</span>}
-      </DialogHeader>
-      <label className={fieldStyles.field} htmlFor={titleId}>
-        <span>Title</span>
-        <input
-          id={titleId}
-          value={draft.title}
-          onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-        />
-      </label>
-      <div className={fieldStyles.field}>
-        <label htmlFor={contentId}>Content</label>
-        <TextArea
-          grow
-          id={contentId}
-          rows={2}
-          value={draft.content}
-          onChange={(e) => setDraft((d) => ({ ...d, content: e.target.value }))}
-        />
-      </div>
-      {comm && (
-        <label className={fieldStyles.field} htmlFor={codenameId}>
-          <span>Codename</span>
-          <input
-            id={codenameId}
-            value={draft.codename}
-            placeholder={`One or two words; blank shows ${comm.id}`}
-            onChange={(e) => setDraft((d) => ({ ...d, codename: e.target.value }))}
-          />
-        </label>
-      )}
-      <div className={styles.pair}>
-        <div className={fieldStyles.field}>
-          <label htmlFor={categoryId}>Category</label>
-          <ComboBox
-            id={categoryId}
-            value={draft.category}
-            options={categoryOptions}
-            onChange={setCategory}
-            placeholder="Pick one or type a new one"
-          />
-        </div>
-        <label className={fieldStyles.field} htmlFor={projectId}>
-          <span>Project</span>
-          <select
-            id={projectId}
-            value={draft.project}
-            onChange={(e) => {
-              setProjectPicked(true);
-              setDraft((d) => ({ ...d, project: e.target.value }));
-            }}
-          >
-            <option value="">None</option>
-            {projectNames.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className={fieldStyles.field}>
-        <label htmlFor={recipientId}>Recipients</label>
-        {draft.recipients.length > 0 && (
-          <ul className={styles.chips} aria-label="Recipients">
-            {draft.recipients.map((r) => (
-              <li key={r} className={styles.chip}>
-                {r}
-                <button
-                  type="button"
-                  className={styles.remove}
-                  aria-label={`Remove ${r}`}
-                  onClick={() =>
-                    setDraft((d) => ({ ...d, recipients: d.recipients.filter((x) => x !== r) }))
-                  }
+    <OpenItem
+      place={place}
+      label={comm ? comm.title : 'New comm'}
+      onClose={leave}
+      testId="comm-editor"
+    >
+      <OpenItemHead>
+        <DialogHeader title={comm ? comm.id : 'New comm'} onClose={leave}>
+          {comm?.codename && <span className={styles.codename}>{comm.codename}</span>}
+        </DialogHeader>
+      </OpenItemHead>
+      <OpenItemBody>
+        <div className={styles.form}>
+          <Field label="Title">
+            {(id) => (
+              <input
+                id={id}
+                value={draft.title}
+                onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
+              />
+            )}
+          </Field>
+          <Field label="Content">
+            {(id) => (
+              <TextArea
+                grow
+                id={id}
+                rows={2}
+                value={draft.content}
+                onChange={(e) => setDraft((d) => ({ ...d, content: e.target.value }))}
+              />
+            )}
+          </Field>
+          {comm && (
+            <Field label="Codename">
+              {(id) => (
+                <input
+                  id={id}
+                  value={draft.codename}
+                  placeholder={`One or two words; blank shows ${comm.id}`}
+                  onChange={(e) => setDraft((d) => ({ ...d, codename: e.target.value }))}
+                />
+              )}
+            </Field>
+          )}
+          <div className={styles.pair}>
+            <Field label="Category">
+              {(id) => (
+                <ComboBox
+                  id={id}
+                  value={draft.category}
+                  options={categoryOptions}
+                  onChange={setCategory}
+                  placeholder="Pick one or type a new one"
+                />
+              )}
+            </Field>
+            <Field label="Project">
+              {(id) => (
+                <select
+                  id={id}
+                  value={draft.project}
+                  onChange={(e) => {
+                    setProjectPicked(true);
+                    setDraft((d) => ({ ...d, project: e.target.value }));
+                  }}
                 >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <input
-          id={recipientId}
-          value={recipient}
-          placeholder="A channel, an address or a note; Enter adds it"
-          onChange={(e) => setRecipient(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            addRecipient();
-          }}
-        />
-      </div>
-      {comm && comm.updates.length > 0 && <Updates comm={comm} />}
-      {comm && <LinkedTasks comm={comm} />}
+                  <option value="">None</option>
+                  {projectNames.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+          <Field label="Recipients">
+            {(id) => (
+              <div className={styles.recipients}>
+                {draft.recipients.length > 0 && (
+                  <ul className={styles.chips} aria-label="Recipients">
+                    {draft.recipients.map((r) => (
+                      <li key={r}>
+                        <Tag>
+                          {r}
+                          <IconButton
+                            label={`Remove ${r}`}
+                            icon="close"
+                            className={styles.remove}
+                            onClick={() =>
+                              setDraft((d) => ({
+                                ...d,
+                                recipients: d.recipients.filter((x) => x !== r),
+                              }))
+                            }
+                          />
+                        </Tag>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <input
+                  id={id}
+                  value={recipient}
+                  placeholder="A channel, an address or a note; Enter adds it"
+                  onChange={(e) => setRecipient(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    addRecipient();
+                  }}
+                />
+              </div>
+            )}
+          </Field>
+          {comm && comm.updates.length > 0 && <Updates comm={comm} />}
+          {comm && <LinkedTasks comm={comm} />}
+        </div>
+      </OpenItemBody>
       {confirming && (
         <p className={styles.confirm} role="alert">
           <span>Throw away your changes?</span>
-          <AppButton variant="link" onClick={() => setConfirming(false)}>
+          <AppButton variant="quiet" onClick={() => setConfirming(false)}>
             Keep editing
           </AppButton>
-          <AppButton onClick={onClose}>Discard</AppButton>
+          <AppButton variant="quiet" onClick={onClose}>
+            Discard
+          </AppButton>
         </p>
       )}
       <DialogFooter
-        aside={
-          <AppButton variant="link" onClick={leave}>
-            Cancel
-          </AppButton>
-        }
+        aside={comm && <OpenCloseButton comm={comm} dirty={dirty} onClosed={onClose} />}
       >
-        {comm && <OpenCloseButton comm={comm} dirty={dirty} onClosed={onClose} />}
         <AppButton
           variant="ink"
           icon={actionIcon(comm ? 'save' : 'new')}
@@ -296,7 +315,7 @@ function CommForm({
           {comm ? 'Save' : 'Create'}
         </AppButton>
       </DialogFooter>
-    </Dialog>
+    </OpenItem>
   );
 }
 
@@ -317,6 +336,7 @@ function OpenCloseButton({
   if (comm.closedAt) {
     return (
       <AppButton
+        variant="quiet"
         icon={actionIcon('reopen')}
         onClick={() => update.mutateAsync({ commId: comm.id, fields: { closed: false } })}
       >
@@ -326,6 +346,7 @@ function OpenCloseButton({
   }
   return (
     <AppButton
+      variant="quiet"
       icon={actionIcon('resolve')}
       disabled={dirty}
       title={dirty ? 'Save or cancel your changes first' : undefined}
@@ -411,7 +432,6 @@ function LinkedTasks({ comm }: { comm: Comm }) {
   const recent = useRecent('task');
   const updateTask = useUpdateTask();
   const [picked, setPicked] = useState('');
-  const pickerId = useId();
   const linked = comm.taskIds
     .map((id) => world.tasks[id])
     .filter((t): t is TaskRow => t !== undefined);
@@ -459,17 +479,18 @@ function LinkedTasks({ comm }: { comm: Comm }) {
           ))}
         </ul>
       )}
-      <div className={fieldStyles.field}>
-        <label htmlFor={pickerId}>Link a task</label>
-        <ComboBox
-          id={pickerId}
-          value={picked}
-          options={options}
-          recent={recent.ids}
-          onChange={setPicked}
-          placeholder="A task id or title"
-        />
-      </div>
+      <Field label="Link a task">
+        {(id) => (
+          <ComboBox
+            id={id}
+            value={picked}
+            options={options}
+            recent={recent.ids}
+            onChange={setPicked}
+            placeholder="A task id or title"
+          />
+        )}
+      </Field>
       <div className={styles.linkRow}>
         <AppButton
           icon={actionIcon('link')}

@@ -36,13 +36,13 @@ describe('the comms view', () => {
     expect(within(row('c2')!).getByTestId('comm-landing')).toHaveTextContent('merged');
   });
 
-  it('lists a closed comm only when asked', async () => {
+  it('lists a closed comm only on the All side of the switch', async () => {
     const user = userEvent.setup();
     await renderApp({ scenario: 'comms' });
     await goToComms(user);
     expect(row('c3')).toBeNull();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Show closed' }));
+    await user.click(screen.getByRole('radio', { name: 'All' }));
     expect(row('c3')).toHaveAttribute('data-closed', 'true');
   });
 
@@ -61,7 +61,7 @@ describe('the comms view', () => {
 
     // Write it.
     await user.click(screen.getByRole('button', { name: 'New comm' }));
-    let editor = within(screen.getByRole('dialog', { name: 'New comm' }));
+    let editor = within(screen.getByRole('region', { name: 'New comm' }));
     await user.type(editor.getByLabelText('Title'), 'Tell finance about refunds');
     await user.type(editor.getByLabelText('Recipients'), '#finance{Enter}');
     await user.click(editor.getByRole('button', { name: 'Create' }));
@@ -72,9 +72,10 @@ describe('the comms view', () => {
       recipients: ['#finance'],
     });
 
-    // The editor stays open on it, where the links are.
-    editor = within(await screen.findByRole('dialog', { name: 'Tell finance about refunds' }));
+    // The editor stays open on it, where the links are, beside the list: its row is the open one.
+    editor = within(await screen.findByRole('region', { name: 'Tell finance about refunds' }));
     expect(editor.getByText('No task is linked yet.')).toBeInTheDocument();
+    await waitFor(() => expect(row(id)).toHaveAttribute('data-open'));
 
     // Edit its recipients: drop one, add one.
     await user.click(editor.getByRole('button', { name: 'Remove #finance' }));
@@ -85,12 +86,14 @@ describe('the comms view', () => {
 
     // Link a task that has merged, and read its landing strip.
     await user.click(within(row(id)!).getByRole('button', { name: 'Tell finance about refunds' }));
-    editor = within(await screen.findByRole('dialog', { name: 'Tell finance about refunds' }));
+    editor = within(await screen.findByRole('region', { name: 'Tell finance about refunds' }));
     await user.type(editor.getByLabelText('Link a task'), 'NORT-22');
     await user.click(editor.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(server.world.tasks['NORT-22']!.comms).toEqual(['c2', id]));
     const linked = await waitFor(() => {
-      const item = screen.getByRole('dialog').querySelector('[data-task-id="NORT-22"]');
+      const item = screen
+        .getByRole('region', { name: 'Tell finance about refunds' })
+        .querySelector('[data-task-id="NORT-22"]');
       expect(item).not.toBeNull();
       return item as HTMLElement;
     });
@@ -106,11 +109,11 @@ describe('the comms view', () => {
     expect(editor.getByRole('button', { name: 'Close comm' })).toBeDisabled();
     await user.type(editor.getByLabelText('Title'), '{Backspace}');
 
-    // Close it: it leaves the open list, and "Show closed" brings it back.
+    // Close it: it leaves the open list, and All brings it back.
     await user.click(editor.getByRole('button', { name: 'Close comm' }));
     await waitFor(() => expect(row(id)).toBeNull());
     expect(server.world.comms[id]!.closedAt).not.toBe('');
-    await user.click(screen.getByRole('checkbox', { name: 'Show closed' }));
+    await user.click(screen.getByRole('radio', { name: 'All' }));
     expect(row(id)).toHaveAttribute('data-closed', 'true');
   });
 
@@ -119,7 +122,7 @@ describe('the comms view', () => {
     const { server } = await renderApp({ scenario: 'comms', url: '/comms?project=maelstrom' });
 
     await user.click(await screen.findByRole('button', { name: 'New comm' }));
-    const editor = within(screen.getByRole('dialog', { name: 'New comm' }));
+    const editor = within(screen.getByRole('region', { name: 'New comm' }));
     const project = editor.getByLabelText('Project') as HTMLSelectElement;
     await user.type(editor.getByLabelText('Title'), 'Tell support');
     // c1 and c2 are release comms for northwind; c3, closed, is support for riverbend.
@@ -155,7 +158,7 @@ describe('the comms view', () => {
     await goToComms(user);
 
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
-    const editor = within(await screen.findByRole('dialog', { name: 'Order export is live' }));
+    const editor = within(await screen.findByRole('region', { name: 'Order export is live' }));
     await user.click(editor.getByRole('button', { name: 'New task' }));
 
     const form = within(await screen.findByRole('dialog', { name: 'New work' }));
@@ -178,7 +181,7 @@ describe('the comms view', () => {
     await waitFor(() =>
       expect(
         screen
-          .getByRole('dialog', { name: 'Order export is live' })
+          .getByRole('region', { name: 'Order export is live' })
           .querySelector(`[data-task-id="${made.id}"]`),
       ).not.toBeNull(),
     );
@@ -194,7 +197,7 @@ describe('the comms view', () => {
 
     await goToComms(user);
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
-    const editor = within(await screen.findByRole('dialog', { name: 'Order export is live' }));
+    const editor = within(await screen.findByRole('region', { name: 'Order export is live' }));
     await user.click(editor.getByRole('button', { name: 'New task' }));
     form = within(await screen.findByRole('dialog', { name: 'New work' }));
     expect(form.getByLabelText('What needs doing?')).toHaveValue('My own words');
@@ -207,7 +210,7 @@ describe('the comms view', () => {
     await goToComms(user);
     const newTaskFrom = async (title: string) => {
       await user.click(within(document.body).getByRole('button', { name: title }));
-      const editor = within(await screen.findByRole('dialog', { name: title }));
+      const editor = within(await screen.findByRole('region', { name: title }));
       await user.click(editor.getByRole('button', { name: 'New task' }));
       return within(await screen.findByRole('dialog', { name: 'New work' }));
     };
@@ -236,7 +239,7 @@ describe('the comms view', () => {
     await goToComms(user);
 
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
-    const editor = within(await screen.findByRole('dialog', { name: 'Order export is live' }));
+    const editor = within(await screen.findByRole('region', { name: 'Order export is live' }));
     await user.click(editor.getByLabelText('Link a task'));
     const offer = screen.getByRole('listbox');
     expect(offer).toHaveTextContent('Recent');
@@ -258,7 +261,7 @@ describe('the comms view', () => {
     await goToComms(user);
     // Viewing c1 is what puts it first in the task's picker.
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
-    await screen.findByRole('dialog', { name: 'Order export is live' });
+    await screen.findByRole('region', { name: 'Order export is live' });
     await user.keyboard('{Escape}');
 
     await router.navigate('/tasks?edit=NORT-12');
@@ -291,7 +294,7 @@ describe('the comms view', () => {
     await goToComms(user);
 
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
-    const editor = within(await screen.findByRole('dialog', { name: 'Order export is live' }));
+    const editor = within(await screen.findByRole('region', { name: 'Order export is live' }));
     await user.click(editor.getByRole('button', { name: 'Unlink NORT-20' }));
 
     await waitFor(() => expect(server.world.tasks['NORT-20']!.comms).toEqual([]));
@@ -328,7 +331,7 @@ describe('the comms view', () => {
     await waitFor(() => expect(row('c1')).toHaveTextContent('draft'));
 
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
-    const editor = within(await screen.findByRole('dialog', { name: 'Order export is live' }));
+    const editor = within(await screen.findByRole('region', { name: 'Order export is live' }));
     const updates = within(editor.getByRole('region', { name: 'Updates' }));
     // Newest first: the draft over the update already sent.
     expect(
@@ -453,7 +456,7 @@ describe('the comm chips', () => {
     expect(within(card()).queryByRole('button', { name: 'Night Owl' })).toBeNull();
   });
 
-  it('opens the comm from a chip, over the desk, and leaves the node as it was', async () => {
+  it('opens the comm from a chip as a side sheet over the desk, and leaves the node as it was', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ scenario: 'comms' });
     await waitFor(() => expect(node('NORT-12')).not.toBeNull());
@@ -483,13 +486,14 @@ describe('the comm chips', () => {
   it("sets a comm's codename in its editor, and the list shows it", async () => {
     const user = userEvent.setup();
     await renderApp({ scenario: 'comms', url: '/comms?cdetail=c2' });
-    const editor = await screen.findByRole('dialog', { name: 'Refunds retry on their own' });
+    // On the Comms pane the comm draws beside the list.
+    const editor = await screen.findByRole('region', { name: 'Refunds retry on their own' });
     const field = within(editor).getByLabelText('Codename');
     await user.clear(field);
     await user.type(field, 'Heron');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('comm-editor')).toBeNull());
     const row = document.querySelector('[data-testid="comm-list"] tr[data-comm-id="c2"]')!;
     await waitFor(() =>
       expect(within(row as HTMLElement).getByRole('button', { name: 'Heron' })).toBeVisible(),

@@ -84,7 +84,7 @@ function BodyShell() {
             {view === 'desk' ? (
               <Desk />
             ) : view === 'comms' ? (
-              <CommList />
+              <CommList place="slot" />
             ) : view === 'projects' ? (
               <ProjectList />
             ) : editingTaskId ? (
@@ -118,7 +118,7 @@ function BodyShell() {
         <TaskEditor key={editingTaskId} taskId={editingTaskId} place="side" />
       )}
       {/* After the task editor: its comm chips open a comm over it. */}
-      <CommOverlay />
+      {!(body.view && view === 'comms') && <CommOverlay place="side" />}
       {newWorkOpen && <NewWork />}
     </div>
   );

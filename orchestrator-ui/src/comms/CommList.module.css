@@ -1,54 +1,78 @@
-/* The task list's chassis: one table on the page ground, hairline rows. */
+/* The comm list: the task list's chassis, one table on the panel, hairline rows. */
 .view {
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--bg);
+  background: var(--panel);
 }
-/* The view's own controls, over the table: the filter at the start, the one
-   action at the end, as the top bar ends with New. */
-.toolbar {
+/* The list head: the Open or All switch, the count, and the actions on the right. */
+.head {
+  position: sticky;
+  z-index: 3;
+  top: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--u);
-  min-height: var(--control);
-  padding: var(--u);
+  gap: calc(var(--u) * 1.25);
+  height: calc(var(--u) * 6);
+  padding: 0 var(--edge-small) 0 var(--edge);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
 }
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--u-half);
+.count {
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
-  color: var(--fg-muted);
-  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+  white-space: nowrap;
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--u);
-  border-top: 1px solid var(--border);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
 }
 .table th {
-  font-size: var(--text-sm);
+  position: sticky;
+  top: calc(var(--u) * 6);
+  z-index: 1;
+  padding: var(--u) calc(var(--u) * 1.75) calc(var(--u) * 0.75) 0;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--fg-faint);
+  text-align: left;
+  white-space: nowrap;
+  color: var(--slate);
 }
-.table tbody tr:hover {
-  background: var(--bg-raised);
+.table td {
+  height: calc(var(--u) * 5);
+  padding: var(--u) calc(var(--u) * 1.75) var(--u) 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--slate);
+}
+.table :is(th, td):first-child {
+  padding-left: var(--edge);
+}
+.table tbody tr:hover td {
+  background: color-mix(in srgb, var(--ground) 50%, transparent);
+}
+/* The open comm: a ground fill and an Ink rule at its left edge, as the open task. */
+.table tbody tr[data-open] td {
+  background: var(--ground);
+}
+.table tbody tr[data-open] td:first-child {
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 /* A closed comm is history: it reads one step back. */
-.table tbody tr[data-closed='true'] {
-  color: var(--fg-muted);
+.table tbody tr[data-closed='true'] .title {
+  color: var(--slate);
 }
 .title {
   font: inherit;
-  color: inherit;
+  color: var(--ink);
   text-align: left;
   background: none;
   border: 0;
@@ -63,22 +87,17 @@
 .actions {
   display: flex;
   gap: var(--u);
+  margin-left: auto;
 }
 .closed {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 /* An update waits to go out: the one row state that asks for the user. */
 .draft {
-  color: var(--attention);
-}
-.recipients {
-  color: var(--fg-muted);
-}
-.count {
-  font-variant-numeric: tabular-nums;
+  color: var(--seal-text);
 }
 .faint {
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 
 /*
@@ -86,8 +105,8 @@
  * the landing lead; the recipients and the count follow in the quiet register.
  */
 @media (--narrow) {
-  .toolbar {
-    padding: var(--u) var(--u-2);
+  .head {
+    padding: 0 var(--u-2);
   }
   .table,
   .table tbody {
@@ -102,7 +121,7 @@
     align-items: baseline;
     gap: 0 var(--u);
     padding: var(--u) var(--u-2);
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--hairline);
   }
   .table td {
     display: block;
@@ -125,6 +144,6 @@
   .table td:nth-child(2),
   .table td:nth-child(3) {
     order: 3;
-    color: var(--fg-muted);
+    color: var(--slate);
   }
 }
