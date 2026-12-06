@@ -28,8 +28,7 @@
   font-size: var(--text-sm);
   color: var(--fg-muted);
 }
-.field select,
-.field input {
+.field select {
   font: inherit;
   color: var(--fg);
   background: var(--bg);
@@ -40,7 +39,6 @@
   flex-direction: column;
   align-items: stretch;
 }
-.stack .field select,
-.stack .field input {
+.stack .field select {
   max-width: none;
 }

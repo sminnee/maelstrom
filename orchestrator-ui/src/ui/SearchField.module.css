@@ -1,0 +1,35 @@
+/* The mockup's `.search-field`: a pill on Ground, the icon in Slate, then the text. */
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u);
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--control-small);
+  padding: 0 calc(var(--u) * 1.5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--ground);
+  color: var(--slate);
+}
+.field:focus-within {
+  border-color: var(--ink);
+}
+.field > svg {
+  flex: none;
+}
+.field > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+}
+.field > input::placeholder {
+  color: var(--slate);
+}

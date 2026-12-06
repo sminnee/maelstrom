@@ -13,6 +13,7 @@ import {
 } from '../selectors/operations';
 import { useAppStore } from '../store/store';
 import { actionIcon } from '../ui/actionIcons';
+import { SearchField } from '../ui/SearchField';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { OperationLog } from './OperationLog';
 import { useTick } from './useTick';
@@ -153,13 +154,12 @@ export function Console({
             pressed={filter}
             onPress={setFilter}
           />
-          <input
-            type="search"
+          <SearchField
             className={styles.search}
-            aria-label="Filter operations"
+            label="Filter operations"
             placeholder="Filter"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
           />
         </div>
         <OperationList

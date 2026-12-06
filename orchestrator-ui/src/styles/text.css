@@ -15,3 +15,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* `eyebrow`: the small capitals over a group, in Slate. `data-needs` puts it in Seal text: a
+   wait that needs the user. */
+.eyebrow {
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.25);
+  letter-spacing: var(--tracking-micro);
+  text-transform: uppercase;
+  color: var(--slate);
+}
+.eyebrow[data-needs] {
+  color: var(--seal-text);
+}

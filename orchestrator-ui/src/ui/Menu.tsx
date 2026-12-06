@@ -46,12 +46,15 @@ export function Menu({
   icon = 'more',
   groups,
   triggerClassName,
+  text,
 }: {
-  /** The trigger's name. */
+  /** The trigger's name. With `text`, the trigger's words name it instead. */
   label: string;
   icon?: IconName;
   groups: MenuGroup[];
   triggerClassName?: string;
+  /** Words for a text trigger, with a down glyph after them, in place of the icon button. */
+  text?: ReactNode;
 }) {
   const menu = usePopoverMenu();
   const { anchorStyle } = useAnchorName();
@@ -98,21 +101,42 @@ export function Menu({
     );
   };
 
+  const onTrigger = () => {
+    setAsking(null);
+    if (run?.failed !== undefined) setRun(null);
+    menu.triggerProps.onClick();
+  };
+
   return (
     <>
-      <IconButton
-        {...menu.triggerProps}
-        label={label}
-        icon={icon}
-        className={`${styles.trigger} ${triggerClassName ?? ''}`}
-        style={anchorStyle}
-        onClick={(e) => {
-          e.stopPropagation();
-          setAsking(null);
-          if (run?.failed !== undefined) setRun(null);
-          menu.triggerProps.onClick();
-        }}
-      />
+      {text === undefined ? (
+        <IconButton
+          {...menu.triggerProps}
+          label={label}
+          icon={icon}
+          className={`${styles.trigger} ${triggerClassName ?? ''}`}
+          style={anchorStyle}
+          onClick={(e) => {
+            e.stopPropagation();
+            onTrigger();
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          {...menu.triggerProps}
+          className={`${styles.trigger} ${styles.textTrigger} ${triggerClassName ?? ''}`}
+          style={anchorStyle}
+          title={label}
+          onClick={(e) => {
+            e.stopPropagation();
+            onTrigger();
+          }}
+        >
+          {text}
+          <Icon name="down" size={12} />
+        </button>
+      )}
       <div
         {...menu.menuProps}
         className={menuStyles.menu}

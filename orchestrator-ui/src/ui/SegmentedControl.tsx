@@ -10,20 +10,25 @@ export interface Segment<T extends string> {
   disabled?: boolean;
 }
 
-/** A group of toggle buttons, one pressed: a choice of one among a few. */
+/**
+ * A group of toggle buttons, one pressed: a choice of one among a few. `small` is 24 px high
+ * with 12 px text, for a tool row such as the file tree's.
+ */
 export function SegmentedControl<T extends string>({
   label,
   items,
   pressed,
   onPress,
+  size,
 }: {
   label: string;
   items: Segment<T>[];
   pressed: T | undefined;
   onPress: (id: T) => void;
+  size?: 'small';
 }) {
   return (
-    <div className={styles.group} role="group" aria-label={label}>
+    <div className={styles.group} role="group" aria-label={label} data-size={size}>
       {items.map((item) => (
         <button
           key={item.id}
