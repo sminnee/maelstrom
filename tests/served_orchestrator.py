@@ -12,6 +12,8 @@ from click.testing import CliRunner
 
 from mael_cli.task_cli import task
 from mael_domain import task as model
+from mael_domain.auth.keys import read_key
+from mael_domain.auth.model import HOST
 from mael_domain.auth.store import InMemoryAuthStore
 from mael_domain.task_table import InMemoryTaskTable
 
@@ -40,6 +42,21 @@ def point_config_at(url: str) -> None:
     config = Path(os.environ["MAEL_NOTEBOOK_ROOT"]) / "config.yaml"
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(f"orchestrator_url: {url}\n")
+
+
+def point_parent_at(url: str, *, host_name: str = "cobalt") -> None:
+    """Make the served orchestrator this host's **Parent server**, by ``parent:``.
+
+    This host's own ``orchestrator_url`` answers nothing, so a call that
+    reaches the parent proves the routing. The token is the parent's Host
+    key, which the served orchestrator wrote into the notebook root.
+    """
+    config = Path(os.environ["MAEL_NOTEBOOK_ROOT"]) / "config.yaml"
+    name = f"host_name: {host_name}\n" if host_name else ""
+    config.write_text(
+        "orchestrator_url: http://127.0.0.1:9\n"
+        f"{name}parent:\n  url: {url}\n  token: {read_key(HOST)}\n"
+    )
 
 
 def mael_task(*args: str):
