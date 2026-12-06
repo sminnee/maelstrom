@@ -81,7 +81,7 @@ Confirmed, and documented in `docs/dev/orchestrator-ui.md` and `docs/dev/orchest
 
 Constraints:
 
-- React 19, Vite, zustand, `@xyflow/react` for the canvas, CSS modules. Four layers, each
+- React 19, Vite, zustand, CSS modules. The canvas draws its own graph. Four layers, each
   importing only from below: protocol → backends → state → UI.
 - The orchestrator server, or a fake server that holds a scenario of the world in the browser.
   The fake server is a design surface, not throwaway.

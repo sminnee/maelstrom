@@ -280,7 +280,7 @@ refuses a poll and is a different thing entirely.
 How a usage window is doing: the fraction of the window still to run, over the fraction of the
 budget still unspent. Below one the window resets before the budget runs out. Above one the
 budget goes first, and the figure says by how much. It is what colours the top bar's usage
-chips.
+reading and the readings in its popout.
 
 The first term is wall clock for the five-hour window, which is shorter than the working day it
 sits inside. The seven-day window measures it against the **working week** instead: it spans
@@ -297,7 +297,7 @@ reports; the quotient is what that spend means against the time the window actua
 The share of a window's budget that its time allows for at each instant, from 0 at the window
 start to 1 at the reset. The seven-day schedule follows the **working week**, so it is flat at
 night and rises at half slope at the weekend. The **budget quotient** compares the spend with
-this schedule at the time now. The Budget chart, opened from a seven-day usage chip, draws it.
+this schedule at the time now. The Budget chart, opened from the usage popout, draws it.
 _Avoid_: Burn-down, pace line.
 
 **Working week**:
@@ -804,14 +804,14 @@ _Avoid_: gate group (a group is one gate with members), gate list, profile
 
 **Gate job**:
 One `tangier gate run` invocation that runs one or more gates on one worktree. A gate job is
-queued or running: tangier runs four at a time on one machine, and the rest wait. The Gates chip
+queued or running: tangier runs four at a time on one machine, and the rest wait. The usage popout
 counts them.
 _Avoid_: gate run (for the job)
 
 **Gate lozenge**:
 The pill on a node whose worktree has a **Gate job**. It names the gate that runs now, or the
 job's place in the queue: `queued 2`. A click opens the Gate jobs dialog on that job.
-_Avoid_: gate badge, gate chip (the Gates chip is the count of gate jobs)
+_Avoid_: gate badge, gate chip
 
 **Gate watch**:
 The orchestrator's one `tangier gate status --watch` process. It keeps the world's gate jobs, and
@@ -1206,7 +1206,7 @@ properties. The values are kept in `.drafts/jig-values.json`, so every page shar
 One thing waiting on the user: a wait kind, a document awaiting review, an exited agent. Raised
 and cleared by the backend, never inferred by the UI. An **Unanswered agent** is not one.
 An open item is **dormant** while no live agent runs in its task, or, with no task, while its
-agent is stopped. No surface shows a dormant item: not the node, the attention chip, nor
+agent is stopped. No surface shows a dormant item: not the node, the attention tag, nor
 `mael attention`. When an agent starts or resumes in the task, the item shows again, with no new
 item raised. An `agent_exited` item is never dormant: it reports the stop.
 
@@ -1296,7 +1296,7 @@ UI: from the new-work form, or from a **Worktree card**, which opens that form o
 branch. A free agent takes its name, branch and lane from the worktree it runs in;
 an agent whose worktree the world has not read yet falls back to its own project and a generic
 name. A free agent has no task list row, so its node is the only place to take it **Off desk**.
-The **Foreman** is the one free agent with no node: the **Foreman pane** shows it.
+The **Foreman** is the one free agent with no node: the **Foreman tab** shows it.
 _Avoid_: Orphan agent, loose agent, unlinked agent
 
 **Investigation**:
@@ -1316,10 +1316,12 @@ as for an investigation, no permission rule backs them. It never joins the desk.
 foreman.
 _Avoid_: Head agent, concierge, assistant
 
-**Foreman pane**:
-The top bar's pane that holds the **Foreman**'s conversation and message box. Its top bar item
-reads Chat. With no foreman, it holds a Start button. With a foreman that stopped, it holds a
-Resume button over the conversation, so the conversation goes on.
+**Foreman tab**:
+The panel tab that holds the **Foreman**'s conversation and message box. The top bar's Chat link
+opens it, first in the panel's "no worktree" group, and shows the panel. With no foreman, it
+holds a Start button. With a foreman that stopped, it holds a Resume button over the
+conversation, so the conversation goes on. `/foreman` opens the desk with this tab.
+_Avoid_: Foreman pane, chat pane
 
 **Voice mode**:
 A way to talk to an agent in a session view, and hear its replies. The user records a clip, and
@@ -1329,15 +1331,21 @@ Voice is on in at most one session view, and off on each page load. It needs `op
 _Avoid_: Dictation, speech mode
 
 **Canvas**:
-The desk in its graph **Desk mode**: one lane per project, with a **Worktree box** round the nodes of
-each worktree. It draws one node per task and one per free agent. A node is drawn when it is on
+The desk in its graph **Desk mode**: one lane per project, with a **Worktree box** round each run
+of nodes of one worktree. It draws one node per task and one per free agent. A node is drawn when it is on
 the desk, or it has a live agent, so running work is always visible.
 _Avoid_: board
 
 **Lane**:
-One project's strip on the **Canvas**. The nodes of the project sit in it, and the zones cross
-each lane at the same place. The brand guide draws a lane as one line in one colour.
-_Avoid_: Swimlane, track, row
+One project's line on the **Canvas**, across every zone, in the project's lane colour. In each
+zone, the project's rows of nodes hang from the line. `canvas/lanes.ts` gives the geometry.
+_Avoid_: Swimlane, track, band
+
+**Can close row**:
+The row of chips below a **Lane** that lists each open worktree that holds no node, or only done
+nodes. Each chip names the worktree and why it can close: "#N merged", "detached" or "no task".
+The done nodes of such a worktree are not drawn. A chip opens the **Worktree card**.
+_Avoid_: Empty boxes, idle worktrees
 
 **Zone**:
 One of the five stages of progress the desk lays out left to right: queued, next, running,
@@ -1347,22 +1355,20 @@ Built work is **Awaiting merge**: no agent works on it, and its PR waits on the 
 its state, not from its task status: the running zone means an agent has been launched and the
 task is not built yet, so an agent that ran and stopped is still running work rather than
 history. Zone boundaries line up across every lane, so the canvas reads as five vertical
-stripes. A zone is a stage of progress; a lane is one project's strip.
+stripes. A zone is a stage of progress; a lane is one project's line.
 _Avoid_: Band, column group, stage, phase
 
 **Worktree box**:
-A dashed outline round the nodes of one worktree, inside a project lane. A box is one rectangle,
-from the first column to the last column of its nodes. No other node takes a cell of that
-rectangle, so a box holds those nodes and no other. Two boxes with no column in common can sit
-side by side. A node with no worktree sits in no box. An open worktree that holds no node draws
-as an empty box, in a strip below the last row of the lane. `_main` gets a box only when a node
-is in it. The box's label names the worktree and its branch, and is a control: it opens the
-**Worktree card**.
+A dashed outline round a run of nodes of one worktree, in one row of a **Lane**. The nodes of one
+worktree stay in one row when they fit, so a worktree usually has one box. A node with no
+worktree sits in no box. A worktree that holds no node is a chip in the **Can close row**, not a
+box. The box's label names the worktree, and the PR when the box holds a built node. The label is
+a control: it opens the **Worktree card**.
 _Avoid_: Worktree frame, sub-lane
 
 **Worktree card**:
-The card a **Worktree box** label opens on the canvas. It holds the worktree's controls, the
-same ones the node card ends with, and it starts a free agent in the worktree. The canvas shows
+The card a **Worktree box** label or a **Can close row** chip opens on the canvas. It holds the worktree's controls, as
+the worktree bar does, and it starts a free agent in the worktree. The canvas shows
 one card at a time, a node's or a worktree's.
 _Avoid_: Worktree popover, box card, worktree panel
 
@@ -1406,16 +1412,27 @@ _Avoid_: Fixture world, preset, sample data
 **Control height**:
 The one height of each button, link, field and tab of the orchestrator UI: `--control`. It is
 32px, and 48px on the narrow layout, where it is the floor for anything a finger presses. A hue
-chip is not a control and has its own height. A split chip is a reading, and a control only where
-it takes a click, as the agents chip does on the Desk. It takes this height either way, so it lines
-up with the top bar.
+chip is not a control and has its own height.
 _Avoid_: Touch size, button size
 
 **Expanded node**:
-A node grown in place into a card that shows its status, the decision it waits on, and links
-into the panel. One node is expanded at a time. The narrow layout has no canvas to grow on, so
+A node grown in place into a card. It shows the title, the facts, the worktree, "After" the task
+it follows when that task is unfinished, the note, then the **Stage tools**. One node is expanded
+at a time. The narrow layout has no canvas to grow on, so
 the same reading fills the screen as a pushed screen instead.
 _Avoid_: Popup, detail panel, summary tab, dialog
+
+**Clean-up flag**:
+The clean-up a node needs, as a warn icon and a word in its facts: "Conflict" or "CI failed" for
+a built task's PR, "Exited" for an agent that exited with an error. It is text, not a shape: the
+shape says only whether an agent works.
+_Avoid_: Trouble, error badge
+
+**Stage tools**:
+The tools an **Expanded node** shows for the stage of its node: one first tool as a button, the
+tools beside it as links, and the rest in a menu that ends with Dismiss.
+`src/canvas/stageTools.ts` holds the table.
+_Avoid_: Card actions, node commands
 
 **Pushed screen**:
 What the narrow layout puts over the deck list: a node's detail, a session, or a document. One
@@ -1435,33 +1452,20 @@ keeps the rule; Maelstrom keeps none.
 _Avoid_: Always allow (as a term), auto-approve, trust
 
 **Panel**:
-The tabs, drawn in one slot. A tab holds a session, a document, a worktree's changes (see
-**Changes tab**), or a running web service of a worktree (see **Dev env tab**). The panel sidebar
-on its left edge lists the worktree groups, and the tab strip shows the tabs of the group in view.
-The body shows the active tab, and the group's **Split tab** beside it when the group has one. The top bar labels the panel `Tabs`, and its anchor starts on
-the right. In the wide layout a click on `Tabs` closes the panel's slot, and a panel link shows the
-panel again. The narrow layout has no panel.
-_Avoid_: Sidebar (for the panel as a whole), drawer, detail pane
-
-**Slot**:
-One of the two places in the body, left and right, that draws a top bar item: the desk, the task
-list, the Comms view, the Projects view, the **Foreman pane** or the panel. The wide layout draws both slots. A click on a showing item
-closes its slot, and the other slot takes the full width. The body is never empty: closing the
-last open slot reopens the left slot on its most recent item. The code calls a top bar item a
-pane.
-_Avoid_: Column, region, split (a split inside the panel is a **Split tab**)
-
-**Anchor**:
-The side, left or right, that a top bar item shows on. The desk, the task list, the Comms view and
-the Projects view start anchored left. The **Foreman pane** and the panel start anchored right. A shift-click on the item moves its anchor to the other
-side. The top bar draws each item in the group of its anchor.
-_Avoid_: Dock, pin
+The tabs, drawn on the right of the body, beside the main view. A tab holds a session, a
+document, a worktree's changes (see **Changes tab**), a running web service of a worktree (see
+**Dev env tab**), or the **Foreman tab**. The panel sidebar on its left edge lists the worktree
+groups, and the tab strip shows the tabs of the group in view. The body shows the active tab, and
+the group's **Split tab** beside it when the group has one. The panel shows when a tab opens. It
+is hidden when it holds no tab, or when the user hides it with the button at the end of the tab
+strip. A panel link shows it again. The narrow layout has no panel.
+_Avoid_: Sidebar (for the panel as a whole), drawer, detail pane, slot
 
 **Medium layout**:
 The layout from 840px to 1599px, except a short touch screen, such as a phone in landscape,
-which is narrow. A main view and the panel do not both fit, so the body has one
-slot and the top bar has one menu of six items. A click shows the item in place of the one in
-front. Above it is the wide layout, with two slots; below it is the narrow layout.
+which is narrow. A main view and the panel do not both fit, so the body draws the main view, or
+the panel over it with "Show the desk", which goes back. Above it is the wide layout, with the
+main view and the panel side by side; below it is the narrow layout.
 _Avoid_: Tablet layout, laptop layout
 
 **Screen strip**:
@@ -1483,14 +1487,16 @@ their project.
 
 **Tab picker**:
 The `+` at the end of the panel's tab strip, and its menu of each tab the worktree in view can
-show: its **Changes tab**, and each session and document that a node card on the desk would open
-in this worktree. A tab already open stays in the menu, marked as open.
+show, in three groups: Documents, Sessions, and Worktree (the **Changes tab** and the dev env). A tab already open stays in the menu, marked as open.
+Documents also lists the documents that open in no worktree, and each document a task here
+links, at the heading the link names. The narrow layout has no panel, so the picker is at the
+end of the worktree bar under a node's detail.
 _Avoid_: Tab menu, add-tab button
 
 **Changes tab**:
 A panel tab that shows one worktree's changes: its **Dirty files**, each commit its branch has
-over `main`, or the whole branch as one diff. The expanded node's `Changes` link and the
-**Tab picker** open it.
+over `main`, or the whole branch as one diff. The expanded node's `Changes` tool, the worktree
+bar and the **Tab picker** open it.
 The user answers the changes there with a **Change comment**.
 _Avoid_: Diff view, diff browser, code tab
 
@@ -1583,7 +1589,7 @@ _Avoid_: Open button
 Where the user is in the orchestrator UI, as its URL says: the main view, the open card, the
 active panel tab, the filters, the deck's zone, and whether the task editor or the new-work form
 is open. A copied URL opens the same location, and Back returns to the one before. The open tabs,
-the slots and the panel width are not part of it; the store keeps them.
+whether the panel is hidden, and the panel width are not part of it; the store keeps them.
 _Avoid_: Route, page, nav state
 
 **Offer**:

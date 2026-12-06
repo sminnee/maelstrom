@@ -165,14 +165,13 @@ correct the page they used if it turns out to be wrong. See
 
 ### The orchestrator UI and server
 
-`orchestrator-ui/` holds a web app that shows every agent as a node on one canvas, with edges for
-the work each node unblocks, and captures your checkpoints in the tool: plan approval, questions,
+`orchestrator-ui/` holds a web app that shows every agent as a node on one canvas, and captures your checkpoints in the tool: plan approval, questions,
 permissions, document feedback. A worktree's Changes tab shows its changes. You can comment on
 lines there and post the comments to the agents in that worktree. The file list shows the changed files, or All files of the rev. A pick of a file outside the diff pins it below the diff, and a "⋯ n lines" row pins the lines it hides. A × unpins. A click on a name in a Python or TypeScript file goes to its definition. The eye on a file's head or in the file list draws
 the whole file: Final shows the new file, Whole file marks the changes in it, and Changes only
 shows the changed parts. A `.feature` file draws as its scenarios, not as lines. A worktree's dev env
 opens in a tab too. A shift-click on a tab shows it beside the tab you have open. Desk shows the work on your
-desk plus everything running now. Desk draws as a graph, a kanban or a list; the switch at its top picks one. Each runs left to right in five zones: Queued, Next, Running, Built, Done. Built holds a pushed PR that waits on you to merge it. With work of more than one project, the kanban draws a lane per project and the list a heading per project. A warning mark beside a project's name says something is wrong with the whole project, such as a `main` behind `origin/main`. Hover it to read the fix. In kanban, drag a card to another column to set its status. A phone shows only the list. Tasks is where you add a task to the desk, and either view takes it off. Project, branch and Search filters apply
+desk plus everything running now. Desk draws as a graph, a kanban or a list; the switch at its top picks one. Each runs left to right in five zones: Queued, Next, Running, Built, Done. Built holds a pushed PR that waits on you to merge it. The graph draws each project as one line in its lane colour. In a zone, the line holds a row of tasks, and more rows branch back below it. The order in a row is the follows order. A node's shape says its state: a circle before the PR, a square after it, a dot while an agent works, and a ring when it waits on you. A worktree that can close is a chip in the "Can close" row below its project. Drag or scroll to pan the graph, and pinch or Ctrl-scroll to zoom it; the tools at the top of the desk zoom it too. Click a node to open its card: the card shows the tools of the node's stage, one button first, and the rest in its menu. The Filter button at the top of the desk adds a filter, as a chip beside it. With work of more than one project, the kanban draws a lane per project and the list a heading per project. A warning mark beside a project's name says something is wrong with the whole project, such as a `main` behind `origin/main`. Hover it to read the fix. In kanban, drag a card to another column to set its status. A phone shows only the list. Tasks is where you add a task to the desk, and either view takes it off. Project, branch and Search filters apply
 to both views. On a phone, the Filters button holds them, or swipe in from the right edge. Swipe a row left to Launch a task that can start, or to Dismiss ended work. Drag a side sheet right to close it. Tasks opens on live work. It also edits a task: its status, title, content and more.
 Comms lists what to tell people outside the team when work lands, and links tasks to each comm.
 A comm has a category and a project. A new comm takes the project its category's comms use most.
@@ -203,7 +202,8 @@ that is told not to change code. It reports what it finds, and writes only under
 The server names an empty title or branch from the prose you type, and the node draws hatched
 while it does. It uses OpenAI when `OPENAI_API_KEY` is set, and a slug of the prose's first line
 otherwise.
-The top bar's **Chat** item opens a chat with the **Foreman**: one long-lived agent that manages
+The view you pick is on the left, and the panel of tabs is on the right. The panel shows when a tab opens; the button at the end of its tab strip hides it. The top bar's reading is the usage of the week: click it to see the 5-hour window, the agents and the gates. "N needs you" opens the next item that waits on you.
+The top bar's **Chat** link opens a chat with the **Foreman**, as the first tab of the panel: one long-lived agent that manages
 your work. Ask it what waits on you, or tell it to make a task, steer an agent, approve a
 document or edit a comm. It uses the `mael` CLI to do these: `mael attention` lists what waits on
 you, in every project. It changes no code: it makes a task for the work. It asks you

@@ -1682,7 +1682,7 @@ A newly adopted live agent joins the desk: `task:` when the agent has a task, `a
 does not. The canvas draws running work whether or not the desk names it, so the entry is not
 what makes an agent visible — it is what keeps it visible after the agent stops, until the user
 takes it **Off desk**. The join runs once, at adoption, so a later poll cannot re-add an entry the
-user has taken off the desk. The **Foreman** never joins: the Foreman pane shows it, and the
+user has taken off the desk. The **Foreman** never joins: the Foreman tab shows it, and the
 canvas skips it.
 
 An `agent:` entry is never pruned during a run: an agent stays in the world once seen, so the
