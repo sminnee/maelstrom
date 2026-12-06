@@ -9,7 +9,7 @@ import { MODES } from '../protocol/modes';
 import { UNSET_MODEL, MODELS, EXECUTE_MODELS } from '../protocol/models';
 import { KNOWN_COMMANDS } from '../protocol/phase';
 import { withoutRef, type Attachment } from '../api/attachments';
-import { followsAfterConnect, followsAfterDisconnect } from '../canvas/connect';
+import { followsAfterConnect, followsAfterDisconnect } from '../selectors/follows';
 import { AttachField } from '../ui/AttachField';
 import { ComboBox, type ComboOption } from '../ui/ComboBox';
 import styles from '../ui/Dialog.module.css';
@@ -396,13 +396,11 @@ export function TaskAdvancedFields({
 /**
  * Every task a task list may name, as a multi-select: the tasks of its own project first, then
  * the open tasks of every other project, by project. A task already named stays listed, so its
- * chip keeps its label. Excludes `taskId`, when given, mirroring `canConnect`'s no-self-edge
- * rule (see `canvas/connect.ts`), and each id in `exclude`: a task in both of New work's lists
- * would make a cycle.
+ * chip keeps its label. Excludes `taskId`, when given, as a task cannot follow itself, and each
+ * id in `exclude`: a task in both of New work's lists would make a cycle.
  *
- * Follows and New work's Followed by both use it. It uses the same write semantics as the
- * canvas wire, `followsAfterConnect` / `followsAfterDisconnect`, so picking an option here and
- * dragging a wire there agree on what the write replaces.
+ * Follows and New work's Followed by both use it. Its writes are `followsAfterConnect` and
+ * `followsAfterDisconnect`.
  */
 export function TaskFollowsField({
   follows,

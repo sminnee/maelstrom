@@ -1,0 +1,15 @@
+/* The `.desk-tools` rules of brand/mockups/desk.css: 48 px high, a hairline below. */
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.75);
+  flex: none;
+  height: calc(var(--u) * 6);
+  padding: 0 var(--edge-small) 0 calc(var(--u) * 1.125);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+.spacer {
+  flex: 1;
+}

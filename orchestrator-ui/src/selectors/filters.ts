@@ -6,7 +6,7 @@ import type { NewWorkSeed } from '../store/uiSlice';
 export type AgentStatusFilter =
   'all' | 'working' | 'idle' | 'working-idle' | 'terminated' | 'planned' | 'has-pr';
 
-/** What the Agent status dropdown and the agents chip call each status. */
+/** What the Agent state filter calls each status. */
 export const AGENT_STATUS_LABELS: Record<AgentStatusFilter, string> = {
   all: 'All',
   working: 'Working',

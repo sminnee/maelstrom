@@ -4,6 +4,18 @@
   overscroll-behavior: contain;
   background: var(--bg);
 }
+/* The filter tools, at the top of Tasks, as the desk tools are at the top of the desk. */
+.head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: calc(var(--u) * 6);
+  padding: 0 var(--edge-small) 0 var(--unit);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
 .table {
   width: 100%;
   border-collapse: collapse;
