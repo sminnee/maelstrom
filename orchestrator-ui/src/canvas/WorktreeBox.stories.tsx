@@ -10,7 +10,7 @@ import { SCENARIOS } from '../fake/scenarios';
 
 export default { title: 'Canvas / Worktree boxes' };
 
-/** Open worktrees of northwind that hold nothing, enough to wrap the strip. */
+/** Open worktrees of northwind that hold nothing, enough to wrap the "Can close" row. */
 const EMPTY = ['foxtrot', 'golf', 'hotel', 'india', 'juliett', 'kilo', 'lima', 'november'];
 
 /** The seed, with enough worktrees to show the boxes pack. */
@@ -19,9 +19,7 @@ function amend(seed: Seed) {
     const id = `northwind-${nato}`;
     seed.world.worktrees[id] = makeWorktree({ id, nato, branch: `feat/${nato}` });
   }
-  // A worktree that holds one queued task, which follows a task of
-  // bravo. Its box has no column in common with the box of bravo, so the
-  // two sit side by side and the follows edge crosses the two borders.
+  // A worktree that holds one queued task, which follows a task of bravo.
   const queued = makeTask({
     id: 'NORT-13',
     notebookId: 'NORT-13',
@@ -48,9 +46,7 @@ function amend(seed: Seed) {
 function Harness({ open, more }: { open?: string; more?: (seed: Seed) => void }) {
   // A memory router: Ladle owns the page's URL.
   const [router] = useState(() => createMemoryRouter(routes, { initialEntries: ['/desk/graph'] }));
-  // Opened once the board has drawn and fitted, as a click would: a card set
-  // before the first draw is placed before the viewport settles, and its pan
-  // into view is lost.
+  // Opened once the graph has drawn, as a click would.
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!document.querySelector('[data-testid="worktree-box"]')) return;
@@ -75,20 +71,19 @@ function Harness({ open, more }: { open?: string; more?: (seed: Seed) => void })
 }
 
 /**
- * What to look at: in the northwind lane, four boxes each hold the nodes of
- * one worktree. Boxes with no column in common sit side by side, and their
- * nodes align on one row. The nodes on a branch with no worktree sit in no
- * box, and fill the free cells round the boxes. The empty worktrees form a
- * strip of small boxes below the lowest node and box.
+ * What to look at: in the northwind lane, each box holds a run of nodes of one
+ * worktree in one row. The nodes on a branch with no worktree sit in no box.
+ * The empty worktrees are chips in the "Can close" row below the lane, each
+ * with its reason.
  */
 export const ProjectLane: Story = () => <Harness />;
 
 /**
- * What to look at: the Worktree card open on `foxtrot`, an empty box in the
- * strip. The card holds the worktree area and Start free agent. Click another
- * label, or a node, and the card moves there: one card shows at a time.
+ * What to look at: the Worktree card open on `foxtrot`, a chip in the "Can
+ * close" row. The card holds the worktree area and Start free agent. Click
+ * another label, or a node, and the card moves there: one card shows at a time.
  */
-export const WorktreeCardOnAnEmptyBox: Story = () => (
+export const WorktreeCardOnACanCloseChip: Story = () => (
   <Harness open="/desk/graph/worktree/northwind-foxtrot" />
 );
 
@@ -97,10 +92,7 @@ export const WorktreeCardOnAHeldBox: Story = () => (
   <Harness open="/desk/graph/worktree/northwind-delta" />
 );
 
-/**
- * What to look at: the node card of NORT-12. The worktree area is its last
- * band, under one hairline, and reads the same as the Worktree card of `delta`.
- */
+/** What to look at: the expanded node of NORT-12, beside its node. */
 export const NodeCardWorktreeArea: Story = () => <Harness open="/desk/graph/task/NORT-12" />;
 
 /** The board scenario's operations, over this story's lanes. */
@@ -109,10 +101,9 @@ function underOperations(seed: Seed) {
 }
 
 /**
- * What to look at: the box of maelstrom `alpha` hatches in a band inside its
- * outline and reads `closing 3/6`. The box of northwind `bravo` reads
- * `syncing 2/3`, and its working node is not marked: a sync is not an ending.
- * The box of maelstrom `bravo` takes the danger outline and reads `close
- * refused`.
+ * What to look at: the label of maelstrom `alpha` hatches and reads `closing
+ * 3/6`. The label of northwind `bravo` reads `syncing 2/3`, and its working
+ * node is not marked: a sync is not an ending. The label of maelstrom `bravo`
+ * reads `close refused` in Seal.
  */
 export const UnderOperations: Story = () => <Harness more={underOperations} />;

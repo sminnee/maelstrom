@@ -11,12 +11,11 @@ import { NextChains } from '../worktrees/NextChains';
 import { AppButton } from '../ui/AppButton';
 import { WorktreeSection } from '../worktrees/WorktreeSection';
 import { CanvasCard } from './CanvasCard';
-import { EMPTY_BOX } from './layout';
 import { actionIcon } from '../ui/actionIcons';
 import styles from './WorktreeCard.module.css';
 
-/** The card's width in flow units. Its height comes from its content. */
-export const WORKTREE_CARD_WIDTH = 360;
+/** A card grows from the label that opens it. */
+const FROM = { width: 120, height: 24 };
 
 /**
  * The **Worktree card**: a worktree's controls on the canvas, for a worktree
@@ -43,7 +42,7 @@ export function WorktreeCard({
       label={`Worktree ${worktree.project} ${name}`}
       className={styles.card}
       position={position}
-      from={EMPTY_BOX}
+      from={FROM}
       open={open}
       onClosed={onClosed}
     >

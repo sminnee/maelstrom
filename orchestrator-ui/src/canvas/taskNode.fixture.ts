@@ -1,5 +1,5 @@
 import type { Attention } from '../protocol/attention';
-import type { Agent, Phase, Task, Worktree } from '../protocol/entities';
+import type { Agent, Task, Worktree } from '../protocol/entities';
 import type { NodeState } from '../protocol/progress';
 import { phaseForTask } from '../protocol/phase';
 import { progressOf } from '../protocol/progress';
@@ -9,9 +9,8 @@ import type { GraphNode } from '../selectors/graph';
  * Nodes to look at without a server.
  *
  * The node's hardest problems are visual — whether a stopped run reads as
- * quieter than an idle one without reading as finished, whether the drained
- * phase bar still names its phase — and jsdom computes no layout, so tests
- * cannot answer them. These nodes let a story draw the real component in every
+ * quieter than an idle one without reading as finished — and jsdom computes
+ * no layout, so tests cannot answer them. These nodes let a story draw the real component in every
  * state, side by side, in both colour schemes.
  *
  * Every node is built through `progressOf`, never a hand-written `Progress`:
@@ -255,47 +254,8 @@ export const idle = byState.find((n) => n.state === 'idle')!;
 export const stopped = byState.find((n) => n.state === 'stopped')!;
 
 /**
- * One stopped node per phase. The phase bar drains to `--phase-dormant`, and
- * this is the set that shows whether it still names its phase after draining.
- */
-export const stoppedByPhase: { phase: Phase; node: GraphNode }[] = (
-  [
-    ['shape', 'shape'],
-    ['plan', 'plan-next-step'],
-    ['build', ''],
-    ['land', 'watch-pr'],
-  ] as const
-).map(([phase, command]) => ({
-  phase,
-  node: node({
-    id: `stopped-${phase}`,
-    task: task({ command }),
-    agent: agent({ state: 'exited', exitCode: 0 }),
-  }),
-}));
-
-/**
- * An agent that ended its turn on `tangier gate run` exit 3, with its gate job
- * running and then queued. Each reads working, not unanswered.
- */
-export const gated: { label: string; node: GraphNode }[] = (
-  [
-    ['running', { jobId: '43', state: 'running', gate: 'test', queuePosition: null }],
-    ['queued', { jobId: '44', state: 'queued', gate: null, queuePosition: 2 }],
-  ] as const
-).map(([label, gate]) => ({
-  label,
-  node: node({
-    id: `gated-${label}`,
-    agent: agent({ state: 'idle', lastMessage: 'The gates run in the background.' }),
-    worktree: worktree({ gate }),
-  }),
-}));
-
-/**
  * Nodes that feed comms: one, then three, then one with a long two-word codename. The story
- * seeds the comms on its fake server. Check the chip holds the
- * meta row at 220px and cuts a long codename before it pushes out the id.
+ * seeds the comms on its fake server. Check the comms sit below the quiet title.
  */
 export const withComms: { label: string; node: GraphNode }[] = [
   { label: 'one comm', comms: ['c1'] },

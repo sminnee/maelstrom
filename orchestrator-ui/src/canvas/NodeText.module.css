@@ -1,0 +1,101 @@
+/* The text of a node, on the graph and on the kanban. The rules are in the "Canvas" section of
+   docs/design/brand-guide.md. */
+
+/* A node that works or waits on the user is a card. */
+.card {
+  border: 1px solid transparent;
+  border-radius: var(--radius-code);
+  background: var(--ground);
+}
+.card[data-waits='unanswered'],
+.card[data-selected] {
+  border-color: var(--ink);
+}
+.card[data-waits='attention'] {
+  border-color: var(--seal);
+  background: var(--panel);
+}
+.cardTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  line-height: var(--u-2);
+  color: var(--ink);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+  white-space: nowrap;
+}
+.facts > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.needs {
+  color: var(--seal-text);
+  font-weight: var(--weight-medium);
+}
+.cardNote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 15px;
+  color: var(--slate);
+}
+/* Each other node is one quiet title: Slate, or Ink in the built zone. */
+.quietTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: var(--u-2);
+  color: var(--slate);
+}
+[data-prominence='ink'] .quietTitle {
+  color: var(--ink);
+}
+.drift {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink);
+}
+.quietTitle > [role='img'] {
+  margin-right: var(--u-half);
+  vertical-align: -2px;
+}
+.comms {
+  display: flex;
+  gap: var(--u);
+}
+.quietOp {
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+  color: var(--slate);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A comm that opens its editor: the comm's own look, as a button. */
+.commButton {
+  min-width: 0;
+  min-height: 0;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}

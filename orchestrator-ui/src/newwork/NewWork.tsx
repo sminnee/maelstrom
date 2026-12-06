@@ -6,7 +6,7 @@ import { useProject, useProjects, useTaskSkills } from '../api/projects';
 import { useCreateLinearTask } from '../api/linear';
 import { useComms } from '../api/comms';
 import { useCreateTask, useInferTask, useUpdateTask } from '../api/tasks';
-import { followsAfterConnect } from '../canvas/connect';
+import { followsAfterConnect } from '../selectors/follows';
 import type { TaskId } from '../protocol/ids';
 import { useWorld } from '../api/useWorld';
 import type { PermissionMode } from '../protocol/modes';

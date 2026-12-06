@@ -112,20 +112,21 @@ describe('TextArea grow', () => {
 
   it('refits when its width changes, and not when only its height does', () => {
     let resized: () => void = () => {};
-    // The setup stub is writable but not configurable, so `stubGlobal` cannot
-    // replace it.
-    const stub = globalThis.ResizeObserver;
+    // jsdom has no ResizeObserver: this one hands the test its callback.
     onTestFinished(() => {
-      globalThis.ResizeObserver = stub;
+      vi.unstubAllGlobals();
     });
-    globalThis.ResizeObserver = class {
-      constructor(callback: () => void) {
-        resized = callback;
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     let width = 400;
     vi.spyOn(HTMLTextAreaElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
     render(<Harness initial={'x'.repeat(30)} />);

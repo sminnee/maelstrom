@@ -1,0 +1,32 @@
+.minimap {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+  padding: calc(var(--u) * 0.625);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+.minimap svg {
+  display: block;
+  cursor: pointer;
+}
+.lane {
+  fill: none;
+  stroke-width: 22px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.live {
+  fill: var(--ink);
+}
+.needs {
+  fill: var(--seal);
+}
+.frame {
+  fill: color-mix(in srgb, var(--ink) 7%, transparent);
+  stroke: var(--ink);
+  stroke-width: 16px;
+}

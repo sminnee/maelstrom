@@ -90,27 +90,6 @@ export function addPlan(server: FakeServer, status: Document['status'] = 'approv
   });
 }
 
-/** A release note on NORT-7: a document that is neither a plan nor a verification. */
-export function addNote(server: FakeServer) {
-  const doc: Document = {
-    id: 'doc-new-note',
-    agentId: 'a1f3c9e2',
-    taskId: 'NORT-7',
-    kind: 'other',
-    title: 'Release note',
-    markdown: 'The exporter is faster.\n',
-    version: 1,
-    status: 'draft',
-    source: { type: 'draft_file', fileId: 'new-note', filename: '.drafts/note.md' },
-    group: { id: 'doc-new-note', title: 'Release note', position: 0 },
-    archived: false,
-    links: [],
-  };
-  server.change({ kind: 'document', ids: [doc.id] }, (w) => {
-    w.documents[doc.id] = doc;
-  });
-}
-
 /**
  * A stored verification on NORT-7, as a restarted server builds one from the
  * store: its agent is gone, and its media is served from the store. The id

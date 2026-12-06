@@ -1,8 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import type { AgentId } from '../protocol/ids';
-import { useApi } from './ApiProvider';
-import { keys } from './keys';
-
 /**
  * One stage an agent reached, and what that stage cost.
  *
@@ -34,20 +29,4 @@ export interface AgentCost {
   cost_is_parent_only: boolean;
   /** In the order the stages were reached. Empty for most agents. */
   stages: Stage[];
-}
-
-/**
- * The stages an agent has reached.
- *
- * Read from the ledger rather than scanned out of the transcript: a restarted
- * server keeps the ledger and drops the transcript, and the host's window
- * rolls the older bars away in a long run. The card must still report.
- */
-export function useMilestones(agentId: AgentId | null) {
-  const api = useApi();
-  return useQuery({
-    queryKey: keys.milestones(agentId ?? ''),
-    queryFn: ({ signal }) => api.get<AgentCost>(`/api/agents/${agentId}/milestones`, { signal }),
-    enabled: agentId !== null,
-  });
 }

@@ -408,15 +408,14 @@ describe('the comm chips', () => {
   const node = (taskId: string) =>
     document.querySelector(`[data-testid="task-node"][data-task-id="${taskId}"]`) as HTMLElement;
 
-  it("ends a node's meta row with its first comm's codename, in place of the phase word", async () => {
+  it("ends a node's facts with its comm's codename, titled with the comm", async () => {
     await renderApp({ scenario: 'comms' });
     await waitFor(() => expect(node('NORT-12')).not.toBeNull());
     const chip = within(node('NORT-12')).getByRole('button', { name: 'Night Owl' });
     expect(chip).toHaveAttribute('title', 'Night Owl: Refunds retry on their own');
-    expect(node('NORT-12')).not.toHaveTextContent(/SHAPE|PLAN|BUILD|LAND/);
   });
 
-  it('counts the other comms after the first, and shows an id before a codename', async () => {
+  it('names each comm, and shows an id where a comm has no codename', async () => {
     const { server } = await renderApp({ scenario: 'comms' });
     await waitFor(() => expect(node('NORT-12')).not.toBeNull());
     await act(async () => {
@@ -426,23 +425,33 @@ describe('the comm chips', () => {
     });
     // c3 has no codename: its id stands in.
     await waitFor(() => expect(within(node('NORT-12')).getByRole('button', { name: 'c3' })));
-    expect(node('NORT-12')).toHaveTextContent('+2');
+    expect(
+      within(node('NORT-12'))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['c3', 'Lantern', 'Night Owl']);
   });
 
   const row = (taskId: string) =>
     document.querySelector(`[data-testid="deck-row"][data-task-id="${taskId}"]`) as HTMLElement;
 
-  it.each(['list', 'kanban'])(
-    "ends a %s row with its comm's codename, in place of the phase word",
-    async (mode) => {
-      await renderApp({ scenario: 'comms', url: `/desk/${mode}` });
-      await waitFor(() => expect(row('NORT-12')).not.toBeNull());
-      // The row is a link, so its chip is text, not a button.
-      expect(row('NORT-12')).toHaveTextContent('Night Owl');
-      expect(within(row('NORT-12')).queryByRole('button', { name: 'Night Owl' })).toBeNull();
-      expect(row('NORT-12')).not.toHaveTextContent(/SHAPE|PLAN|BUILD|LAND/);
-    },
-  );
+  it("ends a list row with its comm's codename, in place of the phase word", async () => {
+    await renderApp({ scenario: 'comms', url: '/desk/list' });
+    await waitFor(() => expect(row('NORT-12')).not.toBeNull());
+    // The row is a link, so its chip is text, not a button.
+    expect(row('NORT-12')).toHaveTextContent('Night Owl');
+    expect(within(row('NORT-12')).queryByRole('button', { name: 'Night Owl' })).toBeNull();
+    expect(row('NORT-12')).not.toHaveTextContent(/SHAPE|PLAN|BUILD|LAND/);
+  });
+
+  it("ends a kanban card with its comm's codename, as text under the card's link", async () => {
+    await renderApp({ scenario: 'comms', url: '/desk/kanban' });
+    const card = () =>
+      document.querySelector<HTMLElement>('[data-testid="kanban-card"][data-task-id="NORT-12"]')!;
+    await waitFor(() => expect(card()).not.toBeNull());
+    expect(card()).toHaveTextContent('Night Owl');
+    expect(within(card()).queryByRole('button', { name: 'Night Owl' })).toBeNull();
+  });
 
   it('opens the comm from a chip, over the desk, and leaves the node as it was', async () => {
     const user = userEvent.setup();
@@ -456,19 +465,19 @@ describe('the comm chips', () => {
     expect(node('NORT-12')).not.toHaveAttribute('data-expanded');
   });
 
-  it("lists the comms on a task's expanded card, and none on a task that feeds none", async () => {
-    const { reload, router } = await renderApp({
+  it("names the comms in a task's expanded card facts, and opens one; none on a task that feeds none", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({
       scenario: 'comms',
       url: '/desk/graph/task/NORT-12',
     });
-    const comms = await screen.findByRole('list', { name: 'Comms' });
-    expect(within(comms).getByRole('button', { name: 'Night Owl' })).toBeInTheDocument();
-    expect(comms).toHaveTextContent('Refunds retry on their own');
+    const facts = () => within(screen.getByTestId('node-id-line'));
+    await user.click(await facts().findByRole('button', { name: 'Night Owl' }));
+    expect(await screen.findByRole('dialog', { name: 'Refunds retry on their own' })).toBeVisible();
 
     await act(() => router.navigate('/desk/graph/task/NORT-7'));
-    await reload();
     await screen.findByTestId('node-id-line');
-    expect(screen.queryByRole('list', { name: 'Comms' })).toBeNull();
+    expect(facts().queryByRole('button')).toBeNull();
   });
 
   it("sets a comm's codename in its editor, and the list shows it", async () => {

@@ -1,0 +1,22 @@
+/* The lane head: a block of the lane colour. The name is inside it on Lamp and Spray only. */
+.laneBlock {
+  flex: none;
+  width: calc(var(--u) * 2.25);
+  height: calc(var(--u) * 2.25);
+  border-radius: var(--radius-chip);
+}
+.named {
+  width: auto;
+  padding: 0 var(--u);
+  color: var(--prussian);
+}
+.named,
+.laneName {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.25);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

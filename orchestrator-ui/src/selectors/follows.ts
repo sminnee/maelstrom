@@ -42,3 +42,20 @@ function reach(
   }
   return found;
 }
+
+/**
+ * What a task follows once it follows `followed` too. The write replaces the
+ * whole list, so it carries every id the task already had. An id that is
+ * already there is not written twice.
+ */
+export function followsAfterConnect(follows: readonly TaskId[], followed: TaskId): TaskId[] {
+  return follows.includes(followed) ? [...follows] : [...follows, followed];
+}
+
+/**
+ * What a task follows once it no longer follows `followed`. An empty list is a
+ * real edit: it is how the last link comes off.
+ */
+export function followsAfterDisconnect(follows: readonly TaskId[], followed: TaskId): TaskId[] {
+  return follows.filter((id) => id !== followed);
+}

@@ -1,0 +1,33 @@
+.heads {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  height: calc(var(--u) * 4);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+.col {
+  flex: none;
+}
+/* The head of a zone stays in view while a part of the zone is in view. */
+.head {
+  position: sticky;
+  left: 14px;
+  display: inline-block;
+  margin: calc(var(--u) * 0.875) calc(var(--u) * 1.75) 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 2.25);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+/* The count of a zone is a quiet fact. */
+.head > b {
+  margin-left: var(--u);
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.8;
+}

@@ -1,56 +1,21 @@
+/* The frame of the desk graph: the scroll container, the small map over it, and the Bulk bar. */
 .canvas {
+  position: relative;
   width: 100%;
   height: 100%;
-  background: var(--bg);
-  --xy-edge-stroke: var(--border-strong);
-  --xy-edge-stroke-width: 1.5;
+  min-height: 0;
+  background: var(--ground);
 }
-/*
- * A rewire re-runs the layout, so cards jump to new columns. React Flow writes
- * the transform itself and ships no position tween, so this carries the move:
- * the card slides to where the graph put it, and the eye keeps hold of it.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .canvas :global(.react-flow__node) {
-    transition: transform 220ms ease;
-  }
-  /* The node being dragged must track the pointer, not trail it. */
-  .canvas :global(.react-flow__node.dragging) {
-    transition: none;
-  }
+.view {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  cursor: grab;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--slate) 45%, transparent) transparent;
 }
-/*
- * React Flow paints its own border and wash on a group node. The lane draws
- * its own, so the library's is a second rectangle carrying nothing.
- */
-.canvas :global(.react-flow__node-group),
-.canvas :global(.react-flow__node-worktreeBox),
-.canvas :global(.react-flow__node-zones) {
-  z-index: -1 !important;
-  border: none;
-  background: transparent;
-}
-/* `LANE_INSET` in `layout.ts`: the library's own default, set here so an
- * upgrade cannot move the lane border under the layout. */
-.canvas :global(.react-flow__node-group) {
-  padding: var(--u);
-}
-/* Over the board, clear of the top bar: the wire it refers to never drew. */
-.rewireError {
-  position: absolute;
-  z-index: var(--z-card);
-  top: var(--u);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--u);
-  padding: var(--u-half) var(--u);
-  border: 1px solid var(--attention);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
-  color: var(--attention);
-  font-size: var(--text-sm);
+.view:active {
+  cursor: grabbing;
 }
 .frame {
   display: flex;
@@ -59,6 +24,6 @@
   justify-content: center;
   gap: var(--u);
   height: 100%;
-  color: var(--fg-muted);
+  color: var(--slate);
   font-size: var(--text-ui);
 }
