@@ -49,3 +49,40 @@
   justify-content: flex-end;
   gap: var(--u);
 }
+/* Two columns of groups, as `.pop-stage` in brand/mockups/desk.css. */
+.columns {
+  display: flex;
+  align-items: stretch;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: calc(var(--u) * 21);
+  white-space: nowrap;
+}
+.column + .column {
+  margin-left: calc(var(--u) * 0.75);
+  padding-left: calc(var(--u) * 0.75);
+  border-left: 1px solid var(--hairline);
+}
+.column .label > svg {
+  color: var(--slate);
+}
+.column > [role='group'] + [role='group'] {
+  margin-top: var(--u-half);
+  padding-top: var(--u-half);
+  border-top: 1px solid var(--hairline);
+}
+/* An option of the item above it. The indent is the icon's width and its gap. */
+.item[data-sub] {
+  padding-left: calc(var(--u) * 4);
+  color: var(--slate);
+}
+.item[data-danger],
+.item[data-danger] .label > svg {
+  color: var(--seal-text);
+}
+/* The detail of an item with an icon starts below its words. */
+.column .detail {
+  padding-left: calc(var(--u) * 2.75);
+}
