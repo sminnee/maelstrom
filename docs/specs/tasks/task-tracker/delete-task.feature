@@ -24,6 +24,6 @@ Feature: Delete task
 
   # --- Code ---
   # Primary seam: `mael_domain.task.delete`
-  # Held today at: R1 in `validate_command("task.delete")` only: `mael task rm` in a terminal
-  #   does not keep it. E rules in `task.delete`.
+  # Held today at: R1 in `validate_command("task.delete")`, for both outer seams: `mael task rm`
+  #   calls the route. E rules in `task.delete`.
   # Outer seams: `mael task rm`, `DELETE /api/tasks/{project}/{id}`

@@ -373,7 +373,7 @@ The Task tracker. See [tasks.md](../guide/tasks.md).
 | `mael task update ID [TITLE]` | Update a task's fields. |
 | `mael task follow IDS...` | Make a task follow each of `IDS`, so it waits until the build of each one ends (`built`, `merged` or `published`). An id in another project is `<project>/<id>`. |
 | `mael task unfollow IDS...` | Make a task stop following each of `IDS`. |
-| `mael task rm ID` | Delete a task and strip it from any dependents' `follows` lists. |
+| `mael task rm ID` | Delete a task and strip it from any dependents' `follows` lists. A task whose agent runs is refused: stop the agent first. |
 | `mael task log ID MSG` | Append a line to a task's log. |
 | `mael task status <state> [ID]` | Move a task between lifecycle states. |
 | `mael task prompt ID` | Print the initial Claude prompt for a task. |
@@ -401,19 +401,23 @@ send the caller's `CLAUDE_CODE_SESSION_ID`, so the agent that made the edit is n
 unless the edit makes the task follow unfinished work. `mael task update` and `mael task edit`
 send no session, so the caller's agent hears its own edit.
 
-In a delegated agent, `MAEL_PARENT_URL` is set, and the task is on the parent server. These task
-commands and every `mael doc` command but the verdicts call the parent in place of `orchestrator_url:`, `mael merge` submits there, and `mael gh create-pr` registers its PR
-there. The commands below still use the local state database, so they refuse with "`mael <cmd>`
-uses the local state database, and this agent's task is on <url>.":
+A host can keep its tasks on a parent server. In a delegated agent, `MAEL_PARENT_URL` names the
+parent. On a host with `parent:` in its config, that key names it for every command. Then these
+task commands and every `mael doc` command but the verdicts call the parent in place of
+`orchestrator_url:`. `mael merge` submits there, and the `mael gh` PR commands register and
+unlink their PRs there. The commands below still use the local state
+database, so they refuse with "`mael <cmd>` uses the local state database, and this agent's task
+is on <url>." With `parent:`, the message ends "this host's tasks are on <url>."
 
-- `task log`, `next`, `edit`, `reconcile`, `update`, `rm` and `run`
+- `task log`, `next`, `edit`, `reconcile` and `update`
+- `task run --cli`, `task add --edit` and `task add --run --cli`
 - `comms new`, `list`, `close`, `edit`, `link` and `landings`
 - `wiki` and each of its commands
-- `gh link-pr` and `withdraw-pr`
 - `session list` and `info`
 - `linear plan`
 
-See [Remote hosts](configuration.md#remote-hosts).
+See [Remote hosts](configuration.md#remote-hosts) and
+[A host with a parent](configuration.md#a-host-with-a-parent).
 
 Quote `'*'` — an unquoted `*` is expanded by the shell before `mael` sees it.
 
@@ -564,7 +568,7 @@ prefers a task on the current git branch, then falls back to the global next tas
 
 | Option | Description |
 |---|---|
-| `--cli`, `--daemon` | Mutually exclusive harness transports. Default: `--cli`, which runs in this shell, in the task's worktree. |
+| `--cli`, `--daemon` | Mutually exclusive harness transports. Default: `--cli`, which runs in this shell, in the task's worktree. On a host with a parent, the default is `--daemon`. `--daemon` launches on the orchestrator server, which prepares the worktree, and prints the launch's operation id. The server refuses a task that is not actionable, such as a done task: `--new-session` reopens one. |
 | `--new-session` | Start a **New session**: a new session id in place of the current one. The prompt names the task's earlier sessions. A done task reopens. A cancelled or template task, or one that follows a task whose build has not ended, is refused. |
 
 **`mael task load-many`**
@@ -1302,8 +1306,8 @@ the orchestrator server.
 | `mael doc request-changes ID\|REF --summary TEXT` | Send a document awaiting review back, as the UI's Request changes does. The agent reads `TEXT`. |
 
 `TASK` defaults to `$MAEL_TASK_ID`. Every command takes `-p, --project`, which defaults to the
-current directory's project. When `MAEL_PARENT_URL` is set, `mael doc` goes to the parent server,
-which holds the task. The verdicts below do not.
+current directory's project. When `MAEL_PARENT_URL` or `parent:` names a parent server, `mael doc`
+goes to it, as it holds the task. The verdicts below do not.
 
 `approve` and `request-changes` take the document id that `mael attention` prints, or a reference.
 They call this host's own server, which holds the world documents. They act on the current

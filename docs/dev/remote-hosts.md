@@ -72,9 +72,10 @@ It also refuses a `host` with no `launch`.
 This section holds until **Child mode** lands. `docs/adr/0005-child-mode.md` reverses it: a
 server with `parent:` in config holds no task state, and runs no direct agent.
 
-The parent is a fact about one agent, not about the remote host's server. So one server can run
-agents for several parents and its own direct agents at the same time. Config goes one way: only
-the parent's `hosts:` names the remote host.
+A delegated agent's parent is a fact about that agent, not about the remote host's server. So one
+server can run agents for several parents and its own direct agents at the same time. The
+parent's `hosts:` names the remote host. The remote host's `parent:` names one parent for its
+shell and direct agents: see [The CLI's two targets](#the-clis-two-targets).
 
 The `DaemonRouter` removes `parentUrl` and `taskId` from the start payload before the daemon sees
 it. It keeps them on the Agent record as `parent_url` and `task_id`. A restart keeps both. Only a
@@ -350,7 +351,9 @@ calls `POST /api/terminals` on the client's host, or opens the terminal itself. 
 ## The CLI's two targets
 
 A delegated agent's `mael` sends task commands to its parent, through `MAEL_PARENT_URL`, and
-everything else to its own server. A command that still uses the local state database refuses.
+everything else to its own server. On a host with `parent:` in its config, a shell and a direct
+agent do the same, with the parent's Host key. A launch from such a host names the host, so its
+agent runs there. A command that still uses the local state database refuses.
 See [cli-over-api.md](cli-over-api.md#the-two-targets).
 
 ## Same origin, no CORS

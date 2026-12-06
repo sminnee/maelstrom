@@ -547,15 +547,15 @@ and its `mael` task commands go to the parent.
 _Avoid_: Remote agent (for the direct agents of a remote host), runner agent
 
 **Parent server**:
-The orchestrator server that delegated a launch and holds the agent's task. It is a fact about
-one agent, not about a server: one remote host can run agents for several parents and its own
-direct agents. Not the task **Parent**, which groups a chain.
+The orchestrator server that holds the tasks of agents on another host. A **Delegated agent**'s
+parent is the server that delegated its launch. A host with `parent:` in its config names one
+parent for its shell and direct agents. Not the task **Parent**, which groups a chain.
 _Avoid_: Master, primary
 
 **Child mode**:
 The planned mode of a server with `parent:` in its config. A child will hold no task, comm or
-document state, serve no UI, and send every state call to its **Parent server**'s API. See
-`docs/adr/0005-child-mode.md`.
+document state, serve no UI, and send every state call to its **Parent server**'s API. The CLI
+already reads `parent:`: its task calls go to the parent. See `docs/adr/0005-child-mode.md`.
 _Avoid_: Worker mode, headless host
 
 **Task home**:
