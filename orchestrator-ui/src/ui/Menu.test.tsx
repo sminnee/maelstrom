@@ -23,4 +23,48 @@ describe('Menu', () => {
     expect(sync).toHaveBeenCalledOnce();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('asks the confirm question first, and runs the item only on its answer', async () => {
+    const trash = vi.fn();
+    render(
+      <Menu
+        label="More actions"
+        groups={[
+          {
+            items: [
+              {
+                label: 'Trash',
+                onSelect: trash,
+                confirm: { question: 'Trash golf?', confirm: 'Trash it' },
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Trash' }));
+    expect(screen.getByRole('alertdialog', { name: 'Trash golf?' })).toBeInTheDocument();
+    expect(trash).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Trash it' }));
+    expect(trash).toHaveBeenCalledOnce();
+  });
+
+  it('holds the menu open in the processing state until the promise settles', async () => {
+    let resolve!: () => void;
+    const close = () => new Promise<void>((r) => (resolve = r));
+    render(
+      <Menu
+        label="More actions"
+        groups={[{ items: [{ label: 'Close', processing: 'Closing…', onSelect: close }] }]}
+      />,
+    );
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close' }));
+    expect(screen.getByRole('menuitem', { name: 'Close' })).toHaveTextContent('Closing…');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    resolve();
+    await vi.waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+  });
 });

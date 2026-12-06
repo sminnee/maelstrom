@@ -1,0 +1,60 @@
+/* A quiet action: the icon and the value, in Slate until the pointer is on it. */
+.trigger {
+  /* The trigger half of the anchor pair: see `useAnchorName`. */
+  anchor-name: var(--anchor-name);
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.625);
+  min-height: var(--control-small);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  color: var(--ink);
+}
+.value {
+  font-variant-numeric: tabular-nums;
+}
+.trigger .value {
+  color: inherit;
+}
+/* Ahead of pace is Ink and bold. Far ahead of pace is Seal. */
+.value[data-tone='busy'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.value[data-tone='bad'] {
+  color: var(--seal-text);
+  font-weight: 700;
+}
+.value[data-tone='quiet'] {
+  color: var(--slate);
+  opacity: 0.6;
+}
+.popout {
+  min-width: calc(var(--u) * 30);
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--unit);
+  padding: var(--u-half) calc(var(--u) * 1.25);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.5);
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--u-half);
+  padding-top: var(--u-half);
+  border-top: 1px solid var(--hairline);
+}
+.action {
+  color: var(--ink);
+  font-weight: 500;
+}

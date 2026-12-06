@@ -1,6 +1,7 @@
 import type { Story } from '@ladle/react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import cardStyles from '../canvas/NodeCard.module.css';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import cardStyles from '../canvas/ExpandedCard.module.css';
 import { makeTask, makeWorktree } from '../fake/fixtures';
 import tabStyles from '../panel/PanelTabs.module.css';
 import { TASK_STATUSES, type TaskStatus } from '../protocol/entities';
@@ -17,8 +18,8 @@ import { ConfirmButton } from './ConfirmButton';
 import { DialogFooter } from './Dialog';
 import { MultiSelect } from './MultiSelect';
 import { SplitButton } from './SplitButton';
-import { SplitChip } from './SplitChip';
 import { StatusPicker } from './StatusPicker';
+import { Tag } from './Tag';
 
 export default { title: 'UI / Controls' };
 
@@ -29,7 +30,7 @@ export default { title: 'UI / Controls' };
  * height and one baseline, on the desktop and at the narrow height. A control here takes its height from `--control` and from nothing
  * else, so a column re-points that one token.
  *
- * The top bar's nav, the panel tab and the attention chip read the store or
+ * The top bar's nav, the panel tab and the attention tag read the store or
  * the world, so the board draws their markup with their own style modules.
  */
 const later = () => new Promise<void>((resolve) => setTimeout(resolve, 1200));
@@ -181,15 +182,9 @@ function Board({ control, heading }: { control: string; heading: string }) {
         <ExternalLink href="https://example.org">cmux</ExternalLink>
         <PrChip pr={worktreePr(worktree)} size="large" />
         <PrChip pr={worktreePr(worktree)} />
-        <SplitChip label="agents" title="4 of 8 agents are working">
-          4/8
-        </SplitChip>
-        <SplitChip label="5h" tone="busy" title="62% of the five-hour window">
-          62%
-        </SplitChip>
       </Row>
       <Row label="The node card's command row">
-        <div className={cardStyles.commands} style={{ alignSelf: 'auto' }}>
+        <div className={cardStyles.tools} style={{ alignSelf: 'auto' }}>
           <AppButton variant="ink" icon={actionIcon('launch')}>
             Launch
           </AppButton>
@@ -234,10 +229,9 @@ function Board({ control, heading }: { control: string; heading: string }) {
           ))}
         </div>
         <StatusFilter />
-        <AppButton className={chipStyles.chip} data-count={2}>
-          <span className={chipStyles.asks}>⚠ 2</span>
-          <span className={chipStyles.unanswered}>1</span>
-        </AppButton>
+        <button type="button" className={`bareButton ${chipStyles.chip}`} data-count={3}>
+          <Tag tone="attention">3 need you</Tag>
+        </button>
         <AppButton variant="ink" icon={actionIcon('new')}>
           New
         </AppButton>
@@ -278,9 +272,19 @@ function Board({ control, heading }: { control: string; heading: string }) {
   );
 }
 
+/** A memory data router: a panel link reads the location. Ladle owns the page's URL. */
+function InRouter({ children }: { children: ReactNode }) {
+  const [router] = useState(() =>
+    createMemoryRouter([{ path: '*', element: children }], { initialEntries: ['/desk'] }),
+  );
+  return <RouterProvider router={router} />;
+}
+
 /** The board at the desktop height. What to look at: each row holds one height. */
 export const Desktop: Story = () => (
-  <Board control="calc(var(--u) * 4)" heading="--control: 4 units, 32px" />
+  <InRouter>
+    <Board control="calc(var(--u) * 4)" heading="--control: 4 units, 32px" />
+  </InRouter>
 );
 
 /**
@@ -290,9 +294,11 @@ export const Desktop: Story = () => (
  * from this board, so open the story in a viewport under 840px to see it.
  */
 export const Narrow: Story = () => (
-  <div style={{ maxWidth: 390 }}>
-    <Board control="calc(var(--u) * 6)" heading="--control: 6 units, 48px" />
-  </div>
+  <InRouter>
+    <div style={{ maxWidth: 390 }}>
+      <Board control="calc(var(--u) * 6)" heading="--control: 6 units, 48px" />
+    </div>
+  </InRouter>
 );
 
 const terminateAt = (corner: CSSProperties) => (

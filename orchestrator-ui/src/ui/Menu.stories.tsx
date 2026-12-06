@@ -24,6 +24,27 @@ export const MoreMenu: Story = () => (
             { label: 'Stop', icon: 'stop', onSelect: noop },
           ],
         },
+        {
+          heading: 'close',
+          items: [
+            {
+              label: 'Close',
+              processing: 'Closing…',
+              onSelect: () => new Promise((r) => setTimeout(r, 2000)),
+            },
+            {
+              label: 'Trash',
+              confirm: { question: 'Trash feat/orders? Its PR closes.', confirm: 'Trash it' },
+              onSelect: noop,
+            },
+            {
+              label: 'Delete',
+              disabled: true,
+              detail: '1 other agent still uses golf',
+              onSelect: noop,
+            },
+          ],
+        },
       ]}
     />
   </div>

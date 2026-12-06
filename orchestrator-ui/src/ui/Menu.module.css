@@ -2,8 +2,37 @@
 .trigger {
   anchor-name: var(--anchor-name);
 }
+/* A label over a detail line. */
 .item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--u-half);
+  min-height: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.item[aria-disabled='true'] {
+  color: var(--slate);
+  cursor: default;
+}
+.label {
+  display: inline-flex;
   align-items: center;
   gap: var(--u);
-  min-height: 0;
+}
+.detail {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+/* The confirm question, in the menu's place. */
+.ask {
+  display: grid;
+  gap: var(--u);
+  max-width: calc(var(--u) * 40);
+  padding: var(--u-half);
+}
+.answers {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--u);
 }
