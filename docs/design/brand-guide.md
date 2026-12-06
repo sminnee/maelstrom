@@ -301,8 +301,9 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - A permission shows its command in a mono block. The deny reason is a field below the actions.
 - **The Decision takes the place of the composer.** The agent takes no other message while it
   waits.
-- **The user can dismiss a Decision.** The composer comes back below one row that says the
-  Decision waits. The node stays an attention item.
+- **The user can put a Decision aside with Answer later.** The composer comes back below one
+  row: the wait kind as an eyebrow in Seal text, its words, then a quiet Review. The node stays
+  an attention item. A plan review's dock folds the same way.
 - On a phone, the Decision shows one line of what the agent said, not three.
 
 ### Panel and reading
@@ -317,8 +318,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   shows on the open tab, and on a tab under the pointer or in focus. It never covers the label.
 - The "+" of the tab strip is a picker. Only the tabs the user opened are in the strip; the
   documents and the old sessions of the worktree are in the picker.
-- The panel takes the full width to read a plan or a changeset. "Show the desk" gives the split
-  back.
+- The panel takes the full width to read a plan or a changeset, by itself, when such a tab
+  opens. "Show the desk", with the graph icon, gives the split back until another tab is active.
 - A plan has an outline on its left, with an Ink rule at the part in view, and the comments on its
   right.
 - A plan or a document follows the Reading size and the rhythm. Its title is the Title size, and a

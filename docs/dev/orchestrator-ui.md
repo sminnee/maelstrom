@@ -711,7 +711,8 @@ status words, **Unseen** in the strip — see "Operations" in
 and Delete as Dismiss chains, so each still ends off the desk. The node's text shows the
 operation's words, so a refused Dismiss stays in view.
 
-The session head in the panel draws the same control, from `session/AgentControls.tsx`.
+The session head in the panel puts the same end-of-work options in its "more" menu, from
+`session/useEndOfWork.tsx`.
 
 A Dismiss or an Off desk from the UI closes the node's tabs as it starts: the card, the session
 head, a deck row's swipe and the **Bulk bar** all do. `nodeTabKeys` in `selectors/tabs.ts` picks
@@ -748,12 +749,13 @@ A click visits the `unanswered` nodes after the `needs-attention` nodes, oldest 
 first. `nodeState` in
 `protocol/progress.ts` derives the state, so no attention item exists for it.
 
-The session tab head carries a mode chip naming the agent's permission mode. A click moves the
-agent to the next mode: plan, then auto, then normal. The chip shows the mode the child last
-announced, so a refused change leaves it where it was.
+The "more" menu of the session tab head has an item that names the agent's permission mode. A
+click moves the agent to the next mode: plan, then auto, then normal. The item shows the mode the
+child last announced, so a refused change leaves it where it was.
 
-Beside it on the same row — under it once the panel is dragged below 30rem — the head names the
-worktree, the branch, the model, how full the context is and what the session has cost. An empty
+Under the task title, one facts row names the task, the state, the worktree, the branch, the
+model, how full the context is and what the session has cost. The row truncates rather than
+wraps. An empty
 field drops out. This matters most for a free agent: it has no task, so its own transcript is the
 only place that says where it runs. The turn lines in the transcript carry no money: their
 `costUsd` is the session's running total rather than the turn's, so the header says it once
@@ -763,7 +765,7 @@ The size is `contextTokens`, what the prompt last held, not the cumulative `tota
 `docs/dev/agent-daemon.md`, "A turn", for why the cumulative figure cannot answer whether to
 compact. It falls when the agent compacts.
 
-A Stop button at the right of that group sends `agent.interrupt` — see `CONTEXT.md`,
+Stop, the one action the head names, sends `agent.interrupt` — see `CONTEXT.md`,
 "Interrupt". It is offered only while the agent is `processing` with no ask open. A waiting
 agent's button is disabled, and its title sends the user to the ask, because an interrupt would
 deny that ask and the route's reply would not say so. A question prompt offers that interrupt
@@ -781,7 +783,7 @@ which starts the task on a new session id and may reopen a done task. The item s
 the server would accept it (`startsNewSession`): no agent of the task is live, and the task is
 actionable or done with every follow done. The main segment stays Resume.
 
-A Compact button at the right of that group sends `/compact` to the agent. This is a `say`, not a
+Compact, an item of the head's "more" menu, sends `/compact` to the agent. This is a `say`, not a
 command of maelstrom's own: a slash command reaches Claude Code as the text of a user turn. The
 button is disabled unless the agent is idle with nothing pending, because a compact sent mid-turn
 queues behind the work. A subagent gets neither the line nor either button: it has no
@@ -842,8 +844,7 @@ A partial message is a `message` item with `partial: true`; see "A partial messa
 - `MarkdownContent` is memoised on its source, so an unchanged card skips the markdown parse.
 - `recentMessages` skips a partial message, so the node card and the decision card show whole
   messages.
-- A message that opens with `<user-attention low>` grows inside a quiet block clamped to two
-  lines, so most of its growth is hidden.
+- A message that opens with `<user-attention low>` shows in full, in small Slate text.
 
 The scroll effect keys on the whole transcript's length, never on the drawn slice's. Keying on
 the slice would scroll the reader to the bottom on every Show more, which is what the click asked
@@ -857,8 +858,8 @@ anchor and a pending compact wait, and all three belong to one agent: a reused f
 next agent at the last one's state.
 
 The transcript draws a full-width rule at the boundary, naming the fall: `compacted · 23k → 3k
-ctx`. The tool row deliberately carries no rule, because a run of them read as ruled paper. That
-holds where a rule falls on every call. A compact happens a handful of times in a session, and a
+ctx`. A tool row sits between two hairlines, and two rows in a run share one. The boundary rule
+is full width and named, so it reads apart from them. A compact happens a handful of times in a session, and a
 boundary is the one thing a rule is for.
 
 A milestone takes the same rule, in `--ok`: `built · 95k · $2.10`. The figures are the stage's
@@ -912,7 +913,11 @@ the reason as the agent's tool result, and the
 agent carries on with it. The expanded node and the document tab render the same
 `DecisionCard`, so the two agree. A `variant` prop says which surface it draws on: `block` is the
 card, where the decision is read and the context rail is inline and open; `dock` is the band
-under a document, where the context becomes a control and the prompt loses its own border.
+under a document, where the context becomes a control and the prompt loses its own border;
+`session` is the foot of the session tab, where the Decision takes the composer's place. The
+`dock` and `session` variants offer **Answer later** (see `CONTEXT.md`). It puts the request id
+in `ui.later`, and the session foot then shows the composer under one waits row with Review. The
+`block` card ignores `ui.later`, because an expanded node is where the user goes to answer.
 
 A prompt reads one of three ways: open, answered, or stale — see `CONTEXT.md`, "Stale prompt". A
 question has a fourth, declined, which reads as answered: it takes the same wash, and the
@@ -1190,15 +1195,16 @@ The header shows the **PR match** when the worktree has an open pull request: "P
 "PR #n differs". While it differs, a quiet Sync sits beside the label. It sends a `plain` sync.
 The sync's worktree notice reads the Changes again.
 
-A strip beside the diff chooses the rev. It lists one entry per commit, oldest first, then "All
-commits" and "Uncommitted". The server sends the commits in that order, and the tab does not sort
-them. "All commits" draws when the branch has commits, and "Uncommitted" draws when there are
+A rail beside the diff chooses the rev, under a "Changes to show" eyebrow. It lists "All
+commits", then one entry per commit, then "Uncommitted". The server sends the commits oldest
+first, and the tab does not sort them. "All commits" draws when the branch has commits, and "Uncommitted" draws when there are
 **Dirty files**. With neither, there is no strip. The tab opens on the first commit, or on
 Uncommitted when the branch has no commits. A picked entry that is no longer drawn gives way to
 that default.
 
 Under the revs, the strip draws the files of the rev in view as a tree. `changes/FileTree.tsx`
-draws it under a `SegmentedControl`, Changed | All, and a search field. Changed lists the diff's
+draws it under a small `SegmentedControl`, Changed | All, and a search button that opens a
+`ui/SearchField`. A field with text stays open. Changed lists the diff's
 files. All lists every file on the rev's new side, from `GET /tree`, which it reads only while All
 is pressed. `fileTree` in `changes/tree.ts` builds the tree from the paths and a status map. A
 changed file keeps its status letter, and a file with a **Pin** shows the `pin` icon. A search
@@ -1529,11 +1535,13 @@ why the document's own route is refused.
 
 A **draft** document draws nothing. It is something to read: nothing waits behind it, so
 `documents/ReviewActions.tsx` returns nothing rather than a bar refusing a review nobody asked
-for. Every other status keeps the bar — `awaiting-review` offers Approve, or Decline while a summary or an unresolved comment is
-present, and
-the rest read "This version is {status}." One verdict settles the whole review group, so for a
+for. Every other status keeps the bar — `awaiting-review` offers one row: the feedback field,
+Answer later and one primary button. The button is Approve, or "Ask for changes" while the
+field holds text or an unresolved comment is present. Answer later keys the review by its group
+and version (`reviewLaterKey` in `selectors/documents.ts`), so a new version shows the dock again.
+The rest read "This version is {status}." One verdict settles the whole review group, so for a
 group of more than one the labels count it: "Approve all 3", "Approve and create 3 tasks",
-"Decline all 3", and "All 3 are {status}." See `docs/specs/tasks/CONTEXT.md`, "Document tag", for how an agent asks
+"Ask for changes on all 3", and "All 3 are {status}." See `docs/specs/tasks/CONTEXT.md`, "Document tag", for how an agent asks
 for one status or the other.
 
 A task reaches its worktree through the open worktree on its branch, since a task names a branch
@@ -1720,8 +1728,8 @@ window.
 
 ## Attaching a file
 
-`ui/AttachField.tsx` wraps a text field and adds a file picker (**Attach file**), a text note
-dialog (**Attach text note**), a clipboard paste handler and a strip of what is attached. It wraps rather than replaces, so each surface keeps its own textarea, its
+`ui/AttachField.tsx` wraps a text field and adds an **Attach** menu (File, Text note), a
+clipboard paste handler and a strip of what is attached. It wraps rather than replaces, so each surface keeps its own textarea, its
 own value and its own submit — and the four cannot drift on how attaching works. A surface may
 pass `actions` to draw its own buttons at the far end of the Attach row; the session composer
 puts Send there on a phone.
@@ -1936,13 +1944,16 @@ tab is open into what the body draws:
 
 | Layout | `ui.panel` | The body draws |
 | --- | --- | --- |
-| Wide | `beside` | the view on the left, the panel on the right |
+| Wide | `beside` | the view on the left, the panel on the right; the panel alone for a reading tab |
 | Wide | `full` | the panel alone |
 | Medium | `beside` or `full` | the panel over the view, with "Show the desk" |
 | Any | `hidden`, or no tab | the view alone |
 
-Opening a tab sets a hidden panel to `beside`. `useShowView` is "Show the desk": the medium
-layout hides the panel, and the wide layout puts a full panel back beside the view. While both
+Opening a tab sets a hidden panel to `beside`. A reading tab, a document or a Changes tab, takes
+the full width by itself: `beside` draws as `full` while one is active. `useShowView` is "Show
+the desk": the medium layout hides the panel, and the wide layout puts a full panel back beside
+the view. For a reading tab it also sets `ui.splitHeldFor` to the tab's key, so the split holds
+until another tab is active (`useEndSplitHold`). While both
 draw, the panel takes half the window until a drag sets `ui.panelWidth`.
 
 `layout/useLayoutMode.ts` makes the choice. The decision is read in TypeScript rather than only in a
