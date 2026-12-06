@@ -16,7 +16,6 @@ function bar(
   const { container } = render(
     <ReviewActions
       doc={makeDocument({ status })}
-      unresolved={0}
       laterKey="review:g1@v1"
       onApprove={vi.fn()}
       onRequestChanges={vi.fn()}
@@ -50,11 +49,9 @@ describe('ReviewActions', () => {
     expect(screen.queryByRole('button', { name: 'Ask for changes' })).toBeNull();
   });
 
-  it('says in the field what waits: the kind, the version, the status and the open comments', () => {
-    bar('awaiting-review', { doc: makeDocument({ kind: 'plan', version: 3 }), unresolved: 1 });
-    expect(field()).toHaveAccessibleDescription(
-      'Plan review Version 3 · awaiting review · 1 open comment',
-    );
+  it('says in the field what waits: the kind, the version and the status', () => {
+    bar('awaiting-review', { doc: makeDocument({ kind: 'plan', version: 3 }) });
+    expect(field()).toHaveAccessibleDescription('Plan review Version 3 · awaiting review');
   });
 
   it('Answer later folds the dock to one row, and Review opens it again', async () => {
@@ -81,18 +78,6 @@ describe('ReviewActions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ask for changes' }));
 
     expect(onRequestChanges).toHaveBeenCalledWith('split step 2');
-    expect(onApprove).not.toHaveBeenCalled();
-  });
-
-  it('asks for changes with no summary while a comment is unresolved, and never approves', async () => {
-    const onApprove = vi.fn();
-    const onRequestChanges = vi.fn();
-    bar('awaiting-review', { unresolved: 2, onApprove, onRequestChanges });
-
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Ask for changes' }));
-
-    expect(onRequestChanges).toHaveBeenCalledWith('');
     expect(onApprove).not.toHaveBeenCalled();
   });
 
@@ -146,8 +131,9 @@ describe('ReviewActions', () => {
     expect(screen.getByRole('button', { name: 'Approve all 3' })).toBeInTheDocument();
   });
 
-  it('counts the group on Ask for changes too', () => {
-    bar('awaiting-review', { doc: makeDocument({ kind: 'other' }), members: 3, unresolved: 1 });
+  it('counts the group on Ask for changes too', async () => {
+    bar('awaiting-review', { doc: makeDocument({ kind: 'other' }), members: 3 });
+    await userEvent.type(field(), 'split step 2');
     expect(screen.getByRole('button', { name: 'Ask for changes on all 3' })).toBeInTheDocument();
   });
 

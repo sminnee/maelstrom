@@ -33,23 +33,19 @@ function approveLabel(doc: Document, members: number) {
   return members > 1 ? `Approve all ${members}` : 'Approve';
 }
 
-/** The note in the field: the version, its status and the open comments. */
-function reviewNote(doc: Document, unresolved: number) {
-  const parts = [`Version ${doc.version}`, describeDocumentStatus(doc.status)];
-  if (unresolved) parts.push(`${unresolved} open comment${unresolved === 1 ? '' : 's'}`);
-  return parts.join(' · ');
+/** The note in the field: the version and its status. */
+function reviewNote(doc: Document) {
+  return `Version ${doc.version} · ${describeDocumentStatus(doc.status)}`;
 }
 
 /**
  * The review dock of a document: one row of a field that grows, Answer later, and one
- * primary button. With no text and no open comment the button approves; else it asks for
- * changes with the text. Answer later folds the dock to one row with Review, keyed by
+ * primary button. With no text the button approves; else it asks for changes with the text. Answer later folds the dock to one row with Review, keyed by
  * `laterKey`, so a new version shows the dock again.
  */
 export function ReviewActions({
   doc,
   members = 1,
-  unresolved,
   laterKey,
   onApprove,
   onRequestChanges,
@@ -58,7 +54,6 @@ export function ReviewActions({
   doc: Document;
   /** How many current members `doc`'s review group has, `doc` among them. */
   members?: number;
-  unresolved: number;
   /** The review's key in `UiState.later`: its group and version. */
   laterKey: string;
   onApprove: () => void | Promise<unknown>;
@@ -86,9 +81,8 @@ export function ReviewActions({
   if (putAside) {
     return <LaterRow variant="dock" kind={words} onReview={() => review(laterKey)} />;
   }
-  // Approve would drop the summary and unresolved comments, so the one
-  // button becomes the negative act.
-  const declining = summary.trim() !== '' || unresolved > 0;
+  // Approve would drop the summary, so the one button becomes the negative act.
+  const declining = summary.trim() !== '';
   return (
     <div className={styles.dock}>
       <label className={styles.field}>
@@ -96,7 +90,7 @@ export function ReviewActions({
           <span className="eyebrow" data-needs>
             {words}
           </span>{' '}
-          {reviewNote(doc, unresolved)}
+          {reviewNote(doc)}
         </span>
         <TextArea
           grow

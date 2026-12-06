@@ -1,4 +1,4 @@
-import type { AgentId, CommentId, DocumentId, RequestId, TaskId } from './ids';
+import type { AgentId, DocumentId, RequestId, TaskId } from './ids';
 
 export type DocumentKind = 'plan' | 'tasks' | 'pr' | 'review' | 'verification' | 'other';
 
@@ -75,27 +75,3 @@ export type DocumentDetail = Document & {
   versions: DocumentVersion[];
   fragments: string[];
 };
-
-/**
- * Where a comment sits. The W3C TextQuoteSelector trio (`quote`, `prefix`,
- * `suffix`) is canonical; `start`/`end` cache offsets into that version's
- * markdown source.
- */
-export interface Anchor {
-  quote: string;
-  prefix: string;
-  suffix: string;
-  start: number;
-  end: number;
-}
-
-export interface Comment {
-  id: CommentId;
-  documentId: DocumentId;
-  version: number;
-  author: 'user' | AgentId;
-  anchor: Anchor;
-  body: string;
-  resolved: boolean;
-  createdAt: string;
-}

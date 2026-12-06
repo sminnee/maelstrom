@@ -206,8 +206,7 @@ The status picker
 (`ui/StatusPicker.tsx`) is the one row control that is not a button; it shows its own refusal.
 Each **Bulk bar** also keeps its own error: a run over many items can partly fail, and
 "Failed" on one button cannot say which items or why. The
-comment and review controls call their mutations, get the server's 501, and read
-"Not implemented yet".
+shaping control calls its mutation, gets the server's 501, and reads "Not implemented yet".
 
 An action's icon comes from `ui/actionIcons.ts`: a call site names a verb and never imports
 lucide. `AppButton` and `SplitButton` take it as `icon`. The
@@ -1559,11 +1558,6 @@ A box label and a Can close chip are buttons. Each names the worktree (`worktree
 **Parent server** whose **Delegated agent** works in it, and opens the **Worktree card** — see
 "The Worktree card".
 
-Commenting on a document takes one drag. Selecting text shows a "Comment on selection" control
-level with the selection. Clicking it paints the selection in a stronger highlight and opens the
-composer with the textarea focused. The server does not serve comments yet, so the margin holds
-none and the button says so.
-
 ## Starting new work
 
 The top bar's "New" control opens `newwork/NewWork.tsx`, in both views so the affordance never
@@ -2042,7 +2036,7 @@ limits.
 The detail screen renders `canvas/ExpandedCard.tsx`, which the canvas card also renders. Only the
 shell around it is canvas-bound: the place in the world, the 340 px width and the grow animation.
 
-Three things differ on the narrow layout beyond layout. The document tab draws no comment margin. Dialogs are full-bleed and
+Two things differ on the narrow layout beyond layout. Dialogs are full-bleed and
 fixed to the visible area, as `#root` is: a soft keyboard shrinks the app from the bottom, and the page does not move. And Enter makes a newline in the message input, since
 a soft keyboard sends no other key; the Send button sends.
 
@@ -2465,8 +2459,7 @@ Canvas nodes are clicked with `fireEvent.click`, not user-event — see `clickNo
 
 ## Out of scope
 
-Against the server, documents can be read but not reviewed: comments, review actions and
-shaping answer `not_implemented`, and the controls say so. The server drives agents, edits the
+Against the server, shaping is not implemented. The server drives agents, edits the
 desk, and writes a task's status, its fields, new tasks and deletions. It does nothing else to
 the Task tracker.
 

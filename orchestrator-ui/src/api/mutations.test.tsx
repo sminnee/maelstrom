@@ -27,12 +27,7 @@ import {
 } from './agents';
 import { ApiProvider } from './ApiProvider';
 import { usePutOnDesk, useTakeOffDesk } from './desk';
-import {
-  useAddComment,
-  useApproveDocument,
-  useRequestChanges,
-  useResolveComment,
-} from './documents';
+import { useApproveDocument, useRequestChanges } from './documents';
 import { useCreateLinearTask } from './linear';
 import { ApiError } from './http';
 import { usePostChangeComments } from './worktreeChanges';
@@ -57,8 +52,6 @@ const CHANGE_COMMENT = {
   lines: ['+new tokens'],
   body: 'rotate the old one too',
 };
-
-const ANCHOR = { quote: 'q', prefix: '', suffix: '', start: 0, end: 1 };
 
 function harness() {
   // ag1 waits on r1, so the three answers have something to answer; ag2 has
@@ -371,18 +364,6 @@ describe('the mutation hooks', () => {
       expect(invalidate.mock.calls.map((c) => c[0]?.queryKey)).toEqual(invalidates);
     },
   );
-
-  it.each<[string, () => { mutateAsync: (vars: never) => Promise<unknown> }, unknown]>([
-    ['useAddComment', useAddComment, { documentId: 'd1', version: 1, anchor: ANCHOR, body: 'x' }],
-    ['useResolveComment', useResolveComment, { documentId: 'd1', commentId: 'c1' }],
-  ])('%s rejects with not_implemented and invalidates nothing', async (_name, hook, vars) => {
-    const { invalidate, wrapper } = harness();
-    const { result } = renderHook(hook, { wrapper });
-    const err = await result.current.mutateAsync(vars as never).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({ status: 501, code: 'not_implemented' });
-    expect(invalidate).not.toHaveBeenCalled();
-  });
 
   // The fake refuses a rewire the way `validate.py` does, so a canvas test
   // sees the same refusal the real server would send.
