@@ -563,13 +563,15 @@ class TestNotebookRootConfig:
         monkeypatch.setenv("MAEL_NOTEBOOK_ROOT", str(home / "dev"))
         self.write(
             home / ".maelstrom",
-            "host_name: monolith\nhosts:\n  cobalt: https://cobalt.ts.net:2772\n",
+            "host_name: monolith\nhosts:\n  cobalt: https://cobalt.ts.net:2772\n"
+            "parent: https://monolith.ts.net:2772\n",
         )
 
         config = load_global_config()
 
         assert config.host_name == ""
         assert config.hosts == {}
+        assert config.parent is None
 
 
 def test_hosts_keeps_only_good_names_and_urls() -> None:
@@ -590,6 +592,26 @@ def test_hosts_keeps_only_good_names_and_urls() -> None:
         "cobalt": RemoteHostEntry("https://cobalt.ts.net:2772"),
         "zinc": RemoteHostEntry("https://zinc.ts.net:2772", "mael_zinc"),
     }
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param(
+            "https://monolith.ts.net:2772/",
+            RemoteHostEntry("https://monolith.ts.net:2772"),
+            id="url",
+        ),
+        pytest.param(
+            {"url": "https://monolith.ts.net:2772", "token": " mael_host\n"},
+            RemoteHostEntry("https://monolith.ts.net:2772", "mael_host"),
+            id="map",
+        ),
+        pytest.param("monolith.ts.net", None, id="bad-url"),
+    ],
+)
+def test_parent_is_a_url_or_a_url_and_token(value, expected) -> None:
+    assert GlobalConfig.from_dict({"parent": value}).parent == expected
 
 
 @pytest.mark.parametrize(

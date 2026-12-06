@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import click
 import pytest
 
 from mael_cli.orchestrator_client import (
@@ -24,6 +25,7 @@ from mael_cli.orchestrator_client import (
     OrchestratorUnauthorised,
     OrchestratorUnconfigured,
     OrchestratorUnreachable,
+    refuse_with_parent,
     tell_orchestrator,
     tls_for,
 )
@@ -36,11 +38,14 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
-def configure(home, url: str) -> None:
+def configure(home, url: str, extra: str = "") -> None:
     """Name the server in the notebook root's config, as a dev environment does."""
     config = Path(os.environ["MAEL_NOTEBOOK_ROOT"]) / "config.yaml"
     config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text(f"orchestrator_url: {url}\n")
+    config.write_text(f"orchestrator_url: {url}\n{extra}")
+
+
+PARENT_CONFIG = "parent:\n  url: https://monolith:2772\n  token: mael_monolith\n"
 
 
 class Stub:
@@ -122,7 +127,56 @@ def test_without_a_parent_the_task_client_is_the_configured_one(home, monkeypatc
     configure(home, "https://child:3030")
     monkeypatch.setenv(PARENT_URL_ENV, "")
 
-    assert OrchestratorClient.for_tasks().base_url == "https://child:3030"
+    client = OrchestratorClient.for_tasks()
+    assert client.base_url == "https://child:3030"
+    assert client.key is None
+
+
+def test_a_configured_parent_takes_the_task_calls_with_its_token(home, monkeypatch):
+    configure(home, "https://child:3030", PARENT_CONFIG)
+    monkeypatch.setenv(PARENT_URL_ENV, "")
+
+    client = OrchestratorClient.for_tasks()
+    assert (client.base_url, client.key) == ("https://monolith:2772", "mael_monolith")
+    assert OrchestratorClient.from_config().base_url == "https://child:3030"
+
+
+def test_a_delegated_agents_parent_wins_over_the_configured_one(home, monkeypatch):
+    configure(home, "https://child:3030", PARENT_CONFIG)
+    monkeypatch.setenv(PARENT_URL_ENV, "https://parent:3030")
+    monkeypatch.setenv(PARENT_KEY_ENV, "mael_launch")
+
+    client = OrchestratorClient.for_tasks()
+    assert (client.base_url, client.key) == ("https://parent:3030", "mael_launch")
+
+
+@pytest.mark.parametrize(
+    ("delegated", "whose"),
+    [
+        pytest.param(True, "this agent's task is", id="delegated"),
+        pytest.param(False, "this host's tasks are", id="configured"),
+    ],
+)
+def test_a_refusal_with_a_parent_names_the_parent_and_its_source(
+    home, monkeypatch, delegated, whose
+):
+    configure(home, "https://child:3030", "" if delegated else PARENT_CONFIG)
+    monkeypatch.setenv(PARENT_URL_ENV, "https://parent:3030" if delegated else "")
+    url = "https://parent:3030" if delegated else "https://monolith:2772"
+
+    with pytest.raises(click.ClickException) as caught:
+        refuse_with_parent("task log")
+
+    assert caught.value.message == (
+        f"`mael task log` uses the local state database, and {whose} on {url}."
+    )
+
+
+def test_without_a_parent_nothing_is_refused(home, monkeypatch):
+    configure(home, "https://child:3030")
+    monkeypatch.setenv(PARENT_URL_ENV, "")
+
+    refuse_with_parent("task log")
 
 
 @pytest.mark.binds_socket
@@ -187,17 +241,36 @@ def test_a_refused_key_says_where_the_server_writes_it(home):
 
 
 @pytest.mark.binds_socket
-def test_a_refused_delegate_key_does_not_point_at_the_local_key_file(home):
+def test_a_refused_delegate_key_does_not_point_at_the_local_key_file(home, monkeypatch):
     """A delegated agent's key is the parent's to accept: no local restart helps."""
     body = json.dumps({"error": {"code": "auth_required", "message": "No key"}})
     stub = Stub(401, body.encode())
+    monkeypatch.setenv(PARENT_KEY_ENV, "mael_launch")
     with serve_stub(stub) as url:
+        monkeypatch.setenv(PARENT_URL_ENV, url)
         with pytest.raises(OrchestratorUnauthorised) as caught:
-            OrchestratorClient(url, key="mael_launch").get("/api/tasks")
+            OrchestratorClient.for_tasks().get("/api/tasks")
 
     assert stub.authorization == ["Bearer mael_launch"]
     assert PARENT_KEY_ENV in caught.value.message
     assert "Start the orchestrator once" not in caught.value.message
+
+
+@pytest.mark.binds_socket
+def test_a_refused_parent_token_points_at_the_parent_config(home, monkeypatch):
+    body = json.dumps({"error": {"code": "auth_required", "message": "Bad key"}})
+    stub = Stub(401, body.encode())
+    monkeypatch.setenv(PARENT_URL_ENV, "")
+    with serve_stub(stub) as url:
+        configure(
+            home, "https://child:3030", f"parent:\n  url: {url}\n  token: mael_x\n"
+        )
+        with pytest.raises(OrchestratorUnauthorised) as caught:
+            OrchestratorClient.for_tasks().get("/api/tasks")
+
+    assert stub.authorization == ["Bearer mael_x"]
+    assert "Set `parent: {url, token}`" in caught.value.message
+    assert PARENT_KEY_ENV not in caught.value.message
 
 
 @pytest.mark.binds_socket

@@ -67,14 +67,20 @@ def _remote_hosts(raw: object) -> dict[str, RemoteHostEntry]:
         return {}
     hosts: dict[str, RemoteHostEntry] = {}
     for name, value in raw.items():
-        fields = value if isinstance(value, dict) else {"url": value}
-        url = _url(fields.get("url"))
-        token = fields.get("token")
-        if isinstance(name, str) and SERVER_NAME.fullmatch(name) and url:
-            hosts[name] = RemoteHostEntry(
-                url, token.strip() if isinstance(token, str) else ""
-            )
+        entry = _remote_host(value)
+        if isinstance(name, str) and SERVER_NAME.fullmatch(name) and entry:
+            hosts[name] = entry
     return hosts
+
+
+def _remote_host(value: object) -> RemoteHostEntry | None:
+    """One ``<url>`` or ``{url, token}`` value, or ``None`` when its URL is bad."""
+    fields = value if isinstance(value, dict) else {"url": value}
+    url = _url(fields.get("url"))
+    if not url:
+        return None
+    token = fields.get("token")
+    return RemoteHostEntry(url, token.strip() if isinstance(token, str) else "")
 
 
 def _url(value: object) -> str | None:
@@ -115,6 +121,10 @@ class GlobalConfig:
     hosts: dict[str, RemoteHostEntry] = field(default_factory=dict)
     #: This server's name, and so its **Id prefix**. ``""`` keeps ids bare.
     host_name: str = ""
+    #: The **Parent server** that holds this host's tasks, with its Host key
+    #: as ``token``. ``None`` keeps the tasks on this host. Only the CLI reads
+    #: it today: see ``docs/adr/0005-child-mode.md``.
+    parent: RemoteHostEntry | None = None
 
     def schedule_zone(self) -> ZoneInfo:
         """The schedule zone. Raises ``ValueError`` on an unknown name."""
@@ -244,6 +254,7 @@ class GlobalConfig:
                 and SERVER_NAME.fullmatch(name)
                 else ""
             ),
+            parent=_remote_host(data.get("parent")),
         )
 
 
@@ -303,8 +314,9 @@ def load_config_at(root_dir: Path | None) -> GlobalConfig:
     - **A dev environment**: any other root, such as
       ``~/.maelstrom/playpen/kilo``. Its own ``config.yaml``, if it has one,
       overlays the production file key by key. ``orchestrator_url``,
-      ``host_name`` and ``hosts`` come from the dev environment's file alone,
-      so a dev server never takes production's name or remote hosts.
+      ``host_name``, ``hosts`` and ``parent`` come from the dev environment's
+      file alone, so a dev server never takes production's name, remote hosts
+      or parent.
 
     With no root there is no notebook, and so no server.
     """
@@ -316,7 +328,12 @@ def load_config_at(root_dir: Path | None) -> GlobalConfig:
         config.orchestrator_url = config.derived_orchestrator_url
         return config
     dev_env = _read_config(root_dir / GLOBAL_CONFIG_FILENAME) or {}
-    own_keys = {"orchestrator_url": None, "host_name": None, "hosts": None}
+    own_keys = {
+        "orchestrator_url": None,
+        "host_name": None,
+        "hosts": None,
+        "parent": None,
+    }
     return GlobalConfig.from_dict({**production, **own_keys, **dev_env})
 
 

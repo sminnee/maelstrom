@@ -4,8 +4,10 @@ The URL is ``orchestrator_url:`` in the notebook root's ``config.yaml``. There
 is no fallback to the database; ``docs/dev/cli-over-api.md`` gives the reason
 and the plan.
 
-A delegated agent's task is on the parent orchestrator, which ``MAEL_PARENT_URL``
-names. Task commands call it with :meth:`OrchestratorClient.for_tasks`.
+A host's tasks can be on a **Parent server**: ``MAEL_PARENT_URL`` names it for
+a delegated agent, and ``parent:`` in the global config names it for every
+command on the host. Task commands call it with
+:meth:`OrchestratorClient.for_tasks`.
 """
 
 import http.client
@@ -16,6 +18,7 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -60,22 +63,72 @@ def tls_for(url: str) -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
+@dataclass(frozen=True)
+class TaskParent:
+    """The **Parent server** that holds this host's tasks, and the key it accepts.
+
+    ``delegated`` is a parent from ``MAEL_PARENT_URL``: the agent is a
+    **Delegated agent**, and ``key`` is its **Delegate key**. Else the parent
+    is ``parent:`` in the global config, and ``key`` is the parent's Host key.
+    """
+
+    url: str
+    key: str
+    delegated: bool
+
+
+def task_parent() -> TaskParent | None:
+    """This host's parent, or ``None`` when its tasks are on its own server.
+
+    ``MAEL_PARENT_URL`` wins over ``parent:``: a delegated agent's key names
+    its own launch.
+    """
+    url = os.environ.get(PARENT_URL_ENV, "").strip()
+    if url:
+        return TaskParent(url, os.environ.get(PARENT_KEY_ENV, "").strip(), True)
+    configured = load_global_config().parent
+    if configured:
+        return TaskParent(configured.url, configured.token, False)
+    return None
+
+
 def parent_url() -> str:
-    """The parent orchestrator's URL from ``MAEL_PARENT_URL``, or "" when unset."""
-    return os.environ.get(PARENT_URL_ENV, "").strip()
+    """The parent's URL, or "" when this host's tasks are on its own server."""
+    parent = task_parent()
+    return parent.url if parent else ""
+
+
+def launch_host() -> str:
+    """The ``host`` a launch names: ``""`` with no parent, else this host's name.
+
+    A launch made on a host with a parent runs on that host, and its task
+    stays on the parent. Raises when the host has no ``host_name:``, as the
+    parent could not name it.
+    """
+    parent = task_parent()
+    if parent is None:
+        return ""
+    name = load_global_config().host_name
+    if not name:
+        raise click.ClickException(
+            f"This host's tasks are on {parent.url}, and a launch from here "
+            "names this host. Set `host_name:` in ~/.maelstrom/config.yaml."
+        )
+    return name
 
 
 def refuse_with_parent(command: str) -> None:
-    """Refuse ``mael <command>`` in a delegated agent: it uses the local state database.
+    """Refuse ``mael <command>`` on a host with a parent: it uses the local state database.
 
-    The agent's task is on the parent, so the local database is the wrong one.
+    The tasks are on the parent, so the local database is the wrong one.
     """
-    url = parent_url()
-    if url:
-        raise click.ClickException(
-            f"`mael {command}` uses the local state database, "
-            f"and this agent's task is on {url}."
-        )
+    parent = task_parent()
+    if parent is None:
+        return
+    whose = "this agent's task is" if parent.delegated else "this host's tasks are"
+    raise click.ClickException(
+        f"`mael {command}` uses the local state database, and {whose} on {parent.url}."
+    )
 
 
 class OrchestratorError(click.ClickException):
@@ -103,19 +156,30 @@ class OrchestratorUnreachable(OrchestratorError):
 class OrchestratorUnauthorised(OrchestratorError):
     """The server did not accept the client's key, or the client had none.
 
-    ``delegated`` is a client that carries a **Delegate key** to its parent,
-    which no local fix restores.
+    ``fix`` says how to get a key the server accepts.
     """
 
-    def __init__(self, reason: str, *, delegated: bool = False) -> None:
-        fix = (
-            f"The parent no longer accepts {PARENT_KEY_ENV}: the work it was "
-            "minted for has ended on the parent."
-            if delegated
-            else "Start the orchestrator once: it writes the host key to "
-            f"{key_path(HOST)}."
-        )
+    def __init__(self, reason: str, fix: str) -> None:
         super().__init__(f"{reason} {fix}")
+
+
+#: The fix of a refused Delegate key, which no local step restores.
+DELEGATE_KEY_FIX = (
+    f"The parent no longer accepts {PARENT_KEY_ENV}: the work it was "
+    "minted for has ended on the parent."
+)
+
+
+def _host_key_fix() -> str:
+    """The fix of a refused Host key of this host. Read late: the root may change."""
+    return f"Start the orchestrator once: it writes the host key to {key_path(HOST)}."
+
+
+#: The fix of a refused ``parent:`` token.
+PARENT_TOKEN_FIX = (
+    "Set `parent: {url, token}` in ~/.maelstrom/config.yaml, with the "
+    "parent's Host key as the token."
+)
 
 
 class OrchestratorRefused(OrchestratorError):
@@ -132,15 +196,22 @@ class OrchestratorClient:
 
     ``key`` defaults to the host key file under the notebook root, read at
     each call: the server may write it after the client is made. ``""``
-    sends no key.
+    sends no key. ``refused_fix`` is the advice a refused key gets; ``None``
+    gives the advice for this host's own key.
     """
 
     def __init__(
-        self, base_url: str, *, key: str | None = None, timeout: float = TIMEOUT_SECS
+        self,
+        base_url: str,
+        *,
+        key: str | None = None,
+        timeout: float = TIMEOUT_SECS,
+        refused_fix: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.key = key
         self.timeout = timeout
+        self.refused_fix = refused_fix
 
     @classmethod
     def from_config(cls, *, timeout: float = TIMEOUT_SECS) -> "OrchestratorClient":
@@ -152,16 +223,24 @@ class OrchestratorClient:
 
     @classmethod
     def for_tasks(cls, *, timeout: float = TIMEOUT_SECS) -> "OrchestratorClient":
-        """The client for task state: the parent's when ``MAEL_PARENT_URL`` is set.
+        """The client for task state: the parent's when :func:`task_parent` names one.
 
-        The parent's client carries the **Delegate key** from ``MAEL_PARENT_KEY``,
-        never this host's own key: the parent does not know that one.
+        The parent's client carries the parent's key, never this host's own
+        key: the parent does not know that one.
         """
-        url = parent_url()
-        if url:
-            key = os.environ.get(PARENT_KEY_ENV, "").strip()
-            return cls(url, key=key, timeout=timeout)
-        return cls.from_config(timeout=timeout)
+        parent = task_parent()
+        if parent is None:
+            return cls.from_config(timeout=timeout)
+        return cls(
+            parent.url,
+            key=parent.key,
+            timeout=timeout,
+            refused_fix=DELEGATE_KEY_FIX if parent.delegated else PARENT_TOKEN_FIX,
+        )
+
+    def request(self, method: str, path: str, body: dict[str, Any] | None) -> Any:
+        """Call ``method`` on ``path``; a ``body`` of ``None`` sends none."""
+        return self._call(method, path, body)
 
     def get(self, path: str) -> Any:
         return self._call("GET", path, None)
@@ -175,8 +254,8 @@ class OrchestratorClient:
     def patch(self, path: str, body: dict[str, Any] | None = None) -> Any:
         return self._call("PATCH", path, body or {})
 
-    def delete(self, path: str) -> Any:
-        return self._call("DELETE", path, None)
+    def delete(self, path: str, body: dict[str, Any] | None = None) -> Any:
+        return self._call("DELETE", path, body)
 
     def _call(self, method: str, path: str, body: dict[str, Any] | None) -> Any:
         url = f"{self.base_url}{path}"
@@ -199,7 +278,7 @@ class OrchestratorClient:
             ) as response:
                 status, reply = response.status, response.read()
         except urllib.error.HTTPError as exc:
-            raise _refusal(exc, delegated=self.key is not None) from exc
+            raise _refusal(exc, self.refused_fix or _host_key_fix()) from exc
         except urllib.error.URLError as exc:
             raise OrchestratorUnreachable(self.base_url, exc.reason) from exc
         # A dropped connection raises from ``http.client``, which is not an
@@ -214,7 +293,7 @@ class OrchestratorClient:
             ) from exc
 
 
-def _refusal(exc: urllib.error.HTTPError, *, delegated: bool) -> OrchestratorError:
+def _refusal(exc: urllib.error.HTTPError, refused_fix: str) -> OrchestratorError:
     """The server's ``{"error": …}`` reply, or the bare status when it sent none.
 
     A 401 means the server does not know the key. A 403 is a refusal like any
@@ -227,7 +306,7 @@ def _refusal(exc: urllib.error.HTTPError, *, delegated: bool) -> OrchestratorErr
         code, message = "invalid", f"HTTP {exc.code}"
     if exc.code == 401:
         return OrchestratorUnauthorised(
-            f"The server refused the key: {message}.", delegated=delegated
+            f"The server refused the key: {message}.", refused_fix
         )
     return OrchestratorRefused(code, message, exc.code)
 
