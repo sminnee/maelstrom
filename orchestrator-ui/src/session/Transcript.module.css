@@ -146,7 +146,7 @@
   gap: var(--u);
   align-items: center;
   padding: var(--u) var(--u);
-  border: 1px solid var(--phase-planning);
+  border: 1px solid var(--ink);
   border-radius: var(--radius);
 }
 .plan[data-decision],

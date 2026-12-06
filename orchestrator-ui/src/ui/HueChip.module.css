@@ -29,7 +29,7 @@
 }
 
 /* One place a tone becomes a colour. Everything above reads `--chip-tone` and
-   never names a token again, the way `base.css` sets `--phase` per phase. */
+   never names a token again. */
 .chip[data-tone='good'] {
   --chip-tone: var(--ok);
 }

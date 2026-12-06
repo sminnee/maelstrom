@@ -7,13 +7,8 @@
   border-radius: var(--radius);
   background: var(--bg-raised);
   max-width: 100%;
-  /* A card with no phase must not take the phase of the pane around it. */
   --card-rule: var(--border);
   --card-mark: var(--accent);
-}
-.card[data-phase] {
-  --card-rule: var(--phase);
-  --card-mark: var(--phase);
 }
 
 .link {
