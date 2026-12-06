@@ -77,14 +77,9 @@
    screenshot. */
 .close {
   position: absolute;
-  top: var(--u);
-  right: var(--u);
+  top: var(--edge-small);
+  right: var(--edge-small);
   z-index: 1;
-  min-width: var(--control);
-  font-size: var(--text-md);
-  line-height: 1;
   /* Legible over whatever the picture puts behind it. */
-  color: var(--ink);
   background: color-mix(in srgb, var(--ground) 80%, transparent);
-  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
 }

@@ -6,6 +6,7 @@ import { Menu } from './Menu';
 import styles from './AttachField.module.css';
 import { Dialog, DialogFooter, DialogHeader } from './Dialog';
 import { Field } from './Field';
+import { IconButton } from './IconButton';
 
 /**
  * The attach control every text surface shares: paste, pick, a text note, and
@@ -108,13 +109,12 @@ export function AttachField({
                 {item.name}
               </span>
               {item.kind === 'file' && <span className={styles.size}>{humanSize(item.size)}</span>}
-              <button
-                type="button"
-                aria-label={`Remove ${item.name}`}
+              <IconButton
+                label={`Remove ${item.name}`}
+                icon="close"
+                className={styles.remove}
                 onClick={() => onRemove(item)}
-              >
-                ×
-              </button>
+              />
             </li>
           ))}
         </ul>

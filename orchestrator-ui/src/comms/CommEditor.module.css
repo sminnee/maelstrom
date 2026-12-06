@@ -41,12 +41,13 @@
   gap: var(--u);
   font-size: var(--text-sm);
 }
-/* A field label's register: the section is one more field of the dialog. */
+/* A field label's register: the section is one more field of the form. */
 .heading {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: inherit;
-  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: 400;
+  color: var(--slate);
 }
 .none {
   margin: 0;

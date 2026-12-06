@@ -64,3 +64,7 @@
   flex-direction: column;
   gap: var(--u);
 }
+/* An attachment's remove: the small icon button at the row's end. */
+.remove {
+  flex: none;
+}

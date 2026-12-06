@@ -1,18 +1,28 @@
+/* A banner: one 32 px row on the panel, a hairline below, the words in Ink after the warn icon,
+   as the clean-up flag draws them. No Seal: a banner is no attention item. */
 .banner {
-  padding: var(--u-half) var(--u-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--u);
+  min-height: calc(var(--u) * 4);
+  padding: 0 var(--edge);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
-  color: var(--fg-on-hue);
-  background: var(--attention);
-  text-align: center;
+  font-weight: 700;
+  color: var(--ink);
 }
+.banner > svg {
+  flex: none;
+}
+/* A short wait: Slate words at 400, no icon. */
 .banner[data-tone='quiet'] {
-  color: var(--fg-muted);
-  background: var(--bg-raised);
-  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  color: var(--slate);
 }
-/* A link-styled button in the bar takes the bar's colour, not the accent. */
-.banner .action {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
+.banner code {
+  font-family: var(--font-mono);
+  font-weight: 400;
 }

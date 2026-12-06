@@ -6,8 +6,8 @@
   display: grid;
   grid-template-columns: minmax(calc(var(--u) * 40), 34%) minmax(0, 1fr);
   min-height: 0;
-  background: var(--bg-raised);
-  color: var(--fg);
+  background: var(--panel);
+  color: var(--ink);
 }
 .console[data-layout='drawer'] {
   position: absolute;
@@ -18,8 +18,8 @@
   /* A height dragged on a taller window still leaves the top of the body. */
   max-height: calc(100% - var(--control));
   z-index: var(--z-console);
-  border-top: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-drawer);
+  border-top: 1px solid var(--hairline);
+  box-shadow: var(--shadow-float-up);
 }
 /* The drawer rises from the foot of the window, and drops back out as it
    leaves. `#root` clips it below. */
@@ -58,26 +58,21 @@
   z-index: 1;
 }
 .grip:hover {
-  background: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
 }
-/* The drawer's ×, at its top-right. */
+/* The drawer's close: the corner icon button, `--edge-small` from each edge. */
 .close {
   position: absolute;
-  top: var(--u);
-  right: var(--u);
-  height: var(--control);
-  color: var(--fg-muted);
+  top: var(--edge-small);
+  right: var(--edge-small);
   z-index: 1;
-}
-.close:hover {
-  color: var(--fg);
 }
 
 .side {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--hairline);
 }
 .console[data-layout='screen'] .side {
   border-right: 0;
@@ -88,8 +83,9 @@
   display: flex;
   align-items: center;
   gap: var(--u);
-  padding: var(--bar-pad);
-  border-bottom: 1px solid var(--border);
+  height: calc(var(--u) * 6);
+  padding: 0 var(--edge-small) 0 var(--edge);
+  border-bottom: 1px solid var(--hairline);
 }
 /* The three filters are one filled control, as the top bar's menu is. */
 .search {
@@ -114,18 +110,19 @@
   grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto;
   align-items: center;
   gap: var(--u);
-  min-height: var(--control);
-  padding: 0 var(--u-2);
-  border-bottom: 1px solid var(--border);
+  min-height: calc(var(--u) * 5);
+  padding: 0 var(--u-2) 0 var(--edge);
+  border-bottom: 1px solid var(--hairline);
   font-size: var(--text-ui);
   cursor: pointer;
 }
 .option:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--ground) 50%, transparent);
 }
-/* The selected row takes the affordance hue: it has the operator's focus. */
+/* The selected row: a ground fill and an Ink rule at its left edge, as the open task's row. */
 .option[aria-selected='true'] {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--ground);
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 .option[data-state='done'] .line {
   color: var(--fg-muted);

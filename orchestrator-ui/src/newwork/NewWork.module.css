@@ -1,3 +1,7 @@
+/* Kind: the switch at its own width, not the form's. */
+.kind {
+  display: flex;
+}
 .draft {
   /* The one required field, so it takes the room, and this is what sets the
      dialog's height. */

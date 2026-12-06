@@ -57,8 +57,7 @@ export function SignInScreen({
     <main className={styles.screen} data-testid="sign-in">
       <section className={styles.card}>
         <h1 className={styles.title}>
-          <Mark size={24} />
-          maelstrom
+          <Mark size={32} lockup />
         </h1>
         {status.state === 'pending' ? (
           <Pending code={status.code} label={status.label} />

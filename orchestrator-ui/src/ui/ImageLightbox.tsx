@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog } from './Dialog';
+import { IconButton } from './IconButton';
 import styles from './ImageLightbox.module.css';
 
 /**
@@ -70,14 +71,12 @@ export function ImageLightbox({
             {/* `Dialog` dismisses a click outside its box, and on the narrow layout the
                 box is the whole screen -- so this overlay would have no way out
                 but Escape, which a touch device has not got. */}
-            <button
-              type="button"
+            <IconButton
+              label="Close"
+              icon="close"
               className={styles.close}
-              aria-label="Close"
               onClick={() => setOpen(false)}
-            >
-              ×
-            </button>
+            />
             <img className={styles.full} src={src} alt={alt} />
           </Dialog>,
           document.body,
