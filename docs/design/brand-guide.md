@@ -254,8 +254,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - The canvas is in the panel colour, with a grid of faint dots, 40 px apart.
 - **The colour of a lane is the project.** A lane is one line in its lane colour, with a mono label
   that names the project.
-- **The shape of a node is its state.** `src/ui/NodeIcon.tsx` draws it; the canvas takes it in a later
-  Brand UI task.
+- **The shape of a node is its state.** `src/ui/NodeIcon.tsx` draws it on the canvas, the kanban,
+  the deck row and the tab head. `src/canvas/nodeLook.ts` maps each node state to a shape.
 
   | Part        | Shape                     | Says                             |
   | ----------- | ------------------------- | -------------------------------- |
@@ -284,6 +284,11 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   has a Seal outline and a label in Seal text.
 - The card of a node shows the tools of its stage. The first tool is the one the user most often
   needs then, as a button. The tools beside it are quiet actions, and the rest are in the menu.
+  `src/canvas/stageTools.ts` holds the table of `desk.html`.
+- **No colour stands for a phase.** A node, a card, a tab and a document head are in Ink and
+  Slate. The only colour on the desk is the lane colour of the project.
+- The wheel pans the canvas, and a drag pans it. A pinch, or Ctrl and the wheel, zooms it. The
+  desk tools have −, the zoom, + and Fit. A small map in the corner shows where the view is.
 
 ### Decision
 
@@ -302,8 +307,14 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 
 ### Panel and reading
 
+- **The body is one main view on the left and the panel on the right.** The panel shows when a
+  tab opens, and hides with the button at the end of its tab strip. Chat is the Foreman's tab,
+  first in the panel.
+- The worktree bar has the lane tick, the worktree, its branch and its PR, then two named
+  actions, Changes and Sync, then a "more" menu.
 - The tab strip is a row of small UI text at 500. The open tab is Ink at 700 with a 3 px Ink rule below
-  it. Each other tab is Slate.
+  it. Each other tab is Slate. A tab's close button has its own place after the label. Its icon
+  shows on the open tab, and on a tab under the pointer or in focus. It never covers the label.
 - The "+" of the tab strip is a picker. Only the tabs the user opened are in the strip; the
   documents and the old sessions of the worktree are in the picker.
 - The panel takes the full width to read a plan or a changeset. "Show the desk" gives the split
@@ -415,8 +426,12 @@ The graph keeps its dashed worktree box. Each other place shows the worktree in 
 - A row of actions has two named actions, then a "more" menu. The actions of each day have a
   name; each other action is in the menu.
 - Filter is one button with a popout. A filter that the user adds is a chip beside the button.
-- The top bar has the mark in the three-ring cut and the name. It has one reading: the usage of
-  the 5-hour window. The week, the agents and the gates are in its popout.
+- The top bar has the mark in the three-ring cut and the name, then the pane links Desk, Tasks,
+  Comms, Projects and Chat. A pane link is plain text; the view in front has a 3 px Ink rule
+  below it.
+- The top bar has one reading: the usage of the week, the reading the user watches most. The
+  5-hour window, the GPT readings, the agents and the gates are in its popout.
+- The attention tag reads "N needs you" or "N need you". It is hidden at 0.
 
 ### The icon set
 

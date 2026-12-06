@@ -240,31 +240,32 @@ what makes running work always visible: an agent shows the moment it starts, bef
 own desk entry arrives. It opens near-empty against the real server, because the world holds
 about 700 tasks across every project and most of them are finished. The task list lists every
 task with filters for status, project, branch and text, and each row toggles that task on or off
-the desk. The top bar shows Desk, Tasks, Comms, Projects and Tabs; see "The three layouts". There is one
-filter bar, and it draws the controls of each main view on screen. Project applies to Desk and
-Tasks. The Comms and Projects views do not filter by project, so the bar hides Project when they
-are the only views on screen.
-Branch applies to Desk and Tasks only. The Project and Branch options are what the views on
+the desk. The top bar links Desk, Tasks, Comms, Projects and Chat; see "The three layouts". The
+filters are at the top of the desk and the task list: `shell/FilterTools.tsx` draws a Filter
+button with a popout, a chip for each chosen filter with a remove control, and a search button
+that opens the search field. A field with text stays open. `shell/DeskTools.tsx` adds the
+**Desk mode** switch, and the zoom tools in graph mode. Project and Branch apply to Desk and Tasks
+only. The Project and Branch options are what the views on
 screen draw. `filterOptions` in `selectors/filterOptions.ts` reads the Desk's options off
 `deriveGraph`, so no Desk option filters the canvas to nothing. A selected value stays offered
 across a view switch. A selected branch drops out once no view in the world names it. Desk has an
-Agent status control, which the top bar's agents chip also steps through. Its Has PR choice keeps
+Agent state filter. Its Has PR choice keeps
 the tasks with a **Registered PR**: the cards that draw a PR chip. Tasks has a status
 control. Desk and Tasks share one Search text, `filters.text`
 (`?q=`).
 A task matches by its id, notebook id or title; a free agent by its id or its drawn title. Every
-`deriveGraph` reader follows it, so the attention chip and the New work project radios narrow
+`deriveGraph` reader follows it, so the attention tag and the New work project radios narrow
 too. The field commits the text after a 200ms pause, so a keystroke does not re-derive every view.
 The field takes a text the URL changes under it, such as one Back returns to.
 Desk and Tasks also share the Comm filter, `filters.comm` (`?comm=`): only the tasks whose
 `comms` name it. A free agent or an empty worktree has no task to link, so the Desk draws neither
 under it.
-A change to any Desk filter fits the canvas to the whole desk again. A world update never moves
-the viewport.
+A filter change takes the canvas view back to the top left. A world update never moves the view
+of the canvas.
 
-The narrow layout has no room for the bar. A Filters button on the top bar opens it in a side
-sheet, as `<FilterBar layout="stack" />`: one control a row. `useShowing()` is the one main view
-there, so the sheet holds only that view's controls. The button counts the filters off their
+The narrow layout has no room for the desk tools. A Filters button on the top bar opens
+`shell/FilterBar.tsx` in a side sheet, as `<FilterBar layout="stack" />`: one control a row. The
+location's view is the one main view there, so the sheet holds only that view's controls. The button counts the filters off their
 default (`selectors/filterCount.ts`).
 
 `View` has one exhaustive switch, in `selectors/filterOptions.ts`. Its docstring in
@@ -367,14 +368,14 @@ An offline host with no reason yet reads `connecting…`. A fact not yet read sh
 last line says `This browser is on no known host, so no cmux links show` when the browser is on
 no host the server knows.
 
-### The Foreman pane
+### The Foreman tab
 
-`foreman/ForemanPane.tsx` is the **Foreman pane**, at `/foreman`. Its top bar item reads Chat. It is a main view, anchored to
-the right slot by default, so it shares the screen with the desk. `foremanOf` in
-`selectors/agents.ts` picks the foreman as the server does: the live one, else the newest that
-exited.
+`foreman/ForemanTab.tsx` is the **Foreman tab**, a panel tab of kind `foreman`. The top bar's
+Chat link opens it, first in its project's "no worktree" group, and shows the panel. `/foreman`
+redirects to `/desk/graph?panel=foreman`. `foremanOf` in `selectors/agents.ts` picks the foreman
+as the server does: the live one, else the newest that exited.
 
-| The world holds | The pane draws |
+| The world holds | The tab draws |
 | --- | --- |
 | a live foreman | its `SessionTab`, with no `controls`: no Resume and no end-of-work control |
 | an exited foreman | **Resume the foreman** over its `SessionTab` |
@@ -382,7 +383,7 @@ exited.
 
 Both buttons post `/api/foreman`. The canvas skips an agent whose `foreman` flag is set, as it skips
 a subagent. A live agent draws even off the desk, so the server keeping it off the desk is not
-enough. An attachment from the pane is refused: an upload needs a project, and the foreman has
+enough. An attachment from the tab is refused: an upload needs a project, and the foreman has
 none.
 
 ### Voice mode
@@ -607,70 +608,39 @@ agent linked to a task draws as that task's node, so nothing appears twice. Edge
 `task.follows`, so a free agent is never an endpoint. A subagent, an agent with a `parent`, is
 never a node's agent and never a node: it is reached through its parent's session tab.
 
-The canvas also rewires. Each node carries two anchors, hidden until the node is hovered or
-focused and lit on every node while a wire is dragged, and a drag between them writes the
-target's `follows` — the direction an edge is built in, followed to follower. A drag between two
-lanes writes a follow of another project's task. A drag onto the node itself, or to or from a
-free agent, is declined before it lands, and the server refuses a self-follow again along with a
-cycle. Nothing is optimistic: the wire appears
-when the refetched world carries it, so a refusal simply leaves the board as it was. `follows` is
-the one field the canvas writes that the task editor does not, so it is not part of the editor's
-draft. Hovering a wire draws it thicker and darker, and offers the button that cuts it, which
-writes the target's `follows` without the id.
+The canvas draws no follows wire and no (+) on a node. The order in a row is the follows order,
+and the expanded card names the unfinished task that a task follows: "After <id> <title>". The
+task editor edits follows. `followsAfterConnect` and `followsAfterDisconnect` in
+`selectors/follows.ts` compute the new `follows` list for the editor.
 
-A task node also shows a (+) below each anchor, lit with the anchors and hidden while a wire is
-dragged. A click opens New work on a `link` seed, in the node's project. The (+) of the left
-anchor, the source end, makes a task that follows this one: it sets Follows. The (+) of the right
-anchor, the target end, makes a task that this one follows: it sets Followed by. So a (+) and a
-drag from the same anchor make the same link. The (+) buttons are siblings of `.node`, inside
-React Flow's node wrapper, because `.node` clips what overflows it. A free agent's node has no
-(+).
+The expanded card (`canvas/ExpandedCard.tsx`) shows the title; the facts row (the task id, the
+state words, the PR, the **Clean-up flag**, the comm); the worktree chip and the branch; "After"
+when it applies; the note; then the **Stage tools**. The note is the agent's note when it wrote
+one, and its last message otherwise: a note is the agent's own account of its work. The age
+beside it is dated from the last message, never the note, because silence means the agent said
+nothing. An agent that noted once would otherwise look alive for ever.
 
-The board draws fewer wires than the Task tracker holds. `canvas/reduce.ts` drops an edge that a path
-of unfinished work already implies: when C follows both A and B, and B follows A and has still to
-finish, B gates C on A's behalf and A→C says nothing new. As in `is_actionable`, only a task whose
-**Build ended** releases a follower. So a cancelled intermediate still hides the edge, and an
-ended one brings it back. The reduction is display-only — `layoutSwimlanes` takes the full edge set, so no
-column moves, and `follows` on disk keeps every id. A hidden wire cannot be cut from the board,
-which is the accepted cost.
+`canvas/nodeLook.ts` gives the look of a node from its `NodeState` and its zone: the outline, the
+inner mark, the ring, the prominence and the clean-up flag. `canvas/stageTools.ts` gives the stage
+of the node and its tools: one first tool, the tools beside it, and the menu. A tool whose fact
+the node lacks, such as a PR or an open worktree, is left out. The card draws the first tool as a
+button, the tools beside it as quiet actions, and the menu as `ui/Menu.tsx` behind "More
+actions". A view has at most one primary button: the first tool of the first attention card in
+view. Each other first tool is the Ink button.
 
-The expanded card's Now block shows the agent's note when it wrote one, and its last message
-otherwise: a note is the agent's own account of its work, where a last message is whatever prose
-ended a turn. The block is still dated from the last message, never the note, because the age
-drives the silent-agent colouring and silence means the agent said nothing. An agent that noted
-once would otherwise look alive for ever.
-
-An unanswered node replaces the one line with a box: the agent's recent messages under the
-heading `Last said`, then a reply field. `recentMessages` in `selectors/transcript.ts` selects the
-messages: the last three agent messages, of any rank, with no tool calls.
-`session/RecentMessages.tsx` draws them, and a decision shows the same list. Until the transcript
-arrives, the box shows the agent's `lastMessage`, which the server cuts short.
+An unanswered node's first tool is a reply field, under the agent's recent messages.
+`recentMessages` in `selectors/transcript.ts` selects them: the last three agent messages, of any
+rank, with no tool calls. `session/RecentMessages.tsx` draws them, and a decision shows the same
+list. Until the transcript arrives, the card shows the agent's `lastMessage`, which the server
+cuts short.
 
 The reply field is the session tab's `MessageInput`, drawn `inline`. `useSendMessage` in
 `session/useSendMessage.ts` gives both surfaces the same send. Each holds its unsent text under
 its own key, because both can be mounted for one agent. A reply starts a turn, so the node reads
-`working` and the box goes.
+`working` and the field goes.
 
-Under the status band the card shows the stage the agent last reached, its cost, and how long ago it
-closed. The latest stage only, and nothing when the agent has reached none. The
-line reads `built · 19k · $0.24 · 6m ago`, with the stage in `--ok`.
-
-The band reads `GET /api/agents/{id}/milestones`, not the transcript's bars. A restarted server
-keeps the ledger and drops the transcript, and the host's window rolls the older bars away in a
-long run, so the card would go quiet on exactly the agents that have been running longest. A bar
-arriving on the transcript is still the live signal: nothing about the ledger moves the world, so
-no change notice fires, and the count of bars is what refetches the route.
-
-A task node's card lists every task its task follows and every task that follows it, direct and
-indirect, nearest first (`selectors/follows.ts`). Done and cancelled rows start folded behind a
-Show button. The fold is local state in `FollowsSection`, so it resets from card to card. Each
-row has an On desk toggle: its desk icon
-shows if the task is on the desk. The canvas draws a follows edge only when both ends are on the desk, so without this list
-the user must find each related task in the task list. The list reads `world.tasks`, which
-holds every task, so it needs no route of its own.
-
-The task list lists tasks only. Every node card ends its commands with one end-of-work control,
-`ui/SplitButton.tsx`. Its button is **Dismiss**, and its chevron opens every chain:
+The task list lists tasks only. The last group of every card menu, "End the work", holds every
+chain. Dismiss is its last item, and its second line names the chain it runs:
 
 | Node state | Menu |
 |---|---|
@@ -703,8 +673,8 @@ node is its last **Holder** (`worktreeHolders` in `selectors/graph.ts`):
 | No live agent | yes | …and close `<nato>` |
 | No live agent | no, or no worktree | Off desk |
 
-The menu draws that item bold. In every split button, the bold item is the one the button runs
-(`ui/SplitButton.tsx`).
+The session head's end-of-work control is a split button (`ui/SplitButton.tsx`): its button runs
+that item, and its menu draws the item bold.
 
 Every desk act draws a desk icon before its label (`shell/OnDeskIcon.tsx`,
 `shell/OffDeskIcon.tsx`):
@@ -730,14 +700,16 @@ stays the backstop.
 
 The shelve, trash and ignore items ask first, beside the control, because each one loses or moves
 work. `worktrees/closeConfirms.ts` holds the questions, and the close control asks the same ones.
-Only the confirming answer sends anything. A `SplitOption` with `confirm` draws the question, in the
-style of `ui/ConfirmButton.tsx`, and holds both segments while it is open.
+Only the confirming answer sends anything. A `Menu` item with `confirm` asks the question in the
+menu's place. A `SplitOption` with `confirm` draws it in the style of `ui/ConfirmButton.tsx`, and
+holds both segments while it is open.
 
 The card closes as the Dismiss starts. The node stays on the board, hatched, until the server
 takes it off the desk. A refused Dismiss leaves the node on the desk with the reason as its
 status words, **Unseen** in the strip — see "Operations" in
 [the orchestrator server](orchestrator-server.md). The card, opened again, offers Shelve, Trash
-and Delete as Dismiss chains, so each still ends off the desk.
+and Delete as Dismiss chains, so each still ends off the desk. The node's text shows the
+operation's words, so a refused Dismiss stays in view.
 
 The session head in the panel draws the same control, from `session/AgentControls.tsx`.
 
@@ -755,27 +727,25 @@ shows the bare id too, because the panel sidebar beside the strip names the proj
 An agent with no task shows its own agent id in that same slot, on the node and on the tab both —
 the **Failover id** rule, which `CONTEXT.md` defines.
 
-Clicking a task node expands it in place, showing the state in words ("Needs you · plan
-review", never a raw agent state). The state strip also carries the task's status, which
-the user can set from there. Where the words would only restate the status — `done` and
-`cancelled` — the card drops them and the status stands alone. The collapsed node
-keeps them: it has no status control, so there the words are the only reading. A free agent has
-no task, so its card has no status control. Esc, the close button and a click on the canvas
-collapse it — but with the status picker open, Esc closes the picker only.
+Clicking a node expands it in place, with the state in words ("Needs you · plan review", never a
+raw agent state). Cancel, Reopen and Fix the status are items of the card menu. Esc, the close
+button and a click on the canvas collapse it. `canvas/NodeCard.tsx` places the card, 340 px wide,
+beside its node: at the first of right-top, left-top, right-bottom and left-bottom that covers no
+attention or unanswered card. The card is a child of the world, so it pans and zooms with it.
 
 Shift-click does not expand. It toggles the node in the **Selection**. When a card is open and
 the Selection is empty, the card's node joins first, then the card collapses: it would cover the
 nodes the bar acts on. A plain click empties the Selection, then expands as before. A Shift-click
-on a lane, a zone or a box keeps the Selection. React Flow's own box and Meta selection are off.
+on a lane, a zone or a box keeps the Selection.
 
-The attention chip reads the drawn nodes, so the chip and the canvas show one reading. Its count
-is the number of nodes in state `needs-attention` under the current filters, and a click expands
-the next one. `selectors/attention.ts` orders them by each node's best-ranked open item: plan
+The attention tag reads the drawn nodes, so the tag and the canvas show one reading. It reads
+"N needs you" or "N need you": the nodes in state `needs-attention` and `unanswered` under the
+current filters. It is hidden at 0. A click expands the next one, and the canvas scrolls the
+node into view. `selectors/attention.ts` orders them by each node's best-ranked open item: plan
 reviews, then document reviews, then questions, then permissions, then the rest, oldest first
-within each. A task off the desk with no live agent draws no node, so the chip does not count it.
-
-The chip shows a second, yellow count when it is above zero: the nodes in state `unanswered`. A
-click visits those after the `needs-attention` nodes, oldest last message first. `nodeState` in
+within each. A task off the desk with no live agent draws no node, so the tag does not count it.
+A click visits the `unanswered` nodes after the `needs-attention` nodes, oldest last message
+first. `nodeState` in
 `protocol/progress.ts` derives the state, so no attention item exists for it.
 
 The session tab head carries a mode chip naming the agent's permission mode. A click moves the
@@ -963,22 +933,18 @@ The call that raises a wait draws no card. `AskUserQuestion` and `ExitPlanMode` 
 `wait` kind, and the transcript gives them no row: the wait item that follows renders the same
 prompt in full.
 
-The panel holds four tab kinds: session, document, changes and dev env. It is the top bar item `Tabs`, and
-it shows in a slot as a main view does; see "The three layouts". A panel off screen is hidden with
-the `hidden` attribute; `shell/AppShell.tsx` says why not an unmount. A panel link opens a tab, and
-shows the panel too; `shell/PanelLink.tsx` says why links, not buttons. Every session and document tab carries a phase chip and
-its task id, so two agents' tabs are told apart. A node card lists every document its task owns,
-whatever raised it — a plan review, a tag the agent wrote in its own message, or `mael doc add`. A
-free agent's card lists the documents of that agent. The card lists them under a heading per
-kind — Plans, Verifications, then Other — and by review group under each heading
-(`selectors/documents.ts`): a group of one is one row, and a larger group is its title and status
-over a link per member. After the owned documents come the documents the task links:
-`linkedEntries` reads each document's `links`, so the list stays live. A linked row reads
-`{title} #{fragment}` when the link names a fragment, and ends `· linked`. An archived entry goes
-in a collapsed `Archived (n)` toggle at the end of its heading. A `superseded` member is left
-out. A member's tab shows
-its place in the group, `2 of 3`, with links to its siblings, so each file reads on its own. In a
-narrow panel the list clamps to the counter and two members, and a tap expands it.
+The panel holds five tab kinds: session, document, changes, dev env and foreman. It sits on the
+right of the body; see "The three layouts". A panel off screen is hidden with the `hidden`
+attribute; `shell/AppShell.tsx` says why not an unmount. A panel link opens a tab, and shows the
+panel too; `shell/PanelLink.tsx` says why links, not buttons. Every session and document tab
+carries its task id before its label, so two agents' tabs are told apart. The button at the end
+of the strip hides the panel.
+
+The **Tab picker** lists every document the task of the worktree in view owns, whatever raised
+it — a plan review, a tag the agent wrote in its own message, or `mael doc add`. For a free agent
+it lists the documents of that agent. After the owned documents come the documents the task
+links: `linkedEntries` reads each document's `links`, so the list stays live. A linked row reads
+`{title} #{fragment}` when the link names a fragment. An archived document is left out.
 
 The panel groups its tabs by worktree. `panel/PanelSidebar.tsx` lists the groups under their
 projects, and the strip shows the tabs of the group in view. `groupTabs` in `selectors/tabs.ts`
@@ -1011,16 +977,15 @@ actions only call them:
   A group left with only its split tab shows that tab, and the split ends.
 - A group of one tab does not split. Closing the split tab ends the split.
 
-A shift-click on a top bar item keeps its own meaning: it moves the item's anchor.
-
-`panel/WorktreeBar.tsx` sits above the strip and draws the group's worktree controls from
-`worktrees/WorktreeControls.tsx`, as the worktree area does. It leaves out the `Changes` link,
-because the **Tab picker** offers it. After the branch, `panel/TaskLink.tsx` opens the task
-dialog: one task shows its id and title, and several show `N tasks ▾` with a menu of them.
+`panel/WorktreeBar.tsx` sits above the strip, 48 px high. It draws the lane tick, the worktree
+chip, the branch, the PR and the task, then two named actions, Changes (with its file count) and
+Sync, then `WorktreeMenu` from `worktrees/WorktreeControls.tsx`. The menu holds the dev env,
+cmux, the env commands, auto-merge, Merge when the PR is ready, then Close, Shelve, Trash and
+Delete, each with its confirm. `panel/TaskLink.tsx` opens the task dialog: one task shows its id and title, and several show `N tasks ▾` with a menu of them.
 
 **The tab picker.** `panel/TabPicker.tsx` is the `+` after the last tab. It sits outside the
-`tablist`, so the arrow keys pass over it. Its menu lists `Changes`, then a `Sessions` heading,
-then a `Documents` heading. `worktreeWork` and `worktreeTabOffers` in `selectors/worktreeTabs.ts`
+`tablist`, so the arrow keys pass over it. Its menu lists a `Documents` heading, then `Sessions`,
+then `Worktree` (`Changes` and the dev env). `worktreeWork` and `worktreeTabOffers` in `selectors/worktreeTabs.ts`
 hold the rules. The task link reads the same `worktreeWork`:
 
 - The worktree's work is its desk entries: each task and free agent on the desk whose node card
@@ -1208,7 +1173,7 @@ The frame stays mounted while another tab is in view, so the framed app keeps it
 open dev env tab, keyed by tab key, with `hidden` on each that is not showing. A hidden frame keeps
 its app running, timers and sockets too, until its tab closes. A session or document tab that moves
 between halves remounts. A half is
-placed with CSS `order`, as `SlotShell` places a slot, so a frame that moves between the halves
+placed with CSS `order`, so a frame that moves between the halves
 does not reload.
 
 The narrow layout has no panel and no screen for a dev env, so `PanelLink` takes the service URL
@@ -1505,8 +1470,8 @@ follows the returned link. A browser on another host always gets the button: its
 SSH shell. A browser on no known host gets no control. See
 [cmux.md](cmux.md#remote-clients).
 
-A pull request draws as one chip wherever it appears — a collapsed node, a deck row, the card's
-footer — so the same PR reads the same everywhere. `shell/PrChip.tsx` is that chip: `#278` in the
+A pull request draws as one chip in the worktree table and the Worktree card, so the same PR reads
+the same there. The desk, the kanban and the card draw the brand `PrRef` instead. `shell/PrChip.tsx` is that chip: `#278` in the
 colour GitHub gives the same fact, behind the GitHub mark, linking to the PR. The state is one of
 six values the server decides, listed under **PR state** in `CONTEXT.md`, so the UI never
 re-derives it from raw GitHub fields. The same worktree poll moves a chip from
@@ -1524,20 +1489,36 @@ on keyboard focus to say its state, growing a grid track from `0fr` to `1fr` so 
 named and a long state like `merge conflicts` cannot clip. The word is pinned to the track's right
 edge, so it slides in from the left as the track opens rather than unwrapping letter by letter.
 
-The small chip does not open: a canvas node is 220px wide and
-clips, and its meta line already truncates four things against each other, so a chip that grew
-there would cut the task id under the pointer. Where there is no room to open into, the colour
-carries the reading and the word waits behind the pointer.
+The small chip does not open. Where there is no room to open into, the colour carries the reading
+and the word waits behind the pointer.
 
 A node resolves its worktree from its agent first, then from the open worktree on its branch,
 which is what keeps a finished task showing its pull request. `selectors/graph.ts` holds both
 steps.
 
-The canvas draws one hairline lane per project. The board runs left to right in five progress
-zones — queued, next, running, built, done — whose boundaries line up across every lane. One strip of labels names
-them above the board. `canvas/columns.ts` assigns the zone and the column; it is pure, it sees
-one lane at a time. `canvas/rows.ts` packs the rows, also pure and one lane at a time, and
-`canvas/layout.ts` aligns the zones, sets the row gaps and derives the boxes.
+The canvas draws one **Lane** per project, in the five zones — queued, next, running, built,
+done. `canvas/lanes.ts` holds the geometry, a port of `drawGraph` in
+`brand/mockups/desk.js`, so the app and the mockup draw the same desk:
+
+- `deskLanes` gives each lane its nodes, each with its look, its **Can close row**, and its lane
+  colour. The colour comes from the project's place among all the projects, which
+  `canvas/projectOrder.ts` reads from the world, so a filter does not change it.
+- `packLanes` gives each node, lane line, **Worktree box** and Can close row its place. A zone has
+  a fixed number of columns, 160 px apart: Queued 3, the others 2. A row is 120 px high, or 160 px
+  when it holds a card. A row wraps at the zone's columns. The nodes of one worktree stay in one
+  row when they fit. Running sorts by attention, then unanswered, then working. A free agent sits
+  below the rows of its zone, on no line.
+
+`canvas/DeskWorld.tsx` draws the world: one SVG holds the zone rules, the lane lines and the
+worktree boxes, and placed `div`s hold the nodes, the lane heads, the box labels and the Can close
+rows. `canvas/ZoneHeads.tsx` keeps the zone heads at the top of the desk while the canvas pans.
+
+`canvas/useDeskView.ts` is the view: the world in a scroll container, with CSS `zoom` on it. Its
+docstring gives the pan, zoom and Fit rules. `canvas/deskViewStore.ts` holds the zoom apart from
+the app store, so a zoom step draws only the graph. A node that expands where its card does not
+fit scrolls into view, and the world leaves room right of its last node for a card.
+`canvas/MiniMap.tsx` draws the lane lines, a dot for each live node, Seal for
+attention, and the frame of the view; a click on it moves the view there.
 
 An agent's wait and the document's own review route share one place: the dock under the document.
 `documents/DocumentTab.tsx` renders one `.dock` wrapper and gives it to whichever is waiting.
@@ -1555,36 +1536,20 @@ group of more than one the labels count it: "Approve all 3", "Approve and create
 "Decline all 3", and "All 3 are {status}." See `docs/specs/tasks/CONTEXT.md`, "Document tag", for how an agent asks
 for one status or the other.
 
-Each lane shows the project's worktrees as **Worktree boxes**. A task reaches its worktree
-through the open worktree on its branch, since a task names a branch and not a worktree. A free
-agent names its worktree outright. A node that resolves to neither sits in no box.
+A task reaches its worktree through the open worktree on its branch, since a task names a branch
+and not a worktree. A free agent names its worktree outright. A node that resolves to neither sits
+in no box.
 
 `deriveGraph` gives a lane its `emptyWorktrees`: the open worktrees of the project that no node
-of the lane names. `_main` is never one of them, because every project has a `_main` and an
-empty box for it says nothing. These lanes come from the world, not from the nodes: a project
-with an open worktree and no node on the desk still gets a lane, so its empty boxes draw. A
-project whose only open worktree is `_main` gets none. A branch or agent status filter hides
-nodes, so a worktree with no node drawn can still hold work: `emptyWorktrees` is `[]` while
-either is set.
+of the lane names. `_main` is never one of them, because every project has a `_main`. These
+lanes come from the world, not from the nodes: a project with an open worktree and no node on the
+desk still gets a lane, so its Can close row draws. A branch or Agent state filter hides nodes,
+so a worktree with no node drawn can still hold work: `emptyWorktrees` is `[]` while either is
+set. `deskLanes` adds each worktree whose nodes are all done, and does not draw those nodes.
 
-`canvas/rows.ts` packs a lane in one pass. `canvas/layout.ts`
-gives each node its worktree as its `box`, and the engine packs the nodes of one box as one
-block. Two boxes with no column in common share rows. The doc comment of `assignRows` gives
-the rule.
-
-All nodes of a lane share one row grid. `layout.ts` derives each box from the cells of its
-nodes, and sets the gap between two rows from what meets there. The widest need of any column
-sets the gap for the whole lane. The gap is 14px between two nodes, 32px where a
-box meets a node with no box, and 48px where two boxes meet. One 16px gap separates a box from its
-nodes and from the lane border. Columns stay lane-wide, so the
-zones still align. The empty worktrees form a strip of boxes below the lowest node and box. Each
-is one node wide and one label high. The strip holds one box per column, so each starts where a
-box that holds a node in that column starts.
-
-`canvas/WorktreeBoxNode.tsx` draws each box behind the nodes. The box takes no pointer events;
-its label does. The label is a button that names the worktree (`worktreeName`), its branch, and
-the **Parent server** whose **Delegated agent** works in it. It opens the
-**Worktree card** — see "The Worktree card".
+A box label and a Can close chip are buttons. Each names the worktree (`worktreeName`) and the
+**Parent server** whose **Delegated agent** works in it, and opens the **Worktree card** — see
+"The Worktree card".
 
 Commenting on a document takes one drag. Selecting text shows a "Comment on selection" control
 level with the selection. Clicking it paints the selection in a stronger highlight and opens the
@@ -1801,7 +1766,8 @@ keeps them.
 as `--fg-muted`, at a brand token. Each colour is a `light-dark()` pair: light is the default, and
 dark follows the OS. No file but the two token files names a colour literal, and
 `styles/colours.test.ts` fails on one. A test or a story may: its literals draw a fixture picture.
-One `[data-phase]` rule in `styles/base.css` sets `--phase` from a phase attribute.
+No colour stands for a phase. The node, the card, the tab and the document head take Ink and
+Slate, and the desk takes the lane colour of each project.
 `styles/text.css` holds the text utilities `nowrap`, `wrap` and `truncate`, and its head comment
 says which to use where.
 
@@ -1810,7 +1776,8 @@ faces from its own origin. `colours.test.ts` also fails on a Google font host in
 `index.html` or `preview.html`.
 
 **The library.** `src/ui/` holds the brand parts, each shown in a Ladle story: `Icon` (the set in `icons.ts`), `Mark`, `AppButton`, `IconButton`, `Tag`, `Toggle`,
-`KnobSwitch`, `SegmentedControl`, `Field`, `TextArea`, `Menu`, `Dialog`, `Dock` and `NodeIcon`.
+`KnobSwitch`, `SegmentedControl`, `Field`, `TextArea`, `Menu`, `Dialog`, `Dock`, `NodeIcon`,
+`PaneLink` and `Reading`.
 The metadata parts (`TaskId`, `WorktreeChip`, `BranchRef`, `PrRef`, `CommRef`, `CleanUpFlag`)
 are in `src/ui/meta/`. `actionIcon` draws the brand icon of a verb when the set has one, and a
 lucide icon when it does not.
@@ -1918,7 +1885,7 @@ markdown. An agent writes a **Link card** marker, and the server turns it into s
 scheme.
 
 `selectors/linkTargets.ts` `resolveLinkTarget` reads the target from the live world: the title,
-the state words, the `data-state` and `data-phase` of the deck row, and one action.
+the state words, the `data-state` of the deck row, and one action.
 
 | Target | Action | A tap opens |
 | --- | --- | --- |
@@ -1947,8 +1914,8 @@ The app draws one of three layouts, chosen by the viewport.
 
 | Layout | Viewport | Body |
 | --- | --- | --- |
-| Wide | 1600px and wider | Two slots, left and right |
-| Medium | 840px to 1599px | One slot |
+| Wide | 1600px and wider | The main view on the left, the panel on the right |
+| Medium | 840px to 1599px | The main view, or the panel over it |
 | Narrow | below 840px, or a touch screen below 960px wide and 540px high | The deck list, one screen at a time |
 
 A phone in landscape is the short touch screen: it stays narrow. Below 840px the canvas
@@ -1962,25 +1929,21 @@ fails on a CSS file that writes a layout breakpoint or names undefined custom me
 that each query names the same layout as the hook. In the suite, `setViewport` in `test/setup.ts` sets the width, the height and the pointer
 kind that the `matchMedia` stub answers from.
 
-**Slots and anchors.** The top bar has six items: Desk, Tasks, Comms, Projects, Chat and Tabs. Each item has
-an anchor, left or right, and shows in the slot of its anchor. `ui.anchors` holds the anchors and
-`ui.slots` holds the item in each slot. `ui.paneRecency` lists the items, most recently selected
-first. `selectors/slots.ts` holds the transitions as pure functions: `showPane`, `togglePane`,
-`moveAnchor` and `showing`.
+**The body.** The top bar links Desk, Tasks, Comms, Projects and Chat (`ui/PaneLink.tsx`). The
+first four are the location's view. Chat opens the **Foreman tab**. `ui.panel` is `beside`,
+`full` or `hidden`, and `bodyLayout` in `layout/useBody.ts` turns it, the layout and whether a
+tab is open into what the body draws:
 
-Desk, Tasks, Comms, Projects and Chat are links to their view's path; Tabs is a button, because the panel is
-not a location. A click on a view that is not showing moves to its path, and the shell calls
-`showPane`. On the wide layout a click on a showing view calls `togglePane` and leaves the
-location. A shift-click calls `moveAnchor` and moves to the view's path. The medium layout has one slot that cannot close,
-so a click always shows the item. The medium layout draws the front of `paneRecency`, and the
-narrow layout draws the location's view.
+| Layout | `ui.panel` | The body draws |
+| --- | --- | --- |
+| Wide | `beside` | the view on the left, the panel on the right |
+| Wide | `full` | the panel alone |
+| Medium | `beside` or `full` | the panel over the view, with "Show the desk" |
+| Any | `hidden`, or no tab | the view alone |
 
-`SlotShell` in `shell/AppShell.tsx` draws the wide and the medium layout. It places each item with
-the CSS `order` property, not by JSX position, so an item that changes side moves and does not
-remount. The left slot takes the remaining width. When both slots are open, the right slot takes
-half the window until a drag sets `ui.panelWidth`: the canvas and the panel are both being read.
-It takes the full width when it is alone. The shell owns the drag grip and the width clamp,
-because the right slot can hold any item.
+Opening a tab sets a hidden panel to `beside`. `useShowView` is "Show the desk": the medium
+layout hides the panel, and the wide layout puts a full panel back beside the view. While both
+draw, the panel takes half the window until a drag sets `ui.panelWidth`.
 
 `layout/useLayoutMode.ts` makes the choice. The decision is read in TypeScript rather than only in a
 media query, because `orchestrator-ui/vite.config.ts` sets `css: false` — a media query is invisible
@@ -1989,15 +1952,12 @@ The CSS carries cosmetic sizing only. `renderApp({ viewport: 'narrow' })` render
 `viewport: 'medium'` the medium layout, and the default is the wide layout. `test/setup.ts` stubs
 `matchMedia` from one settable width.
 
-`AppShell` branches first, so the narrow layout mounts no `ReactFlowProvider`, no canvas and no
-panel. React Flow is absent rather than hidden: a phone renders no board it cannot use, and
-d3-zoom never competes with the page for a touch. Any component calling `useReactFlow` must
-therefore be absent from the narrow layout. `AttentionChip` is split into `NarrowChip` and `WideChip` for that reason
-rather than branching inside one component.
+`AppShell` branches first, so the narrow layout mounts no canvas and no panel: a phone renders
+no board it cannot use.
 
 **The deck list** (`deck/`) tabs the desk by zone and opens on running. `selectors/deck.ts`
 derives it from `deriveGraph`, so the list and the canvas draw the same nodes in the same states.
-`deck/DeckRow.tsx` carries the canvas node's `data-state` and `data-phase`, so the state
+`deck/DeckRow.tsx` carries the canvas node's `data-state` and its `NodeIcon`, so the state
 vocabulary is one.
 
 With nodes from two or more projects, `deriveDeck` also returns `lanes`: each zone split by
@@ -2005,14 +1965,17 @@ project, in the order and with the labels of `deriveGraph`'s groups. With fewer,
 The selector holds that rule; the list and the kanban only read `lanes`. The list draws a sticky
 project subheading above each lane's rows in the open tab.
 
-**The kanban** (`deck/DeskKanban.tsx`) draws the deck's five zones as columns of `DeckRow`s, with
-native HTML5 drag and no library. `dataTransfer` cannot be read during a drag over, so the
+**The kanban** (`deck/DeskKanban.tsx`) draws the five zones as columns, with native HTML5 drag and
+no library. Each lane has its lane head and a 9 px lane bar in its lane colour, from `deskLanes`.
+`deck/KanbanCard.tsx` draws a node that works or waits as a card with its note, and each other
+node as one quiet row. A built quiet row shows its clean-up flag as an icon, then its PR. Done
+shows three rows, then "N more done" and "N can close". `dataTransfer` cannot be read during a drag over, so the
 component holds the dragged node itself. `dropStatus` in `selectors/deck.ts` decides each drop.
 With lanes, the board is one grid: the zone heads in a sticky row, then per lane a header and
 five cells. Each cell is a drop target, and it takes only a card of its own lane. The laned board
 scrolls as a whole, so a frame round it holds the drop error in view.
-`shell/Desk.tsx` draws the `DeskModeSwitch`, then the mode. In kanban and list,
-`deck/SlotCard.tsx` draws the open card at the slot's right edge, round `NodeCardBody`.
+`shell/Desk.tsx` draws the desk tools, then the mode. In kanban and list, `deck/SlotCard.tsx`
+draws the open card at the view's right edge, round `ExpandedCard`.
 
 **One screen at a time.** The location gives the stack: its panel tab over its card's detail over
 its view. A row links to a node's card, and the detail's links add a session or a document as the
@@ -2065,9 +2028,8 @@ after 8px, and lets a vertical drag go.
 `gesture/haptic.ts` ticks at the row threshold. Its docstring gives the iOS fallback and its
 limits.
 
-The detail screen renders `canvas/NodeCardBody.tsx`, which the canvas card also renders. Only the
-shell around it was ever canvas-bound — the viewport portal, the absolute transform, the 440px
-width and the grow animation.
+The detail screen renders `canvas/ExpandedCard.tsx`, which the canvas card also renders. Only the
+shell around it is canvas-bound: the place in the world, the 340 px width and the grow animation.
 
 Three things differ on the narrow layout beyond layout. The document tab draws no comment margin. Dialogs are full-bleed and
 fixed to the visible area, as `#root` is: a soft keyboard shrinks the app from the bottom, and the page does not move. And Enter makes a newline in the message input, since
@@ -2111,13 +2073,13 @@ leaves every default out. `nav/location.test.ts` round-trips each row above.
 | --- | --- |
 | The URL | The view, the card, the active tab, the filters, the zone, the editor, the new-work form, the Project dialog and its tab, the Welcome dialog, Add project |
 | The store, in `sessionStorage` | The open tabs, their recency and the split tabs |
-| The store, in memory | The slots, the anchors, the pane recency, the panel width, the new-work seed, the task editor's mode, whether the Welcome dialog was closed |
+| The store, in memory | Whether the panel is beside, full or hidden, the panel width, the new-work seed, the task editor's mode, whether the Welcome dialog was closed |
 
 The open tabs survive a refresh but not a copied link: `sessionStorage` is per window, so a link
 opens only its own tab. `resetToPageLoad` in `store/store.ts` resets the store as a page load
 does, keeping those tabs. `nav/useLocSync.ts` keeps the store in step with the location: a move to
-a view shows its pane, and a move to a tab opens it in the set and shows the panel. Viewport
-moves — fit, pan, zoom — never touch the URL.
+a tab opens it in the set and shows the panel. Moves of the canvas view — fit, pan, zoom — never
+touch the URL.
 
 **Push, replace or go back.** A move pushes a history entry, so Back undoes it. Each pushed
 entry records the href it was pushed from. These moves replace the entry instead:
@@ -2126,7 +2088,7 @@ entry records the href it was pushed from. These moves replace the entry instead
 - Prev and Next in the editor, so Back closes the editor.
 - Collapsing a card whose node a filter hid: Back must not return to what is gone.
 - Dropping a branch filter that left the world: the user did not pick it.
-- The attention chip's zone move, on the entry under the detail, so Close lands on a list that
+- The attention tag's zone move, on the entry under the detail, so Close lands on a list that
   holds the node.
 - A redirect, such as `/` to `/desk/graph`, or a narrow graph path to its list path.
 
@@ -2140,7 +2102,7 @@ one rendered copy would undo each other: a tab close followed by an effect that 
 
 **Close on a phone.** The narrow layout's strip has Close. Close on a session, a document or the
 changes drops the panel tab, so it goes to the detail under it. Close on a detail drops the card
-and the panel tab as one close, so it goes to the view. The attention chip pushes an entry for each
+and the panel tab as one close, so it goes to the view. The attention tag pushes an entry for each
 node it opens, so a Back button would go through each of them. The browser's Back still does.
 
 **Tests and stories.** `renderApp({ url })` mounts the app on a memory router and returns it, so a
@@ -2482,17 +2444,10 @@ height, or the log title clearing the drawer's ×. Each is checked in a browser 
 Colours, light mode, glow, the grow animation, pan and zoom, pixel positions and markdown
 fidelity are not tested.
 
-Neither is anything React Flow draws from a measurement. jsdom lays nothing out, so an edge
-never renders in a test — a bare mount and the whole app both draw their nodes and no edges —
-and a connection drag never resolves, because v12 hit-tests the pointer against
-`getBoundingClientRect`. So the drawn wire, its hover target and the drag gesture are checked in
-a browser, and `FollowsEdge` is reachable by no test: it renders only when an edge does.
-
-The anchors are not in that category. A `Handle` renders whatever the layout, so
-`App.canvas.test.tsx` asserts a task node draws its two, which is what `nodesConnectable` buys.
-The rest is tested away from the canvas: `canvas/reduce.ts` and `canvas/connect.ts` are pure and
-carry the rules a wire is drawn, refused and cut by, and the write itself is covered at
-`useUpdateTask` and at the PATCH route.
+The canvas view is tested at `canvas/useDeskView.ts`, with a frame of a fixed size: the drag
+threshold, the zoom steps about the pointer, Fit and `showPoint`. The geometry of a row, a
+turn and a box is tested at `packLanes`. How the world looks at a zoom is checked in a browser
+on the `mockup` fake scenario, beside `brand/mockups/desk.html`.
 
 Canvas nodes are clicked with `fireEvent.click`, not user-event — see `clickNode` in
 `src/test/renderApp.tsx` for why. Everything outside the canvas uses user-event.
