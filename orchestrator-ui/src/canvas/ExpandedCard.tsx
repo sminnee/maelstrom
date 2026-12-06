@@ -164,7 +164,7 @@ function WorkCard({
         >
           {op ? unitWords(op) : stateWords(node, look, clock)}
         </span>
-        {pr && <PrRef number={pr.number} url={pr.url || undefined} />}
+        {pr && <PrRef pr={pr} />}
         {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
         <DriftFlag node={node} />
         {task && <CommRefs ids={task.comms} interactive />}

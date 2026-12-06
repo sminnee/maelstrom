@@ -151,7 +151,7 @@ export function NodeText({
         <span className={look.waits === 'attention' ? styles.needs : undefined}>
           {op ? unitWords(op) : stateWords(node, look, now)}
         </span>
-        {pr && <PrRef number={pr.number} url={pr.url || undefined} />}
+        {pr && <PrRef pr={pr} />}
         {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
         <DriftFlag node={node} />
         {gate && <GateLozenge gate={gate} interactive={interactive} />}

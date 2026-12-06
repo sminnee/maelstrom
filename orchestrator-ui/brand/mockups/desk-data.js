@@ -32,7 +32,7 @@ const wt = (project, name, branch, rest = {}) => ({
   ...rest,
 });
 
-/** Each open worktree. `pr.state` is open, merged or conflict. */
+/** Each open worktree. `pr.state` is open, ci-running, merged or conflict. */
 export const worktrees = [
   wt('askastro', 'alpha', 'feat/share-invite-flow', { pr: [2731, 'merged'], ahead: 6 }),
   wt('askastro', 'bravo', 'chore/postgres-upgrade-plan', { pr: [2691, 'conflict'], ahead: 184 }),
@@ -54,7 +54,7 @@ export const worktrees = [
   wt('askastro', 'romeo', null, { dirty: 8 }),
   wt('askastro', 'sierra', 'chore/astral-ty-replacement', { pr: [2751, 'open'] }),
   wt('askastro', 'tango', 'chore/analyze-agent-costs', { pr: [2744, 'open'] }),
-  wt('askastro', 'uniform', 'feat/stub-tracksuit', { pr: [2748, 'open'] }),
+  wt('askastro', 'uniform', 'feat/stub-tracksuit', { pr: [2748, 'ci-running'] }),
   wt('askastro', 'victor', 'feat/stub-mripalace', { pr: [2750, 'open'] }),
   wt('askastro', 'whiskey', 'feat/stub-typeform', { pr: [2749, 'open'] }),
   wt('askastro', 'xray', 'feat/guided-objective-journeys', { pr: [2735, 'open'] }),

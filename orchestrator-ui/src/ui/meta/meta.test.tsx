@@ -15,8 +15,15 @@ describe('the metadata parts', () => {
   it('links a PR with a URL to the PR, in a new tab, and draws one without as text', () => {
     render(
       <>
-        <PrRef number={118} url="https://github.com/acme/northwind/pull/118" />
-        <PrRef number={119} />
+        <PrRef
+          pr={{
+            number: 118,
+            url: 'https://github.com/acme/northwind/pull/118',
+            state: '',
+            draft: false,
+          }}
+        />
+        <PrRef pr={{ number: 119, url: '', state: '', draft: false }} />
       </>,
     );
     const link = screen.getByRole('link', { name: 'PR #118' });
@@ -24,6 +31,27 @@ describe('the metadata parts', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('link', { name: 'PR #119' })).toBeNull();
     expect(screen.getByLabelText('PR #119')).toHaveTextContent('119');
+  });
+
+  it('colours a PR with a state by its tone and says the state in its name', () => {
+    render(
+      <>
+        <PrRef
+          pr={{
+            number: 120,
+            url: 'https://github.com/acme/northwind/pull/120',
+            state: 'ready',
+            draft: false,
+          }}
+        />
+        <PrRef pr={{ number: 121, url: '', state: '', draft: false }} />
+      </>,
+    );
+    expect(screen.getByRole('link', { name: 'PR #120, ready to merge' })).toHaveAttribute(
+      'data-tone',
+      'good',
+    );
+    expect(screen.getByLabelText('PR #121')).not.toHaveAttribute('data-tone');
   });
 
   it('keeps the kind of an icon-only clean-up flag as its name and title', () => {

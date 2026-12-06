@@ -90,17 +90,19 @@ both on the same day, so each rule holds in both.
 
 ### Grounds and inks
 
-| Token         | Light                    | Dark                     | Use                             |
-| ------------- | ------------------------ | ------------------------ | ------------------------------- |
-| `--ground`    | Porcelain `#EAECEB`      | Night `#101E33`          | The page, a field, a code block |
-| `--panel`     | `#F5F6F5`                | `#182B47`                | A block on the ground           |
-| `--ink`       | Prussian `#14325A`       | Enamel `#ECEAE4`         | Text, outlines, the ink button  |
-| `--slate`     | `#586A82`                | `#9FB0C6`                | Secondary text and labels       |
-| `--hairline`  | Prussian at 13%          | White at 13%             | A rule between two parts        |
-| `--seal`      | `#D63F2B`                | `#D63F2B`                | A fill, an outline, the red arc |
-| `--seal-text` | `#C2331F`                | `#FF8A75`                | Red text                        |
-| `--comm`      | `--code-string`          | `--code-string`          | A Comm codename                 |
-| `--highlight` | Lamp at 45% on the panel | Lamp at 30% on the panel | The span that a comment is on   |
+| Token            | Light                    | Dark                     | Use                             |
+| ---------------- | ------------------------ | ------------------------ | ------------------------------- |
+| `--ground`       | Porcelain `#EAECEB`      | Night `#101E33`          | The page, a field, a code block |
+| `--panel`        | `#F5F6F5`                | `#182B47`                | A block on the ground           |
+| `--ink`          | Prussian `#14325A`       | Enamel `#ECEAE4`         | Text, outlines, the ink button  |
+| `--slate`        | `#586A82`                | `#9FB0C6`                | Secondary text and labels       |
+| `--hairline`     | Prussian at 13%          | White at 13%             | A rule between two parts        |
+| `--seal`         | `#D63F2B`                | `#D63F2B`                | A fill, an outline, the red arc |
+| `--seal-text`    | `#C2331F`                | `#FF8A75`                | Red text                        |
+| `--lamp-text`    | `#81600F`                | Lamp `#EDB84A`           | Gold text: a PR whose CI works  |
+| `--heather-text` | `#6E4A9E`                | `#C4A8EB`                | Purple text: a merged PR        |
+| `--comm`         | `--code-string`          | `--code-string`          | A Comm codename                 |
+| `--highlight`    | Lamp at 45% on the panel | Lamp at 30% on the panel | The span that a comment is on   |
 
 Black is not used. Text is Ink or Slate.
 
@@ -124,6 +126,8 @@ Measure each pair again after a change to a token.
 | Code keyword        | 5.53:1           | 6.06:1          | 8.10:1          | 6.89:1         |
 | Code string         | 4.62:1           | 5.06:1          | 8.92:1          | 7.59:1         |
 | Code number         | 4.59:1           | 5.03:1          | 7.74:1          | 6.59:1         |
+| Lamp text           | 4.90:1           | 5.36:1          | 9.20:1          | 7.83:1         |
+| Heather text        | 5.64:1           | 6.18:1          | 8.08:1          | 6.88:1         |
 
 | Pair                               | Light  | Dark   |
 | ---------------------------------- | ------ | ------ |
@@ -286,7 +290,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   needs then, as a button. The tools beside it are quiet actions, and the rest are in the menu.
   `src/canvas/stageTools.ts` holds the table of `desk.html`.
 - **No colour stands for a phase.** A node, a card, a tab and a document head are in Ink and
-  Slate. The only colour on the desk is the lane colour of the project.
+  Slate. The only colour on the desk is the lane colour of the project. The one exception is the
+  state of a PR: each PR number has the colour of its state.
 - The wheel pans the canvas, and a drag pans it. A pinch, or Ctrl and the wheel, zooms it. The
   desk tools have −, the zoom, + and Fit. A small map in the corner shows where the view is.
 
@@ -371,13 +376,24 @@ Each kind of fact has one look, in each place it shows. `src/ui/meta/` draws eac
 | Task id          | Mono 500, 11/18, `--code-number`                                            |
 | Worktree         | A dashed Slate chip, `--radius-chip`, UI 500 11.5; the host first, in Slate |
 | Branch           | The branch icon and the name in mono 11.5, cut with an ellipsis             |
-| PR               | The PR icon and the number, UI 500 12, Slate, tabular figures               |
+| PR               | The PR icon and the number, UI 500 12, tabular figures, in its state colour |
 | Comm             | The comm icon and the Comm codename, UI 500 12, `--comm`                    |
 | Clean-up flag    | The warn icon and the word ("Conflict", "CI failed"), UI 700 12, Ink        |
 | Facts row        | UI 12/18 in Slate, a 10 px gap between facts                                |
 | Status and state | A tag, then the state words                                                 |
 
 The graph keeps its dashed worktree box. Each other place shows the worktree in the chip.
+
+The state colour of a PR comes from `prTone` in `src/selectors/status.ts`. The PR number and the PR
+chip use the same colours:
+
+| PR state                          | Colour           |
+| --------------------------------- | ---------------- |
+| CI works                          | `--lamp-text`    |
+| Ready to merge                    | `--code-string`  |
+| Merged                            | `--heather-text` |
+| CI failed, or a conflict          | `--seal-text`    |
+| Draft, unknown, checks unreadable | Slate            |
 
 ### The About box
 

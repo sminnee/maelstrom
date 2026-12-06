@@ -27,6 +27,10 @@
   --seal-text: light-dark(#c2331f, #ff8a75); /* red text. Seal itself is never small text. */
   --on-seal: #ffffff;
 
+  /* Gold and purple text for a PR state: measured text colours, not lane colours. */
+  --lamp-text: light-dark(#81600f, #edb84a);
+  --heather-text: light-dark(#6e4a9e, #c4a8eb);
+
   /* A Comm codename: the code-string colour, a measured text colour. */
   --comm: var(--code-string);
 

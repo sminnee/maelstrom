@@ -1,5 +1,5 @@
 import type { PrReading } from '../selectors/cardPr';
-import { describePrState, prTone } from '../selectors/status';
+import { describePrState, prLabel, prTone } from '../selectors/status';
 import { GitHubIcon } from './GitHubIcon';
 import { HueChip } from '../ui/HueChip';
 
@@ -36,7 +36,7 @@ export function PrChip({
       brand={GitHubIcon}
       word={words}
       tone={prTone(pr.state, pr.draft)}
-      label={words ? `PR #${pr.number}, ${words}` : `PR #${pr.number}`}
+      label={prLabel(pr)}
       size={size}
       className={className}
     >

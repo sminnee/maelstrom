@@ -5,6 +5,7 @@ import { useUnitOperation } from '../console/useConsole';
 import { laneColour } from '../canvas/lanes';
 import { projectOrder } from '../canvas/projectOrder';
 import type { Worktree } from '../protocol/entities';
+import { worktreePr } from '../selectors/cardPr';
 import { worktreeName } from '../selectors/worktrees';
 import { CommandSet } from '../ui/CommandSet';
 import { BranchRef } from '../ui/meta/BranchRef';
@@ -33,6 +34,7 @@ export function WorktreeBar({
   const op = useUnitOperation({ worktreeId: worktree?.id ?? '' });
   if (!worktree) return null;
   const lane = laneColour(Math.max(0, projectOrder(world).indexOf(worktree.project)));
+  const pr = worktreePr(worktree);
   return (
     <div className={styles.bar} data-testid="worktree-bar">
       <span
@@ -43,9 +45,7 @@ export function WorktreeBar({
       />
       <WorktreeChip name={worktreeName(worktree, idPrefix)} />
       {worktree.branch && <BranchRef branch={worktree.branch} />}
-      {worktree.prNumber !== null && (
-        <PrRef number={worktree.prNumber} url={worktree.prUrl || undefined} />
-      )}
+      {pr && <PrRef pr={pr} />}
       <span className={styles.task}>
         <TaskLink worktree={worktree} />
       </span>

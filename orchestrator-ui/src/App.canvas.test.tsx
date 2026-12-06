@@ -629,7 +629,7 @@ describe('App', () => {
     const facts = () =>
       document.querySelector('[data-task-id="NORT-12"] [data-testid="node-facts"]');
     expect(
-      within(facts() as HTMLElement).getByRole('link', { name: 'PR #118' }),
+      within(facts() as HTMLElement).getByRole('link', { name: 'PR #118, CI running' }),
     ).toBeInTheDocument();
     // A task on a worktree with no PR says nothing.
     expect(

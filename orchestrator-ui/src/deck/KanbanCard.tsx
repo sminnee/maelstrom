@@ -97,7 +97,7 @@ export function KanbanCard({
       {!live && look.cleanUp && <CleanUpFlag kind={look.cleanUp} iconOnly />}
       {!live && look.built && pr && (
         <span className={styles.pr}>
-          <PrRef number={pr.number} url={pr.url || undefined} />
+          <PrRef pr={pr} />
         </span>
       )}
     </div>

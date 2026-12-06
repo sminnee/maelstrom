@@ -29,7 +29,7 @@ export const Key: Story = () => (
       <BranchRef branch="feat/maelstrom-desk-mockup" />
     </div>
     <div style={row}>
-      <PrRef number={118} url="https://github.com" />
+      <PrRef pr={{ number: 118, url: 'https://github.com', state: 'ready', draft: false }} />
       <CommRef codename="amber-otter" />
       <CleanUpFlag kind="Conflict" />
       <CleanUpFlag kind="CI failed" iconOnly />
@@ -37,7 +37,7 @@ export const Key: Story = () => (
     <div style={row}>
       <Tag tone="attention">plan review</Tag>
       <span style={{ color: 'var(--seal-text)' }}>Needs your review</span>
-      <PrRef number={118} />
+      <PrRef pr={{ number: 118, url: '', state: '', draft: false }} />
       <CleanUpFlag kind="CI failed" />
       <CommRef codename="amber-otter" />
     </div>

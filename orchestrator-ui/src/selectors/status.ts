@@ -46,6 +46,9 @@ export function describePrState(state: PrState | '', isDraft: boolean): string {
  * on the operator, and the chip's icon is what tells them apart. `merged` and
  * `ready` part: settled is not the same as your turn.
  *
+ * The chip and `PrRef` share these tones. The brand guide's PR state table
+ * gives their colours.
+ *
  * `checks-unreadable` is `quiet` for the reason a stale usage chip is: the app
  * has no reading to stand behind, so it must not draw one in a colour that
  * claims otherwise. It is not `neutral`, which `unknown` uses to say an answer
@@ -61,6 +64,12 @@ const PR_TONES: Record<PrState | 'draft', ChipTone> = {
   unknown: 'neutral',
   ready: 'good',
 };
+
+/** A PR's accessible name: "PR #118", then its state in words when it has one. */
+export function prLabel(pr: { number: number; state: PrState | ''; draft: boolean }): string {
+  const words = describePrState(pr.state, pr.draft);
+  return words ? `PR #${pr.number}, ${words}` : `PR #${pr.number}`;
+}
 
 /** The tone a PR reads as. An unreadable state reports no state, not a wrong one. */
 export function prTone(state: PrState | '', isDraft: boolean): ChipTone {

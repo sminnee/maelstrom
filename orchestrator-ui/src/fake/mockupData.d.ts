@@ -19,8 +19,8 @@ declare module '*/mockups/desk-data.js' {
     /** Null for a detached worktree. */
     branch: string | null;
     host?: string;
-    /** The PR number and its state: open, merged or conflict. */
-    pr?: [number, 'open' | 'merged' | 'conflict'];
+    /** The PR number and its state: open, ci-running, merged or conflict. */
+    pr?: [number, 'open' | 'ci-running' | 'merged' | 'conflict'];
     ahead?: number;
     dirty?: number;
   }

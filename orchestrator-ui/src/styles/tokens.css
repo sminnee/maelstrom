@@ -47,6 +47,11 @@
      purpose. */
   --tone-archival: var(--slate);
   --tone-dormant: var(--slate);
+  /* The colour of each `ChipTone` that has one: the PR chip and `PrRef` read these. */
+  --tone-good: var(--ok);
+  --tone-bad: var(--danger);
+  --tone-busy: var(--lamp-text);
+  --tone-special: var(--heather-text);
 
   --shadow-card: var(--shadow-float);
   --shadow-drawer: var(--shadow-float-up);

@@ -31,14 +31,14 @@
 /* One place a tone becomes a colour. Everything above reads `--chip-tone` and
    never names a token again. */
 .chip[data-tone='good'] {
-  --chip-tone: var(--ok);
+  --chip-tone: var(--tone-good);
 }
 .chip[data-tone='bad'] {
-  --chip-tone: var(--danger);
+  --chip-tone: var(--tone-bad);
 }
 .chip[data-tone='busy'] {
   /* Not `--attention`: that is Seal, which also marks a failure. */
-  --chip-tone: var(--code-number);
+  --chip-tone: var(--tone-busy);
 }
 .chip[data-tone='neutral'] {
   --chip-tone: var(--mark-neutral);
@@ -47,7 +47,7 @@
   --chip-tone: var(--tone-dormant);
 }
 .chip[data-tone='special'] {
-  --chip-tone: var(--tone-archival);
+  --chip-tone: var(--tone-special);
 }
 
 /* Track one: the chip at rest, on one line. */
