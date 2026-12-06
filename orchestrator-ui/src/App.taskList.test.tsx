@@ -159,10 +159,10 @@ describe('the task list', () => {
   it('puts the status and the state words in one cell, an attention item as Needs you', async () => {
     await renderApp({ url: '/tasks' });
     expect(statusOf('NORT-9')).toBe('in-progress');
-    // NORT-7 holds a plan review: its tag reads Needs you, and its words take the Seal text.
-    const cell = listRow('NORT-7')!.querySelector('[data-needs-you]')!;
+    // NORT-7 holds a plan review: its tag reads Needs you, and its words follow in the cell.
+    const cell = listRow('NORT-7')!.querySelector<HTMLElement>('[data-needs-you]')!;
     expect(cell.firstChild).toHaveTextContent('Needs you');
-    expect(cell).toHaveTextContent(/needs you/i);
+    expect(within(cell).getByRole('link', { name: /needs you/i })).toBeInTheDocument();
   });
 
   it('adds a task to the desk, and it is then drawn on the canvas', async () => {
@@ -592,6 +592,14 @@ describe('the task list', () => {
     expect(within(editor).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
+  it('reads the command a task runs before it starts', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await goToList(user);
+    const editor = await openTask(user, 'NORT-9.1', 'Watch the migration PR');
+    expect(within(editor).getByText('watch-pr')).toBeInTheDocument();
+  });
+
   it('opens a task from another screen as a side sheet over it', async () => {
     await renderApp({ url: '/desk?edit=NORT-9' });
 
@@ -622,6 +630,14 @@ describe('the task list', () => {
     );
     const working = await screen.findByRole('region', { name: 'Migrate to Postgres 16' });
     expect(within(working).queryByRole('button', { name: 'Start' })).toBeNull();
+    // NORT-9.1 is todo with no agent, but it follows NORT-9, which is not done: no Start.
+    await user.click(
+      within(listRow('NORT-9.1') as HTMLElement).getByRole('button', {
+        name: 'Watch the migration PR',
+      }),
+    );
+    const blocked = await screen.findByRole('region', { name: 'Watch the migration PR' });
+    expect(within(blocked).queryByRole('button', { name: 'Start' })).toBeNull();
   });
 
   it('pressing Edit unlocks the fields and offers Save', async () => {
@@ -764,6 +780,8 @@ describe('the task list', () => {
 
     await waitFor(() => expect(openItem()).toBeNull());
     await waitFor(() => expect(listRow('NORT-9')).toBeNull());
+    // The delete does not cascade: the task that follows it stays.
+    expect(listRow('NORT-9.1')).not.toBeNull();
   });
 
   it('a delete the server refuses says why, and keeps the task open', async () => {

@@ -74,6 +74,11 @@ describe('the retired-token gate', () => {
     ]);
   });
 
+  it('finds a retired name in a TypeScript style value, and passes one named in prose', () => {
+    expect(IN_TS.test("border: '1px solid var(--border)'")).toBe(true);
+    expect(IN_TS.test('// The old --fg-muted is Slate now.')).toBe(false);
+  });
+
   it.each(sourceFiles(SRC, ['.css']).map((path) => [relative(SRC, path), path] as const))(
     '%s names no retired token',
     (_file, path) => {
