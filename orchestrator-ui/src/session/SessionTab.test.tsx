@@ -342,9 +342,7 @@ describe('the compact button', () => {
     await renderApp();
     // MAEL-52's agent is blocked on a question in the seed.
     clickNode('MAEL-52');
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
-    );
+    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Answer' }));
 
     expect(compactItem()).toHaveAttribute('aria-disabled', 'true');
   });
@@ -847,9 +845,7 @@ describe('the stop button', () => {
     await renderApp();
     // MAEL-52's agent is blocked on a question in the seed.
     clickNode('MAEL-52');
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the session' }),
-    );
+    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Answer' }));
 
     const stop = sessionTab().getByRole('button', { name: 'Stop' });
     expect(stop).toBeDisabled();

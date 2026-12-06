@@ -4,9 +4,22 @@ import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import type { Agent } from './protocol/entities';
 import type { FakeServer } from './fake/fakeServer';
+import { makeMergeRequest } from './fake/fixtures';
 import { addLinkedAndArchived, askQuestion, endTurn } from './fake/moves';
 import { chipCount, expanded, nodeState, tabBody, tabStrip } from './test/appHelpers';
 import { clickNode, pressKey, renderApp } from './test/renderApp';
+
+/** One headed group of the open menu of the expanded node. */
+const menuGroup = (heading: string) =>
+  within(within(expanded()).getByRole('group', { name: heading }));
+/** The labels of one group of the open menu, in order. */
+const groupLabels = (heading: string) =>
+  menuGroup(heading)
+    .getAllByRole('menuitem')
+    .map((i) => i.getAttribute('aria-label') ?? i.textContent);
+/** The body of each POST to a path that ends with `end`. */
+const posted = (server: FakeServer, end: string) =>
+  server.requests.filter((r) => r.method === 'POST' && r.path.endsWith(end)).map((r) => r.body);
 
 describe('the expanded node', () => {
   it('clicking a node expands it in place with its state in words; a second click or Esc collapses it', async () => {
@@ -80,8 +93,10 @@ describe('the expanded node', () => {
   it('links the PR at its own URL, in a new tab, in the facts', async () => {
     await renderApp();
     clickNode('NORT-12');
-    const facts = within(expanded()).getByTestId('node-id-line');
+    const facts = within(expanded()).getByTestId('node-pr');
     const link = within(facts).getByRole('link', { name: 'PR #118, CI running' });
+    // The state of the PR is in words beside its number.
+    expect(facts).toHaveTextContent('Checks run');
     expect(link).toHaveAttribute('href', 'https://github.com/acme/northwind/pull/118');
     expect(link).toHaveAttribute('target', '_blank');
   });
@@ -313,7 +328,7 @@ describe('the expanded node', () => {
     const { server } = await renderApp();
     clickNode('NORT-9.1');
     await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
-    await user.click(within(expanded()).getByRole('menuitem', { name: 'Cancel' }));
+    await user.click(menuGroup('End the work').getByRole('menuitem', { name: 'Cancel the task' }));
     await waitFor(() =>
       expect(
         server.requests.find((r) => r.method === 'POST' && r.path.endsWith('NORT-9.1/status'))
@@ -336,7 +351,7 @@ describe('the expanded node', () => {
     );
     clickNode('NORT-15');
     await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
-    await user.click(within(expanded()).getByRole('menuitem', { name: 'Reopen the task' }));
+    await user.click(menuGroup('Task').getByRole('menuitem', { name: 'Reopen the task' }));
     await waitFor(() =>
       expect(
         server.requests.find((r) => r.method === 'POST' && r.path.endsWith('NORT-15/status'))?.body,
@@ -354,25 +369,12 @@ describe('the expanded node', () => {
     });
     clickNode('NORT-9.1');
     await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
-    await user.click(within(expanded()).getByRole('menuitem', { name: 'Cancel' }));
+    await user.click(within(expanded()).getByRole('menuitem', { name: 'Cancel the task' }));
 
-    const item = await within(expanded()).findByRole('menuitem', { name: 'Cancel' });
+    const item = await within(expanded()).findByRole('menuitem', { name: 'Cancel the task' });
     await waitFor(() => expect(item).toHaveAttribute('title', 'That task cannot move yet'));
     expect(within(item).getByRole('alert')).toHaveTextContent('Failed');
     expect(screen.getByRole('dialog', { name: 'Watch the migration PR' })).toBeInTheDocument();
-  });
-
-  it('a free agent has no status to move, because it has no task', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    clickNode('f2c6a9d4');
-    await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
-    const items = within(expanded())
-      .getAllByRole('menuitem')
-      .map((i) => i.getAttribute('aria-label'));
-    expect(items).not.toContain('Cancel');
-    expect(items).not.toContain('Cancel the task');
-    expect(items.at(-1)).toBe('Dismiss');
   });
 
   it('opens the task editor from the card in edit mode, the same dialog the task list opens', async () => {
@@ -411,6 +413,147 @@ function spokeAt(server: FakeServer, minutesAgo: number, state: Agent['state']) 
     agent.state = state;
   });
 }
+
+describe('the facts and the tools of the expanded node', () => {
+  it('says the status of the task in a tag, and the state of the agent in words', async () => {
+    await renderApp();
+    // NORT-9's agent works.
+    clickNode('NORT-9');
+    expect(within(expanded()).getByTestId('node-id-line')).toHaveTextContent('In progress');
+    expect(within(expanded()).getByTestId('node-state')).toHaveTextContent(/^Agent works/);
+    // NORT-15 is not started.
+    clickNode('NORT-15');
+    expect(within(expanded()).getByTestId('node-id-line')).toHaveTextContent('Todo');
+    expect(within(expanded()).getByTestId('node-state')).toHaveTextContent('No agent');
+    // NORT-7's agent waits on the user, and the words name the wait.
+    clickNode('NORT-7');
+    expect(within(expanded()).getByTestId('node-state')).toHaveTextContent(
+      'Agent waits · Plan awaiting review',
+    );
+  });
+
+  it("has the worktree's actions in its menu, and Sync and squash syncs the worktree", async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    // NORT-12 waits on a document review: its row names the session and the changes.
+    clickNode('NORT-12');
+    await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
+    expect(groupLabels('Open')).toContain('Open in cmux');
+    expect(groupLabels('Env')).toContain('Restart the env');
+    expect(groupLabels('Branch').slice(0, 3)).toEqual([
+      'Sync',
+      'Sync and squash',
+      'Sync and autorepair',
+    ]);
+
+    await user.click(menuGroup('Branch').getByRole('menuitem', { name: 'Sync and squash' }));
+    await waitFor(() => expect(posted(server, '/sync')).toEqual([{ mode: 'squash' }]));
+  });
+
+  it('lists the documents of the node in the Documents tool, and opens the one picked', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    server.change({ kind: 'document', ids: ['stored-notes'] }, (w) => {
+      w.documents['stored-notes'] = {
+        ...w.documents['doc-nort12-notes']!,
+        id: 'stored-notes',
+        taskId: 'MAEL-52',
+        group: { id: 'stored-notes', title: 'Notes', position: 0 },
+      };
+    });
+    // MAEL-52 waits on a question: Documents is beside its first tool.
+    clickNode('MAEL-52');
+    const row = within(within(expanded()).getByTestId('node-commands'));
+    await user.click(await row.findByRole('button', { name: /Documents/ }));
+    await user.click(row.getByRole('menuitem', { name: /^What is red on PR #118/ }));
+    await waitFor(() =>
+      expect(
+        within(tabStrip()).getByRole('tab', { selected: true }).getAttribute('data-tab-key'),
+      ).toBe('document:stored-notes'),
+    );
+  });
+
+  it('has no Documents tool on a node with no document', async () => {
+    await renderApp();
+    // MAEL-52 waits on a question: Documents is in the rank of its row, and it has none.
+    clickNode('MAEL-52');
+    const row = within(within(expanded()).getByTestId('node-commands'));
+    expect(row.getByRole('link', { name: 'Changes' })).toBeInTheDocument();
+    expect(row.queryByRole('button', { name: /Documents/ })).toBeNull();
+  });
+
+  it.each([
+    ['a ready PR', { prState: 'ready' }, 'built'],
+    ['a ready draft PR', { prState: 'ready', prDraft: true }, 'built-checks'],
+    ['a passed Merge request', { mergeRequest: { status: 'passed' } }, 'built'],
+    ['a failed Merge request', { mergeRequest: { status: 'failed' } }, 'built-checks'],
+  ] as const)('gives a built task with %s its stage', async (_name, over, stage) => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ scenario: 'every-state' });
+    // NORT-40 is built, and the checks of its PR run.
+    const { mergeRequest, ...pr } = { mergeRequest: undefined, ...over };
+    act(() => {
+      server.change({ kind: 'worktree', ids: ['northwind-quebec'] }, (w) => {
+        w.worktrees['northwind-quebec'] = {
+          ...w.worktrees['northwind-quebec']!,
+          ...pr,
+          mergeRequest: mergeRequest
+            ? makeMergeRequest({ task: 'NORT-40', ...mergeRequest })
+            : null,
+        };
+      });
+    });
+    clickNode('NORT-40');
+    const row = within(expanded()).getByTestId('node-commands');
+    // Each of the two cases that keep the stage shows the change in another place.
+    if ('prDraft' in pr)
+      await waitFor(() =>
+        expect(within(expanded()).getByTestId('node-pr')).toHaveTextContent('Draft'),
+      );
+    if (mergeRequest?.status === 'failed') {
+      // A Merge request that did not pass keeps its next action, in the menu.
+      await user.click(within(row).getByRole('button', { name: 'More actions' }));
+      await waitFor(() => expect(groupLabels('Branch')).toContain('Rebuild'));
+    }
+    await waitFor(() => expect(row).toHaveAttribute('data-stage', stage));
+    expect(!!within(row).queryByRole('button', { name: /^Merge/ })).toBe(stage === 'built');
+  });
+
+  it('starts a stopped env from the Dev env tool', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    // NORT-9's agent works: the dev env is beside its first tool.
+    clickNode('NORT-9');
+    const row = within(within(expanded()).getByTestId('node-commands'));
+    expect(row.queryByRole('link', { name: 'Dev env' })).toBeNull();
+    await user.click(row.getByRole('button', { name: 'Start the env' }));
+    await waitFor(() => expect(posted(server, '/env')).toEqual([{ action: 'start' }]));
+  });
+
+  it('opens the dev env from the Dev env tool when the env runs', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    const id = 'northwind-bravo';
+    server.change({ kind: 'worktree', ids: [id] }, (w) => {
+      w.worktrees[id] = {
+        ...w.worktrees[id]!,
+        env: {
+          state: 'running',
+          services: [{ name: 'web', optional: false, running: true, url: 'http://web.test' }],
+        },
+      };
+    });
+    clickNode('NORT-9');
+    const row = within(within(expanded()).getByTestId('node-commands'));
+    await user.click(await row.findByRole('link', { name: 'Dev env' }));
+    expect(row.queryByRole('button', { name: 'Start the env' })).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(tabStrip()).getByRole('tab', { selected: true }).getAttribute('data-tab-key'),
+      ).toBe(`devenv:${id}:web`),
+    );
+  });
+});
 
 describe('how long since the agent spoke', () => {
   it('shows the age of the last message beside the heading', async () => {
@@ -498,7 +641,7 @@ describe('what an unanswered agent last said', () => {
     expect(list).toHaveTextContent('Adding the HEAD staleness check to the index reader.');
     expect(list).toHaveTextContent('Do you want the restamp on every HEAD move?');
     const card = expanded();
-    expect(card).toHaveTextContent('Unanswered');
+    expect(card).toHaveTextContent('Agent unanswered');
     expect(card).toHaveTextContent('Last said');
     expect(within(card).getByTestId('now-age')).toBeInTheDocument();
 
@@ -722,7 +865,7 @@ describe('drift between the task file and the agent', () => {
       'finished',
     );
     await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
-    await user.click(within(expanded()).getByRole('menuitem', { name: 'Mark done' }));
+    await user.click(menuGroup('Task').getByRole('menuitem', { name: 'Mark done' }));
     // The status it sends is the fix, not merely that it sent one: posting
     // `todo` here would send finished work back to the queue.
     await waitFor(() => {

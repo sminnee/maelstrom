@@ -1,4 +1,4 @@
 .card {
   composes: card from './CanvasCard.module.css';
-  width: 340px;
+  width: 400px;
 }

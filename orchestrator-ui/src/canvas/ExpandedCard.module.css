@@ -20,7 +20,7 @@
 .facts {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 1.25);
+  gap: calc(var(--u) * 1.75);
   min-width: 0;
   margin: 0 var(--u);
   overflow: hidden;
@@ -67,7 +67,7 @@
 .unanswered {
   display: grid;
   gap: var(--u-half);
-  margin: 0 var(--u);
+  margin: calc(var(--u) * 0.75) var(--u) 0;
 }
 .noteHead {
   display: flex;
@@ -108,55 +108,31 @@
   max-height: calc(var(--u) * 20);
   overflow: auto;
 }
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--u) * 1.25);
-  padding-top: var(--u-half);
+/* The rhythm of the card, as brand/mockups/desk.css gives it: the status line is close to the
+   title; the place, the note and the tools are each one step apart. The frame's gap is 8 px,
+   and each margin here adds to it or takes from it. */
+.statusLine {
+  margin-top: calc(var(--u) * -0.25);
 }
-.spacer {
-  flex: 1;
-}
-/* The first tool when it is a link: the look of the Ink button. */
-.lead {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--u) * 0.75);
-  min-height: var(--control);
-  padding: 0 calc(var(--u) * 1.75);
-  border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--ground);
-  font-family: var(--font-ui);
-  font-size: var(--text-ui);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.lead:hover {
-  background: color-mix(in srgb, var(--ink), var(--ground) 15%);
-}
-/* The one primary button of a view: the first tool of an attention card. */
-.leadPrimary {
-  background: var(--seal);
-  color: var(--on-seal);
-}
-.leadPrimary:hover {
-  background: color-mix(in srgb, var(--seal), var(--ink) 15%);
-}
-/* A tool beside the first one: an icon and a word, Slate. */
-.beside {
+/* The state of the agent: the mark of the node, then the words. The box of the mark is larger
+   than its shape, so the margins take the room back. */
+.agentState {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--u) * 0.625);
-  font-family: var(--font-ui);
-  font-size: var(--text-ui);
-  font-weight: var(--weight-medium);
-  color: var(--slate);
-  text-decoration: none;
-  white-space: nowrap;
+  min-width: 0;
 }
-.beside:hover {
-  color: var(--ink);
+.agentState > svg {
+  flex: none;
+  margin: calc(var(--u) * -0.75) calc(var(--u) * -0.25) calc(var(--u) * -0.75)
+    calc(var(--u) * -0.75);
+}
+/* Where the work is: the worktree and the branch, the PR, and the task it follows. */
+.where {
+  display: grid;
+  gap: var(--u-half);
+  margin-top: calc(var(--u) * 0.75);
+}
+.tools {
+  padding-top: calc(var(--u) * 1.25);
 }

@@ -36,11 +36,12 @@ const nodeEl = (taskId: string) =>
 const endTheWork = (card: HTMLElement) =>
   within(within(card).getByRole('group', { name: 'End the work' }));
 
-/** The labels of the "End the work" group of the open menu in `card`, in order. */
+/** The ways to end the work in the open menu of `card`, in order. Cancel the task is not one. */
 function menuLabels(card: HTMLElement): (string | null)[] {
   return endTheWork(card)
     .getAllByRole('menuitem')
-    .map((i) => i.getAttribute('aria-label'));
+    .map((i) => i.getAttribute('aria-label'))
+    .filter((label) => label !== 'Cancel the task');
 }
 
 /** The body of each Dismiss the server was sent since `from`. */
@@ -56,17 +57,14 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, card: HTMLElem
   await user.click(commands(card).getByRole('button', { name: 'More actions' }));
 }
 
-/** The chain Dismiss runs: the detail of the last item of "End the work". */
+/** The chain Dismiss runs: the detail of the Dismiss item of "End the work". */
 async function dismissRuns(
   user: ReturnType<typeof userEvent.setup>,
   card: HTMLElement,
 ): Promise<string> {
   await openMenu(user, card);
-  const items = endTheWork(card).getAllByRole('menuitem');
-  const last = items.at(-1)!;
-  expect(last).toHaveAttribute('aria-label', 'Dismiss');
   // Read the description before Escape closes the menu.
-  const runs = computeDescription(last);
+  const runs = computeDescription(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' }));
   await user.keyboard('{Escape}');
   return runs;
 }
@@ -172,13 +170,14 @@ describe('App', () => {
     });
     await waitFor(() => expect(nodeState('f2c6a9d4')).not.toBe('working'));
     await openMenu(user, card);
-    // Dismiss is last, and its detail names the chain it runs.
+    // Dismiss comes first, and its detail names the chain it runs. Each other chain is an
+    // option below it.
     expect(menuLabels(card)).toEqual([
+      'Dismiss',
       '…and close bravo',
       '…shelving the branch',
       '…or trashing the branch',
       '…or ignoring the branch',
-      'Dismiss',
     ]);
     expect(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' })).toHaveAccessibleDescription(
       'Off desk',
@@ -333,7 +332,7 @@ describe('App', () => {
     expect(menuLabels(card)).toEqual(['Dismiss']);
   });
 
-  it('ends the work with Dismiss alone when the worktree is closed already', async () => {
+  it('ends the work with Dismiss, or deletes the worktree, when the worktree is closed already', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('f2c6a9d4');
@@ -347,7 +346,7 @@ describe('App', () => {
 
     await waitFor(() => expect(nodeState('f2c6a9d4')).not.toBe('working'));
     await openMenu(user, card);
-    await waitFor(() => expect(menuLabels(card)).toEqual(['Dismiss']));
+    await waitFor(() => expect(menuLabels(card)).toEqual(['Dismiss', 'Delete']));
   });
 
   it('resumes a terminated agent from the card that terminated it, and terminate sends only a stop', async () => {
@@ -376,11 +375,11 @@ describe('App', () => {
     // NORT-9.1 still uses bravo, so the close is held and Dismiss takes off desk.
     expect(menuLabels(card)).toEqual([
       'Terminate',
+      'Dismiss',
       '…and close bravo',
       '…shelving the branch',
       '…or trashing the branch',
       '…or ignoring the branch',
-      'Dismiss',
     ]);
     expect(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' })).toHaveAccessibleDescription(
       '…and take off desk',

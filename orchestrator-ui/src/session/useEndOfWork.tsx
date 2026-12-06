@@ -138,6 +138,9 @@ export function useTakeNodeOffDesk({
   };
 }
 
+/** The label of the option that ends the agent and leaves the node on the desk. */
+export const TERMINATE = 'Terminate';
+
 /**
  * The end-of-work control's options. The default is the Dismiss chain — see
  * `CONTEXT.md`, "Dismiss". Each chain but Terminate and Off desk is one
@@ -162,7 +165,7 @@ function endOfWorkOptions({
   const options: SplitOption[] = live
     ? [
         {
-          label: 'Terminate',
+          label: TERMINATE,
           icon: actionIcon('terminate'),
           processing: 'Terminating…',
           run: stop,

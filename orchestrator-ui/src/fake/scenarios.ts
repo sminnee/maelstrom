@@ -73,6 +73,8 @@ interface NodeSpec {
   agent?: Partial<Agent>;
   worktree?: Partial<Worktree>;
   attention?: AttentionKind;
+  /** The name of the node's worktree, for a node past the end of `NATO`. */
+  nato?: string;
 }
 
 /**
@@ -168,6 +170,33 @@ const NODES: NodeSpec[] = [
     agent: { state: 'exited', exitCode: 0 },
   },
   { title: 'A template', task: { status: 'template' } },
+  // The stages of the **Stage tools** that no row above reaches.
+  {
+    title: 'Plan awaiting review',
+    task: { status: 'in-progress', command: 'plan-task' },
+    agent: { state: 'awaiting-plan-review' },
+    attention: 'plan_review',
+    nato: 'oscar',
+  },
+  {
+    title: 'Document awaiting review',
+    task: { status: 'in-progress' },
+    agent: { state: 'idle' },
+    attention: 'document_review',
+    nato: 'papa',
+  },
+  {
+    title: 'Built, and its checks run',
+    task: { status: 'built' },
+    worktree: { prState: 'ci-running', prAutoMergeAllowed: true },
+    nato: 'quebec',
+  },
+  {
+    title: 'Built, with a conflict',
+    task: { status: 'built' },
+    worktree: { prState: 'conflict' },
+    nato: 'romeo',
+  },
 ];
 
 function partialEnv(): Worktree['env'] {
@@ -189,13 +218,17 @@ function everyState(): Seed {
   NODES.forEach((spec, i) => {
     const id = `NORT-${i + 20}`;
     const branch = `feat/state-${i}`;
-    const nato = NATO[i % NATO.length]!;
+    const nato = spec.nato ?? NATO[i % NATO.length]!;
     // More nodes than names: the tail has no worktree, as a branch nobody opened.
-    const worktreeId = i < NATO.length ? `northwind-${nato}` : '';
-    const task = makeTask({ id, notebookId: id, title: spec.title, branch, ...spec.task });
+    const worktreeId = spec.nato || i < NATO.length ? `northwind-${nato}` : '';
+    const pr: PrState | '' = (worktreeId && spec.worktree?.prState) || '';
+    const prUrl = pr ? `https://github.com/acme/northwind/pull/${100 + i}` : '';
+    // A task registers its PR when it is pushed: a built task has one, a task in progress has none.
+    const pushed = spec.task.status === 'built' || spec.task.status === 'merged';
+    const prs = pr && pushed ? [{ number: 100 + i, url: prUrl }] : [];
+    const task = makeTask({ id, notebookId: id, title: spec.title, branch, prs, ...spec.task });
     tasks.push(task);
     if (worktreeId) {
-      const pr: PrState | '' = spec.worktree?.prState ?? '';
       worktrees.push(
         makeWorktree({
           id: worktreeId,
@@ -204,7 +237,7 @@ function everyState(): Seed {
           path: `/Users/dev/Projects/northwind/${worktreeId}`,
           prNumber: pr ? 100 + i : null,
           prCommits: pr ? 2 : null,
-          prUrl: pr ? `https://github.com/acme/northwind/pull/${100 + i}` : '',
+          prUrl,
           sessionCount: spec.agent ? 1 : 0,
           ...spec.worktree,
         }),
@@ -236,6 +269,24 @@ function everyState(): Seed {
       );
     }
   });
+  // A free agent, which has no task: it runs in a worktree of its own.
+  const free = makeAgent({
+    id: 'agent-free',
+    session: 'sess-free',
+    taskId: '',
+    worktreeId: 'northwind-sierra',
+    state: 'processing',
+  });
+  agents.push(free);
+  worktrees.push(
+    makeWorktree({
+      id: 'northwind-sierra',
+      nato: 'sierra',
+      branch: 'chore/free-agent',
+      path: '/Users/dev/Projects/northwind/northwind-sierra',
+      sessionCount: 1,
+    }),
+  );
   const world = worldWith({
     projects: [makeProject()],
     worktrees,
