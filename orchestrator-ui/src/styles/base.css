@@ -209,16 +209,6 @@ summary::-webkit-details-marker {
   }
 }
 
-/* A comment's text: the brand highlight on a Lamp underline. The one being written is Lamp. */
-::highlight(document-comments) {
-  background-color: var(--highlight);
-  text-decoration: underline 2px var(--lamp);
-}
-::highlight(document-pending) {
-  background-color: color-mix(in srgb, var(--lamp) 45%, transparent);
-  text-decoration: underline 2px var(--lamp);
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

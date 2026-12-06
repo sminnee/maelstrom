@@ -20,7 +20,7 @@ import {
   worktreeRow,
 } from './test/appHelpers';
 import { askReason } from './session/cards/decision';
-import { clickNode, renderApp, selectText } from './test/renderApp';
+import { clickNode, renderApp } from './test/renderApp';
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -135,32 +135,6 @@ describe('review in a document tab', () => {
    * transcript, so an append before the socket opens lands in both the
    * snapshot and `seq`. Consistent, not lossy.
    */
-
-  it('one drag offers a comment, and adding it says the server does not do that yet', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    clickNode('NORT-7');
-    await fromCard(user, 'Review');
-    const body = await screen.findByTestId('document-body');
-    const text = [...body.querySelectorAll('li')].find((el) =>
-      el.textContent?.includes('10,000 rows'),
-    )!;
-    selectText(text.firstChild!, 0, 'Cap the export'.length);
-    // The control appears at once; no second click on the text is needed.
-    expect(screen.queryByRole('textbox', { name: 'Comment' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Comment on selection' }));
-    expect(screen.getByTestId('comment-margin')).toHaveTextContent('Cap the export');
-    await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'Make the cap configurable.');
-    await user.click(screen.getByRole('button', { name: 'Add comment' }));
-    // The server answers 501: the button says so, and the draft stays for a retry.
-    const add = await screen.findByRole('button', { name: 'Not implemented yet' });
-    expect(add).toHaveAttribute('title', expect.stringContaining('not implemented'));
-    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue(
-      'Make the cap configurable.',
-    );
-
-    expect(screen.getByTestId('document-tab')).toHaveTextContent('awaiting review');
-  });
 
   it('a plan review answers the agent, never the document', async () => {
     // The wait is the agent's ExitPlanMode call. Approving the document would

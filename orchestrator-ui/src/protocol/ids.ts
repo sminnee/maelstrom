@@ -5,7 +5,6 @@ export type WorktreeId = string;
 export type TaskId = string;
 export type AgentId = string;
 export type DocumentId = string;
-export type CommentId = string;
 export type AttentionId = string;
 /** `task:<task id>` or `agent:<agent id>`. `protocol/deskId` builds and splits one. */
 export type DeskId = string;

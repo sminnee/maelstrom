@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Anchor, Document, DocumentDetail } from '../protocol/documents';
-import type { CommentId, DocumentId, TaskId } from '../protocol/ids';
+import type { Document, DocumentDetail } from '../protocol/documents';
+import type { DocumentId, TaskId } from '../protocol/ids';
 import type { DocumentRow } from '../selectors/world';
 import { useApi } from './ApiProvider';
 import { keys } from './keys';
@@ -52,23 +52,6 @@ function useDocumentMutation<V extends { documentId: DocumentId }, R = unknown>(
       void queryClient.invalidateQueries({ queryKey: keys.documents.detail(vars.documentId) });
     },
   });
-}
-
-export function useAddComment() {
-  return useDocumentMutation(
-    (api, vars: { documentId: DocumentId; version: number; anchor: Anchor; body: string }) =>
-      api.post(`/api/documents/${vars.documentId}/comments`, {
-        version: vars.version,
-        anchor: vars.anchor,
-        body: vars.body,
-      }),
-  );
-}
-
-export function useResolveComment() {
-  return useDocumentMutation((api, vars: { documentId: DocumentId; commentId: CommentId }) =>
-    api.post(`/api/documents/${vars.documentId}/comments/${vars.commentId}/resolve`),
-  );
 }
 
 /** What an approve replies: the tasks it created, for a task set. */

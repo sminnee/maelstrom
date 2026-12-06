@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Comment } from '../protocol/documents';
 import {
-  useAddComment,
   useApproveDocument,
   useArchiveDocument,
   useDismissReview,
   useDocument,
   useRequestChanges,
-  useResolveComment,
 } from '../api/documents';
 import { ApiError } from '../api/http';
 import { useWorld } from '../api/useWorld';
@@ -25,9 +22,6 @@ import { ScreenSheet } from '../shell/ScreenChrome';
 import { useScreenChrome } from '../shell/screenChromeContext';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useGo } from '../nav/useNav';
-import { CommentMargin } from './comments/CommentMargin';
-import { applyHighlights } from './comments/highlights';
-import { useSelectionComment } from './comments/useSelectionComment';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { TaskId } from '../ui/meta/TaskId';
@@ -39,12 +33,6 @@ import { ReferencedBy } from './ReferencedBy';
 import { ReviewActions } from './ReviewActions';
 import { VersionPicker } from './VersionPicker';
 import styles from './DocumentTab.module.css';
-
-/**
- * The server serves no comments yet, so the margin holds none: the composer
- * stays, and its button says the server does not do that yet.
- */
-const NO_COMMENTS: Comment[] = [];
 
 /** A document's kind, as its meta line and its outline name it. */
 const KIND_WORDS: Record<DocumentKind, string> = {
@@ -63,7 +51,7 @@ function readingTime(markdown: string): string {
 }
 
 /**
- * A rendered document, its comment margin, its review actions, and any
+ * A rendered document, its outline, its review actions, and any
  * question its agent asks. With `version` it shows that earlier version, read
  * only; with none it shows the latest and follows new ones. With `fragment`
  * it scrolls to that heading.
@@ -77,8 +65,6 @@ export function DocumentTab({
   version?: number;
   fragment?: string;
 }) {
-  const addComment = useAddComment();
-  const resolveComment = useResolveComment();
   const approveDocument = useApproveDocument();
   const requestChanges = useRequestChanges();
   const dismissReview = useDismissReview();
@@ -96,19 +82,6 @@ export function DocumentTab({
   const narrow = useLayoutMode() === 'narrow';
   // The dock stays in the body: it is the terminal act.
   const chrome = useScreenChrome();
-  const { selection, pending, startComment, clear } = useSelectionComment(
-    body,
-    doc?.markdown ?? '',
-  );
-
-  const pendingAnchor = pending?.anchor ?? null;
-
-  useEffect(() => {
-    if (!body.current) return;
-    return applyHighlights(body.current, NO_COMMENTS, pendingAnchor);
-    // Re-run when the pending anchor or the rendered text changes.
-  }, [pendingAnchor, doc?.markdown]);
-
   // A fragment no heading of this version has: the note says so, quietly.
   const [missing, setMissing] = useState<string | null>(null);
   const scrollTo = useCallback((target: string) => {
@@ -164,7 +137,7 @@ export function DocumentTab({
   }
 
   const latest = doc.versions.at(-1)?.version ?? doc.version;
-  // An earlier version is read only: no dock, no comment, no decision.
+  // An earlier version is read only: no dock, no decision.
   const earlier = version !== undefined && version !== latest;
 
   const header = (
@@ -259,28 +232,6 @@ export function DocumentTab({
             )}
           </div>
         </div>
-        {/* The margin is a column beside the prose, which on a phone would leave the
-            document unreadable. It draws no comment today — the server serves none — so
-            hiding it loses nothing. */}
-        {!narrow && !earlier && (
-          <CommentMargin
-            comments={NO_COMMENTS}
-            selection={selection}
-            pending={pending}
-            onStart={startComment}
-            onCancel={clear}
-            onAdd={async (anchor, text) => {
-              await addComment.mutateAsync({
-                documentId,
-                version: doc.version,
-                anchor,
-                body: text,
-              });
-              clear();
-            }}
-            onResolve={(commentId) => resolveComment.mutateAsync({ documentId, commentId })}
-          />
-        )}
       </div>
       {/* One dock, below the document, whoever is waiting. An agent's own wait
           answers the agent, never the document — see `orchestrator-server.md`,
@@ -306,7 +257,6 @@ export function DocumentTab({
               key={`${doc.id}:${doc.version}`}
               doc={doc}
               members={Math.max(members.length, 1)}
-              unresolved={0}
               laterKey={reviewLaterKey(row?.group.id ?? doc.id, doc.version)}
               onApprove={() => approveDocument.mutateAsync({ documentId, version: doc.version })}
               onRequestChanges={(summary) =>

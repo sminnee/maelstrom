@@ -460,14 +460,6 @@ describe('the narrow layout', () => {
     expect(Object.values(server.world.agents).some((a) => a.taskId === id())).toBe(false);
   });
 
-  it('gives the document the full width, with no comment margin beside it', async () => {
-    await renderApp({ viewport: 'narrow' });
-    await userEvent.click(screen.getByRole('link', { name: /Plan the order export/ }));
-    await userEvent.click(screen.getByRole('link', { name: 'Review' }));
-    expect(await screen.findByTestId('document-tab')).toBeInTheDocument();
-    expect(screen.queryByTestId('comment-margin')).not.toBeInTheDocument();
-  });
-
   it('holds the usage reading on the bar, and the gate jobs behind its popout', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });

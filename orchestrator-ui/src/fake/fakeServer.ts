@@ -910,7 +910,7 @@ function documentDetail(world: FakeWorld, doc: Document, version: string | null)
 
 // -- commands --
 
-const NOT_IMPLEMENTED = [/^POST \/api\/documents\/[^/]+\/comments/, /^POST \/api\/shaping$/];
+const NOT_IMPLEMENTED = [/^POST \/api\/shaping$/];
 
 /** The wait tables, mirroring `orchestrator/validate.py`. */
 const WAIT_FOR_ACTION: Record<string, readonly string[]> = {
@@ -1530,7 +1530,7 @@ function command(
     }
     const approving = m[2] === 'approve';
     if (!approving && !str('summary')?.trim()) {
-      return error(400, 'invalid', 'Say what should change, or leave a comment');
+      return error(400, 'invalid', 'Say what should change');
     }
     if (!approving) {
       // Request changes is a relay: the agent hears the summary as an event.
