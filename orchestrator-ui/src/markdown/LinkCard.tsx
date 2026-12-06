@@ -7,7 +7,7 @@ import { CommChip } from '../comms/CommChip';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import type { LocPatch } from '../nav/location';
 import { useHrefFor, useLinkState } from '../nav/useNav';
-import { resolveLinkTarget, type FoundLink } from '../selectors/linkTargets';
+import { resolveLinkTarget, taskLink, type FoundLink } from '../selectors/linkTargets';
 import { changesTab } from '../selectors/tabs';
 import { ExternalLink } from '../shell/ExternalLink';
 import { GateLozenge } from '../shell/GateLozenge';
@@ -40,6 +40,19 @@ export function LinkCard({ uri, label }: { uri: string; label: ReactNode }) {
       </span>
     );
   return <FoundCard target={target} />;
+}
+
+/** A task as a Link card, by its world id: the card a "Referenced by" list draws. */
+export function TaskCard({ taskId }: { taskId: string }) {
+  const { world } = useWorld();
+  const task = world.tasks[taskId];
+  if (!task)
+    return (
+      <span className={styles.card} data-missing="" data-testid="link-card">
+        <span className={styles.missing}>{taskId} cannot be found</span>
+      </span>
+    );
+  return <FoundCard target={taskLink(world, task)} />;
 }
 
 function FoundCard({ target }: { target: FoundLink }) {

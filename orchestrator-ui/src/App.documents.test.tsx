@@ -38,6 +38,12 @@ async function openDocument(user: User, nodeId: string, via: string, name: strin
   await pickTab(user, name);
 }
 
+/** Pick a version in the document's meta line: the version menu, then its item. */
+async function pickVersion(user: User, tab: HTMLElement, version: number) {
+  await user.click(within(tab).getByRole('button', { name: /^version \d+$/ }));
+  await user.click(within(tab).getByRole('menuitem', { name: `Version ${version}` }));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -75,6 +81,8 @@ describe('document tabs', () => {
     await renderApp();
     clickNode('NORT-7');
     await fromCard(user, 'Review');
+    // The document takes the full width: the desk comes back beside it.
+    await user.click(screen.getByRole('button', { name: 'Show the desk' }));
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     clickNode('NORT-9');
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-expanded');
@@ -84,6 +92,7 @@ describe('document tabs', () => {
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-focused');
     // The plan is in another worktree: its row brings back the tab last in view there.
     await user.click(worktreeRow('northwind alpha'));
+    await user.click(screen.getByRole('button', { name: 'Show the desk' }));
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     // A panel off screen shows no tab, so no node is marked as its source.
     await user.click(screen.getByRole('button', { name: 'Hide the panel' }));
@@ -164,7 +173,7 @@ describe('review in a document tab', () => {
     await fromCard(user, 'Review');
     const tab = await screen.findByTestId('document-tab');
     expect(tab).toHaveTextContent('awaiting review');
-    expect(within(tab).queryByRole('textbox', { name: 'Summary of requested changes' })).toBeNull();
+    expect(within(tab).queryByRole('textbox', { name: 'Feedback' })).toBeNull();
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
     expect(within(tab).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
 
@@ -175,9 +184,16 @@ describe('review in a document tab', () => {
     expect(dock).toHaveAttribute('data-waiting');
     // The same dock, unlit, once nothing is asking. Two states on one element
     // is what makes "one chassis" true rather than two bands that look alike.
-    expect(within(tab).queryByRole('button', { name: 'Decline' })).toBeNull();
+    expect(within(tab).queryByRole('button', { name: /^Ask for changes/ })).toBeNull();
     // In the plan's own tab the link leads nowhere.
     expect(within(dock).queryByRole('link', { name: 'Read the plan' })).toBeNull();
+
+    // Answer later folds the wait to one row; Review brings it back.
+    await user.click(within(dock).getByRole('button', { name: 'Answer later' }));
+    expect(within(dock).queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(dock).not.toHaveAttribute('data-waiting');
+    await user.click(within(dock).getByRole('button', { name: 'Review' }));
+    expect(within(dock).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
   /** Open NORT-7's plan, and type `text` into its dock. */
@@ -234,7 +250,7 @@ describe('a document an agent tagged in its own message', () => {
     await waitFor(() => expect(tab).toHaveTextContent('fails on collation'));
     // Nothing waits on the user, so there is no verdict to give.
     expect(within(tab).queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(within(tab).queryByRole('button', { name: 'Decline' })).toBeNull();
+    expect(within(tab).queryByRole('button', { name: /^Ask for changes/ })).toBeNull();
     expect(tab).not.toHaveTextContent('This version is draft.');
   });
 
@@ -255,7 +271,7 @@ describe('a document an agent tagged in its own message', () => {
     await openDocument(user, 'NORT-12', 'Review', /What is red on PR #118 v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('fails on collation'));
-    expect(tab).toHaveTextContent('v1');
+    expect(within(tab).getByTestId('document-meta')).toHaveTextContent('version 1');
     // With no store row, there is nothing to archive.
     expect(within(tab).queryByRole('button', { name: 'Archive' })).toBeNull();
   });
@@ -317,6 +333,7 @@ describe('a document an agent tagged in its own message', () => {
     // Nothing was created, so the document still awaits its verdict.
     expect(screen.getByTestId('document-tab')).toHaveTextContent('awaiting review');
     // The verdict cannot go through, so the user can end the review instead.
+    await user.click(screen.getByRole('button', { name: 'Show the desk' }));
     const badge = () => document.querySelector('[data-task-id="NORT-12"] [data-waits="attention"]');
     expect(badge()).not.toBeNull();
     await user.click(within(tab).getByRole('button', { name: 'Dismiss' }));
@@ -411,7 +428,7 @@ describe('a document an agent tagged in its own message', () => {
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
 
     const sheet = await openSheet(user);
-    expect(sheet.getByText('v1')).toBeInTheDocument();
+    expect(sheet.getByText('version 1')).toBeInTheDocument();
     const siblings = sheet.getByRole('navigation', { name: 'Iteration 3' });
     await user.click(within(siblings).getByRole('link', { name: 'Execute: show' }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
@@ -507,6 +524,30 @@ describe('versions, fragments and links in a document tab', () => {
     scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
   });
 
+  it('a review put aside with Answer later shows again at a new version', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    addPlanVersions(server);
+    await openDocument(user, 'NORT-7', 'Review', /Rotate tokens v2/);
+    const tab = await screen.findByTestId('document-tab');
+    await user.click(await within(tab).findByRole('button', { name: 'Answer later' }));
+    expect(within(tab).queryByRole('button', { name: 'Approve' })).toBeNull();
+
+    act(() => {
+      server.change({ kind: 'document', ids: ['stored-plan'] }, (w) => {
+        const v2 = w.documents['stored-plan']!;
+        w.earlierVersions['stored-plan']!.push(v2);
+        w.documents['stored-plan'] = {
+          ...v2,
+          version: 3,
+          markdown: '# Rotate tokens\n\nRotate hourly.\n',
+        };
+      });
+    });
+    await waitFor(() => expect(tab).toHaveTextContent('Rotate hourly.'));
+    expect(within(tab).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+  });
+
   it('an earlier version reads only, and Show latest goes back to the one under review', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
@@ -516,7 +557,7 @@ describe('versions, fragments and links in a document tab', () => {
     await waitFor(() => expect(tab).toHaveTextContent('Rotate nightly.'));
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
 
-    await user.selectOptions(within(tab).getByRole('combobox', { name: 'Version' }), '1');
+    await pickVersion(user, tab, 1);
 
     await waitFor(() => expect(tab).toHaveTextContent('Rotate weekly.'));
     expect(within(tab).queryByTestId('review-dock')).not.toBeInTheDocument();
@@ -543,6 +584,25 @@ describe('versions, fragments and links in a document tab', () => {
     expect(within(tab).queryByTestId('missing-fragment')).not.toBeInTheDocument();
   });
 
+  it('the outline lists the headings, and a click on one goes to it', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    addLinkedAndArchived(server);
+    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
+    const tab = await screen.findByTestId('document-tab');
+    await waitFor(() => expect(tab).toHaveTextContent('Run the installer.'));
+    const outline = within(tab).getByRole('navigation', { name: 'Outline' });
+    const install = await within(outline).findByRole('button', { name: 'Install' });
+    scrolled.mockClear();
+
+    await user.click(install);
+
+    expect(scrolled.mock.contexts.at(-1)).toBe(
+      within(tab).getByRole('heading', { name: 'Install' }),
+    );
+    expect(install).toHaveAttribute('aria-current', 'location');
+  });
+
   it('an earlier version that lacks the linked heading says so', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
@@ -552,7 +612,7 @@ describe('versions, fragments and links in a document tab', () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalled());
     expect(within(tab).queryByTestId('missing-fragment')).not.toBeInTheDocument();
 
-    await user.selectOptions(within(tab).getByRole('combobox', { name: 'Version' }), '1');
+    await pickVersion(user, tab, 1);
 
     await waitFor(() =>
       expect(within(tab).getByTestId('missing-fragment')).toHaveTextContent(
@@ -590,6 +650,8 @@ describe('versions, fragments and links in a document tab', () => {
         row.getAttribute('data-task-id'),
       ]);
     expect(linked()).toEqual([['install', 'NORT-7']]);
+    // Each linking task is a task card.
+    expect(within(section).getByTestId('link-card')).toHaveAttribute('data-kind', 'task');
 
     await user.click(within(section).getByRole('button', { name: /Unlink/ }));
     await waitFor(() => expect(linked()).toEqual([]));

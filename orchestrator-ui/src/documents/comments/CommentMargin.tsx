@@ -77,6 +77,8 @@ export function CommentMargin({
         {c.resolved ? ' · resolved' : ''}
         {!c.resolved && (
           <AppButton
+            variant="quiet"
+            size="small"
             icon={actionIcon('resolve')}
             className={styles.resolve}
             errorChildren={describeError}
@@ -99,10 +101,9 @@ export function CommentMargin({
           Comment on selection
         </AppButton>
       )}
-      {comments.length === 0 && !pending && !selection && (
-        <div className={styles.hint}>Select text to comment on it.</div>
-      )}
+      <span className="eyebrow">Comments</span>
       {rows}
+      <p className={styles.hint}>Select text to comment on it.</p>
     </aside>
   );
 }

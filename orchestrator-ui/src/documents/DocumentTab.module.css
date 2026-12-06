@@ -9,59 +9,6 @@
   flex-direction: column;
   height: 100%;
 }
-/* The head is on the brand rhythm: a unit above and below, and the panel's inset. */
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--unit) / 2);
-  padding: var(--unit) calc(var(--u) * 2.5);
-  border-bottom: 1px solid var(--hairline);
-  line-height: var(--line);
-}
-/* A task id and a filename title are each one long token, so nothing here
-   can rely on a space to wrap at. */
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--u);
-  align-items: baseline;
-  font-size: var(--text-sm);
-  font-family: var(--mono);
-  color: var(--fg-muted);
-}
-.task {
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-}
-.phase {
-  color: var(--slate);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-micro);
-  font-size: var(--text-sm);
-}
-.title {
-  color: var(--fg);
-}
-.version {
-  color: var(--fg-faint);
-}
-.status {
-  margin-left: auto;
-}
-.status[data-status='awaiting-review'] {
-  color: var(--attention);
-}
-.status[data-status='approved'] {
-  color: var(--ok);
-}
-.status[data-status='changes-requested'] {
-  color: var(--danger);
-}
-.taskLine {
-  display: flex;
-  align-items: baseline;
-  gap: var(--u);
-}
 /*
  * The other members of the review group, one compact row each. The rows sit
  * below the control height on purpose, so a long group does not push the
@@ -92,104 +39,50 @@
   margin-top: var(--u-half);
   font-size: var(--text-sm);
 }
-.versionPicker {
-  font: inherit;
-  color: var(--fg-muted);
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
 /* An earlier version, or a fragment this version lacks: said once, quietly. */
 .note {
   margin: var(--u-half) 0 0;
   font-size: var(--text-sm);
   color: var(--fg-faint);
 }
-.taskTitle {
-  flex: 1;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-}
 .sessionLink {
   font-size: var(--text-sm);
-}
-/*
- * The prose column. The comment margin beside it is a fixed 220px that never
- * shrinks, so without a measure every extra pixel of panel width went into
- * longer lines — dragging the panel wider made a document harder to read, not
- * easier. Capped and centred, the extra width becomes gutter instead.
- *
- * `.body` is the size container that `.prose`'s `--table-breakout: 100cqi`
- * measures: a wide table grows past the measure, up to this width.
- */
-.body {
-  container-type: inline-size;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: var(--prose-gap-loose) var(--u-2) 0;
-}
-.prose {
-  --table-breakout: 100cqi;
-  max-width: var(--measure-prose);
-  margin-inline: auto;
-}
-/* The prose and the "Referenced by" list below it. 50vh trailing, so the last
-   paragraph scrolls clear of the bottom edge. On the content, not `.body`:
-   padding is a floor on height, and a `.body` that cannot shrink below 50vh
-   overhangs the dock on a phone. */
-.column {
-  max-width: var(--measure-prose);
-  margin-inline: auto;
-  padding-bottom: 50vh;
 }
 /* "Referenced by": the tasks that link the document, below the prose. */
 .referencedBy {
   display: flex;
   flex-direction: column;
   gap: var(--u);
-  margin-top: var(--prose-gap-loose);
-  padding-top: var(--u-2);
-  border-top: 1px solid var(--border);
-  font-size: var(--text-sm);
+  margin-top: calc(var(--u) * 4.5);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
 }
 .referencedHeading {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-muted);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--line);
+  color: var(--ink);
 }
 .none {
   margin: 0;
-  color: var(--fg-faint);
+  color: var(--slate);
 }
 .fragmentHead {
   color: var(--fg-muted);
 }
 .linkList {
-  margin: 0;
+  display: grid;
+  gap: var(--u);
+  margin: var(--u) 0 0;
   padding: 0;
   list-style: none;
 }
-/* One line per task: label, title, then Unlink at the end. */
+/* One task card per link, with Unlink beside it. */
 .linkRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--u);
-  padding: var(--u-half) 0;
-  border-top: 1px solid var(--border);
-}
-.linkRow:last-child {
-  border-bottom: 1px solid var(--border);
-}
-.linkTask {
-  font-family: var(--mono);
-  color: var(--fg-muted);
-}
-.linkTitle {
-  flex: 1 1 12rem;
-  color: var(--fg);
+  gap: var(--u);
 }
 .linkForm {
   display: flex;
@@ -208,23 +101,17 @@
   padding: var(--u-3);
   color: var(--fg-faint);
 }
-.split {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-/* The dock. `flex: none`, so the document is the only thing that gives. */
+/* The dock. `flex: none`, so the document is the only thing that gives. The review dock
+   brings its own rule and padding; an agent's wait takes the band below. */
 .dock {
   flex: none;
-  border-top: 1px solid var(--border);
-  background: var(--bg-raised);
-  padding: var(--bar-pad);
-  padding-bottom: max(var(--bar-pad), env(safe-area-inset-bottom));
 }
 /* Waiting. It takes a rule and a wash, never a glow: a glow would light its neighbours. */
 .dock[data-waiting] {
-  border-top-color: var(--attention);
+  border-top: 1px solid var(--attention);
   background: color-mix(in srgb, var(--attention) 8%, var(--bg-raised));
+  padding: var(--bar-pad);
+  padding-bottom: max(var(--bar-pad), env(safe-area-inset-bottom));
 }
 .created {
   padding: var(--u) var(--u-2);
@@ -248,5 +135,140 @@
 
 /* In the side sheet the sheet brings the gutter, so the header brings none. */
 :global([data-sheet]) .header {
+  margin-bottom: 0;
   padding: 0 0 var(--u-2);
+}
+
+/*
+ * The reading columns of `views.html`: the outline, the document at 78ch, and the comments.
+ * A panel too narrow for three keeps the document and the comments.
+ */
+.cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+}
+.cols > .outline {
+  display: none;
+}
+@container (min-width: 1100px) {
+  .cols {
+    grid-template-columns: 220px minmax(0, 860px) 320px;
+    justify-content: center;
+  }
+  .cols > .outline {
+    display: flex;
+  }
+}
+/* The document's scroll box. It is the size container that `.prose`'s
+   `--table-breakout: 100cqi` measures: a wide table grows past the measure, up to this width. */
+.body {
+  container-type: inline-size;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--u) * 4.5) calc(var(--u) * 6) 0;
+  scrollbar-width: thin;
+}
+/* The head, the prose and "Referenced by". 50vh trailing, so the last paragraph scrolls clear
+   of the bottom edge. On the content, not `.body`: padding is a floor on height, and a `.body`
+   that cannot shrink below 50vh overhangs the dock on a phone. */
+.column {
+  max-width: 78ch;
+  padding-bottom: 50vh;
+}
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-half);
+  margin-bottom: var(--u-3);
+}
+.title {
+  max-width: 24ch;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: var(--line);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+/* One mono line: the kind, the task, the version menu, the status and the reading time. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--u) * 0.75);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: calc(var(--u) * 2.25);
+  letter-spacing: 0.04em;
+  color: var(--slate);
+}
+.phase {
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-micro);
+}
+.tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u);
+  margin-left: auto;
+  font-family: var(--font-ui);
+  letter-spacing: normal;
+}
+/* The reading face, for the document only. Its headings stay in the UI face. */
+.prose {
+  --table-breakout: 100cqi;
+  font-family: var(--font-reading);
+  font-size: var(--text-md);
+  line-height: var(--line);
+  /* The mockup's measure: list items run on as one block, and a heading has one row and a
+     half over it, not two. */
+  --prose-gap-tight: 0;
+  --prose-gap-loose: calc(var(--prose-row) * 1.5);
+}
+.prose :is(h1, h2, h3, h4, h5, h6, table, pre, code) {
+  font-family: var(--font-ui);
+}
+.prose :is(pre, code) {
+  font-family: var(--font-mono);
+}
+/* The outline: the headings, a Slate line each, the one in view in Ink on an Ink rule. */
+.outline {
+  flex-direction: column;
+  gap: var(--u-half);
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(var(--u) * 5) calc(var(--u) * 1.5) var(--u-3) calc(var(--u) * 2.5);
+  scrollbar-width: none;
+}
+.outline > :global(.eyebrow) {
+  margin-bottom: calc(var(--u) * 0.75);
+}
+.outlineItem {
+  min-height: 0;
+  padding: 0 0 0 calc(var(--u) * 1.25);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.5);
+  text-align: left;
+  color: var(--slate);
+  cursor: pointer;
+}
+.outlineItem[data-depth='1'] {
+  padding-left: var(--u-3);
+}
+.outlineItem:hover {
+  color: var(--ink);
+}
+.outlineItem[aria-current] {
+  border-left-color: var(--ink);
+  font-weight: 700;
+  color: var(--ink);
 }
