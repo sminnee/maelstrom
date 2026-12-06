@@ -1,7 +1,7 @@
 .dialog {
   /* Wide enough for the 100-column content the notebook holds. `ch` is the
-     dialog's own font, so the width is set in the monospace the textarea
-     uses, plus the padding and border either side of it. */
+     dialog's own font, so the width is 100 columns of the monospace, plus the
+     padding and border either side of it. */
   font-family: var(--font-mono);
   width: min(calc(100ch + 2 * var(--u-2) + 2 * var(--u) + 2px), 100%);
   /* The UA stylesheet caps a dialog well short of the viewport, so the cap is
