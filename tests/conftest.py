@@ -49,15 +49,19 @@ def start_server(table, home) -> Iterator:
     """Serve an orchestrator over ``table`` on its own thread and loop.
 
     The server is started lazily by :func:`start`, so a test seeds the table
-    first and the server's first read holds what it seeded.
+    first and the server's first read holds what it seeded. ``agents`` are the
+    agent host's rows, as ``mael agent list --json`` prints them.
     """
     holder: dict = {}
 
-    def start(worktrees: InMemoryWorktreeSource | None = None) -> Served:
+    def start(
+        worktrees: InMemoryWorktreeSource | None = None,
+        agents: list[dict] | None = None,
+    ) -> Served:
         orch = Orchestrator(
             NotebookTaskSource(table, lambda: [PROJECT, OTHER_PROJECT]),
             worktrees or InMemoryWorktreeSource(),
-            ScriptedAsyncDaemonClient(),
+            ScriptedAsyncDaemonClient(rows={row["id"]: row for row in agents or []}),
             clock=lambda: NOW,
         )
         store = InMemoryAuthStore()

@@ -6,6 +6,7 @@ a fixed project, so no database or cwd resolution happens.
 """
 
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -273,28 +274,13 @@ class TestNext:
 # --- list: actionable-by-default filtering ---
 
 
-# --- rm ---
-
-
-class TestRm:
-    async def test_rm_deletes_task(self, runner, store):
-        a = await model.create(store, project="p", title="a")
-        result = runner.invoke(task_cli.task, ["rm", a.id])
-        assert result.exit_code == 0, result.output
-        assert f"Deleted {a.id}" in result.output
-        assert await store.load("p", a.id) is None
-
-    def test_rm_unknown_task_errors(self, runner, store):
-        result = runner.invoke(task_cli.task, ["rm", "nope"])
-        assert result.exit_code != 0
-        assert "Task not found" in result.output
-
-
 # --- launch wiring: run / add --run / next --run ---
 
 
 class TestRun:
-    async def test_run_ensures_worktree_moves_and_launches(self, runner, store, launch):
+    async def test_next_run_ensures_worktree_moves_and_launches(
+        self, runner, store, launch
+    ):
         t = await model.create(
             store,
             project="p",
@@ -303,7 +289,7 @@ class TestRun:
             mode="plan",
             content="do the thing",
         )
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
 
         # Core fn called with the task's stored (generated) branch. The model
@@ -348,29 +334,33 @@ class TestRun:
         assert runner.invoke(task_cli.task, ["run", t.id]).exit_code == 0
         launch.refresh.assert_not_called()
 
-    async def test_run_launches_when_the_refresh_fails(self, runner, store, launch):
+    async def test_next_run_launches_when_the_refresh_fails(
+        self, runner, store, launch
+    ):
         launch.setup.return_value = WorktreeSetup(
             path=launch.wt_path, name="bravo", action="reused"
         )
         launch.refresh.side_effect = OSError("boom")
-        t = await model.create(store, project="p", title="Plan it")
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        await model.create(store, project="p", title="Plan it")
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         assert ".env not refreshed: boom" in result.output
         launch.session.assert_called_once()
 
-    async def test_run_passes_the_tasks_model_to_the_launcher(
+    async def test_next_run_passes_the_tasks_model_to_the_launcher(
         self, runner, store, launch
     ):
-        t = await model.create(store, project="p", title="Plan it", model="opus")
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        await model.create(store, project="p", title="Plan it", model="opus")
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         assert launch.session.call_args.kwargs["model"] == "opus"
 
-    async def test_run_without_a_model_passes_the_default(self, runner, store, launch):
+    async def test_next_run_without_a_model_passes_the_default(
+        self, runner, store, launch
+    ):
         # A task that names no model launches on the default, never on "".
-        t = await model.create(store, project="p", title="Plan it")
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        await model.create(store, project="p", title="Plan it")
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         assert launch.session.call_args.kwargs["model"] == model.DEFAULT_MODEL
 
@@ -388,7 +378,7 @@ class TestRun:
         assert result.exit_code == 0, result.output
         assert "--model opus" in calls[0]
 
-    async def test_run_rolls_back_to_todo_when_the_start_fails(
+    async def test_next_run_rolls_back_to_todo_when_the_start_fails(
         self, runner, store, launch
     ):
         # The daemon did not start the agent. A task that never
@@ -396,7 +386,7 @@ class TestRun:
         # next run retries, and log the reason.
         launch.session.return_value = False
         t = await model.create(store, project="p", title="Plan it")
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         assert (await model.load(store, "p", t.id)).status == model.STATUS_TODO
         assert f"Left {t.id} TODO" in result.output
@@ -430,7 +420,7 @@ class TestRun:
         assert "Sync" in result.output
         assert t.id in result.output
 
-    async def test_run_reports_a_failed_push_but_still_launches(
+    async def test_next_run_reports_a_failed_push_but_still_launches(
         self, runner, store, launch
     ):
         # sync_worktree reports a rejected push as success=True plus
@@ -448,24 +438,24 @@ class TestRun:
                 push_failed=True,
             ),
         )
-        t = await model.create(store, project="p", title="Plan it")
+        await model.create(store, project="p", title="Plan it")
 
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
 
         assert result.exit_code == 0, result.output
         assert "Push failed" in result.stderr
         launch.session.assert_called_once()
 
-    async def test_run_existing_task_resumes_stale_transcript(
+    async def test_next_run_existing_task_resumes_stale_transcript(
         self, runner, store, launch, monkeypatch
     ):
-        # The relaunch path (`task run <id>`) keeps resume-on-restart: an
+        # The relaunch path (`task next --run`) keeps resume-on-restart: an
         # already-existing task with an on-disk transcript for its session-id
         # launches with `--resume`. Confirms the `fresh` fix is scoped to the
         # create-then-run callers only.
-        t = await model.create(store, project="p", title="Existing")
+        await model.create(store, project="p", title="Existing")
         monkeypatch.setattr(task_cli, "has_claude_transcript", lambda *a: True)
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         assert launch.session.call_args.kwargs["resume"] is True
         assert "(resuming)" in result.output
@@ -474,7 +464,7 @@ class TestRun:
         result = runner.invoke(task_cli.task, ["run", "nope"])
         assert result.exit_code != 0
         assert "Task not found" in result.output
-        launch.session.assert_not_called()
+        launch.exec.assert_not_called()
 
     async def test_run_missing_project_path_errors(
         self, runner, store, monkeypatch, tmp_path
@@ -505,16 +495,14 @@ class TestNewSession:
 
     async def test_reopens_a_done_task_on_a_new_session_id(self, runner, store, launch):
         t = await self._done_task(store)
-        result = runner.invoke(
-            task_cli.task, ["run", t.id, "--daemon", "--new-session"]
-        )
+        result = runner.invoke(task_cli.task, ["run", t.id, "--cli", "--new-session"])
         assert result.exit_code == 0, result.output
         stored = await model.load(store, "p", t.id)
         assert stored.status == model.STATUS_IN_PROGRESS
         assert [s.id for s in stored.sessions][0] == "sess-old"
-        kwargs = launch.session.call_args.kwargs
-        assert kwargs["session_id"] == stored.sessions[-1].id != "sess-old"
-        assert kwargs["resume"] is False
+        line = describe(launch.exec.call_args.args[0])
+        assert f"--session-id {stored.sessions[-1].id}" in line
+        assert "--resume" not in line
 
     async def test_refuses_while_an_earlier_session_is_live(
         self, runner, store, launch, monkeypatch
@@ -525,31 +513,19 @@ class TestNewSession:
         result = runner.invoke(task_cli.task, ["run", t.id, "--new-session"])
         assert result.exit_code != 0
         assert "already has a live Claude session" in result.output
-        launch.session.assert_not_called()
+        launch.exec.assert_not_called()
         assert [s.id for s in (await model.load(store, "p", t.id)).sessions] == [
             "sess-old"
         ]
-
-    async def test_a_failed_start_keeps_the_sessions_it_had(
-        self, runner, store, launch
-    ):
-        launch.session.return_value = False
-        t = await self._done_task(store)
-        result = runner.invoke(
-            task_cli.task, ["run", t.id, "--daemon", "--new-session"]
-        )
-        assert result.exit_code == 0, result.output
-        stored = await model.load(store, "p", t.id)
-        assert [s.id for s in stored.sessions] == ["sess-old"]
 
     async def test_refuses_a_cancelled_task(self, runner, store, launch):
         t = await model.create(store, project="p", title="t")
         t.status = model.STATUS_CANCELLED
         await store.save(t)
-        result = runner.invoke(task_cli.task, ["run", t.id, "--new-session"])
+        result = runner.invoke(task_cli.task, ["run", t.id, "--cli", "--new-session"])
         assert result.exit_code != 0
         assert "a new session cannot start on it" in result.output
-        launch.session.assert_not_called()
+        launch.exec.assert_not_called()
 
 
 def _live_session(pid=1, cwd=Path("/work/tree"), session_id=None):
@@ -596,9 +572,9 @@ class TestDuplicateLaunchPrecheck:
         # re-runnable, so the guard does NOT block.
         t = await model.create(store, project="p", title="t")
         _patch_live_sessions(monkeypatch, [])
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["run", t.id, "--cli"])
         assert result.exit_code == 0, result.output
-        launch.session.assert_called_once()
+        launch.exec.assert_called_once()
         assert (await model.load(store, "p", t.id)).status == model.STATUS_IN_PROGRESS
 
     async def test_sibling_session_in_shared_worktree_does_not_block(
@@ -616,9 +592,9 @@ class TestDuplicateLaunchPrecheck:
             monkeypatch,
             [_live_session(pid=111, cwd=Path("/work/shared"), session_id=two_sid)],
         )
-        result = runner.invoke(task_cli.task, ["run", three.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["run", three.id, "--cli"])
         assert result.exit_code == 0, result.output
-        launch.session.assert_called_once()
+        launch.exec.assert_called_once()
         assert (
             await model.load(store, "p", three.id)
         ).status == model.STATUS_IN_PROGRESS
@@ -939,16 +915,6 @@ class TestRunCli:
         launch.setup.assert_not_called()
         launch.exec.assert_not_called()
 
-    async def test_a_driven_agent_launches_on_the_daemon(
-        self, runner, store, launch, monkeypatch
-    ):
-        monkeypatch.setenv("MAEL_HARNESS_TYPE", "daemon")
-        t = await model.create(store, project="p", title="Go")
-        result = runner.invoke(task_cli.task, ["run", t.id])
-        assert result.exit_code == 0, result.output
-        launch.session.assert_called_once()
-        launch.exec.assert_not_called()
-
     def test_here_is_removed(self, runner, store, launch):
         result = runner.invoke(task_cli.task, ["run", "x", "--here"])
         assert result.exit_code == 2
@@ -1016,7 +982,7 @@ class TestSessions:
     @pytest.fixture
     def server(self, monkeypatch):
         client = MagicMock()
-        client.get.return_value = {"sessionLogs": self.LOGS}
+        client.request.return_value = {"sessionLogs": self.LOGS}
         monkeypatch.setattr(task_cli.OrchestratorClient, "for_tasks", lambda: client)
         return client
 
@@ -1026,7 +992,9 @@ class TestSessions:
         monkeypatch.setenv("MAEL_TASK_ID", "T-1")
         result = runner.invoke(task_cli.task, ["sessions", "--project", "p"])
         assert result.exit_code == 0, result.output
-        server.get.assert_called_once_with("/api/tasks/p/T-1/session-logs")
+        server.request.assert_called_once_with(
+            "GET", "/api/tasks/p/T-1/session-logs", None
+        )
         rows = [line.split() for line in result.output.splitlines()[2:]]
         assert rows == [
             [
@@ -1048,7 +1016,7 @@ class TestSessions:
         assert json.loads(result.output) == self.LOGS
 
     def test_an_unknown_task_is_refused(self, runner, server):
-        server.get.side_effect = OrchestratorRefused("unknown_id", "No task", 404)
+        server.request.side_effect = OrchestratorRefused("unknown_id", "No task", 404)
         result = runner.invoke(task_cli.task, ["sessions", "T-9", "--project", "p"])
         assert result.exit_code != 0
         assert "Task not found: T-9" in result.output
@@ -1324,23 +1292,20 @@ class TestCurrent:
 
 
 class TestEnvThreading:
-    async def test_run_threads_task_id_and_parent_env(self, runner, store, launch):
+    async def test_next_run_threads_task_id_and_parent_env(self, runner, store, launch):
         # A child task carries a parent; both ids should reach the session env.
-        await model.create(
-            store, project="p", title="Parent task", parent="linear.ME-1"
-        )
         t = await model.create(store, project="p", title="Child", parent="linear.ME-1")
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         env = launch.session.call_args.kwargs["env"]
         assert env["MAEL_TASK_ID"] == t.id
         assert env["MAEL_TASK_PARENT"] == "linear.ME-1"
 
-    async def test_run_self_parents_when_orphan(self, runner, store, launch):
+    async def test_next_run_self_parents_when_orphan(self, runner, store, launch):
         # A parentless task self-parents so the chain it emits nests under it
         # and shares its branch, rather than each child becoming a fresh orphan.
         t = await model.create(store, project="p", title="Orphan")
-        result = runner.invoke(task_cli.task, ["run", t.id, "--daemon"])
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
         assert result.exit_code == 0, result.output
         env = launch.session.call_args.kwargs["env"]
         assert env["MAEL_TASK_ID"] == t.id
@@ -1637,38 +1602,43 @@ class TestAddScheduled:
 @pytest.mark.parametrize(
     "args",
     [
-        ["task", "log", "T-1", "a line"],
-        ["task", "next"],
-        ["task", "edit", "T-1"],
-        ["task", "reconcile"],
-        ["task", "update", "T-1", "a title"],
-        ["task", "rm", "T-1"],
-        ["task", "run", "T-1"],
-        ["comms", "new", "a title"],
-        ["comms", "list"],
-        ["comms", "close", "C-1"],
-        ["comms", "edit", "C-1", "--title", "t"],
-        ["comms", "link", "C-1", "T-1"],
-        ["comms", "landings"],
-        ["wiki", "list"],
-        ["wiki", "read", "a-page"],
-        ["wiki", "update", "a-page", "--content-file", "-"],
-        ["gh", "link-pr", "9"],
-        ["gh", "withdraw-pr"],
-        ["session", "list"],
-        ["session", "info"],
-        ["linear", "plan", "ENG-1"],
+        pytest.param(["task", "log", "T-1", "a line"], id="task log"),
+        pytest.param(["task", "next"], id="task next"),
+        pytest.param(["task", "edit", "T-1"], id="task edit"),
+        pytest.param(["task", "reconcile"], id="task reconcile"),
+        pytest.param(["task", "update", "T-1", "a title"], id="task update"),
+        pytest.param(["task", "run", "T-1", "--cli"], id="task run --cli"),
+        pytest.param(["task", "add", "a title", "--edit"], id="task add --edit"),
+        pytest.param(
+            ["task", "add", "a title", "--run", "--cli"], id="task add --run --cli"
+        ),
+        pytest.param(["comms", "new", "a title"], id="comms new"),
+        pytest.param(["comms", "list"], id="comms list"),
+        pytest.param(["comms", "close", "C-1"], id="comms close"),
+        pytest.param(["comms", "edit", "C-1", "--title", "t"], id="comms edit"),
+        pytest.param(["comms", "link", "C-1", "T-1"], id="comms link"),
+        pytest.param(["comms", "landings"], id="comms landings"),
+        pytest.param(["wiki", "list"], id="wiki list"),
+        pytest.param(["wiki", "read", "a-page"], id="wiki read"),
+        pytest.param(
+            ["wiki", "update", "a-page", "--content-file", "-"], id="wiki update"
+        ),
+        pytest.param(["session", "list"], id="session list"),
+        pytest.param(["session", "info"], id="session info"),
+        pytest.param(["linear", "plan", "ENG-1"], id="linear plan"),
     ],
-    ids=lambda a: " ".join(a[:2]),
 )
-def test_a_local_state_write_is_refused_in_a_delegated_agent(runner, monkeypatch, args):
-    """The agent's task is on the parent, so a local write would reach no one."""
-    monkeypatch.setenv(PARENT_URL_ENV, "https://parent:3030")
+def test_a_local_state_write_is_refused_with_a_parent(runner, monkeypatch, args):
+    """The tasks are on the parent, so a local write would reach no one.
+
+    ``refuse_with_parent``'s own tests cover the message of each parent source.
+    """
+    monkeypatch.delenv(PARENT_URL_ENV, raising=False)
+    config = Path(os.environ["MAEL_NOTEBOOK_ROOT"]) / "config.yaml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("parent: https://parent:3030\n")
 
     result = runner.invoke(cli, args)
 
-    assert result.exit_code == 1
-    assert (
-        f"`mael {args[0]} {args[1]}` uses the local state database, "
-        "and this agent's task is on https://parent:3030." in result.output
-    )
+    assert result.exit_code == 1, result.output
+    assert "uses the local state database" in result.output
