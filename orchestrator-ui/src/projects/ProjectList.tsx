@@ -15,17 +15,20 @@ export function ProjectList() {
 
   return (
     <div className={styles.view} data-testid="project-list">
-      <div className={styles.toolbar}>
-        <AppButton icon={actionIcon('new')} onClick={addProject.open}>
+      <div className={styles.head}>
+        <span className={styles.count}>
+          {rows.length} {rows.length === 1 ? 'project' : 'projects'}
+        </span>
+        <AppButton variant="ink" icon={actionIcon('new')} onClick={addProject.open}>
           Add project
         </AppButton>
       </div>
       <table className={styles.table}>
         <thead>
           <tr>
-            <th>project</th>
-            <th>worktrees</th>
-            <th>linear</th>
+            <th>Project</th>
+            <th>Worktrees</th>
+            <th>Linear</th>
           </tr>
         </thead>
         <tbody>
@@ -42,7 +45,7 @@ export function ProjectList() {
                   {row.name}
                 </button>
               </td>
-              <td className={`${styles.count} nowrap`}>{`${row.openWorktrees} open`}</td>
+              <td className="nowrap">{`${row.openWorktrees} open`}</td>
               <td className={row.hasLinear ? undefined : styles.faint} data-linear={row.hasLinear}>
                 {row.hasLinear ? 'Linear' : 'none'}
               </td>

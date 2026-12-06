@@ -58,7 +58,7 @@ export function WorktreeLinks({
       {worktree && !worktree.isClosed && (
         <PanelLink tab={changesTab(worktree.id)}>Changes</PanelLink>
       )}
-      <PrChip pr={pr ?? undefined} size="large" className={chipClassName} />
+      <PrChip pr={pr ?? undefined} className={chipClassName} />
       <DevEnvLinks worktree={worktree} />
       <CmuxControl worktree={worktree} />
     </>

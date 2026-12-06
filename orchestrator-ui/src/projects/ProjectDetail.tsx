@@ -38,10 +38,10 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
   if (!row) {
     return (
       <Dialog label={projectId} onClose={close} testId="project-detail">
-        <p>{status === 'ready' ? `No project ${projectId}` : 'Loading…'}</p>
-        <DialogFooter>
-          <AppButton onClick={close}>Close</AppButton>
-        </DialogFooter>
+        <DialogHeader title={projectId} onClose={close} />
+        <p className={styles.faint}>
+          {status === 'ready' ? `No project ${projectId}` : 'Loading…'}
+        </p>
       </Dialog>
     );
   }
@@ -104,6 +104,7 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
       )}
       <DialogFooter>
         <AppButton
+          variant="ghost"
           icon={actionIcon('launch')}
           disabled={setUp.isPending}
           onClick={() =>

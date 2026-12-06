@@ -30,20 +30,9 @@ describe('PrChip', () => {
     );
   });
 
-  it('parts merged from ready, which the old dot could not', () => {
-    // One render each: two in the same container cannot say which chip is
-    // which, so the assertion would hold even if the two tones swapped.
-    const merged = render(<PrChip pr={withPr({ state: 'merged' })} />);
-    expect(screen.getByRole('link', { name: /PR #118/ })).toHaveAttribute('data-tone', 'special');
-    merged.unmount();
-    render(<PrChip pr={withPr({ state: 'ready' })} />);
-    expect(screen.getByRole('link', { name: /PR #118/ })).toHaveAttribute('data-tone', 'good');
-  });
-
   it('reads a draft as a draft, whatever its checks are doing', () => {
     render(<PrChip pr={withPr({ state: 'ci-failed', draft: true })} />);
-    const link = screen.getByRole('link', { name: 'PR #118, draft' });
-    expect(link).toHaveAttribute('data-tone', 'quiet');
+    expect(screen.getByRole('link', { name: 'PR #118, draft' })).toBeInTheDocument();
   });
 
   it('is text, not a dead link, when the repo has no browse URL', () => {
@@ -55,12 +44,7 @@ describe('PrChip', () => {
   it('names a PR with no state by its number alone', () => {
     // A registered PR the worktree no longer reads: its state is unknown.
     render(<PrChip pr={withPr({ state: '' })} />);
-    expect(screen.getByRole('link', { name: 'PR #118' })).toHaveAttribute('data-tone', 'neutral');
-  });
-
-  it('opens to say its state only where there is room to open', () => {
-    render(<PrChip pr={withPr()} size="large" />);
-    expect(screen.getByRole('link', { name: /PR #118/ })).toHaveAttribute('data-size', 'large');
+    expect(screen.getByRole('link', { name: 'PR #118' })).toBeInTheDocument();
   });
 });
 
@@ -71,6 +55,6 @@ describe('PrChip inside a clickable row', () => {
     render(<PrChip pr={withPr()} link={false} />);
     expect(screen.queryByRole('link')).toBeNull();
     // The reading survives: only the anchor goes.
-    expect(screen.getByLabelText('PR #118, ready to merge')).toHaveAttribute('data-tone', 'good');
+    expect(screen.getByLabelText('PR #118, ready to merge')).toBeInTheDocument();
   });
 });

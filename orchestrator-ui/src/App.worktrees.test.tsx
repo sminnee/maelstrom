@@ -31,7 +31,7 @@ describe("the Project dialog's Worktrees tab", () => {
 
   it('lists the closed worktrees too when the URL says so', async () => {
     await openWorktrees('northwind', 'closed=1&');
-    expect(screen.getByLabelText('Show closed')).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
     expect(listedIds()).toEqual([
       'northwind-alpha',
       'northwind-bravo',
@@ -46,7 +46,7 @@ describe("the Project dialog's Worktrees tab", () => {
     await openWorktrees('maelstrom');
     expect(row('maelstrom-charlie')).toBeNull();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Show closed' }));
+    await user.click(screen.getByRole('radio', { name: 'All' }));
     await waitFor(() => expect(row('maelstrom-charlie')).not.toBeNull());
     expect(row('maelstrom-charlie')).toHaveAttribute('data-closed', 'true');
   });
@@ -56,7 +56,7 @@ describe("the Project dialog's Worktrees tab", () => {
 
     expect(row('northwind-bravo')).toHaveTextContent('feat/db-migrate');
     expect(row('northwind-bravo')).toHaveTextContent('7');
-    expect(row('northwind-delta')).toHaveTextContent('#118');
+    expect(within(row('northwind-delta')!).getByLabelText(/^PR #118/)).toBeInTheDocument();
   });
 
   it('reads the remote column from the PR when there is one, and the push when there is not', async () => {
@@ -337,7 +337,7 @@ describe("the Project dialog's Worktrees tab", () => {
   it('refuses a sync on a closed worktree, as the server does', async () => {
     const user = userEvent.setup();
     const { server } = await openWorktrees('maelstrom');
-    await user.click(screen.getByRole('checkbox', { name: 'Show closed' }));
+    await user.click(screen.getByRole('radio', { name: 'All' }));
     await waitFor(() => expect(row('maelstrom-charlie')).not.toBeNull());
 
     // A closed worktree holds no branch, so it is offered no sync at all.

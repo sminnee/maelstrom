@@ -1,21 +1,14 @@
-import type { ChipTone } from '../protocol/chipTone';
 import type { MergeRequestStatus, WorktreeMergeRequest } from '../protocol/entities';
-import { HueChip } from '../ui/HueChip';
+import { Tag } from '../ui/Tag';
 import { GateLozenge } from './GateLozenge';
 import styles from './MergeRequestChip.module.css';
 
-const TONES: Record<MergeRequestStatus, ChipTone> = {
-  queued: 'busy',
-  building: 'busy',
-  passed: 'good',
-  stale: 'bad',
-  failed: 'bad',
-  withdrawn: 'quiet',
-  merged: 'special',
-};
+/** The statuses that wait on the user: the Build went wrong, or `main` moved under it. */
+const NEEDS_YOU: ReadonlySet<MergeRequestStatus> = new Set(['failed', 'stale']);
 
 /**
- * A `merge: local` branch's **Merge request**: its id in its status's colour.
+ * A `merge: local` branch's **Merge request**: a Tag of its id and its status, in Seal when it
+ * waits on the user.
  * While its Build runs, the Build's **Gate lozenge** follows it, though the
  * gate job runs in a Build worktree that has no node of its own.
  */
@@ -33,9 +26,11 @@ export function MergeRequestChip({
   const label = `Merge request ${mr.id}, ${mr.status}`;
   return (
     <span className={[styles.mr, className].filter(Boolean).join(' ')} data-state={mr.status}>
-      <HueChip word={mr.status} tone={TONES[mr.status] ?? 'neutral'} label={label}>
-        {mr.id}
-      </HueChip>
+      <span aria-label={label} title={label}>
+        <Tag tone={NEEDS_YOU.has(mr.status) ? 'attention' : undefined}>
+          {mr.id} {mr.status}
+        </Tag>
+      </span>
       {mr.status === 'building' && mr.gate && (
         <GateLozenge gate={mr.gate} interactive={interactive} />
       )}

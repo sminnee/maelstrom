@@ -13,9 +13,15 @@ import { AppButton } from '../ui/AppButton';
 import { useUnitOperation } from '../console/useConsole';
 import { endedBadly, unitWords } from '../selectors/operations';
 import { CommandSet } from '../ui/CommandSet';
+import { KnobSwitch } from '../ui/KnobSwitch';
 import { StepMeter } from '../ui/StepMeter';
 import { WorktreeCommands, WorktreeLinks } from './WorktreeControls';
 import styles from './WorktreeTable.module.css';
+
+const SHOW_OPTIONS = [
+  { id: 'open', label: 'Open' },
+  { id: 'all', label: 'All' },
+] as const;
 
 /**
  * One project's worktrees, and the operations over them. The Project dialog's Worktrees tab
@@ -62,33 +68,28 @@ export function WorktreeTable({ project }: { project: ProjectId }) {
         >
           Refresh
         </AppButton>
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={worktreeFilters.showClosed}
-            onChange={() =>
-              go(
-                { worktreeFilters: { showClosed: !worktreeFilters.showClosed } },
-                { replace: true },
-              )
-            }
-          />
-          <span>Show closed</span>
-        </label>
+        <KnobSwitch
+          label="Show"
+          options={SHOW_OPTIONS}
+          value={worktreeFilters.showClosed ? 'all' : 'open'}
+          onChange={(show) =>
+            go({ worktreeFilters: { showClosed: show === 'all' } }, { replace: true })
+          }
+        />
       </div>
       {terminal}
       {rows.length > 0 && (
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>worktree</th>
-              <th>branch</th>
-              <th>dirty</th>
-              <th>local</th>
-              <th>remote</th>
-              <th>pr</th>
-              <th>links</th>
-              <th>agents</th>
+              <th>Worktree</th>
+              <th>Branch</th>
+              <th>Dirty</th>
+              <th>Local</th>
+              <th>Remote</th>
+              <th>PR</th>
+              <th>Links</th>
+              <th>Agents</th>
               <th />
             </tr>
           </thead>
