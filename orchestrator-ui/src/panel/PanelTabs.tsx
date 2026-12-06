@@ -144,20 +144,20 @@ export function PanelTabs({
         </span>
       )}
       <span className={styles.spacer} />
-      <PanelShowControls />
+      <BodyControls />
     </div>
   );
 }
 
 /**
  * The end of the strip. The wide layout has Full width and Hide the panel, or "Show the
- * desk" when the panel is at full width: a document or the Changes tab takes it by itself.
- * The medium layout draws the panel over the view, so "Show the desk" is its one control.
+ * desk" when the panel is at full width. The medium layout draws the panel over the view,
+ * so "Show the desk" is its one control.
  */
-function PanelShowControls() {
+function BodyControls() {
   const mode = useLayoutMode();
   const body = useBody();
-  const setPanel = useAppStore((s) => s.setPanel);
+  const setBody = useAppStore((s) => s.setBody);
   const showView = useShowView();
   const showDesk = (
     <AppButton
@@ -173,11 +173,11 @@ function PanelShowControls() {
   return (
     <span className={styles.controls}>
       {body.view ? (
-        <IconButton label="Full width" icon="fit" onClick={() => setPanel('full')} />
+        <IconButton label="Full width" icon="fit" onClick={() => setBody('rightOnly')} />
       ) : (
         showDesk
       )}
-      <IconButton label="Hide the panel" icon="chevron" onClick={() => setPanel('hidden')} />
+      <IconButton label="Hide the panel" icon="chevron" onClick={() => setBody('leftOnly')} />
     </span>
   );
 }

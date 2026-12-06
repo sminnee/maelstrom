@@ -43,6 +43,7 @@ describe('the wide layout: the main view and the panel', () => {
     const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
     await user.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
     expect(panel()).toBeVisible();
+    expect(screen.getByTestId('task-list')).toBeInTheDocument();
     expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAccessibleName(/NORT-7/);
   });
 
@@ -77,39 +78,39 @@ describe('the wide layout: the main view and the panel', () => {
     expect(panelWidth()).toBe(900);
   });
 
-  it('takes the full width, and "Show the desk" gives the split back', async () => {
-    const user = userEvent.setup();
-    await renderApp({ url: SESSION });
-    await user.click(within(panel()).getByRole('button', { name: 'Full width' }));
-    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
-    expect(panel().style.width).toBe('');
-    expect(screen.queryByTestId('grip')).toBeNull();
-    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
-    expect(screen.getByTestId('canvas')).toBeInTheDocument();
-    expect(panel()).toBeVisible();
-  });
-  it('gives a document the full width; "Show the desk" holds the split until another tab', async () => {
+  it('takes the full width for every tab, and "Show the desk" gives the split back', async () => {
     const user = userEvent.setup();
     await renderApp({ url: SESSION });
     clickNode('NORT-7');
     await user.click(within(expanded()).getByRole('link', { name: 'Review' }));
+    await user.click(within(panel()).getByRole('button', { name: 'Full width' }));
+    expect(screen.getByTestId('document-tab')).toBeVisible();
     expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
-    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
-    expect(screen.getByTestId('canvas')).toBeInTheDocument();
-
-    const documentTab = within(tabStrip()).getByRole('tab', { selected: true });
-    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
-    expect(documentTab).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByTestId('canvas')).toBeInTheDocument();
-    await user.click(documentTab);
-    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
-
-    // The Changes tab reads full width too.
-    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
+    expect(panel().style.width).toBe('');
+    expect(screen.queryByTestId('grip')).toBeNull();
+    // Opening a tab does not change the layout.
     await user.click(
       within(screen.getByTestId('worktree-bar')).getByRole('link', { name: 'Changes' }),
     );
     expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
+  });
+
+  it('opens a document and the Changes tab beside the desk', async () => {
+    const user = userEvent.setup();
+    await renderApp({ url: SESSION });
+    clickNode('NORT-7');
+    await user.click(within(expanded()).getByRole('link', { name: 'Review' }));
+    expect(screen.getByTestId('document-tab')).toBeVisible();
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
+    await user.click(
+      within(screen.getByTestId('worktree-bar')).getByRole('link', { name: 'Changes' }),
+    );
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    expect(panel()).toBeVisible();
   });
 });
 

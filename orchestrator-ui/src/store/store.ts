@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ConnectionState } from '../live/changeStream';
 import type { TranscriptState } from '../live/transcriptReducer';
 import type { AgentId, OperationId } from '../protocol/ids';
-import type { NewWorkSeed, PanelShow, PanelTab, UiState } from './uiSlice';
+import type { NewWorkSeed, BodyShow, PanelTab, UiState } from './uiSlice';
 import { initialUiState } from './uiSlice';
 import {
   closeTabs as closeTabsIn,
@@ -22,12 +22,12 @@ export interface AppStore {
   setTranscript(agentId: AgentId, state: TranscriptState): void;
   dropTranscript(agentId: AgentId): void;
   reset(): void;
-  /** How the body draws the panel. See `layout/useBody.ts`. */
-  setPanel(panel: PanelShow): void;
+  /** What the body shows. See `BodyShow` and `layout/useBody.ts`. */
+  setBody(body: BodyShow): void;
   /**
    * Open a tab, or touch it as the active one, and show the panel. A split tab opened again
-   * leaves the split and fills the body. The location names the active tab; this keeps the
-   * open set in step with it.
+   * stops being the split tab and fills its group. The location names the active tab; this
+   * keeps the open set in step with it.
    */
   openTab(tab: PanelTab): void;
   /**
@@ -72,8 +72,6 @@ export interface AppStore {
   answerLater(key: string): void;
   /** Bring a wait put aside back. */
   review(key: string): void;
-  /** Keep the reading tab `key` beside the main view: see `UiState.splitHeldFor`. */
-  holdSplit(key: string | null): void;
 }
 
 /** The store's tabs, with the active one the location names. */
@@ -119,12 +117,12 @@ export const useAppStore = create<AppStore>()(
           return { transcripts };
         }),
       reset: () => set({ ui: initialUiState(), transcripts: {}, connection: 'connecting' }),
-      setPanel: (panel) => set((s) => (s.ui.panel === panel ? s : { ui: { ...s.ui, panel } })),
+      setBody: (body) => set((s) => (s.ui.body === body ? s : { ui: { ...s.ui, body } })),
       // Opening a tab always shows the panel: a link must show what it opened.
       openTab: (tab) =>
         set((s) => {
           const ui = withTabs(s.ui, openTabIn(tabState(s.ui, null), tab));
-          return { ui: { ...ui, panel: ui.panel === 'hidden' ? 'beside' : ui.panel } };
+          return { ui: { ...ui, body: ui.body === 'leftOnly' ? 'split' : ui.body } };
         }),
       toggleSplit: (key, groupOf, active) => {
         const next = toggleSplitIn(tabState(get().ui, active), key, groupOf);
@@ -170,8 +168,6 @@ export const useAppStore = create<AppStore>()(
             ? { ui: { ...s.ui, later: s.ui.later.filter((k) => k !== key) } }
             : s,
         ),
-      holdSplit: (splitHeldFor) =>
-        set((s) => (s.ui.splitHeldFor === splitHeldFor ? s : { ui: { ...s.ui, splitHeldFor } })),
     }),
     {
       name: TABS_STORAGE_KEY,

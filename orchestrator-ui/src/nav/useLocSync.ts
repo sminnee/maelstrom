@@ -17,14 +17,14 @@ export function useLocSync() {
   const { panel } = useLoc();
   const mode = useLayoutMode();
   const openTab = useAppStore((s) => s.openTab);
-  const setPanel = useAppStore((s) => s.setPanel);
+  const setBody = useAppStore((s) => s.setBody);
 
   // A document tab's version and fragment change under one key, so the whole tab is the dep.
   const panelState = panel ? JSON.stringify(panel) : null;
   useLayoutEffect(() => {
     if (mode === 'narrow') return;
     if (panel) openTab(panel);
-    else if (mode === 'medium') setPanel('hidden');
+    else if (mode === 'medium') setBody('leftOnly');
     // On a move to another tab or another place in one, not on every new location.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelState, mode]);
