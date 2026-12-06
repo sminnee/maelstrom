@@ -8,10 +8,11 @@
   margin: 0;
   padding: var(--u);
   flex-direction: column;
-  /* Capped at the screen: a menu no fallback fits keeps its base position
-     and overflows. */
+  /* Capped at the screen. A menu that is higher than the screen scrolls. */
   width: max-content;
   max-width: calc(100vw - 2 * var(--u));
+  max-height: calc(100vh - 2 * var(--u));
+  overflow-y: auto;
   font-size: var(--text-ui);
   color: var(--ink);
   background: var(--panel);
@@ -19,7 +20,7 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-float);
   /* See `anchoredPopover.module.css`. */
-  position-try-fallbacks: --above, --pin-left, --pin-left-above;
+  position-try-fallbacks: --above, --pin-left, --pin-left-above, --pin-bottom;
 }
 /* Offsets at (0,2,0) — see `anchoredPopover.module.css`. */
 .menu:popover-open {
