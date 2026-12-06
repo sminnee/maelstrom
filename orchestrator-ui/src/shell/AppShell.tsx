@@ -9,7 +9,7 @@ import { CommOverlay } from '../comms/CommOverlay';
 import { TaskEditor } from '../tasklist/TaskEditor';
 import { TaskList } from '../tasklist/TaskList';
 import { useLayoutMode } from '../layout/useLayoutMode';
-import { useBody } from '../layout/useBody';
+import { useBody, useEndSplitHold } from '../layout/useBody';
 import { useLocSync } from '../nav/useLocSync';
 import { useLoc } from '../nav/useNav';
 import { useAppStore } from '../store/store';
@@ -50,6 +50,7 @@ export function AppShell() {
  */
 function BodyShell() {
   const body = useBody();
+  useEndSplitHold();
   const panelWidth = useAppStore((s) => s.ui.panelWidth);
   // Above the views, so the list's scrolling box cannot clip it.
   const { view, edit: editingTaskId, newWork: newWorkOpen } = useLoc();

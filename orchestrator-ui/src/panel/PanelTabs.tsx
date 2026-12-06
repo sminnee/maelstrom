@@ -1,7 +1,7 @@
 import { tabAttribution } from '../selectors/tabs';
 import { useWorld } from '../api/useWorld';
 import { useLayoutMode } from '../layout/useLayoutMode';
-import { useShowView } from '../layout/useBody';
+import { useBody, useShowView } from '../layout/useBody';
 import { useAppStore } from '../store/store';
 import type { PanelTab } from '../store/uiSlice';
 import { actionIcon } from '../ui/actionIcons';
@@ -151,26 +151,31 @@ export function PanelTabs({
 
 /**
  * The end of the strip. The wide layout has Full width and Hide the panel, or "Show the
- * desk" when the panel is at full width. The medium layout draws the panel over the view,
- * so "Show the desk" is its one control.
+ * desk" when the panel is at full width: a document or the Changes tab takes it by itself.
+ * The medium layout draws the panel over the view, so "Show the desk" is its one control.
  */
 function PanelShowControls() {
   const mode = useLayoutMode();
-  const panel = useAppStore((s) => s.ui.panel);
+  const body = useBody();
   const setPanel = useAppStore((s) => s.setPanel);
   const showView = useShowView();
   const showDesk = (
-    <AppButton variant="quiet" size="small" onClick={showView}>
+    <AppButton
+      variant="quiet"
+      size="small"
+      icon={<Icon name="graph" size={14} />}
+      onClick={showView}
+    >
       Show the desk
     </AppButton>
   );
   if (mode === 'medium') return <span className={styles.controls}>{showDesk}</span>;
   return (
     <span className={styles.controls}>
-      {panel === 'full' ? (
-        showDesk
-      ) : (
+      {body.view ? (
         <IconButton label="Full width" icon="fit" onClick={() => setPanel('full')} />
+      ) : (
+        showDesk
       )}
       <IconButton label="Hide the panel" icon="chevron" onClick={() => setPanel('hidden')} />
     </span>

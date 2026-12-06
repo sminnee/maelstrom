@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { tabStrip, paneItem, isShowing, openSession, touchDrag } from './test/appHelpers';
-import { renderApp, resizeTo, VIEWPORTS } from './test/renderApp';
+import { expanded, tabStrip, paneItem, isShowing, openSession, touchDrag } from './test/appHelpers';
+import { clickNode, renderApp, resizeTo, VIEWPORTS } from './test/renderApp';
 
 const item = paneItem;
 /** The names of the top bar's pane links, in the order they are drawn. */
@@ -87,6 +87,29 @@ describe('the wide layout: the main view and the panel', () => {
     await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
     expect(panel()).toBeVisible();
+  });
+  it('gives a document the full width; "Show the desk" holds the split until another tab', async () => {
+    const user = userEvent.setup();
+    await renderApp({ url: SESSION });
+    clickNode('NORT-7');
+    await user.click(within(expanded()).getByRole('link', { name: 'Review' }));
+    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+
+    const documentTab = within(tabStrip()).getByRole('tab', { selected: true });
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    expect(documentTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('canvas')).toBeInTheDocument();
+    await user.click(documentTab);
+    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
+
+    // The Changes tab reads full width too.
+    await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
+    await user.click(
+      within(screen.getByTestId('worktree-bar')).getByRole('link', { name: 'Changes' }),
+    );
+    expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
   });
 });
 

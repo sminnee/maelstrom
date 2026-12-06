@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, type RenderResult } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, type RenderResult } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter } from 'react-router';
@@ -140,8 +140,15 @@ export function resizeTo(viewport: keyof typeof VIEWPORTS | number) {
   setViewportWidth(typeof viewport === 'number' ? viewport : VIEWPORTS[viewport]);
 }
 
-/** Click a canvas node: a plain click event, as the canvas reads it from `data-task-id`. */
+/**
+ * Click a canvas node: a plain click event, as the canvas reads it from `data-task-id`. A
+ * document or the Changes tab takes the full width, so a user first presses "Show the desk".
+ */
 export function clickNode(taskId: string): Element {
+  if (!document.querySelector('[data-testid="canvas"]')) {
+    const showDesk = screen.queryByRole('button', { name: 'Show the desk' });
+    if (showDesk) fireEvent.click(showDesk);
+  }
   const node = document.querySelector(`[data-task-id="${taskId}"]`);
   if (!node) throw new Error(`No node for ${taskId}`);
   fireEvent.click(node);

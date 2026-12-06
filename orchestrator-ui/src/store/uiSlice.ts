@@ -90,6 +90,11 @@ export interface UiState {
    * agent's wait, or `reviewLaterKey` of a document's review.
    */
   later: string[];
+  /**
+   * The reading tab that "Show the desk" put beside the main view. A document or the Changes
+   * tab takes the full width by itself, except this one. Another active tab ends the hold.
+   */
+  splitHeldFor: string | null;
 }
 
 export interface GatesState {
@@ -126,5 +131,6 @@ export function initialUiState(): UiState {
     usage: { open: false, account: '' },
     welcomeDismissed: false,
     later: [],
+    splitHeldFor: null,
   };
 }
