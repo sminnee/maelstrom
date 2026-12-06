@@ -27,7 +27,7 @@ export function ForemanTab() {
   return (
     <div className={styles.pane} data-testid="foreman-tab">
       {!live && (
-        <div className={styles.start}>
+        <div className={styles.start} data-fill={foreman ? undefined : true}>
           <p className={styles.words}>
             {foreman
               ? 'The foreman has stopped. Resume it to go on with the conversation.'

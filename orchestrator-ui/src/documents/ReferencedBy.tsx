@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLinkDocument, useUnlinkDocument } from '../api/documents';
 import { useWorld } from '../api/useWorld';
 import type { DocumentLink } from '../protocol/documents';
@@ -9,7 +9,7 @@ import { AppButton } from '../ui/AppButton';
 import { ComboBox } from '../ui/ComboBox';
 import { IconButton } from '../ui/IconButton';
 import { TaskCard } from '../markdown/LinkCard';
-import fieldStyles from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
 import { useRecent } from '../ui/recent';
 import styles from './DocumentTab.module.css';
 
@@ -37,8 +37,6 @@ export function ReferencedBy({
   const recent = useRecent('task');
   const [picked, setPicked] = useState('');
   const [fragment, setFragment] = useState('');
-  const pickerId = useId();
-  const fragmentId = useId();
   const groups = linksByFragment(links, fragments);
   const options = useMemo(
     () =>
@@ -57,7 +55,7 @@ export function ReferencedBy({
       {groups.map((group) => (
         <div key={group.fragment} role="group" aria-label={group.fragment || 'Whole document'}>
           {group.fragment ? (
-            <AppButton variant="link" onClick={() => onShowFragment(group.fragment)}>
+            <AppButton variant="quiet" onClick={() => onShowFragment(group.fragment)}>
               #{group.fragment}
             </AppButton>
           ) : (
@@ -82,28 +80,30 @@ export function ReferencedBy({
         </div>
       ))}
       <div className={styles.linkForm}>
-        <div className={fieldStyles.field}>
-          <label htmlFor={pickerId}>Link a task</label>
-          <ComboBox
-            id={pickerId}
-            value={picked}
-            options={options}
-            recent={recent.ids}
-            onChange={setPicked}
-            placeholder="A task id or title"
-          />
-        </div>
-        <div className={fieldStyles.field}>
-          <label htmlFor={fragmentId}>To</label>
-          <select id={fragmentId} value={fragment} onChange={(e) => setFragment(e.target.value)}>
-            <option value="">Whole document</option>
-            {fragments.map((f) => (
-              <option key={f} value={f}>
-                #{f}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Field label="Link a task">
+          {(id) => (
+            <ComboBox
+              id={id}
+              value={picked}
+              options={options}
+              recent={recent.ids}
+              onChange={setPicked}
+              placeholder="A task id or title"
+            />
+          )}
+        </Field>
+        <Field label="To">
+          {(id) => (
+            <select id={id} value={fragment} onChange={(e) => setFragment(e.target.value)}>
+              <option value="">Whole document</option>
+              {fragments.map((f) => (
+                <option key={f} value={f}>
+                  #{f}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
         <AppButton
           icon={actionIcon('link')}
           disabled={!target || link.isPending}

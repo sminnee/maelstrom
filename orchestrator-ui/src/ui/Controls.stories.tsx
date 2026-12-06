@@ -94,14 +94,13 @@ function Board({ control, heading }: { control: string; heading: string }) {
       }
     >
       <h2 style={{ margin: 0, fontSize: 'var(--text-ui)' }}>{heading}</h2>
-      <Row label="AppButton — the five variants">
+      <Row label="AppButton — the four variants">
         <AppButton>Stop</AppButton>
         <AppButton variant="ink" onClick={later} processingChildren="Launching">
           Launch
         </AppButton>
         <AppButton variant="danger">Deny</AppButton>
         <AppButton variant="quiet">Edit task</AppButton>
-        <AppButton variant="link">Show more</AppButton>
         <AppButton disabled>Resume</AppButton>
       </Row>
       <Row label="AppButton with an icon">
@@ -255,14 +254,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
       </Row>
       <Row label="A dialog footer">
         <div style={{ flex: 1, border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
-          <DialogFooter
-            aside={
-              <>
-                <AppButton variant="link">Clear</AppButton>
-                <AppButton variant="link">Cancel</AppButton>
-              </>
-            }
-          >
+          <DialogFooter aside={<AppButton variant="quiet">Clear</AppButton>}>
             <AppButton icon={actionIcon('save')}>Save</AppButton>
             <AppButton variant="ink" icon={actionIcon('start')}>
               Start

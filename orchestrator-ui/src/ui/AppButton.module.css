@@ -72,22 +72,6 @@
   background: transparent;
   color: var(--ink);
 }
-.button:where([data-variant='link']) {
-  /* Text, not a chassis: it sits in a line and takes the line's height. */
-  min-height: 0;
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--hairline);
-  text-underline-offset: 0.2em;
-}
-.button:where([data-variant='link']:hover) {
-  background: none;
-  border-color: transparent;
-  text-decoration-color: currentColor;
-}
 .button[data-state='processing'] {
   opacity: 0.7;
 }

@@ -193,7 +193,7 @@ describe('the comms view', () => {
     await user.click(screen.getByRole('button', { name: 'New' }));
     let form = within(await screen.findByRole('dialog', { name: 'New work' }));
     await user.type(form.getByLabelText('What needs doing?'), 'My own words');
-    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    await user.click(form.getByRole('button', { name: 'Close' }));
 
     await goToComms(user);
     await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
@@ -216,7 +216,7 @@ describe('the comms view', () => {
     };
 
     let form = await newTaskFrom('Order export is live');
-    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    await user.click(form.getByRole('button', { name: 'Close' }));
     await user.keyboard('{Escape}');
     form = await newTaskFrom('Refunds retry on their own');
     expect(form.getByLabelText('What needs doing?')).toHaveValue(

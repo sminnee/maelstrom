@@ -1,7 +1,7 @@
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { ComboBox, type ComboOption } from './ComboBox';
-import dialog from './Dialog.module.css';
+import { Field as LabelledField } from './Field';
 
 export default { title: 'UI / ComboBox' };
 
@@ -24,10 +24,17 @@ function Field({
   const [value, setValue] = useState(initial);
   return (
     <div style={{ width: 420, padding: 20, background: 'var(--bg-raised)' }}>
-      <label className={dialog.field}>
-        <span>{label}</span>
-        <ComboBox value={value} options={options} onChange={setValue} placeholder={placeholder} />
-      </label>
+      <LabelledField label={label}>
+        {(id) => (
+          <ComboBox
+            id={id}
+            value={value}
+            options={options}
+            onChange={setValue}
+            placeholder={placeholder}
+          />
+        )}
+      </LabelledField>
       <p style={{ fontSize: 'var(--text-sm)', color: 'var(--fg-muted)' }}>
         Value: <code>{value || '(empty)'}</code>
       </p>

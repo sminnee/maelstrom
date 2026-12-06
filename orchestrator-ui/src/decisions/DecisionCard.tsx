@@ -236,7 +236,7 @@ function InlineContext({ items }: { items: MessageItem[] }) {
       {expanded && (
         <AppButton
           className={styles.more}
-          variant="link"
+          variant="quiet"
           aria-controls={bodyProps.id}
           onClick={collapse}
         >

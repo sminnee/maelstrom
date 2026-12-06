@@ -1,8 +1,8 @@
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useLinearIssues } from '../api/linear';
 import { ComboBox } from '../ui/ComboBox';
 import { Spinner } from '../ui/Spinner';
-import dialog from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
 import styles from './NewWork.module.css';
 
 /**
@@ -21,7 +21,6 @@ export function LinearFields({
   issue: string;
   setIssue: (issue: string) => void;
 }) {
-  const issueId = useId();
   const issues = useLinearIssues(project);
 
   const options = useMemo(
@@ -30,21 +29,24 @@ export function LinearFields({
   );
 
   return (
-    <div className={dialog.field}>
-      <label htmlFor={issueId}>Issue</label>
-      <ComboBox
-        id={issueId}
-        value={issue}
-        options={options}
-        onChange={setIssue}
-        placeholder={issues.isPending ? 'Reading the cycle…' : 'Choose an issue'}
-      />
+    <>
+      <Field label="Issue">
+        {(id) => (
+          <ComboBox
+            id={id}
+            value={issue}
+            options={options}
+            onChange={setIssue}
+            placeholder={issues.isPending ? 'Reading the cycle…' : 'Choose an issue'}
+          />
+        )}
+      </Field>
       {issues.isPending && <Spinner />}
       {issues.error && (
         <p className={styles.error} role="alert">
           {issues.error.message}
         </p>
       )}
-    </div>
+    </>
   );
 }

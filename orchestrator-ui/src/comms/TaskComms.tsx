@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useComms } from '../api/comms';
 import { useUpdateTask } from '../api/tasks';
 import { useWorld } from '../api/useWorld';
@@ -6,7 +6,7 @@ import type { TaskId } from '../protocol/ids';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ComboBox } from '../ui/ComboBox';
-import fieldStyles from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
 import { useRecent } from '../ui/recent';
 import { commLabel } from '../selectors/comms';
 import { CommChip } from './CommChip';
@@ -23,7 +23,6 @@ export function TaskComms({ taskId, held }: { taskId: TaskId; held: string[] }) 
   const updateTask = useUpdateTask();
   const recent = useRecent('comm');
   const [picked, setPicked] = useState('');
-  const pickerId = useId();
   // The world's copy moves when a link is written; the editor's fetched task does not.
   const linked = world.tasks[taskId]?.comms ?? held;
   const byId = useMemo(() => new Map((comms ?? []).map((c) => [c.id, c])), [comms]);
@@ -59,17 +58,18 @@ export function TaskComms({ taskId, held }: { taskId: TaskId; held: string[] }) 
           ))}
         </ul>
       )}
-      <div className={fieldStyles.field}>
-        <label htmlFor={pickerId}>Link a comm</label>
-        <ComboBox
-          id={pickerId}
-          value={picked}
-          options={options}
-          recent={recent.ids}
-          onChange={setPicked}
-          placeholder="A comm id or title"
-        />
-      </div>
+      <Field label="Link a comm">
+        {(id) => (
+          <ComboBox
+            id={id}
+            value={picked}
+            options={options}
+            recent={recent.ids}
+            onChange={setPicked}
+            placeholder="A comm id or title"
+          />
+        )}
+      </Field>
       <div className={styles.linkRow}>
         <AppButton
           icon={actionIcon('link')}

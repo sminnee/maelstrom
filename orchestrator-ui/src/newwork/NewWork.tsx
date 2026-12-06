@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { withoutRef, type Attachment } from '../api/attachments';
 import { AttachField } from '../ui/AttachField';
 import { useStartAgent } from '../api/agents';
@@ -41,7 +41,9 @@ import { hostOptions, START, useHostChoices } from '../session/useLaunchOptions'
 import { retainedKey } from '../ui/retained';
 import { TextArea } from '../ui/TextArea';
 import { useRetained } from '../ui/useRetained';
-import dialog from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import fields from '../tasklist/TaskFields.module.css';
 import styles from './NewWork.module.css';
 
 /**
@@ -500,13 +502,10 @@ export function NewWork() {
         aside={
           <>
             {/* An ordinary affordance of the field, not a remedy for a restore, so
-                it is never conditional on one having happened. Cancel holds what
-                was typed -- this is the explicit discard. */}
-            <AppButton variant="link" onClick={() => release()}>
+                it is never conditional on one having happened. The corner close
+                holds what was typed -- this is the explicit discard. */}
+            <AppButton variant="quiet" onClick={() => release()}>
               Clear
-            </AppButton>
-            <AppButton variant="link" onClick={() => close()}>
-              Cancel
             </AppButton>
           </>
         }
@@ -646,37 +645,24 @@ function Capture({
   setComms: (comms: string[]) => void;
 }) {
   // Document-global, so nothing else on the page may share them.
-  const kindName = useId();
-  const draftId = useId();
   const branchOptions = useMemo(() => branches.map((value) => ({ value })), [branches]);
   return (
     <>
       <ProjectField names={names} inView={inView} project={project} setProject={setProject} />
 
-      <fieldset className={dialog.kinds}>
-        <legend>Kind</legend>
-        {(
-          [
-            ['task', 'Task'],
-            ['agent', 'Free agent'],
-            ['investigate', 'Investigation'],
-            // Only where a Linear team is configured. Everything else about
-            // this kind is walled off in `LinearFields`.
-            ...(hasLinear ? ([['linear', 'Linear']] as const) : []),
-          ] as const
-        ).map(([value, label]) => (
-          <label key={value} className={dialog.kind}>
-            <input
-              type="radio"
-              name={kindName}
-              value={value}
-              checked={kind === value}
-              onChange={() => setKind(value)}
-            />
-            <span>{label}</span>
-          </label>
-        ))}
-      </fieldset>
+      <SegmentedControl
+        label="Kind"
+        items={[
+          { id: 'task', label: 'Task' },
+          { id: 'agent', label: 'Free agent' },
+          { id: 'investigate', label: 'Investigation' },
+          // Only where a Linear team is configured. Everything else about
+          // this kind is walled off in `LinearFields`.
+          ...(hasLinear ? [{ id: 'linear' as const, label: 'Linear' }] : []),
+        ]}
+        pressed={kind}
+        onPress={setKind}
+      />
 
       {kind === 'linear' && (
         <>
@@ -696,28 +682,29 @@ function Capture({
       {kind === 'task' && comms.length > 0 && <LinkedComms comms={comms} setComms={setComms} />}
 
       {kind !== 'linear' && (
-        <div className={dialog.field}>
-          <label htmlFor={draftId}>What needs doing?</label>
-          <AttachField
-            project={project}
-            bucket={bucket}
-            attached={attached}
-            onAttach={(a) => {
-              onAttached(a, bucket);
-              setDraft(draft ? `${draft}\n\n${a.markdown}` : a.markdown);
-            }}
-            onRemove={onRemoved}
-          >
-            <TextArea
-              grow
-              id={draftId}
-              className={styles.draft}
-              rows={1}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-          </AttachField>
-        </div>
+        <Field label="What needs doing?">
+          {(draftId) => (
+            <AttachField
+              project={project}
+              bucket={bucket}
+              attached={attached}
+              onAttach={(a) => {
+                onAttached(a, bucket);
+                setDraft(draft ? `${draft}\n\n${a.markdown}` : a.markdown);
+              }}
+              onRemove={onRemoved}
+            >
+              <TextArea
+                grow
+                id={draftId}
+                className={styles.draft}
+                rows={1}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </AttachField>
+          )}
+        </Field>
       )}
 
       {/* A free agent has no task to derive a branch from, so it names one
@@ -725,10 +712,11 @@ function Capture({
       {kind === 'agent' && (
         <>
           <div className={styles.branchRow}>
-            <label className={dialog.field}>
-              <span>Branch</span>
-              <ComboBox value={branch} options={branchOptions} onChange={setBranch} />
-            </label>
+            <Field label="Branch">
+              {(id) => (
+                <ComboBox id={id} value={branch} options={branchOptions} onChange={setBranch} />
+              )}
+            </Field>
             <AppButton
               icon={actionIcon('suggest')}
               disabled={busy || !draft.trim()}
@@ -737,19 +725,18 @@ function Capture({
               Suggest
             </AppButton>
           </div>
-          <label className={dialog.field}>
-            <span>Mode</span>
-            <ModeSelect mode={mode} onChange={setMode} />
-          </label>
-          <div className={dialog.row}>
-            <label className={dialog.field}>
-              <span>Model</span>
-              <ModelSelect model={model} onChange={setModel} />
-            </label>
-            <label className={dialog.field}>
-              <span>Execute Model</span>
-              <ExecuteModelSelect model={executeModel} onChange={setExecuteModel} />
-            </label>
+          <Field label="Mode">
+            {(id) => <ModeSelect id={id} mode={mode} onChange={setMode} />}
+          </Field>
+          <div className={fields.row}>
+            <Field label="Model">
+              {(id) => <ModelSelect id={id} model={model} onChange={setModel} />}
+            </Field>
+            <Field label="Execute Model">
+              {(id) => (
+                <ExecuteModelSelect id={id} model={executeModel} onChange={setExecuteModel} />
+              )}
+            </Field>
           </div>
         </>
       )}
@@ -757,24 +744,26 @@ function Capture({
       {/* No Suggest: the branch is not new work. */}
       {kind === 'investigate' && (
         <>
-          <label className={dialog.field}>
-            <span>Branch</span>
-            <ComboBox
-              value={branch}
-              options={branchOptions}
-              onChange={setBranch}
-              placeholder={mainBranch}
-            />
-          </label>
-          <div className={dialog.row}>
-            <label className={dialog.field}>
-              <span>Mode</span>
-              <ModeSelect mode={mode} onChange={setMode} modes={INVESTIGATE_MODES} />
-            </label>
-            <label className={dialog.field}>
-              <span>Model</span>
-              <ModelSelect model={model} onChange={setModel} />
-            </label>
+          <Field label="Branch">
+            {(id) => (
+              <ComboBox
+                id={id}
+                value={branch}
+                options={branchOptions}
+                onChange={setBranch}
+                placeholder={mainBranch}
+              />
+            )}
+          </Field>
+          <div className={fields.row}>
+            <Field label="Mode">
+              {(id) => (
+                <ModeSelect id={id} mode={mode} onChange={setMode} modes={INVESTIGATE_MODES} />
+              )}
+            </Field>
+            <Field label="Model">
+              {(id) => <ModelSelect id={id} model={model} onChange={setModel} />}
+            </Field>
           </div>
         </>
       )}
@@ -785,10 +774,15 @@ function Capture({
       {kind === 'task' && (
         <>
           <div className={styles.branchRow}>
-            <label className={dialog.field}>
-              <span>Branch</span>
-              <input value={task.branch} onChange={(e) => patchTask({ branch: e.target.value })} />
-            </label>
+            <Field label="Branch">
+              {(id) => (
+                <input
+                  id={id}
+                  value={task.branch}
+                  onChange={(e) => patchTask({ branch: e.target.value })}
+                />
+              )}
+            </Field>
             {/* Inference is slow and optional, so it is a button beside the
                 field it fills rather than a step in the way. An `AppButton`,
                 which owns the life of its click: the returned promise is what

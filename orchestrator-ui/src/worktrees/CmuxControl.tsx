@@ -33,7 +33,7 @@ export function CmuxControl({ worktree }: { worktree: Worktree | undefined }) {
   }
   return (
     <AppButton
-      variant="link"
+      variant="quiet"
       processingChildren="cmux"
       title={ssh ? `SSH to ${worktree.sshTarget}` : undefined}
       onClick={async () => {

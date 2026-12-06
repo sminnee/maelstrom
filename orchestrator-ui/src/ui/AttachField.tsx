@@ -5,7 +5,7 @@ import { AppButton } from './AppButton';
 import { Menu } from './Menu';
 import styles from './AttachField.module.css';
 import { Dialog, DialogFooter, DialogHeader } from './Dialog';
-import dialogStyles from './Dialog.module.css';
+import { Field } from './Field';
 
 /**
  * The attach control every text surface shares: paste, pick, a text note, and
@@ -231,28 +231,32 @@ function TextNoteDialog({
       <Dialog label="Attach text note" onClose={onClose} initialFocus={contentRef}>
         <DialogHeader title="Attach text note" onClose={onClose} />
         <div className={styles.note}>
-          <label className={dialogStyles.field}>
-            Content
-            <textarea
-              ref={contentRef}
-              rows={12}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
-          </label>
-          <label className={dialogStyles.field}>
-            File name
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void attach();
-                }
-              }}
-            />
-          </label>
+          <Field label="Content">
+            {(id) => (
+              <textarea
+                id={id}
+                ref={contentRef}
+                rows={12}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="File name">
+            {(id) => (
+              <input
+                id={id}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void attach();
+                  }
+                }}
+              />
+            )}
+          </Field>
           {error && (
             <span className={styles.error} role="alert">
               {error}
