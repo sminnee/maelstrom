@@ -31,3 +31,18 @@ export const OpenOrAll: Story = () => {
     </div>
   );
 };
+
+/** A status set picked in Filter that is neither Open nor All: no knob. */
+export const NoKnob: Story = () => (
+  <div style={{ padding: 'var(--u-3)' }}>
+    <KnobSwitch
+      label="Show"
+      options={[
+        { id: 'open', label: 'Open' },
+        { id: 'all', label: 'All' },
+      ]}
+      value={null}
+      onChange={() => {}}
+    />
+  </div>
+);

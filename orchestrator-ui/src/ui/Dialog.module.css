@@ -32,26 +32,30 @@
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--u);
+  /* Room for the corner close, which sits outside the flow. */
+  min-height: calc(var(--u) * 3.5);
+  padding-right: calc(var(--edge-small) + var(--u) * 3.5 + var(--u) - var(--u-2));
 }
 .headerControls {
   display: flex;
+  align-items: center;
   gap: var(--u);
-  /* Sits beside the close button rather than at the header's centre, which is
-     where `space-between` would otherwise put a third flex item. */
   margin-left: auto;
 }
 .heading {
   margin: 0;
-  font-family: var(--mono);
-  font-size: var(--text-md);
-  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--ink);
 }
-/* The close is a 28 px control, so it sits `--edge-small` from the box's corner: the box pads
-   by `--u-2`, and the header pulls the close out by the difference. */
+/* The corner rule: a 28 px close sits `--edge-small` from the box's top and right edges. */
 .close {
-  margin: calc(var(--edge-small) - var(--u-2)) calc(var(--edge-small) - var(--u-2)) 0 0;
+  position: absolute;
+  top: var(--edge-small);
+  right: var(--edge-small);
 }
 .leave {
   font: inherit;
@@ -123,27 +127,37 @@
   flex: 1 1 50%;
   min-width: 0;
 }
+/* The dock: 48 px at the foot of the box, a hairline above it, the note on the left and the
+   actions on the right. In a dialog it runs to the box's edges and stays in view as the box
+   scrolls. */
 .footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--u-2);
+  gap: var(--u);
+  min-height: calc(var(--u) * 6);
+}
+.dialog > .footer {
+  position: sticky;
+  bottom: calc(-1 * var(--u-2));
+  margin: auto calc(-1 * var(--u-2)) calc(-1 * var(--u-2));
+  padding: var(--edge) var(--edge) var(--edge) calc(var(--u) * 2.5);
+  border-top: 1px solid var(--hairline);
+  background: var(--panel);
 }
 .aside,
 .main {
   display: flex;
   align-items: center;
-  gap: var(--u-2);
+  gap: var(--u);
+}
+.aside {
+  min-width: 0;
+  font-size: var(--text-ui);
+  color: var(--slate);
 }
 .main {
-  gap: var(--u);
   margin-left: auto;
-}
-/* A link here is still a thumb target: the link variant drops the control
-   height, which a line of text wants and a footer does not. */
-.aside > button {
-  min-height: var(--control);
 }
 
 /*

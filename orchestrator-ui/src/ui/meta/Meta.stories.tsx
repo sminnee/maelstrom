@@ -3,9 +3,9 @@ import { BranchRef } from './BranchRef';
 import { CleanUpFlag } from './CleanUpFlag';
 import { CommRef } from './CommRef';
 import { PrRef } from './PrRef';
+import { StatusState } from './StatusState';
 import { TaskId } from './TaskId';
 import { WorktreeChip } from './WorktreeChip';
-import { Tag } from '../Tag';
 
 export default { title: 'UI / Metadata' };
 
@@ -35,11 +35,20 @@ export const Key: Story = () => (
       <CleanUpFlag kind="CI failed" iconOnly />
     </div>
     <div style={row}>
-      <Tag tone="attention">plan review</Tag>
-      <span style={{ color: 'var(--seal-text)' }}>Needs your review</span>
+      <StatusState status="in-progress" words="Needs your review" needsYou />
       <PrRef pr={{ number: 118, url: '', state: '', draft: false }} />
       <CleanUpFlag kind="CI failed" />
       <CommRef codename="amber-otter" />
     </div>
+  </div>
+);
+
+/** The status and state column of the task list: a quiet task, a working one, an attention item. */
+export const StatusAndState: Story = () => (
+  <div style={{ display: 'grid', gap: 'var(--u)', padding: 'var(--u-3)', width: 320 }}>
+    <StatusState status="todo" />
+    <StatusState status="in-progress" words="Working" />
+    <StatusState status="built" words="Awaiting merge" />
+    <StatusState status="in-progress" words="Plan review" needsYou />
   </div>
 );
