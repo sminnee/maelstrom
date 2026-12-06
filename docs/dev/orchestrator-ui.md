@@ -1938,22 +1938,20 @@ that each query names the same layout as the hook. In the suite, `setViewport` i
 kind that the `matchMedia` stub answers from.
 
 **The body.** The top bar links Desk, Tasks, Comms, Projects and Chat (`ui/PaneLink.tsx`). The
-first four are the location's view. Chat opens the **Foreman tab**. `ui.panel` is `beside`,
-`full` or `hidden`, and `bodyLayout` in `layout/useBody.ts` turns it, the layout and whether a
-tab is open into what the body draws:
+first four are the location's view. Chat opens the **Foreman tab**. `ui.body` is `split`,
+`rightOnly` or `leftOnly`, and `bodyLayout` in `layout/useBody.ts` turns it, the layout and
+whether a tab is open into what the body draws:
 
-| Layout | `ui.panel` | The body draws |
+| Layout | `ui.body` | The body draws |
 | --- | --- | --- |
-| Wide | `beside` | the view on the left, the panel on the right; the panel alone for a reading tab |
-| Wide | `full` | the panel alone |
-| Medium | `beside` or `full` | the panel over the view, with "Show the desk" |
-| Any | `hidden`, or no tab | the view alone |
+| Wide | `split` | the view on the left, the panel on the right |
+| Wide | `rightOnly` | the panel alone, at full width |
+| Medium | `split` or `rightOnly` | the panel over the view, with "Show the desk" |
+| Any | `leftOnly`, or no tab | the view alone |
 
-Opening a tab sets a hidden panel to `beside`. A reading tab, a document or a Changes tab, takes
-the full width by itself: `beside` draws as `full` while one is active. `useShowView` is "Show
-the desk": the medium layout hides the panel, and the wide layout puts a full panel back beside
-the view. For a reading tab it also sets `ui.splitHeldFor` to the tab's key, so the split holds
-until another tab is active (`useEndSplitHold`). While both
+Opening a tab sets `leftOnly` to `split`. `useShowView` is "Show the desk": the wide layout
+sets `rightOnly` to `split`, and the medium layout sets `leftOnly`. On the wide layout only
+"Full width" and "Hide the panel" close a side: see `BodyShow`. While both
 draw, the panel takes half the window until a drag sets `ui.panelWidth`.
 
 `layout/useLayoutMode.ts` makes the choice. The decision is read in TypeScript rather than only in a

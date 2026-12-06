@@ -81,8 +81,6 @@ describe('document tabs', () => {
     await renderApp();
     clickNode('NORT-7');
     await fromCard(user, 'Review');
-    // The document takes the full width: the desk comes back beside it.
-    await user.click(screen.getByRole('button', { name: 'Show the desk' }));
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     clickNode('NORT-9');
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-expanded');
@@ -92,7 +90,6 @@ describe('document tabs', () => {
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-focused');
     // The plan is in another worktree: its row brings back the tab last in view there.
     await user.click(worktreeRow('northwind alpha'));
-    await user.click(screen.getByRole('button', { name: 'Show the desk' }));
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     // A panel off screen shows no tab, so no node is marked as its source.
     await user.click(screen.getByRole('button', { name: 'Hide the panel' }));
@@ -307,7 +304,6 @@ describe('a document an agent tagged in its own message', () => {
     // Nothing was created, so the document still awaits its verdict.
     expect(screen.getByTestId('document-tab')).toHaveTextContent('awaiting review');
     // The verdict cannot go through, so the user can end the review instead.
-    await user.click(screen.getByRole('button', { name: 'Show the desk' }));
     const badge = () => document.querySelector('[data-task-id="NORT-12"] [data-waits="attention"]');
     expect(badge()).not.toBeNull();
     await user.click(within(tab).getByRole('button', { name: 'Dismiss' }));

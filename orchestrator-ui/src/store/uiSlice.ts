@@ -24,11 +24,14 @@ export type PanelTab =
 export type View = 'desk' | 'list' | 'comms' | 'projects';
 
 /**
- * How the body draws the panel. `beside` is beside the main view on the wide layout, and over
- * it on the medium layout. `full` takes the full width. `hidden` is off screen. A panel with
- * no tab is off screen whatever this says. See `layout/useBody.ts`.
+ * What the body shows: `split` the main view and the panel, `rightOnly` the panel alone,
+ * `leftOnly` the main view alone. A panel with no tab is off screen whatever this says.
+ * `bodyLayout` in `layout/useBody.ts` draws it for each layout.
+ *
+ * On the wide layout, opening a tab and "Show the desk" only reveal a side: `leftOnly` or
+ * `rightOnly` goes to `split`, never back. Only "Full width" and "Hide the panel" close a side.
  */
-export type PanelShow = 'beside' | 'full' | 'hidden';
+export type BodyShow = 'split' | 'rightOnly' | 'leftOnly';
 
 /**
  * What a surface opens the new-work form on: a free agent in one worktree, which a **Worktree
@@ -44,8 +47,8 @@ export type NewWorkSeed =
   | { kind: 'link'; project: string; follows: TaskId[]; followedBy: TaskId[] };
 
 export interface UiState {
-  /** How the body draws the panel. Opening a tab shows it. */
-  panel: PanelShow;
+  /** What the body shows. Opening a tab shows the panel. */
+  body: BodyShow;
   /** The open tabs. The active one is the location's `panel`: see `nav/location.ts`. */
   tabs: PanelTab[];
   /** Tab keys, most recently activated first. */
@@ -90,11 +93,6 @@ export interface UiState {
    * agent's wait, or `reviewLaterKey` of a document's review.
    */
   later: string[];
-  /**
-   * The reading tab that "Show the desk" put beside the main view. A document or the Changes
-   * tab takes the full width by itself, except this one. Another active tab ends the hold.
-   */
-  splitHeldFor: string | null;
 }
 
 export interface GatesState {
@@ -119,7 +117,7 @@ export interface ConsoleState {
 
 export function initialUiState(): UiState {
   return {
-    panel: 'beside',
+    body: 'split',
     tabs: [],
     tabRecency: [],
     splitTabs: {},
@@ -131,6 +129,5 @@ export function initialUiState(): UiState {
     usage: { open: false, account: '' },
     welcomeDismissed: false,
     later: [],
-    splitHeldFor: null,
   };
 }

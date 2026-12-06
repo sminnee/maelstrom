@@ -318,8 +318,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   shows on the open tab, and on a tab under the pointer or in focus. It never covers the label.
 - The "+" of the tab strip is a picker. Only the tabs the user opened are in the strip; the
   documents and the old sessions of the worktree are in the picker.
-- The panel takes the full width to read a plan or a changeset, by itself, when such a tab
-  opens. "Show the desk", with the graph icon, gives the split back until another tab is active.
+- "Full width" gives the panel the whole body, for every tab. "Show the desk", with the graph
+  icon, gives the split back.
 - A plan has an outline on its left, with an Ink rule at the part in view, and the comments on its
   right.
 - A plan or a document follows the Reading size and the rhythm. Its title is the Title size, and a
