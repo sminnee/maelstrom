@@ -76,6 +76,14 @@ declare module '*/mockups/kit.js' {
 }
 
 declare module '*/mockups/views-data.js' {
+  /** The About box: the release, and each host with its CPU load, in percent, oldest first. */
+  export const about: {
+    version: string;
+    release: string;
+    channel: string;
+    hosts: { name: string; role: string; state: string; version: string; load: number[] }[];
+  };
+
   /** A block of the plan: [kind, ...content]. */
   export type MockBlock =
     | ['h2' | 'h3' | 'p' | 'quote', string]

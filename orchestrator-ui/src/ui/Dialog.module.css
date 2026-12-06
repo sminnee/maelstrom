@@ -21,6 +21,11 @@
   border-radius: var(--radius-box);
   box-shadow: var(--shadow-float);
 }
+/* The box takes the focus on open, so a screen reader reads it from its start. It is not a
+   control: it draws no focus ring. */
+.dialog:focus-visible {
+  outline: none;
+}
 /* What the scrim used to draw. The browser owns it now, so it cannot fall out
    of step with the dialog it dims. */
 .dialog::backdrop {

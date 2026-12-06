@@ -161,14 +161,14 @@ describe('the narrow layout', () => {
     expect(bar().queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
-  it('opens the Welcome dialog from the mark on the deck bar', async () => {
+  it('opens the About box from the mark on the deck bar', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     const bar = within(screen.getByTestId('top-bar'));
     expect(bar.getByRole('heading', { level: 1, name: /maelstrom/ })).toBeInTheDocument();
 
     await user.click(bar.getByRole('button', { name: 'About maelstrom' }));
-    expect(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'About maelstrom' })).toBeInTheDocument();
   });
 
   it('opens the side sheet from More, with New in it, which closes it', async () => {

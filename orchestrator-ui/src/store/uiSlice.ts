@@ -84,10 +84,10 @@ export interface UiState {
   /** The **Budget chart**: whether it is open, and whose budget it draws. */
   usage: UsageState;
   /**
-   * The user closed the **Welcome dialog** this page load, so a world with no project does not
+   * The user closed the **About box** this page load, so a world with no project does not
    * open it again. Not kept across a reload: a fresh load with no project greets again.
    */
-  welcomeDismissed: boolean;
+  aboutDismissed: boolean;
   /**
    * The waits the user put aside with **Answer later** (see CONTEXT.md): a request id for an
    * agent's wait, or `reviewLaterKey` of a document's review.
@@ -127,7 +127,7 @@ export function initialUiState(): UiState {
     console: { open: false, selected: null, height: null },
     gates: { open: false, jobId: null },
     usage: { open: false, account: '' },
-    welcomeDismissed: false,
+    aboutDismissed: false,
     later: [],
   };
 }

@@ -89,21 +89,21 @@ export function useCommDetail() {
   };
 }
 
-/** The **Welcome dialog**, which the location's `welcome` opens. A close dismisses it. */
-export function useWelcome() {
-  const { welcome } = useLoc();
+/** The **About box**, which the location's `about` opens. A close dismisses it. */
+export function useAbout() {
+  const { about } = useLoc();
   const go = useGo();
-  const dismissed = useAppStore((s) => s.ui.welcomeDismissed);
-  const dismiss = useAppStore((s) => s.dismissWelcome);
+  const dismissed = useAppStore((s) => s.ui.aboutDismissed);
+  const dismiss = useAppStore((s) => s.dismissAbout);
   return {
-    asked: welcome,
+    asked: about,
     dismissed,
     /** Keep it shut for the rest of the page load, with no move. */
     dismiss,
-    open: () => go({ welcome: true }),
+    open: () => go({ about: true }),
     close: () => {
       dismiss();
-      if (welcome) go({ welcome: false }, { close: true });
+      if (about) go({ about: false }, { close: true });
     },
   };
 }
@@ -114,8 +114,8 @@ export function useAddProjectDialog() {
   const go = useGo();
   return {
     adding: addProject,
-    /** Open it. From the Welcome dialog, it takes that dialog's place. */
-    open: () => go({ addProject: true, welcome: false }),
+    /** Open it. From the About box, it takes that dialog's place. */
+    open: () => go({ addProject: true, about: false }),
     close: () => go({ addProject: false }, { close: true }),
     /** Swap it for the Project dialog of the project it added. Back does not reopen it. */
     finish: (projectId: ProjectId) =>

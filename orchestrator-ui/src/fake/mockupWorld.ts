@@ -7,10 +7,19 @@ import {
   type MockTask,
   type MockWorktree,
 } from '../../brand/mockups/desk-data.js';
+import { about } from '../../brand/mockups/views-data.js';
 import type { Attention, AttentionKind } from '../protocol/attention';
 import { deskIdForAgent } from '../protocol/deskId';
 import type { Document } from '../protocol/documents';
-import type { Agent, AgentState, Comm, PrState, Task, Worktree } from '../protocol/entities';
+import type {
+  Agent,
+  AgentState,
+  Comm,
+  MetricsSample,
+  PrState,
+  Task,
+  Worktree,
+} from '../protocol/entities';
 import {
   makeAgent,
   makeAttention,
@@ -22,6 +31,7 @@ import {
   onDesk,
   worldWith,
 } from './fixtures';
+import { fakeSystem } from './fakeServer';
 import { mockupChanges, mockupPlan, mockupTranscript } from './mockupPanel';
 import { comm, T, type Seed } from './seedWorld';
 
@@ -110,15 +120,41 @@ export function mockupWorld(): Seed {
   world.earlierVersions[plan.latest.id] = plan.earlier;
   const sessionWorktree = agents.find((a) => a.id === session.agent)!.worktreeId;
   world.changes[sessionWorktree] = mockupChanges();
+  // The About box: the release and the hosts of `views-data.js`.
+  const [own, ...remotes] = about.hosts;
+  const version = { tag: about.version, commit: about.release.split('-').at(-1)!, dirty: false };
+  world.system = { ...world.system, version, updateChannel: about.channel };
+  for (const remote of remotes) world.remoteSystems[remote.name] = { ...fakeSystem(), version };
   world.host = {
     ...world.host!,
+    name: own!.name,
     cmux: true,
     usage: usageOf(readings.detail),
     remoteHosts: [...new Set(mockWorktrees.flatMap((w) => (w.host ? [w.host] : [])))].map(
       (name) => ({ name, online: true, since: T(60), reason: '', cmux: true, ssh: false }),
     ),
   };
-  return { world, transcripts: { [session.agent]: mockupTranscript() } };
+  return {
+    world,
+    transcripts: { [session.agent]: mockupTranscript() },
+    metrics: samplesOf(own!.load),
+    hostMetrics: Object.fromEntries(remotes.map((r) => [r.name, samplesOf(r.load)])),
+  };
+}
+
+const GIB = 1024 ** 3;
+
+/** A host's history from its CPU load: one sample a minute and a quarter, to the seed's time. */
+function samplesOf(load: number[]): MetricsSample[] {
+  return load.map((cpu, i) => ({
+    at: T(((load.length - 1 - i) * 5) / 4),
+    cpuPercent: cpu,
+    cpuCount: 16,
+    memoryUsedBytes: Math.round((0.3 + cpu / 250) * 64 * GIB),
+    memoryTotalBytes: 64 * GIB,
+    cpuTemperatureC: null,
+    gates: [],
+  }));
 }
 
 /** The PR state of each clean-up a built task needs. */

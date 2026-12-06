@@ -8,7 +8,7 @@ import { useAppStore } from '../store/store';
 import type { View } from '../store/uiSlice';
 import type { LocPatch } from '../nav/location';
 import { useLinkState, useHrefFor, useLoc } from '../nav/useNav';
-import { useNewWork, useWelcome } from '../nav/useOverlays';
+import { useNewWork, useAbout } from '../nav/useOverlays';
 import { AttentionChip } from './AttentionChip';
 import { UsageReading } from './UsageReading';
 import { actionIcon } from '../ui/actionIcons';
@@ -129,18 +129,18 @@ export function TopBar({
 }
 
 /**
- * The brand, as the button that opens the Welcome dialog. The mark is
+ * The brand, as the button that opens the About box. The mark is
  * decoration: the word names the app, shown or for a screen reader only.
  */
 function Brand({ word }: { word: boolean }) {
-  const welcome = useWelcome();
+  const about = useAbout();
   return (
     <h1 className={styles.brand}>
       <button
         type="button"
         className={`bareButton ${styles.brandButton}`}
         aria-label="About maelstrom"
-        onClick={welcome.open}
+        onClick={about.open}
       >
         <span className={styles.mark}>
           <Mark size={25} />

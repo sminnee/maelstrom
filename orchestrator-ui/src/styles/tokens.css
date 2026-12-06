@@ -81,6 +81,8 @@
   --text-label: 11px;
   /* Body text in the brand's controls and panels. */
   --text-body: 15px;
+  /* The guide's Title: a name or a figure that heads a box, at 800. */
+  --text-title: 28px;
   /* Code, such as a diff, and its line numbers. The same as `--text-sm` here; the narrow
      layout makes them an exception to the Phone Type Rule. */
   --text-code: var(--text-sm);

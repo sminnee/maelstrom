@@ -267,6 +267,8 @@ export interface FakeServer {
   sockets: FakeSocket[];
   /** The machine metrics history a metrics socket opens with. */
   metrics: MetricsSample[];
+  /** A remote host's own history, by name. A host with none opens with `metrics`. */
+  hostMetrics: Record<string, MetricsSample[]>;
   api: ApiClient;
   fetch: typeof fetch;
   eventSourceFactory: (url: string) => EventSourceLike;
@@ -312,6 +314,7 @@ export interface FakeServerOptions {
   world?: FakeWorld;
   transcripts?: Record<AgentId, Transcript>;
   metrics?: MetricsSample[];
+  hostMetrics?: Record<string, MetricsSample[]>;
   autoOpen?: boolean;
   /** How long each operation step takes; a test makes it short. */
   stepMs?: number;
@@ -399,6 +402,7 @@ export function createFakeServer(opts: FakeServerOptions = {}): FakeServer {
     sources,
     sockets,
     metrics: opts.metrics ?? [],
+    hostMetrics: opts.hostMetrics ?? {},
     api: createApiClient({ fetch: fetchImpl }),
     fetch: fetchImpl,
     read(path) {
@@ -431,7 +435,8 @@ export function createFakeServer(opts: FakeServerOptions = {}): FakeServer {
         if (path === METRICS_STREAM || hostMetrics) {
           socket.opened = true;
           socket.open();
-          socket.receive({ type: 'metrics.snapshot', samples: server.metrics });
+          const samples = (hostMetrics && server.hostMetrics[hostMetrics[1]!]) || server.metrics;
+          socket.receive({ type: 'metrics.snapshot', samples });
           return;
         }
         const agentId = socket.agentId;

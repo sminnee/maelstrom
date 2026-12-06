@@ -44,8 +44,8 @@ export interface Loc {
   commDetail: string | null;
   /** Whether the new-work form is open. */
   newWork: boolean;
-  /** Whether the **Welcome dialog** is open, as the logo opens it. */
-  welcome: boolean;
+  /** Whether the **About box** is open, as the logo opens it. */
+  about: boolean;
   /** Whether the Add project dialog is open. */
   addProject: boolean;
 }
@@ -118,7 +118,7 @@ export function defaultLoc(): Loc {
     projectTab: DEFAULT_PROJECT_TAB,
     commDetail: null,
     newWork: false,
-    welcome: false,
+    about: false,
     addProject: false,
   };
 }
@@ -278,7 +278,7 @@ export function locAt(screen: Screen, params: Params, search: string): Loc {
     projectTab: dtab && PROJECT_TABS.includes(dtab) ? dtab : DEFAULT_PROJECT_TAB,
     commDetail: q.get('cdetail') || null,
     newWork: q.get('new') === '1',
-    welcome: q.get('welcome') === '1',
+    about: q.get('about') === '1',
     addProject: q.get('add') === '1',
   };
 }
@@ -318,7 +318,7 @@ export function toHref(loc: Loc): string {
     ['closed', loc.projectDetail && loc.worktreeFilters.showClosed ? '1' : null],
     ['cdetail', loc.commDetail],
     ['new', loc.newWork ? '1' : null],
-    ['welcome', loc.welcome ? '1' : null],
+    ['about', loc.about ? '1' : null],
     ['add', loc.addProject ? '1' : null],
   ];
   const search = params

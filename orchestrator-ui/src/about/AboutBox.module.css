@@ -1,0 +1,221 @@
+/* The box: a 560 px panel. The frame owns the padding, so `[open]` outweighs the dialog's own. */
+dialog.box[open] {
+  width: min(92vw, calc(var(--u) * 70));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100vh - 40px);
+}
+
+/* The head: the mark, the name and the lede. The close sits in the corner. */
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--u) * 2);
+  flex: none;
+  padding: calc(var(--u) * 3.5) calc(var(--u) * 2.5) calc(var(--u) * 2.5) calc(var(--u) * 3.5);
+}
+.head > div {
+  flex: 1;
+}
+.close {
+  position: absolute;
+  top: var(--edge-small);
+  right: var(--edge-small);
+}
+.name {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-title);
+  font-weight: 800;
+  line-height: calc(var(--u) * 4.5);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.lede {
+  margin: calc(var(--u) * 0.5) 0 0;
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.block {
+  display: grid;
+  gap: calc(var(--u) * 0.75);
+  margin: 0;
+  padding: calc(var(--u) * 2) calc(var(--u) * 3.5);
+  border-top: 1px solid var(--hairline);
+}
+.blockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--u);
+}
+
+/* The version line: the tag large, the commit in mono, the update state on the right. The last
+   job takes the next line. */
+.versionLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(var(--u) * 0.5) calc(var(--u) * 1.5);
+}
+.versionLine b {
+  font-family: var(--font-ui);
+  font-size: var(--text-title);
+  font-weight: 800;
+  line-height: calc(var(--u) * 4.5);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.release {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.25);
+  white-space: nowrap;
+  color: var(--slate);
+}
+.state {
+  margin-left: auto;
+  font-size: var(--text-ui);
+  color: var(--slate);
+}
+.last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u);
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+.last:empty {
+  display: none;
+}
+
+/* One row for each host: its name and words, its release, its line and its figure now. */
+.hosts {
+  display: grid;
+  gap: var(--u);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.host {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  min-height: calc(var(--u) * 4.5);
+}
+.hostName {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--ink);
+}
+.hostName span {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+.spark {
+  flex: none;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.figure {
+  flex: none;
+  width: calc(var(--u) * 7.25);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--slate);
+}
+.browser {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+/* The facts: a label column in Slate, the values in Ink. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: calc(var(--u) * 0.75) calc(var(--u) * 2.5);
+  margin: 0;
+  padding: calc(var(--u) * 2) calc(var(--u) * 3.5);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+}
+.facts dt {
+  color: var(--slate);
+}
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+/* Mono Means Literal: a path and a skill name are names on disk. */
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.faint {
+  color: var(--slate);
+}
+.question {
+  color: var(--ink);
+}
+
+/* The dock, at the foot of the box. */
+.frame > footer {
+  flex: none;
+  padding: var(--edge) var(--edge) var(--edge) calc(var(--u) * 3.5);
+  border-top: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+/* On a phone the box is the screen, and a label goes above its value. */
+@media (--narrow) {
+  dialog.box[open] {
+    width: 100%;
+  }
+  .frame {
+    max-height: none;
+    height: 100%;
+  }
+  .facts {
+    grid-template-columns: 1fr;
+    row-gap: calc(var(--u) * 0.5);
+  }
+  .facts dt:not(:first-of-type) {
+    margin-top: var(--u);
+  }
+  .host {
+    flex-wrap: wrap;
+  }
+}
