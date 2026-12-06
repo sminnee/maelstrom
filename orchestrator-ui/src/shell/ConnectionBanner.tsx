@@ -27,7 +27,12 @@ export function ConnectionBanner({ hasData }: { hasData: boolean }) {
       : 'Reconnecting… showing the last known state';
   const quiet = !hasData || phase === 'reconnecting';
   return (
-    <div className={styles.banner} role="status" data-tone={quiet ? 'quiet' : undefined}>
+    <div
+      className={styles.banner}
+      role="status"
+      aria-label="Connection"
+      data-tone={quiet ? 'quiet' : undefined}
+    >
       {text}
     </div>
   );

@@ -60,17 +60,6 @@
   }
 }
 
-.readings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--u);
-}
-.readings:empty::before {
-  content: 'None yet';
-  color: var(--fg-faint);
-}
-
 /* One remote host: a heading, then its own facts. */
 .host {
   display: flex;

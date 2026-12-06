@@ -37,12 +37,8 @@ describe('the projects view', () => {
   it('is a tab, at /projects, with one row per project of the world', async () => {
     const user = userEvent.setup();
     const { server, router } = await renderApp();
-    const topBar = within(screen.getByTestId('top-bar'));
-    expect(topBar.getByLabelText('Project')).toBeInTheDocument();
     await user.click(paneItem('Projects'));
     expect(router.state.location.pathname).toBe('/projects');
-    // The view lists every project, so the bar offers no Project filter.
-    expect(topBar.queryByLabelText('Project')).toBeNull();
 
     const projects = Object.keys(server.world.projects).sort();
     await waitFor(() => expect(listedIds()).toEqual(projects));
@@ -249,8 +245,6 @@ describe('the Welcome dialog', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Welcome to maelstrom' }));
     expect(router.state.location.search).toBe('?welcome=1');
     expect(dialog.getByRole('button', { name: 'Add project' })).toBeInTheDocument();
-    // The wide bar holds the usage and gates readings: the dialog does not repeat them.
-    expect(dialog.queryByTestId('welcome-readings')).toBeNull();
 
     // The seed's last sample: job 41 uses 212.3% of one core of 8, and 1.2G.
     const now = await dialog.findByTestId('machine-now');

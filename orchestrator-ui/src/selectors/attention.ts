@@ -38,7 +38,7 @@ export function unansweredNodes(nodes: readonly GraphNode[]): GraphNode[] {
 }
 
 /**
- * The node the attention chip should take the user to next, cycling from
+ * The node the attention tag should take the user to next, cycling from
  * `current`. The asking nodes come first, then the unanswered ones.
  */
 export function nextAttentionNode(

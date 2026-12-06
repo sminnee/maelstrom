@@ -1,35 +1,14 @@
-/* A button at the control height, so it is filled; the tint says asks wait. */
+/* The tag is the button: no fill of its own. */
 .chip {
-  font-weight: 600;
-  background: color-mix(in srgb, var(--attention) 18%, var(--bg-control));
-}
-.chip:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--attention) 28%, var(--bg-control));
-}
-.asks {
-  color: var(--attention);
-}
-.chip[data-count='0'] {
-  background: var(--bg-control);
-}
-.chip[data-count='0']:hover:not(:disabled) {
-  background: var(--bg-control-hover);
-}
-.chip[data-count='0'] .asks {
-  color: var(--fg-faint);
-}
-/* The second count: the dot the unanswered node carries, then the number. */
-.unanswered {
   display: inline-flex;
   align-items: center;
-  gap: var(--u-half);
-  margin-left: var(--u-half);
-  color: var(--unanswered);
-}
-.unanswered::before {
-  content: '';
-  width: 6px;
-  height: 6px;
   border-radius: var(--radius-pill);
-  background: var(--unanswered);
+  cursor: pointer;
+}
+.chip:hover > * {
+  background: color-mix(in srgb, var(--seal) 10%, transparent);
+}
+.chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
