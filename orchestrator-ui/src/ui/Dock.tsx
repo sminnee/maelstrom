@@ -6,11 +6,26 @@ import styles from './Dock.module.css';
  * right, a hairline above. The note comes first in the DOM, so the tab order
  * is the reading order.
  */
-export function Dock({ note, children }: { note?: ReactNode; children: ReactNode }) {
+export function Dock({
+  note,
+  label,
+  className,
+  children,
+}: {
+  note?: ReactNode;
+  /** Makes the dock a named region. */
+  label?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className={styles.dock}>
+    <div
+      className={className ? `${styles.dock} ${className}` : styles.dock}
+      role={label ? 'region' : undefined}
+      aria-label={label}
+    >
       {note !== undefined && <div className={styles.note}>{note}</div>}
-      <div className={styles.actions}>{children}</div>
+      {children !== undefined && <div className={styles.actions}>{children}</div>}
     </div>
   );
 }

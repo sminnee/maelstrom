@@ -52,13 +52,7 @@
 .remove:hover {
   background: color-mix(in srgb, var(--ground) 20%, transparent);
 }
-.search input {
-  width: 200px;
-  height: var(--control-small);
-  padding: 0 var(--unit);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
-  background: var(--ground);
-  font: inherit;
-  color: var(--ink);
+/* The search field, opened by its button: the mockup's 220 px pill. */
+.search > * {
+  width: 220px;
 }

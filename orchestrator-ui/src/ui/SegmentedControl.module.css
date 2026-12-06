@@ -48,3 +48,12 @@
 .segment:disabled {
   color: var(--slate);
 }
+/* `small`: 24 px high, 12 px text, as the mockup's text switch in a tool row. */
+.group[data-size='small'] {
+  height: calc(var(--u) * 3);
+  padding: calc(var(--u) / 8);
+}
+.group[data-size='small'] .segment {
+  padding: 0 calc(var(--u) * 1.25);
+  font-size: var(--text-sm);
+}

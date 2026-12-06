@@ -94,12 +94,6 @@
 /* The three filters are one filled control, as the top bar's menu is. */
 .search {
   flex: 1;
-  min-width: 0;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--border);
 }
 
 .list {

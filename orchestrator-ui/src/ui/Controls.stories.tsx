@@ -17,6 +17,8 @@ import { AppButton } from './AppButton';
 import { ConfirmButton } from './ConfirmButton';
 import { DialogFooter } from './Dialog';
 import { MultiSelect } from './MultiSelect';
+import { SearchField } from './SearchField';
+import { SegmentedControl } from './SegmentedControl';
 import { SplitButton } from './SplitButton';
 import { StatusPicker } from './StatusPicker';
 import { Tag } from './Tag';
@@ -71,6 +73,8 @@ function StatusFilter() {
 function Board({ control, heading }: { control: string; heading: string }) {
   const [asking, setAsking] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [search, setSearch] = useState('');
+  const [listed, setListed] = useState<'changed' | 'all'>('changed');
   const [status, setStatus] = useState(makeTask({ status: 'in-progress' }));
   const worktree = makeWorktree({
     prNumber: 118,
@@ -250,6 +254,19 @@ function Board({ control, heading }: { control: string; heading: string }) {
           <option value="project">Project</option>
           <option value="worktree">Worktree</option>
         </select>
+      </Row>
+      <Row label="A search field and a small switch">
+        <SearchField label="Search files" value={search} onChange={setSearch} />
+        <SegmentedControl
+          label="Files to list"
+          size="small"
+          items={[
+            { id: 'changed', label: 'Changed' },
+            { id: 'all', label: 'All' },
+          ]}
+          pressed={listed}
+          onPress={setListed}
+        />
       </Row>
       <Row label="A dialog footer">
         <div style={{ flex: 1, border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>

@@ -2,6 +2,19 @@
 .trigger {
   anchor-name: var(--anchor-name);
 }
+/* Words and a down glyph, in the text around them: a version in a meta line. */
+.textTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.375);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
 /* A label over a detail line. */
 .item {
   flex-direction: column;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useGo, useLoc } from '../nav/useNav';
+import { SearchField as Field } from '../ui/SearchField';
 
 /** How long typing pauses before the Search text reaches the URL. */
 const SEARCH_COMMIT_MS = 200;
@@ -63,16 +64,12 @@ export function SearchField({
     [go],
   );
   const input = (
-    <input
-      type="search"
+    <Field
+      label="Search"
       value={draft}
-      aria-label={labelVisible ? undefined : 'Search'}
-      placeholder={labelVisible ? undefined : 'Search'}
-      // The field opens on a press of the search button, so the focus goes to it.
       autoFocus={autoFocus}
       onBlur={onBlur}
-      onChange={(e) => {
-        const text = e.target.value;
+      onChange={(text) => {
         setDraft(text);
         latest.current = text;
         if (timer.current !== null) clearTimeout(timer.current);
