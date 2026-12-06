@@ -1,4 +1,5 @@
-import { waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { AttentionKind } from '../protocol/attention';
 import type { DocumentKind, DocumentStatus } from '../protocol/documents';
@@ -236,12 +237,15 @@ describe('the scenario catalogue', () => {
 
 describe('the usage scenario', () => {
   it('draws both windows fresh, the 5-hour ahead of pace', async () => {
+    const user = userEvent.setup();
     const { findByRole } = await renderApp({ scenario: 'usage' });
-    const fiveHour = await findByRole('img', { name: /^5-hour limit/ });
+    // The bar reads the week; a stale reading would draw quiet.
     const week = await findByRole('button', { name: /^7-day limit/ });
-    expect(fiveHour).not.toHaveAttribute('data-stale');
-    expect(week).not.toHaveAttribute('data-stale');
-    expect(fiveHour).toHaveAttribute('data-tone', 'busy');
-    expect(week).toHaveAttribute('data-tone', 'neutral');
+    expect(week.querySelector('[data-tone]')).toHaveAttribute('data-tone', 'neutral');
+    await user.click(week);
+    const fiveHour = within(screen.getByRole('group', { name: 'Claude' }))
+      .getAllByTestId('reading-line')
+      .find((line) => line.textContent?.startsWith('5 h window'))!;
+    expect(fiveHour.querySelector('[data-tone]')).toHaveAttribute('data-tone', 'busy');
   });
 });
