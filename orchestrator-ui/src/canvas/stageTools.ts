@@ -1,84 +1,103 @@
 import type { GraphNode } from '../selectors/graph';
 import type { NodeLook } from './nodeLook';
 
-/** Each tool an expanded node can show. `reply` is the reply field of an unanswered agent. */
+/**
+ * Each **Stage tool**. `reply` is the reply field of an unanswered agent. `env` is the env
+ * actions of the worktree, and `sync` is Sync with its two options: a view draws each as more
+ * than one menu item.
+ */
 export type ToolId =
   | 'edit'
   | 'start'
-  | 'cancel'
   | 'open-session'
-  | 'stop'
   | 'changes'
-  | 'edit-task'
   | 'dev-env'
-  | 'reply'
+  | 'review-plan'
   | 'review'
-  | 'stop-agent'
+  | 'answer'
+  | 'reply'
   | 'resume'
-  | 'cancel-task'
+  | 'documents'
+  | 'auto-merge'
   | 'merge'
   | 'pr'
+  | 'cmux'
+  | 'env'
+  | 'sync'
   | 'reopen'
-  | 'close-worktree'
   | 'fix-status'
-  | 'dismiss';
+  | 'terminate'
+  | 'dismiss'
+  | 'cancel';
 
 /** The stage of a node, as the tools table of `desk.html` names the rows. */
 export type Stage =
   | 'queued'
   | 'next'
   | 'works'
+  | 'attention-plan'
+  | 'attention-document'
+  | 'attention-question'
   | 'unanswered'
-  | 'attention'
   | 'stopped'
+  | 'built-checks'
   | 'built'
   | 'built-clean-up'
   | 'built-works'
   | 'done'
   | 'free';
 
-/** The tools of a stage: one first tool, the tools beside it, and the menu. */
+export type MenuHeading = 'Open' | 'Env' | 'Branch' | 'Task' | 'End the work';
+
+/** One headed group of the menu. */
+export interface ToolGroup {
+  heading: MenuHeading;
+  tools: ToolId[];
+}
+
+/** The tools of a stage: one first tool, at most two tools beside it, and the menu. */
 export interface StageTools {
   stage: Stage;
   first: ToolId | null;
   beside: ToolId[];
-  menu: ToolId[];
+  menu: ToolGroup[];
+  /** The next move is the user's, so the collapsed node shows the first tool. */
+  waitsOnUser: boolean;
 }
 
-/** The stage tool table. Dismiss is added as the last item of each menu. */
-const TABLE: Record<Stage, Omit<StageTools, 'stage'>> = {
+/** How many tools a row names beside the first tool. */
+const BESIDE = 2;
+
+/**
+ * The stage tool table. `beside` is a ranked list: a row names the first two that apply to the
+ * node, and each other one is in the menu.
+ */
+const TABLE: Record<Stage, { first: ToolId; beside: ToolId[] }> = {
   // "Start now" on a task that is not actionable waits for a command: task zcxi.6.
-  queued: { first: 'edit', beside: [], menu: ['cancel'] },
-  next: { first: 'start', beside: ['edit'], menu: ['cancel'] },
-  works: { first: 'open-session', beside: ['stop', 'changes'], menu: ['edit-task', 'dev-env'] },
-  unanswered: { first: 'reply', beside: ['open-session', 'stop'], menu: ['changes', 'edit-task'] },
-  attention: { first: 'review', beside: ['open-session'], menu: ['stop-agent'] },
-  stopped: {
-    first: 'resume',
-    beside: ['open-session', 'changes'],
-    menu: ['edit-task', 'cancel-task'],
-  },
-  built: { first: 'merge', beside: ['changes', 'pr'], menu: ['dev-env', 'reopen'] },
-  'built-clean-up': { first: 'pr', beside: ['changes'], menu: ['dev-env', 'reopen'] },
-  'built-works': { first: 'open-session', beside: ['stop', 'pr'], menu: ['edit-task', 'dev-env'] },
-  done: { first: 'close-worktree', beside: ['pr'], menu: [] },
-  free: { first: 'open-session', beside: ['stop'], menu: [] },
+  queued: { first: 'edit', beside: [] },
+  next: { first: 'start', beside: ['edit'] },
+  works: { first: 'open-session', beside: ['changes', 'dev-env'] },
+  'attention-plan': { first: 'review-plan', beside: ['open-session', 'dev-env'] },
+  'attention-document': { first: 'review', beside: ['open-session', 'changes'] },
+  'attention-question': { first: 'answer', beside: ['changes', 'documents'] },
+  unanswered: { first: 'reply', beside: ['open-session', 'documents'] },
+  stopped: { first: 'resume', beside: ['open-session', 'documents'] },
+  'built-checks': { first: 'changes', beside: ['auto-merge', 'dev-env'] },
+  built: { first: 'merge', beside: ['changes', 'dev-env'] },
+  'built-clean-up': { first: 'open-session', beside: ['changes', 'pr'] },
+  'built-works': { first: 'open-session', beside: ['changes', 'pr'] },
+  done: { first: 'dismiss', beside: ['open-session', 'documents'] },
+  free: { first: 'open-session', beside: [] },
 };
 
-/** The stage of a node, from its look and its kind. */
-export function stageOf(node: GraphNode, look: NodeLook): Stage {
-  if (look.waits === 'attention') return 'attention';
-  if (look.waits === 'unanswered') return 'unanswered';
-  if (node.kind === 'freeAgent') return 'free';
-  if (look.mark === 'done') return 'done';
-  if (look.built) {
-    if (look.mark === 'working') return 'built-works';
-    return look.cleanUp ? 'built-clean-up' : 'built';
-  }
-  if (look.mark === 'working') return 'works';
-  if (look.mark === 'stopped') return 'stopped';
-  return look.zone === 'todo' ? 'next' : 'queued';
-}
+/** The menu: each tool of a node, in headed groups. A tool that the row names is left out. */
+const MENU: ToolGroup[] = [
+  { heading: 'Open', tools: ['open-session', 'changes', 'documents', 'dev-env', 'pr', 'cmux'] },
+  { heading: 'Env', tools: ['env'] },
+  { heading: 'Branch', tools: ['sync', 'auto-merge', 'merge'] },
+  { heading: 'Task', tools: ['edit', 'reopen', 'fix-status'] },
+  { heading: 'End the work', tools: ['terminate', 'dismiss', 'cancel'] },
+];
 
 /** What a node holds that a tool needs. A tool with nothing to act on is left out. */
 export interface ToolFacts {
@@ -88,39 +107,107 @@ export interface ToolFacts {
   hasWorktree: boolean;
   /** The node has an agent, live or not, whose session can open. */
   hasAgent: boolean;
-  /** The node's agent is live, so it can stop. */
+  /** The node's agent is live, so it can terminate. */
   liveAgent: boolean;
+  /** The PR is ready to merge, or the local **Merge request** passed. */
+  prReady: boolean;
+  /** The worktree has a merge action: the merge, or the next action of a **Merge request**. */
+  canMerge: boolean;
+  /** Auto-merge can change now: the PR allows it, and GitHub has not yet said ready. */
+  autoMergeAllowed: boolean;
+  /** The node has a document to open. */
+  hasDocuments: boolean;
+  /** This client can open the worktree in cmux. */
+  canCmux: boolean;
+}
+
+/** The stage of a node, from its look, its kind and its PR. */
+export function stageOf(node: GraphNode, look: NodeLook, facts: Pick<ToolFacts, 'prReady'>): Stage {
+  if (look.waits === 'attention') {
+    // The first item that asks for an answer names the stage. An exit and a CI failure ask
+    // for none: a node with those items alone keeps the stage of its own state.
+    const kinds = node.attention.map((a) => a.kind);
+    const kind = kinds.find((k) => k !== 'agent_exited' && k !== 'ci_failed');
+    if (kind === 'plan_review') return 'attention-plan';
+    if (kind === 'document_review') return 'attention-document';
+    if (kind || kinds.length === 0) return 'attention-question';
+  }
+  if (look.waits === 'unanswered') return 'unanswered';
+  if (node.kind === 'freeAgent') return 'free';
+  if (look.mark === 'done') return 'done';
+  if (look.built) {
+    if (look.mark === 'working') return 'built-works';
+    if (look.cleanUp) return 'built-clean-up';
+    return facts.prReady ? 'built' : 'built-checks';
+  }
+  if (look.mark === 'working') return 'works';
+  if (look.mark === 'stopped') return 'stopped';
+  return look.zone === 'todo' ? 'next' : 'queued';
 }
 
 const needs: Partial<Record<ToolId, keyof ToolFacts>> = {
   pr: 'hasPr',
   changes: 'hasWorktree',
   'dev-env': 'hasWorktree',
-  'close-worktree': 'hasWorktree',
-  stop: 'liveAgent',
-  'stop-agent': 'liveAgent',
+  env: 'hasWorktree',
+  sync: 'hasWorktree',
+  cmux: 'canCmux',
   'open-session': 'hasAgent',
+  documents: 'hasDocuments',
+  'auto-merge': 'autoMergeAllowed',
+  merge: 'canMerge',
+  terminate: 'liveAgent',
 };
 
-/**
- * The tools of a node's stage. A drifting node also has "Fix the status" in
- * its menu, and Dismiss is the last item of each menu. A tool whose fact the
- * node lacks is left out; a first tool that is left out leaves no first tool.
- */
+/** Whether the next move on a node is the user's. */
+function waitsOnUser(stage: Stage, node: GraphNode, look: NodeLook, facts: ToolFacts): boolean {
+  if (look.waits) return true;
+  switch (stage) {
+    case 'queued':
+    case 'works':
+    case 'built-checks':
+    case 'built-works':
+      return false;
+    // A terminated agent is the user's own act. An agent that exited by itself needs a look.
+    case 'stopped':
+    case 'free':
+      return node.progress.state === 'exited';
+    // A live agent resolves the clean-up.
+    case 'built-clean-up':
+      return !facts.liveAgent;
+    default:
+      return true;
+  }
+}
+
+/** The tools of a node's stage. A first tool that does not apply leaves no first tool. */
 export function stageTools(node: GraphNode, look: NodeLook, facts: ToolFacts): StageTools {
-  const stage = stageOf(node, look);
+  const stage = stageOf(node, look, facts);
   const row = TABLE[stage];
-  const has = (tool: ToolId) => {
+  const status = node.task?.status;
+  const applies = (tool: ToolId): boolean => {
     const fact = needs[tool];
-    return fact === undefined || facts[fact];
+    if (fact !== undefined && !facts[fact]) return false;
+    if (tool === 'edit') return !!node.task;
+    if (tool === 'cancel')
+      return status === 'todo' || status === 'in-progress' || status === 'built';
+    if (tool === 'reopen') return status === 'built' || status === 'merged';
+    if (tool === 'fix-status') return !!node.progress.fixStatus;
+    return true;
   };
-  const menu = [...row.menu];
-  if (node.progress.fixStatus) menu.push('fix-status');
-  menu.push('dismiss');
+  // A free agent that is not live has nothing to open but its resume.
+  const firstId = stage === 'free' && !facts.liveAgent ? 'resume' : row.first;
+  const first = applies(firstId) ? firstId : null;
+  const beside = row.beside.filter(applies).slice(0, BESIDE);
+  const named = new Set<ToolId>(first ? [first, ...beside] : beside);
   return {
     stage,
-    first: row.first && has(row.first) ? row.first : null,
-    beside: row.beside.filter(has),
-    menu: menu.filter(has),
+    first,
+    beside,
+    menu: MENU.map(({ heading, tools }) => ({
+      heading,
+      tools: tools.filter((tool) => applies(tool) && !named.has(tool)),
+    })).filter((group) => group.tools.length > 0),
+    waitsOnUser: waitsOnUser(stage, node, look, facts),
   };
 }
