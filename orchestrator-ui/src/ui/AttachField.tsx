@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useUploadAttachment, type Attachment } from '../api/attachments';
 import { AppButton } from './AppButton';
+import { Menu } from './Menu';
 import styles from './AttachField.module.css';
 import { Dialog, DialogFooter, DialogHeader } from './Dialog';
 import dialogStyles from './Dialog.module.css';
@@ -133,12 +134,29 @@ export function AttachField({
             e.target.value = '';
           }}
         />
-        <AppButton disabled={disabled || upload.isPending} onClick={() => picker.current?.click()}>
-          {upload.isPending ? 'Attaching…' : 'Attach file'}
-        </AppButton>
-        <AppButton disabled={disabled || upload.isPending} onClick={() => setNoting(true)}>
-          Attach text note
-        </AppButton>
+        {/* One attach button: a menu of a file and a text note. */}
+        <Menu
+          label={upload.isPending ? 'Attaching…' : 'Attach'}
+          icon="attach"
+          groups={[
+            {
+              items: [
+                {
+                  label: 'File',
+                  icon: 'file',
+                  disabled: disabled || upload.isPending,
+                  onSelect: () => picker.current?.click(),
+                },
+                {
+                  label: 'Text note',
+                  icon: 'doc',
+                  disabled: disabled || upload.isPending,
+                  onSelect: () => setNoting(true),
+                },
+              ],
+            },
+          ]}
+        />
         {failed.length > 0 && (
           <span className={styles.error} role="alert">
             {failed.join('; ')}

@@ -4,6 +4,7 @@ import { useLayoutMode } from '../layout/useLayoutMode';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { AttachField } from '../ui/AttachField';
+import { IconButton } from '../ui/IconButton';
 import { retainedKey } from '../ui/retained';
 import { TextArea } from '../ui/TextArea';
 import { useRetained } from '../ui/useRetained';
@@ -109,14 +110,14 @@ export function MessageInput({
         actions={
           <>
             {voice?.available && <VoiceButtons voice={voice} disabled={disabled} />}
-            <AppButton
-              icon={actionIcon('send')}
+            <IconButton
+              icon="send"
+              label="Send"
+              size="large"
               ref={sendButton}
               disabled={disabled || !canSend}
               onClick={send}
-            >
-              Send
-            </AppButton>
+            />
           </>
         }
         className={styles.attach}
@@ -176,21 +177,15 @@ function VoiceButtons({ voice, disabled }: { voice: VoiceControls; disabled?: bo
     voice.mic === 'recording' ? 'Stop and send' : voice.speaking ? 'Stop reply and talk' : 'Talk';
   return (
     <>
-      <AppButton
-        icon={actionIcon('voice')}
-        variant="quiet"
+      <IconButton
+        icon="mic"
+        label="Voice"
+        className={styles.voice}
         aria-pressed={voice.on}
         // An agent that exits while voice is on can still be turned off.
         disabled={disabled && !voice.on}
-        title={
-          voice.on
-            ? 'Voice is on: replies are read aloud.'
-            : 'Talk to the agent, and hear its replies.'
-        }
         onClick={voice.toggle}
-      >
-        Voice
-      </AppButton>
+      />
       {voice.on && (
         <AppButton
           icon={actionIcon('talk')}

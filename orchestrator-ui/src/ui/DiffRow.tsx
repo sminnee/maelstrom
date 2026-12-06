@@ -237,14 +237,22 @@ export function DiffBlock({
   children,
   className,
   rows,
+  path,
 }: {
   children: ReactNode;
   className?: string;
   rows?: DiffRowData[];
+  /** The file the code is from, drawn as a mono line above it. */
+  path?: string;
 }) {
   const style = rows && ({ '--gutter-digits': gutterDigits(rows) } as CSSProperties);
   return (
     <div className={[styles.block, className].filter(Boolean).join(' ')} style={style}>
+      {path && (
+        <span className={styles.path} data-testid="diff-path" title={path}>
+          {path}
+        </span>
+      )}
       {children}
     </div>
   );

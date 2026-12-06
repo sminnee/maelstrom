@@ -74,10 +74,12 @@ function registerOf(item: TranscriptItem): 'machinery' | 'prose' {
  *
  * The wait item that follows renders this prompt in full. An empty wrapper
  * would still take a gap slot, so the item takes no row — and no gutter mark.
- * One predicate, because the render loop and {@link gutterMarks} must agree:
- * a skipped item that still claimed a mark would print a time on no row.
+ * A live wait draws no row either: the Decision at the session's foot answers
+ * it. One predicate, because the render loop and {@link gutterMarks} must
+ * agree: a skipped item that still claimed a mark would print a time on no row.
  */
-function drawsNothing(item: TranscriptItem): boolean {
+function drawsNothing(item: TranscriptItem, live: readonly string[]): boolean {
+  if ('requestId' in item && live.includes(item.requestId)) return true;
   return item.type === 'tool_call' && classifyToolCall(item) === 'wait';
 }
 
@@ -90,6 +92,7 @@ export function Transcript({
   truncatedBefore,
   handlers = NO_HANDLERS,
   deferredRequestIds = [],
+  liveRequestIds = [],
   hiddenCount = 0,
   revealSize,
   onShowMore,
@@ -97,9 +100,10 @@ export function Transcript({
   items: TranscriptItem[];
   truncatedBefore: boolean;
   handlers?: TranscriptHandlers;
-  /** The wait the expanded card answers, echoed here without controls. */
   /** Asks whose prompt the canvas owns; the transcript echoes them read-only. */
   deferredRequestIds?: readonly string[];
+  /** Asks the session's foot holds, as a Decision or in the waits row: no row here. */
+  liveRequestIds?: readonly string[];
   /**
    * Events above `items` that the session tab holds back, so the button can
    * say how many a click reveals.
@@ -110,7 +114,7 @@ export function Transcript({
   onShowMore?: () => void;
 }) {
   const now = useNow();
-  const marks = gutterMarks(items, now);
+  const marks = gutterMarks(items, now, liveRequestIds);
   return (
     <div className={styles.transcript}>
       {truncatedBefore && <div className={styles.note}>Earlier events were not kept.</div>}
@@ -120,7 +124,7 @@ export function Transcript({
         </AppButton>
       )}
       {items.map((item) => {
-        if (drawsNothing(item)) return null;
+        if (drawsNothing(item, liveRequestIds)) return null;
         const deferred = 'requestId' in item && deferredRequestIds.includes(item.requestId);
         return (
           <TranscriptRow
@@ -183,11 +187,15 @@ const TranscriptRow = memo(function TranscriptRow({
  * list it might have repeated the one above it. That also keeps the pass
  * O(window) on every 30s tick.
  */
-function gutterMarks(items: TranscriptItem[], now: number): Map<string, string> {
+function gutterMarks(
+  items: TranscriptItem[],
+  now: number,
+  live: readonly string[],
+): Map<string, string> {
   const marks = new Map<string, string>();
   let printed = '';
   for (const item of items) {
-    if (drawsNothing(item)) continue;
+    if (drawsNothing(item, live)) continue;
     const at = clockTime(item.ts, now);
     if (!at || at === printed) continue;
     marks.set(item.id, at);

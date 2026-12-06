@@ -34,7 +34,7 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--u);
+  gap: calc(var(--u) / 4);
 }
 /* The caller's buttons sit at the far end of the Attach row. */
 .end {

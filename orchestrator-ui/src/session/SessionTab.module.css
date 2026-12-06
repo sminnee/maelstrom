@@ -3,101 +3,68 @@
   flex-direction: column;
   height: 100%;
 }
+/*
+ * The head of `desk.html`: the node, then the task title over one facts row,
+ * then Stop and the "more" menu. The title and the facts truncate rather than
+ * wrap: a wrapped head would push the transcript down.
+ */
 .head {
   display: flex;
-  flex-direction: column;
-  gap: var(--u-half);
-  padding: var(--bar-pad);
+  align-items: flex-start;
+  gap: var(--unit);
+  flex: none;
+  padding: calc(var(--u) * 1.75) calc(var(--u) * 2.5) calc(var(--u) * 1.5) calc(var(--u) * 1.125);
   border-bottom: 1px solid var(--border);
+}
+/* The node box is 14 px larger than its shape, so it hangs into the padding. */
+.icon {
+  flex: none;
+  margin: calc(-1 * calc(var(--u) * 0.625)) calc(-1 * calc(var(--u) * 1.25)) 0 0;
+}
+.title {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  flex: 1;
+  min-width: 0;
+}
+.heading {
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--line);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  min-width: 0;
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
-  font-family: var(--mono);
-  /* Measures the head itself, so the head answers to the panel's width rather
-     than the window's. `inline-size` measures the content box — the bar
-     padding either side is already off the number the query sees. */
-  container-type: inline-size;
+  font-weight: 400;
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+  white-space: nowrap;
 }
-/* The head truncates rather than wraps: a wrapped head would push the transcript down. */
-.headLine {
-  display: flex;
-  gap: var(--u);
-  align-items: center;
-  min-width: 0;
+/* Model, context and cost: pushed to the end of the row, and the first to go. */
+.soft {
+  flex: 0 1 auto;
+  margin-left: auto;
 }
-/* The two groups the row breaks into. The live reading takes the slack, because
-   the standing context beside it is a fixed set of short fields while a wait is
-   free text and has no length to rely on. */
-.live,
 .standing {
   display: flex;
-  gap: var(--u);
   align-items: center;
-  min-width: 0;
-}
-.live {
-  flex: 1 1 auto;
-}
-.standing {
-  flex: 0 1 auto;
-}
-/* Narrow, the row becomes the two rows it reads as: the live reading above,
-   standing context below. 30rem is the Transcript's breakpoint too, so the
-   panel changes shape once rather than twice. jsdom computes no layout, so
-   this rule is verified in a browser, not in the suite. */
-@container (max-width: 30rem) {
-  .headLine {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--u-half);
-  }
-  .live,
-  .standing {
-    flex: none;
-  }
-}
-/* Where the agent runs and what it has spent. Quieter than the reading beside
-   it: this is standing context, not the state the reader came for. */
-.meta {
-  /* Shrinks but does not grow: growing would push Compact off the right of a
-     wide row, away from the fields it belongs with. */
-  flex: 0 1 auto;
-  color: var(--fg-faint);
-}
-.compact {
+  gap: var(--u-half);
   flex: none;
 }
 .stop {
   flex: none;
 }
-.agent {
-  /* A subagent's line is its id and its description, which is free text. */
-  flex: 0 1 auto;
-  color: var(--fg-muted);
-}
-/* The state is what the head is for, so `.waiting` below takes the slack first
-   and the state yields last. Both still truncate: `flex: 0 1 auto` is what
-   permits the shrink, where `flex: none` would overflow the head instead. */
+/* The state is what the facts row is for, so it shrinks only after the model and cost. */
 .state {
   flex: 0 1 auto;
-  color: var(--fg-muted);
-}
-.state[data-state='processing'],
-.state[data-state='delegating'],
-.state[data-state='background'] {
-  color: var(--accent);
 }
 .state[data-state^='awaiting'] {
-  color: var(--attention);
-}
-.state[data-state='exited'] {
-  color: var(--danger);
-}
-.mode {
-  color: var(--fg-muted);
-  flex: none;
-}
-.waiting {
-  flex: 1;
-  color: var(--attention);
+  color: var(--seal-text);
 }
 /* Positioned, so an absolute child, such as the `.srOnly` span in a message, scrolls with
    the transcript. */
@@ -186,7 +153,7 @@
   flex-direction: column;
   gap: var(--u-2);
 }
-.sheet .live,
-.sheet .standing {
+.sheet .facts {
   flex-wrap: wrap;
+  white-space: normal;
 }

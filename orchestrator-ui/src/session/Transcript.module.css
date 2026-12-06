@@ -9,9 +9,6 @@
      container cannot be styled by its own container query. */
   --gutter: 3.5rem;
   container-type: inline-size;
-  /* Two quiet line boxes. Only the transcript clamps — a reading surface takes `.quiet`
-     unclamped, which is why this lives here and not in `Markdown.module.css`. */
-  --quiet-clamp: calc(var(--quiet-row) * 2);
 }
 /* A fixed time column, then the card. The times form a clean vertical rule
    down the left edge and the cards keep their own, so the eye reads either
@@ -46,6 +43,10 @@
 }
 .transcript > .card[data-register='machinery'] + .card[data-register='machinery'] {
   margin-top: 0;
+}
+/* Two tool rows in a run share one hairline. */
+.transcript > .card[data-item-type='tool_call'] + .card[data-item-type='tool_call'] {
+  margin-top: -1px;
 }
 .transcript > .card[data-register='machinery'] + .card[data-register='prose'],
 .transcript > .card[data-register='prose'] + .card[data-register='machinery'] {

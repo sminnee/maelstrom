@@ -1,7 +1,15 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { TranscriptHandlers } from './Transcript';
-import { useAnswer, useApprove, useDeny, useInterrupt, useSay, useSetMode } from '../api/agents';
-import { useHost } from '../api/host';
+import {
+  useAgent,
+  useAnswer,
+  useApprove,
+  useDeny,
+  useInterrupt,
+  useSay,
+  useSetMode,
+} from '../api/agents';
+import { useHost, useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { AgentStreamsContext, useAgentStream } from '../live/useAgentStream';
 import type { Agent, BackgroundShell, RemoteHostState } from '../protocol/entities';
@@ -20,7 +28,20 @@ import { useLayoutMode } from '../layout/useLayoutMode';
 import { useCard } from '../nav/useCard';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
-import { AgentControls } from './AgentControls';
+import { DecisionCard } from '../decisions/DecisionCard';
+import { LaterRow } from '../decisions/LaterRow';
+import { waitWords } from '../decisions/waitWords';
+import { nodeLook } from '../canvas/nodeLook';
+import { stateWords as nodeStateWords } from '../canvas/NodeText';
+import { deriveGraph, isLive, nodeTitle } from '../selectors/graph';
+import { noFilters } from '../selectors/filters';
+import { useAppStore } from '../store/store';
+import { Menu, type MenuGroup } from '../ui/Menu';
+import { NodeIcon } from '../ui/NodeIcon';
+import { TaskId } from '../ui/meta/TaskId';
+import { useNow } from '../ui/useNow';
+import { endOfWorkItems, menuItemOf, useEndOfWork } from './useEndOfWork';
+import { useResumeOptions } from './useResumeOptions';
 import { awaitCompact } from './awaitCompact';
 import { decisionCall } from './cards/decision';
 import { DECLINE_REASON } from './cards/QuestionPrompt';
@@ -123,6 +144,34 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   // A free agent draws under its own id, a task node under its task's.
   const deferred =
     !!agent?.pendingRequestIds.length && answeredOnCanvas(expandedNodeId, agent.taskId || agent.id);
+  // Waits the user put aside with Answer later. Any other wait takes the foot, once the
+  // agent's detail holds it: until then the composer and the transcript's prompt row stay.
+  const later = useAppStore((s) => s.ui.later);
+  const detail = useAgent(isChild ? null : agentId);
+  const pending = agent && !isChild ? agent.pendingRequestIds : [];
+  const putAside = pending.filter((id) => later.includes(id));
+  const drawn = deferred
+    ? []
+    : (detail.data?.pendingRequests ?? [])
+        .map((w) => w.requestId)
+        .filter((id) => pending.includes(id) && !later.includes(id));
+  const asks = drawn.length > 0;
+  const { idPrefix } = useOwnHost();
+  const clock = useNow();
+  const resume = useResumeOptions(agent && !isLive(agent) ? agent : undefined);
+  const endOfWork = useEndOfWork({
+    agent,
+    where: agent ? world.worktrees[agent.worktreeId] : undefined,
+  });
+  const node = useMemo(
+    () =>
+      agent
+        ? deriveGraph(world, { filters: noFilters() }).nodes.find(
+            (n) => n.id === (agent.taskId || agent.id),
+          )
+        : undefined,
+    [world, agent],
+  );
 
   // A partial message grows without adding an item, so its length is the
   // second thing the follow watches. It is not always the last item: a message
@@ -207,40 +256,12 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
           ? 'The agent is not running a turn.'
           : 'Abandon the turn the agent is running. The agent stays alive.';
   const label = isChild ? `${agent.id} · ${agent.description}` : agent.id;
-  const stateWords = progressOf(
-    task,
-    agent,
-    Object.values(world.attention),
-    gateOf(world, agent),
-  ).words;
-  const live = (
-    <>
-      <span className={`${styles.state} truncate`} data-state={agent.state} title={stateWords}>
-        {stateWords}
-      </span>
-      {agent.permissionMode && !isChild && (
-        <AppButton
-          variant="quiet"
-          className={styles.mode}
-          title={`Permission mode: ${agent.permissionMode}. Click for ${nextMode(agent.permissionMode)}.`}
-          onClick={() => setMode.mutateAsync({ agentId, mode: nextMode(agent.permissionMode) })}
-        >
-          {agent.permissionMode}
-        </AppButton>
-      )}
-      {agent.waitingOn && (
-        <span className={`${styles.waiting} truncate`} title={agent.waitingOn}>
-          {agent.waitingOn}
-        </span>
-      )}
-    </>
-  );
+  // The words the expanded card says of the node, else the agent's own reading.
+  const stateWords = node
+    ? nodeStateWords(node, nodeLook(node), clock)
+    : progressOf(task, agent, Object.values(world.attention), gateOf(world, agent)).words;
+  const title = isChild ? label : node ? nodeTitle(node, idPrefix) : task?.title || agent.id;
   const metaText = metaParts.join(' · ');
-  const meta = (
-    <span className={`${styles.meta} truncate`} title={metaText}>
-      {metaText}
-    </span>
-  );
   const stop = (
     <AppButton
       icon={actionIcon('stop')}
@@ -253,40 +274,90 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
       Stop
     </AppButton>
   );
-  const compact = (
+  const runCompact = async () => {
+    const standIn = streams.sendLocal(agentId, COMPACT_COMMAND);
+    // `say` resolves when the server accepts the relay, which is all the
+    // relay does. The compaction takes 10s–130s after that, so the item
+    // holds until the boundary says it ended.
+    await say.mutateAsync({ agentId, text: COMPACT_COMMAND }).catch((err) => {
+      standIn.remove();
+      throw err;
+    });
+    standIn.confirm();
+    await awaitCompact(agentId, (abandon) => {
+      abandonCompact.current = abandon;
+    });
+  };
+  // Stop is the one action the head names. The rest are in its "more" menu.
+  const [resumeFirst, ...resumeRest] = controls ? resume : [];
+  const mode = agent.permissionMode;
+  const groups: MenuGroup[] = [
+    {
+      items: [
+        {
+          label: 'Compact',
+          processing: 'Compacting…',
+          disabled: !canCompact,
+          detail: canCompact ? undefined : compactTitle,
+          onSelect: runCompact,
+        },
+        ...(mode
+          ? [
+              {
+                label: `Permission mode: ${mode}`,
+                detail: `Switch to ${nextMode(mode)}`,
+                onSelect: () => setMode.mutateAsync({ agentId, mode: nextMode(mode) }),
+              },
+            ]
+          : []),
+      ],
+    },
+    ...(resumeRest.length > 0
+      ? [{ heading: 'Resume', items: resumeRest.map((o) => menuItemOf(o)) }]
+      : []),
+    ...(controls && endOfWork.length > 0
+      ? [{ heading: 'End the work', items: endOfWorkItems(endOfWork) }]
+      : []),
+  ];
+  const lead = resumeFirst ? (
     <AppButton
-      icon={actionIcon('compact')}
+      icon={actionIcon('resume')}
       variant="quiet"
-      className={styles.compact}
-      disabled={!canCompact}
-      title={compactTitle}
-      processingChildren="Compacting…"
-      onClick={async () => {
-        const standIn = streams.sendLocal(agentId, COMPACT_COMMAND);
-        // `say` resolves when the server accepts the relay, which is
-        // all the relay does. The compaction takes 10s–130s after
-        // that, so the button holds until the boundary says it ended.
-        await say.mutateAsync({ agentId, text: COMPACT_COMMAND }).catch((err) => {
-          standIn.remove();
-          throw err;
-        });
-        standIn.confirm();
-        await awaitCompact(agentId, (abandon) => {
-          abandonCompact.current = abandon;
-        });
-      }}
+      className={styles.stop}
+      processingChildren={resumeFirst.processing}
+      onClick={resumeFirst.run}
     >
-      Compact
+      {resumeFirst.label}
     </AppButton>
+  ) : (
+    stop
   );
-  // A subagent has no process of its own, so it gets none.
-  const endOfWork = controls && <AgentControls agent={agent} where={where} />;
+  const more = <Menu label="More session actions" groups={groups} />;
   const strips = (
     <>
       {children.length > 0 && <SubagentStrip agents={children} />}
       {agent.backgroundShells.length > 0 && <BackgroundShellStrip tasks={agent.backgroundShells} />}
       {finished.length > 0 && <FinishedSubagents agents={finished} />}
     </>
+  );
+  const facts = (
+    <div className={styles.facts} data-testid="session-head-row">
+      {!isChild && task && <TaskId id={task.id} />}
+      {!isChild && !task && <TaskId id={agent.id} />}
+      <span
+        className={`${styles.state} truncate`}
+        data-state={agent.state}
+        title={stateWords}
+        data-testid="session-state"
+      >
+        {stateWords}
+      </span>
+      {!isChild && (
+        <span className={`${styles.soft} truncate`} title={metaText}>
+          {metaText}
+        </span>
+      )}
+    </div>
   );
   return (
     <div className={styles.session} data-testid="session-tab">
@@ -295,41 +366,37 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
           <ScreenStrip title={label}>{!isChild && stop}</ScreenStrip>
           <ScreenSheet>
             <div className={styles.sheet}>
-              <span className={styles.live}>{live}</span>
-              {!isChild && (
-                <>
-                  {meta}
-                  <span className={styles.standing}>
-                    {compact}
-                    {endOfWork}
-                  </span>
-                </>
-              )}
+              {facts}
+              {!isChild && <span className={styles.standing}>{more}</span>}
               {strips}
             </div>
           </ScreenSheet>
         </>
       ) : (
         <div className={styles.head} data-testid="session-head">
-          {/* One row, which a container query breaks into two when the panel is
-              dragged narrow. The groups are what it breaks on, so they are spans
-              rather than loose children. */}
-          <div className={styles.headLine} data-testid="session-head-row">
-            <span className={styles.live}>
-              <span className={`${styles.agent} truncate`} title={label}>
-                {label}
-              </span>
-              {live}
+          {node && !isChild && (
+            <span className={styles.icon}>
+              <NodeIcon
+                state={nodeLook(node).mark}
+                built={nodeLook(node).built}
+                waits={nodeLook(node).waits}
+                size={20}
+                decorative
+              />
             </span>
-            {!isChild && (
-              <span className={styles.standing}>
-                {meta}
-                {stop}
-                {compact}
-                {endOfWork}
-              </span>
-            )}
+          )}
+          <div className={styles.title}>
+            <div className={`${styles.heading} truncate`} title={title}>
+              {title}
+            </div>
+            {facts}
           </div>
+          {!isChild && (
+            <span className={styles.standing}>
+              {lead}
+              {more}
+            </span>
+          )}
         </div>
       )}
       <div
@@ -359,22 +426,48 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
           onShowMore={() => setAnchor(transcript.items[Math.max(0, start - WINDOW)]?.id ?? null)}
           truncatedBefore={transcript.truncatedBefore}
           deferredRequestIds={deferred ? agent.pendingRequestIds : []}
+          liveRequestIds={deferred ? [] : [...drawn, ...putAside]}
           handlers={handlers}
         />
         <div ref={bottom} />
       </div>
       {!chrome && strips}
-      {!isChild && (
-        <MessageInput
-          project={agent.project}
-          bucket={`agent-${agentId}`}
-          agentId={agentId}
-          disabled={agent.state === 'exited'}
-          voice={voice}
-          {...send}
-        />
-      )}
+      {!isChild &&
+        (asks ? (
+          <DecisionCard agent={agent} variant="session" />
+        ) : (
+          <>
+            {putAside.length > 0 && !deferred && <WaitsRow agent={agent} requestIds={putAside} />}
+            <MessageInput
+              project={agent.project}
+              bucket={`agent-${agentId}`}
+              agentId={agentId}
+              disabled={agent.state === 'exited'}
+              voice={voice}
+              {...send}
+            />
+          </>
+        ))}
     </div>
+  );
+}
+
+/**
+ * The row of the waits the user put aside with Answer later, above the
+ * composer: the wait kind in Seal, what the agent waits on, then Review, which
+ * brings the Decision back. The node stays an attention item all the while.
+ */
+function WaitsRow({ agent, requestIds }: { agent: Agent; requestIds: string[] }) {
+  const review = useAppStore((s) => s.review);
+  const detail = useAgent(agent.id);
+  const first = detail.data?.pendingRequests.find((w) => requestIds.includes(w.requestId));
+  return (
+    <LaterRow
+      variant="bar"
+      kind={first ? waitWords(first) : 'Waits'}
+      words={agent.waitingOn}
+      onReview={() => requestIds.forEach((id) => review(id))}
+    />
   );
 }
 

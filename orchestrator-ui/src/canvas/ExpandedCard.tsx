@@ -21,7 +21,7 @@ import { recentMessages } from '../selectors/transcript';
 import { worktreeName } from '../selectors/worktrees';
 import { MessageInput } from '../session/MessageInput';
 import { RecentMessages } from '../session/RecentMessages';
-import { useEndOfWork, useNodeDismiss } from '../session/useEndOfWork';
+import { endOfWorkItems, useEndOfWork, useNodeDismiss } from '../session/useEndOfWork';
 import { START, useLaunchOptions } from '../session/useLaunchOptions';
 import { useResumeOptions } from '../session/useResumeOptions';
 import { useSendMessage } from '../session/useSendMessage';
@@ -38,7 +38,7 @@ import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
 import { PrRef } from '../ui/meta/PrRef';
 import { TaskId } from '../ui/meta/TaskId';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
-import { SplitButton, type SplitOption } from '../ui/SplitButton';
+import { SplitButton } from '../ui/SplitButton';
 import { StepMeter } from '../ui/StepMeter';
 import { useNow } from '../ui/useNow';
 import { CloseControl } from '../worktrees/CloseControl';
@@ -516,7 +516,7 @@ function StageToolRow({
   const groups: MenuGroup[] = [];
   if (items.length > 0) groups.push({ items });
   if (menu.includes('dismiss') && endOfWork.length > 0) {
-    groups.push({ heading: 'End the work', items: endItems(endOfWork) });
+    groups.push({ heading: 'End the work', items: endOfWorkItems(endOfWork) });
   }
 
   return (
@@ -532,25 +532,4 @@ function StageToolRow({
       {groups.length > 0 && <Menu label="More actions" groups={groups} />}
     </div>
   );
-}
-
-/**
- * The end-of-work options as menu items. Dismiss, the default chain, is the
- * last item; the other ways to end the work come before it.
- */
-function endItems(options: SplitOption[]): MenuItem[] {
-  const item = (o: SplitOption, label = o.label): MenuItem => ({
-    label,
-    processing: typeof o.processing === 'string' ? o.processing : undefined,
-    disabled: o.disabled,
-    // Dismiss names the chain it runs.
-    detail: o.detail ?? (label !== o.label ? o.label : undefined),
-    confirm: o.confirm,
-    onSelect: o.run,
-  });
-  const byDefault = options.find((o) => o.isDefault);
-  return [
-    ...options.filter((o) => o !== byDefault).map((o) => item(o)),
-    ...(byDefault ? [item(byDefault, 'Dismiss')] : []),
-  ];
 }

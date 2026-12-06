@@ -14,7 +14,7 @@ export function EditCard({
 }) {
   const rows = useMemo(() => editToDiffRows(oldString, newString), [oldString, newString]);
   return (
-    <DiffBlock className={styles.diff}>
+    <DiffBlock className={styles.diff} path={path}>
       <HighlightedRows rows={rows} path={path} />
     </DiffBlock>
   );

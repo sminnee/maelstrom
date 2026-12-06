@@ -229,7 +229,13 @@ export const AwaitingPermission: Story = () => <Harness wait={permissionItem} />
  * secondary act. Type a comment and both give way to Deny.
  */
 export const AwaitingRememberablePermission: Story = () => (
-  <Harness wait={() => ({ ...permissionItem(), remember: 'Always allow Write(migrations/**)' })} />
+  <Harness
+    wait={() => ({
+      ...permissionItem(),
+      remember:
+        'Always allow `Bash(psql -f:*)` in every worktree of this project, for each later call',
+    })}
+  />
 );
 
 /**

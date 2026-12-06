@@ -1,11 +1,14 @@
-/* A **Link card**: one block in the prose, the height of a touch target, with the deck row's state channel. */
+/*
+ * A **Link card**: the reference card of `desk.html`, one block in the prose
+ * as wide as its words, on a hairline with the panel radius.
+ */
 .card {
   display: flex;
+  width: fit-content;
   margin-block: var(--u);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--card-rule);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
+  border-radius: var(--radius-panel);
+  font-size: var(--text-ui);
   max-width: 100%;
   --card-rule: var(--border);
   --card-mark: var(--accent);
@@ -17,14 +20,13 @@
   align-items: center;
   gap: var(--u);
   min-width: 0;
-  min-height: 44px;
-  padding: var(--u) var(--u-2);
+  padding: calc(var(--u) * 0.875) calc(var(--u) * 1.75);
   color: var(--fg);
   text-decoration: none;
 }
 .link:hover {
   text-decoration: none;
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  background: var(--bg-hover);
 }
 
 .body {
@@ -130,7 +132,6 @@
 .missing {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: var(--u) var(--u-2);
+  padding: calc(var(--u) * 0.875) calc(var(--u) * 1.75);
   color: var(--fg-faint);
 }

@@ -167,7 +167,8 @@ describe('AttachField', () => {
 
   describe('a text note', () => {
     const open = async (user: ReturnType<typeof userEvent.setup>) => {
-      await user.click(screen.getByRole('button', { name: 'Attach text note' }));
+      await user.click(screen.getByRole('button', { name: 'Attach' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Text note' }));
       return screen.getByRole('dialog', { name: 'Attach text note' });
     };
 

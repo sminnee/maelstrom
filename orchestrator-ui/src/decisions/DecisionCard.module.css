@@ -136,3 +136,64 @@
   color: var(--fg-muted);
   font-size: var(--text-sm);
 }
+
+/*
+ * The session register: the Decision takes the place of the composer, with the
+ * same edges, a Seal line round it, and a close button at its top corner. The
+ * box holds a 28 px control, so it takes the corner rule of `brand-guide.md`:
+ * a 24 px radius and `--edge-small` from the top.
+ */
+.decision[data-variant='session'] {
+  display: grid;
+  gap: calc(var(--u) * 1.25);
+  flex: none;
+  margin: 0 var(--edge) var(--edge);
+  padding: var(--edge-small) var(--edge) var(--edge);
+  border: 1px solid var(--seal);
+  border-radius: var(--radius-box);
+  max-height: 60%;
+  overflow-y: auto;
+}
+.decision[data-variant='session'] > * {
+  margin-inline: var(--u);
+}
+.xHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--u);
+}
+.decision[data-variant='session'] > .xHead {
+  margin-right: calc(var(--u) / 4);
+}
+/* One of the last three things the agent said, on a Spray rule. */
+.said {
+  padding-left: calc(var(--u) * 1.25);
+  border-left: 3px solid var(--spray);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+
+  --prose-gap: var(--u-half);
+  --prose-gap-tight: var(--u-half);
+  --prose-gap-loose: var(--u);
+}
+/* In the session the prompt is no card: the block already has the line. */
+.decision[data-variant='session'] > div:not(.xHead, .said) {
+  padding: 0;
+  border: none;
+  background: none;
+}
+.decision[data-variant='session'] [data-role='prompt-head'] {
+  display: none;
+}
+.decision[data-variant='session'] [data-role='prompt-text'] {
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: var(--line);
+}
+.decision[data-variant='session'] [data-role='prompt-actions'] textarea {
+  max-height: 30vh;
+  overflow-y: auto;
+}

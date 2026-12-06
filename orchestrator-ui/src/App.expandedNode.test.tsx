@@ -608,7 +608,11 @@ describe('the state in words', () => {
     await userEvent
       .setup()
       .click(await within(expanded()).findByRole('link', { name: 'Open the session' }));
-    await waitFor(() => expect(tabBody()).toHaveTextContent('Needs you · question'));
+    // The head names the wait as the node does: the question it asks.
+    await waitFor(() =>
+      expect(within(tabBody()).getByTestId('session-state')).toHaveTextContent('Which columns?'),
+    );
+    expect(within(tabBody()).getByTestId('session-state')).not.toHaveTextContent('Working');
   });
 
   it('the session tab declines its question, and the transcript then reads Declined', async () => {

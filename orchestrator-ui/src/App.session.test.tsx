@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expanded, nodeState, tabBody, tabStrip, worktreeRow } from './test/appHelpers';
 import { clickNode, renderApp } from './test/renderApp';
@@ -179,13 +179,90 @@ describe('the session tab', () => {
     clickNode('MAEL-52');
     await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     await user.keyboard('{Escape}');
-    const prompt = screen.getByTestId('question-prompt');
+    // The Decision takes the composer's place at the foot, and the transcript
+    // draws no row of its own for the wait.
+    const decision = within(tabBody()).getByTestId('decision');
+    expect(decision).toHaveAttribute('data-variant', 'session');
+    // What the agent said before the wait comes first.
+    expect(decision).toHaveTextContent('Two grouping defaults are plausible; I need a steer.');
+    expect(screen.queryByRole('textbox', { name: 'Message to agent' })).toBeNull();
+    const prompt = within(decision).getByTestId('question-prompt');
     await user.click(within(prompt).getAllByRole('radio')[0]!);
     await user.click(within(prompt).getByRole('button', { name: 'Answer' }));
     // The answer is a mutation: the node re-reads once the server has taken it
     // and the change notice has landed. Asserting synchronously here passes
     // only when that round trip happens to fit in the click's own act().
     await waitFor(() => expect(nodeState('MAEL-52')).not.toBe('needs-attention'));
+  });
+
+  it('puts a wait aside with Answer later, and Review brings it back; a new wait shows at once', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    clickNode('MAEL-52');
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await user.keyboard('{Escape}');
+    const tab = within(tabBody());
+
+    await user.click(tab.getByRole('button', { name: 'Answer later' }));
+    // The composer comes back below one row that names the wait.
+    expect(tab.queryByTestId('decision')).toBeNull();
+    expect(tab.getByTestId('waits-row')).toHaveTextContent('Question');
+    expect(tab.getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
+    // Put aside, not answered: the node still needs the user.
+    expect(nodeState('MAEL-52')).toBe('needs-attention');
+
+    await user.click(within(tab.getByTestId('waits-row')).getByRole('button', { name: 'Review' }));
+    expect(tab.getByTestId('decision')).toBeInTheDocument();
+    expect(tab.queryByTestId('waits-row')).toBeNull();
+
+    // Put aside again; a new wait has a new request id, so its Decision shows.
+    await user.click(tab.getByRole('button', { name: 'Answer later' }));
+    expect(tab.getByTestId('waits-row')).toBeInTheDocument();
+    // MAEL-52's agent.
+    const agentId = 'b7d2e4a0';
+    server.append(agentId, {
+      id: 'b7d2e4a0-perm',
+      ts: '',
+      type: 'permission_request',
+      requestId: 'req-new',
+      tool: 'Bash',
+      input: { command: 'npm test' },
+      description: 'Run the tests',
+    });
+    server.change({ kind: 'agent', ids: [agentId] }, (w) => {
+      const a = w.agents[agentId]!;
+      w.agents[agentId] = { ...a, pendingRequestIds: [...a.pendingRequestIds, 'req-new'] };
+    });
+    await waitFor(() => expect(tab.queryByTestId('waits-row')).toBeNull());
+    expect(await tab.findByTestId('decision')).toHaveAttribute('data-kind', 'permission_request');
+  });
+
+  it('keeps the composer while the Decision has no wait to draw', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    clickNode('MAEL-52');
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await user.keyboard('{Escape}');
+    const tab = within(tabBody());
+    await user.click(tab.getByRole('button', { name: 'Answer later' }));
+    // The agent row names a wait that the agent's detail does not hold yet.
+    const agentId = 'b7d2e4a0';
+    act(() => {
+      server.change({ kind: 'agent', ids: [agentId] }, (w) => {
+        const a = w.agents[agentId]!;
+        w.agents[agentId] = {
+          ...a,
+          pendingRequestIds: [...a.pendingRequestIds, 'req-unread'],
+          waitingOn: 'Run the migration',
+        };
+      });
+    });
+    // The world list has landed once the waits row says what the agent now waits on.
+    await waitFor(() =>
+      expect(tab.getByTestId('waits-row')).toHaveTextContent('Run the migration'),
+    );
+    expect(tab.getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
+    expect(tab.queryByTestId('decision')).toBeNull();
   });
 
   it('shows what a blocked subagent waits on, beside that subagent', async () => {
@@ -342,14 +419,18 @@ describe('the session tab', () => {
     );
   });
 
-  it('cycles the permission mode from the chip in the head', async () => {
+  it('cycles the permission mode from the "more" menu of the head', async () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-9');
     await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
-    const chip = screen.getByRole('button', { name: 'normal' });
-    await user.click(chip);
-    expect(await screen.findByRole('button', { name: 'plan' })).toBeInTheDocument();
+    const more = () => screen.getByRole('button', { name: 'More session actions' });
+    await user.click(more());
+    await user.click(screen.getByRole('menuitem', { name: 'Permission mode: normal' }));
+    await user.click(more());
+    expect(
+      await screen.findByRole('menuitem', { name: 'Permission mode: plan' }),
+    ).toBeInTheDocument();
   });
 });
 
