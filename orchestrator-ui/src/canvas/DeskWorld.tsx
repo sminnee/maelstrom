@@ -17,9 +17,9 @@ import { ZoneHeads } from './ZoneHeads';
 import styles from './DeskWorld.module.css';
 
 /**
- * The world of the desk graph, as `drawGraph` in `brand/mockups/desk.js`
- * draws it. One SVG holds the zone rules, the lane lines and their turns,
- * and the worktree boxes. Placed elements over it hold the nodes, the lane
+ * The world of the desk graph, as `packLanes` places it. One SVG holds the
+ * zone rules, the worktree boxes, the lane lines with their rows, and the thin
+ * follows links. A row passes over a riser with a gap. Placed elements over it hold the nodes, the lane
  * heads, the box labels and the "Can close" rows. `children` is the expanded
  * card, in plane px, so it pans and zooms with the world.
  */
@@ -76,6 +76,27 @@ export function DeskWorld({
               data-dashed={lane.dashed || undefined}
               style={{ stroke: lane.colour }}
               d={lane.path}
+            />
+          ))}
+          {packed.lanes.map((lane) =>
+            lane.gaps ? (
+              <g key={lane.id}>
+                <path className={styles.gap} d={lane.gaps} />
+                <path
+                  className={styles.over}
+                  data-dashed={lane.dashed || undefined}
+                  style={{ stroke: lane.colour }}
+                  d={lane.gaps}
+                />
+              </g>
+            ) : null,
+          )}
+          {packed.links.map((link) => (
+            <path
+              key={link.id}
+              className={styles.link}
+              style={{ stroke: link.colour }}
+              d={link.path}
             />
           ))}
         </svg>
