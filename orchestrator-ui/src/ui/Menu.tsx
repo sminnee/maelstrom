@@ -25,12 +25,18 @@ export interface MenuItem {
   disabled?: boolean;
   /** A second line under the item. A disabled item says why here. */
   detail?: ReactNode;
+  /** An option of the item above it: it has an indent and no icon. */
+  sub?: boolean;
+  /** The item removes work: its words are Seal text. */
+  danger?: boolean;
 }
 
 export interface MenuGroup {
   /** The group's heading. A menu of one group may leave it out. */
   heading?: string;
   items: MenuItem[];
+  /** In a menu with `columns`, the column of the group. The first column is the default. */
+  column?: 2;
 }
 
 type Run = { item: MenuItem; failed?: string };
@@ -47,6 +53,7 @@ export function Menu({
   groups,
   triggerClassName,
   text,
+  columns = false,
 }: {
   /** The trigger's name. With `text`, the trigger's words name it instead. */
   label: string;
@@ -55,6 +62,8 @@ export function Menu({
   triggerClassName?: string;
   /** Words for a text trigger, with a down glyph after them, in place of the icon button. */
   text?: ReactNode;
+  /** Draw the groups in columns, with a hairline between two groups of a column. */
+  columns?: boolean;
 }) {
   const menu = usePopoverMenu();
   const { anchorStyle } = useAnchorName();
@@ -107,6 +116,85 @@ export function Menu({
     menu.triggerProps.onClick();
   };
 
+  const drawGroup = (group: MenuGroup, g: number) => (
+    <div key={group.heading ?? g} role="group" aria-label={group.heading}>
+      {group.heading && (
+        <div className={menuStyles.group} aria-hidden="true">
+          {group.heading}
+        </div>
+      )}
+      {group.items.map((item, i) => {
+        // The detail describes the item: why it is held, or what it runs.
+        const detailId = item.detail ? `${ids}-${g}-${i}` : undefined;
+        const body = (
+          <>
+            <span className={styles.label}>
+              {item.icon && !item.sub && <Icon name={item.icon} size={14} />}
+              {words(item)}
+            </span>
+            {item.detail && (
+              <span id={detailId} className={styles.detail}>
+                {item.detail}
+              </span>
+            )}
+          </>
+        );
+        const held = item.disabled || (busy && run?.item.label !== item.label);
+        return item.href && !item.disabled ? (
+          <a
+            key={item.label}
+            role="menuitem"
+            tabIndex={-1}
+            aria-describedby={detailId}
+            className={`${menuStyles.item} ${styles.item}`}
+            href={item.href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => menu.close()}
+          >
+            {body}
+          </a>
+        ) : (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            aria-label={item.label}
+            aria-describedby={detailId}
+            aria-disabled={held || undefined}
+            aria-busy={run?.item.label === item.label && busy ? true : undefined}
+            title={run?.item.label === item.label ? run.failed : undefined}
+            className={`${menuStyles.item} ${styles.item}`}
+            data-sub={item.sub || undefined}
+            data-danger={item.danger || undefined}
+            onClick={() => pick(item)}
+          >
+            {body}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const column = (which: 1 | 2) =>
+    groups.flatMap((group, g) => ((group.column ?? 1) === which ? [drawGroup(group, g)] : []));
+
+  const drawBody = () => {
+    if (!columns) return groups.map(drawGroup);
+    return (
+      <div className={styles.columns}>
+        {([1, 2] as const).map((which) => {
+          const drawn = column(which);
+          return drawn.length > 0 ? (
+            <div key={which} className={styles.column}>
+              {drawn}
+            </div>
+          ) : null;
+        })}
+      </div>
+    );
+  };
+
   return (
     <>
       {text === undefined ? (
@@ -156,64 +244,7 @@ export function Menu({
             </div>
           </div>
         ) : (
-          groups.map((group, g) => (
-            <div key={group.heading ?? g} role="group" aria-label={group.heading}>
-              {group.heading && (
-                <div className={menuStyles.group} aria-hidden="true">
-                  {group.heading}
-                </div>
-              )}
-              {group.items.map((item, i) => {
-                // The detail describes the item: why it is held, or what it runs.
-                const detailId = item.detail ? `${ids}-${g}-${i}` : undefined;
-                const body = (
-                  <>
-                    <span className={styles.label}>
-                      {item.icon && <Icon name={item.icon} size={14} />}
-                      {words(item)}
-                    </span>
-                    {item.detail && (
-                      <span id={detailId} className={styles.detail}>
-                        {item.detail}
-                      </span>
-                    )}
-                  </>
-                );
-                const held = item.disabled || (busy && run?.item.label !== item.label);
-                return item.href && !item.disabled ? (
-                  <a
-                    key={item.label}
-                    role="menuitem"
-                    tabIndex={-1}
-                    aria-describedby={detailId}
-                    className={`${menuStyles.item} ${styles.item}`}
-                    href={item.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => menu.close()}
-                  >
-                    {body}
-                  </a>
-                ) : (
-                  <button
-                    key={item.label}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    aria-label={item.label}
-                    aria-describedby={detailId}
-                    aria-disabled={held || undefined}
-                    aria-busy={run?.item.label === item.label && busy ? true : undefined}
-                    title={run?.item.label === item.label ? run.failed : undefined}
-                    className={`${menuStyles.item} ${styles.item}`}
-                    onClick={() => pick(item)}
-                  >
-                    {body}
-                  </button>
-                );
-              })}
-            </div>
-          ))
+          drawBody()
         )}
       </div>
     </>
