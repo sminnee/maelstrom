@@ -11,27 +11,27 @@ import { clickNode, renderApp } from './test/renderApp';
 const launches = (server: { requests: { method: string; path: string; body: unknown }[] }) =>
   server.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/launch'));
 
-describe('the Launch button of a task card', () => {
+describe('the Start button of a task card', () => {
   it('launches on this server by default, and offers each online remote host in its menu', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp({ scenario: 'remote-host' });
     clickNode('NORT-7.1');
     const card = screen.getByRole('dialog');
 
-    expect(within(card).getByRole('button', { name: 'Launch' })).toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'Launch on another host' }));
+    expect(within(card).getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Start on another host' }));
     // An offline host is not offered.
     expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
-      'Launch on monolith',
-      'Launch on cobalt',
+      'Start on monolith',
+      'Start on cobalt',
     ]);
-    await user.click(screen.getByRole('menuitem', { name: 'Launch on cobalt' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Start on cobalt' }));
 
     await waitFor(() => expect(launches(server)).toHaveLength(1));
     expect(launches(server)[0]!.body).toEqual({ host: 'cobalt' });
   });
 
-  it('is a plain Launch with no remote host online', async () => {
+  it('is a plain Start with no remote host online', async () => {
     const user = userEvent.setup();
     // `launch-fails` is the scenario with NORT-7.1 launchable and, from
     // seedWorld, `remoteHosts: []`. Its launch fails after the request is sent.
@@ -40,9 +40,9 @@ describe('the Launch button of a task card', () => {
     const card = screen.getByRole('dialog');
 
     expect(
-      within(card).queryByRole('button', { name: 'Launch on another host' }),
+      within(card).queryByRole('button', { name: 'Start on another host' }),
     ).not.toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'Launch' }));
+    await user.click(within(card).getByRole('button', { name: 'Start' }));
 
     await waitFor(() => expect(launches(server)).toHaveLength(1));
     expect(launches(server)[0]!.body).toEqual({});
@@ -99,7 +99,7 @@ describe('the session tab of an agent on a remote host', () => {
     const user = userEvent.setup();
     await renderApp({ scenario: 'remote-host' });
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     expect(await screen.findByText(/zinc offline/)).toBeInTheDocument();
   });
 });

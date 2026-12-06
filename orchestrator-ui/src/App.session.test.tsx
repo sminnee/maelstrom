@@ -32,18 +32,18 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     const input = screen.getByRole('textbox', { name: 'Message to agent' });
     await user.type(input, 'Prefer the ICU collation.{Enter}');
     expect(await screen.findByText('Prefer the ICU collation.')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
 
-  it('opens from the Session link in the expanded node and sends a message the transcript then shows', async () => {
+  it('opens from Open the session in the expanded node and sends a message the transcript then shows', async () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     expect(within(tabStrip()).getAllByRole('tab')).toHaveLength(1);
     const input = screen.getByRole('textbox', { name: 'Message to agent' });
     await user.type(input, 'Prefer the ICU collation.');
@@ -56,7 +56,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     const input = screen.getByRole('textbox', { name: 'Message to agent' });
 
     await user.click(input);
@@ -89,7 +89,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
 
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
       type: 'image/png',
@@ -119,7 +119,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
 
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
       type: 'image/png',
@@ -147,7 +147,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
 
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
       type: 'image/png',
@@ -167,7 +167,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('MAEL-52');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     expect(screen.getAllByTestId('question-prompt')).toHaveLength(1);
     expect(within(expanded()).getByTestId('question-prompt')).toBeInTheDocument();
     expect(screen.getByTestId('deferred-wait')).toBeInTheDocument();
@@ -177,7 +177,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('MAEL-52');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     await user.keyboard('{Escape}');
     const prompt = screen.getByTestId('question-prompt');
     await user.click(within(prompt).getAllByRole('radio')[0]!);
@@ -202,7 +202,7 @@ describe('the session tab', () => {
       };
     });
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     const strip = await screen.findByTestId('subagent-strip');
     await waitFor(() =>
       expect(within(strip).getByTestId('subagent-waiting')).toHaveTextContent(
@@ -215,7 +215,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     const strip = screen.getByTestId('subagent-strip');
     const link = within(strip).getByRole('link', { name: /Find every collation-sensitive query/ });
     expect(within(strip).getAllByRole('link')).toHaveLength(1);
@@ -243,7 +243,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     await screen.findByTestId('subagent-strip');
     expect(screen.queryByTestId('background-shells')).toBeNull();
 
@@ -268,7 +268,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     const strip = await screen.findByTestId('subagent-strip');
     expect(within(strip).getAllByRole('link')).toHaveLength(1);
 
@@ -288,7 +288,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     await screen.findByTestId('subagent-strip');
     expect(screen.queryByTestId('finished-subagents')).toBeNull();
 
@@ -313,7 +313,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     expect(screen.queryByTestId('subagent-strip')).toBeNull();
   });
 
@@ -321,7 +321,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Message to agent' }),
       'Prefer the ICU collation.',
@@ -329,7 +329,7 @@ describe('the session tab', () => {
 
     // A second session, which unmounts the first input.
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     // Keyed per agent, so this one opens empty rather than showing the reply
     // meant for the other agent. Without this the feature would pass with one
     // shared key.
@@ -346,7 +346,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     const chip = screen.getByRole('button', { name: 'normal' });
     await user.click(chip);
     expect(await screen.findByRole('button', { name: 'plan' })).toBeInTheDocument();
@@ -357,7 +357,7 @@ describe('voice mode in the session tab', () => {
   const AGENT = 'd9a4c7f1';
   const open = async (user: ReturnType<typeof userEvent.setup>) => {
     clickNode('NORT-9');
-    await user.click(within(expanded()).getByRole('link', { name: 'Session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
     return screen.findByRole('button', { name: 'Voice' });
   };
   const turnOn = async (user: ReturnType<typeof userEvent.setup>) => {

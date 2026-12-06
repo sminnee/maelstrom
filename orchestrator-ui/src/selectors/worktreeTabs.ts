@@ -23,6 +23,8 @@ interface CardDocument {
   title: string;
   /** Another task owns it; this entry's task links it. */
   linked: boolean;
+  /** The heading a linked entry names, which its tab scrolls to. */
+  fragment?: string;
 }
 
 /** One desk entry's part of a worktree. */
@@ -32,7 +34,7 @@ export interface DeskWork {
   task: TaskRow | null;
   /** The card's sessions that open in the worktree. */
   sessions: Agent[];
-  /** The card's documents that open in the worktree. Archived ones are left out. */
+  /** The card's documents the worktree offers: see `worktreeWork`. Archived ones are left out. */
   documents: CardDocument[];
 }
 
@@ -49,14 +51,22 @@ export interface WorktreeTabOffers {
  * The desk work of worktree `worktree`. A desk entry belongs to it when its
  * node card has a session or a document that opens in this worktree, or when
  * it is a **Holder** of the worktree. `worktreeForTab` places each tab, the
- * rule the panel sidebar groups by, so the picker lists what the card would
- * open here. An entry off the desk has no card, and is left out.
+ * rule the panel sidebar groups by. An entry off the desk has no card, and is
+ * left out.
+ *
+ * The entry's documents are those that open here, and also those that open in
+ * no worktree and those its task links, wherever they open: the picker is the
+ * only way to them, and to the heading a link names.
  */
 export function worktreeWork(world: WorldView, worktree: Worktree): DeskWork[] {
   const holders = worktreeHolders(world, worktree);
   const byTask = agentsOfTask(world);
   const here = (tab: TabOf<'session' | 'document'>) =>
     worktreeForTab(world, tab)?.id === worktree.id;
+  const hereOrNowhere = (tab: TabOf<'document'>) => {
+    const where = worktreeForTab(world, tab);
+    return !where || where.id === worktree.id;
+  };
   const work: DeskWork[] = [];
   for (const deskId of Object.keys(world.desk)) {
     const named = splitDeskId(deskId);
@@ -71,9 +81,15 @@ export function worktreeWork(world: WorldView, worktree: Worktree): DeskWork[] {
       ...reviewGroups(owned).flatMap((g) =>
         g.members.map((doc) => ({ doc, title: doc.title, linked: false })),
       ),
-      ...linked.map((g) => ({ doc: g.members[0]!, title: g.title, linked: true })),
-    ].filter(({ doc }) => !doc.archived && here(documentTab(doc.id)));
-    if (sessions.length + documents.length === 0 && !holders.has(deskId)) continue;
+      ...linked.map((g) => ({
+        doc: g.members[0]!,
+        title: g.title,
+        linked: true,
+        fragment: g.fragment,
+      })),
+    ].filter(({ doc, linked }) => !doc.archived && (linked || hereOrNowhere(documentTab(doc.id))));
+    const opensHere = documents.some(({ doc }) => here(documentTab(doc.id)));
+    if (sessions.length === 0 && !opensHere && !holders.has(deskId)) continue;
     work.push({
       owner: task ? task.notebookId || task.id : agent!.id,
       task: task ?? null,
@@ -112,7 +128,11 @@ export function worktreeTabOffers(
         .filter((d) => d.linked === linked && !seen.has(d.doc.id))
         .map((d) => {
           seen.add(d.doc.id);
-          return { tab: documentTab(d.doc.id), label: documentLabel(d), prefix: prefix(w) };
+          return {
+            tab: documentTab(d.doc.id, { fragment: d.fragment }),
+            label: documentLabel(d),
+            prefix: prefix(w),
+          };
         }),
     ),
   );

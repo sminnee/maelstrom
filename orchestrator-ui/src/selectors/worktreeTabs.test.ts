@@ -76,7 +76,7 @@ describe('worktreeTabOffers', () => {
     expect(sessions[1]!.label).toMatch(/ · Finished · sess-1$/);
   });
 
-  it('lists owned documents, then linked ones that open here, once each', () => {
+  it('lists owned documents that open here or in no worktree, then linked ones wherever they open, once each, at the heading each links', () => {
     const world = worldWith({
       worktrees: [alpha, bravo],
       tasks: [
@@ -89,6 +89,9 @@ describe('worktreeTabOffers', () => {
       documents: [
         makeDocument({ id: 'plan', title: 'Plan', version: 2, status: 'approved' }),
         makeDocument({ id: 'old', title: 'Old', archived: true }),
+        // No agent wrote it, and NORT-9 has run none, so it opens in no worktree: the
+        // worktree NORT-9 holds offers it.
+        makeDocument({ id: 'stored', title: 'Stored', taskId: 'NORT-9', agentId: '' }),
         // NORT-9 owns it and NORT-7 links it: it reads as NORT-9's own.
         makeDocument({
           id: 'notes',
@@ -103,7 +106,7 @@ describe('worktreeTabOffers', () => {
           taskId: 'NORT-12',
           links: [{ taskId: 'NORT-7', fragment: 'api' }],
         }),
-        // NORT-7 links it, but it opens in bravo, where its agent runs.
+        // NORT-7 links it, and it opens in bravo, where its agent runs: alpha offers it too.
         makeDocument({
           id: 'db-plan',
           taskId: 'NORT-12',
@@ -115,10 +118,19 @@ describe('worktreeTabOffers', () => {
       desk: onDesk('NORT-7', 'NORT-9'),
     });
     const { documents } = worktreeTabOffers(world, alpha, NOW);
-    expect(documents.map((d) => [d.tab.key, d.label, d.prefix])).toEqual([
-      ['document:plan', 'Plan v2 · approved', 'NORT-7'],
-      ['document:notes', 'Notes v1 · awaiting review', 'NORT-9'],
-      ['document:spec', 'Spec #api v1 · awaiting review', 'NORT-7'],
+    expect(
+      documents.map((d) => [
+        d.tab.key,
+        d.label,
+        d.prefix,
+        'fragment' in d.tab ? d.tab.fragment : undefined,
+      ]),
+    ).toEqual([
+      ['document:plan', 'Plan v2 · approved', 'NORT-7', undefined],
+      ['document:stored', 'Stored v1 · awaiting review', 'NORT-9', undefined],
+      ['document:notes', 'Notes v1 · awaiting review', 'NORT-9', undefined],
+      ['document:spec', 'Spec #api v1 · awaiting review', 'NORT-7', 'api'],
+      ['document:db-plan', 'Plan v1 · awaiting review', 'NORT-7', undefined],
     ]);
   });
 

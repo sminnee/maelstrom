@@ -3,11 +3,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import type { FakeServer } from './fake/fakeServer';
 import { makeAgent } from './fake/fixtures';
-import { commandsSince, expanded, worktreeBox, worktreeControls } from './test/appHelpers';
+import { commandsSince, worktreeBox } from './test/appHelpers';
 import { useAppStore } from './store/store';
 import { clickNode, pressKey, renderApp } from './test/renderApp';
 
-/** Open `northwind-charlie` on a branch. It holds no node, so its box is an empty one. */
+/** Open `northwind-charlie` on a branch. It holds no node, so it is a chip in Can close. */
 function openCharlie(server: FakeServer, branch = 'feat/idle') {
   server.change({ kind: 'worktree', ids: ['northwind-charlie'] }, (w) => {
     w.worktrees['northwind-charlie'] = {
@@ -20,12 +20,13 @@ function openCharlie(server: FakeServer, branch = 'feat/idle') {
 
 const box = (id: string) => worktreeBox(id)!;
 
-/**
- * Click a box's label. fireEvent, not user-event: a canvas mousedown reaches
- * React Flow's d3-zoom, which jsdom cannot run — see `clickNode`.
- */
+/** The name button of a box label. A Can close chip is a button itself. */
+const label = (id: string) =>
+  box(id).tagName === 'BUTTON' ? box(id) : within(box(id)).getByRole('button');
+
+/** Click a box's label, or a Can close chip. */
 function clickLabel(id: string) {
-  fireEvent.click(within(box(id)).getByRole('button'));
+  fireEvent.click(label(id));
 }
 
 const card = () => screen.getByRole('dialog', { name: 'Worktree northwind charlie' });
@@ -40,22 +41,18 @@ async function renderWithCard(branch?: string) {
 }
 
 describe('the worktree box label', () => {
-  it('names the worktree and its branch', async () => {
+  it('names the worktree, and carries its branch in its title', async () => {
     const { server } = await renderApp();
-    expect(within(box('northwind-alpha')).getByRole('button')).toHaveTextContent(
-      /^alpha\s*feat\/orders$/,
-    );
-    // A long branch is cut short by CSS, so the label carries it whole too.
-    expect(within(box('northwind-delta')).getByRole('button')).toHaveAttribute(
+    expect(label('northwind-alpha')).toHaveTextContent(/^alpha$/);
+    expect(label('northwind-alpha')).toHaveAttribute('title', 'feat/orders');
+    // A long branch would not fit the label, so only the title carries it.
+    expect(label('northwind-delta')).toHaveAttribute(
       'title',
       'feat/rotate-auth-tokens-for-every-service',
     );
     openCharlie(server, '');
-    await waitFor(() =>
-      expect(within(box('northwind-charlie')).getByRole('button')).toHaveTextContent(
-        /^charlie\s*\(detached\)$/,
-      ),
-    );
+    await waitFor(() => expect(label('northwind-charlie')).toHaveTextContent(/^charlie/));
+    expect(label('northwind-charlie')).not.toHaveAttribute('title');
   });
 
   it('opens the Worktree card, and a second click or Esc collapses it', async () => {
@@ -90,13 +87,15 @@ describe('the worktree box label', () => {
     expect(document.querySelector('[data-task-id="NORT-7"]')).not.toHaveAttribute('data-expanded');
   });
 
-  it('collapses the Worktree card on a click inside the box, away from the label', async () => {
-    await renderWithCard();
-    fireEvent.click(box('northwind-charlie'));
+  it('collapses the Worktree card on a click on the box label, away from the name', async () => {
+    await renderApp();
+    clickLabel('northwind-alpha');
+    expect(screen.getByRole('dialog', { name: 'Worktree northwind alpha' })).toBeInTheDocument();
+    fireEvent.click(box('northwind-alpha'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('opens on a box that holds nodes as it does on an empty one', async () => {
+  it('opens on a box that holds nodes as it does on a Can close chip', async () => {
     await renderApp();
     clickLabel('northwind-alpha');
     const alpha = screen.getByRole('dialog', { name: 'Worktree northwind alpha' });
@@ -149,6 +148,11 @@ describe('the Worktree card of a worktree with no node', () => {
     expect(within(card()).getByRole('button', { name: 'Close' })).toBeEnabled();
 
     act(() => {
+      // A free agent on the desk: its node moves charlie out of Can close into a box.
+      // The desk entry comes first, so charlie draws all the way through.
+      server.change({ kind: 'desk', ids: ['agent:in-charlie'] }, (w) => {
+        w.desk['agent:in-charlie'] = { id: 'agent:in-charlie', addedAt: '2026-01-01T00:00:00Z' };
+      });
       server.change({ kind: 'agent', ids: ['in-charlie'] }, (w) => {
         w.agents['in-charlie'] = makeAgent({
           id: 'in-charlie',
@@ -246,18 +250,5 @@ describe('the Worktree card of a worktree with no node', () => {
       within(screen.getByRole('dialog', { name: 'New work' })).getByRole('radio', { name: 'Task' }),
     ).toBeChecked();
     expect(useAppStore.getState().ui.newWorkSeed).toBeNull();
-  });
-});
-
-describe('a node card and a Worktree card of one worktree', () => {
-  it('hold the same worktree controls', async () => {
-    await renderApp();
-    clickNode('NORT-12');
-    const onNode = worktreeControls(expanded());
-    clickLabel('northwind-delta');
-    const onWorktree = worktreeControls(
-      screen.getByRole('dialog', { name: 'Worktree northwind delta' }),
-    );
-    expect(onWorktree).toEqual(onNode);
   });
 });

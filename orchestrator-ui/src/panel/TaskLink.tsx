@@ -3,15 +3,16 @@ import { useEditor } from '../nav/useOverlays';
 import type { Worktree } from '../protocol/entities';
 import { worktreeWork } from '../selectors/worktreeTabs';
 import { actionIcon } from '../ui/actionIcons';
+import { TaskId } from '../ui/meta/TaskId';
 import { useAnchorName } from '../ui/useAnchorName';
 import { usePopoverMenu } from '../ui/usePopoverMenu';
 import menuStyles from '../ui/popoverMenu.module.css';
 import styles from './TaskLink.module.css';
 
 /**
- * The worktree bar's way to the task dialog. One task shows its id and
- * title; several show `N tasks ▾` and a menu of them; none show nothing. The
- * dialog has Edit and the status control, so the bar does not repeat them.
+ * The worktree bar's way to the task dialog. One task shows its id, with its title as the
+ * hover text; several show `N tasks ▾` and a menu of them; none show nothing. The dialog has
+ * Edit and the status control, so the bar does not repeat them.
  */
 export function TaskLink({ worktree }: { worktree: Worktree }) {
   const { world } = useWorld();
@@ -27,10 +28,10 @@ export function TaskLink({ worktree }: { worktree: Worktree }) {
         type="button"
         className={styles.link}
         title={only.title}
+        aria-label={`${only.notebookId || only.id} ${only.title}`}
         onClick={() => open(only.id)}
       >
-        <span className={styles.id}>{only.notebookId || only.id}</span>
-        <span className={`${styles.title} truncate`}>{only.title}</span>
+        <TaskId id={only.notebookId || only.id} />
       </button>
     );
   if (tasks.length === 0) return null;
@@ -58,7 +59,7 @@ export function TaskLink({ worktree }: { worktree: Worktree }) {
               open(task.id);
             }}
           >
-            <span className={styles.id}>{task.notebookId || task.id}</span>
+            <TaskId id={task.notebookId || task.id} />
             <span className="truncate">{task.title}</span>
           </button>
         ))}

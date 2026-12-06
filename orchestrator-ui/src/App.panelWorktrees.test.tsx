@@ -1,16 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import {
-  exitAgent,
-  expanded,
-  openSession,
-  putAway,
-  stripKeys,
-  tabStrip,
-  worktreeRow,
-} from './test/appHelpers';
-import { renderApp } from './test/renderApp';
+import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { FakeServer } from './fake/fakeServer';
+import { makeMergeRequest } from './fake/fixtures';
+import type { Worktree } from './protocol/entities';
+import type { AppRouter } from './nav/router';
+import { exitAgent, expanded, putAway, stripKeys, tabStrip, worktreeRow } from './test/appHelpers';
+import { clickNode, renderApp } from './test/renderApp';
+
+/** Move the location to a panel tab, as a panel link does. */
+const show = (router: AppRouter, panel: string) =>
+  act(() => router.navigate(`/desk/graph?panel=${panel}`));
+/** NORT-7's session and plan, in northwind alpha; NORT-9's session, in northwind bravo. */
+const NORT7 = 'session/a1f3c9e2';
+const NORT7_PLAN = 'document/doc-nort7-plan';
+const NORT9 = 'session/d9a4c7f1';
 
 const sidebar = () => screen.getByRole('tablist', { name: 'Worktrees' });
 const rows = () =>
@@ -21,11 +25,9 @@ const rows = () =>
 describe('the panel sidebar groups tabs by worktree', () => {
   it('lists one row per worktree under its project, and shows only the selected one’s tabs', async () => {
     const user = userEvent.setup();
-    await renderApp();
-    // NORT-7 runs in northwind-alpha, NORT-9 in northwind-bravo.
-    await openSession(user, 'NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
-    await openSession(user, 'NORT-9');
+    const { router } = await renderApp({ url: `/desk/graph?panel=${NORT7}` });
+    await show(router, NORT7_PLAN);
+    await show(router, NORT9);
 
     expect(within(sidebar()).getByText('northwind')).toBeInTheDocument();
     expect(rows()).toEqual(['northwind alpha', 'northwind bravo']);
@@ -55,9 +57,8 @@ describe('the panel sidebar groups tabs by worktree', () => {
 
   it('moves between rows with Up and Down, wrapping at either end', async () => {
     const user = userEvent.setup();
-    await renderApp();
-    await openSession(user, 'NORT-7');
-    await openSession(user, 'NORT-9');
+    const { router } = await renderApp({ url: `/desk/graph?panel=${NORT7}` });
+    await show(router, NORT9);
 
     worktreeRow('northwind bravo').focus();
     await user.keyboard('{ArrowDown}');
@@ -72,36 +73,94 @@ describe('the panel sidebar groups tabs by worktree', () => {
 
   it('closes every tab of a worktree from its row, and the row goes', async () => {
     const user = userEvent.setup();
-    await renderApp();
-    await openSession(user, 'NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
-    await openSession(user, 'NORT-9');
+    const { router } = await renderApp({ url: `/desk/graph?panel=${NORT7}` });
+    await show(router, NORT7_PLAN);
+    await show(router, NORT9);
 
     await user.click(within(sidebar()).getByRole('button', { name: 'Close northwind alpha' }));
     expect(rows()).toEqual(['northwind bravo']);
     expect(stripKeys()).toEqual(['session:d9a4c7f1']);
   });
 
-  it('shows the commands of the worktree in view in the worktree bar', async () => {
+  it('shows the worktree in view, two named actions and a menu in the worktree bar', async () => {
     const user = userEvent.setup();
-    await renderApp();
-    await openSession(user, 'NORT-7');
-    await openSession(user, 'NORT-9');
-    const bar = () => screen.getByTestId('worktree-bar');
-    expect(bar()).toHaveTextContent('feat/db-migrate');
-    expect(within(bar()).getByRole('button', { name: 'Sync' })).toBeInTheDocument();
-    expect(within(bar()).getByRole('button', { name: 'Start env' })).toBeInTheDocument();
-    expect(within(bar()).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    // northwind delta holds NORT-12, PR #118, a running env and a cmux pane.
+    const { router } = await renderApp({ url: `/desk/graph?panel=${NORT9}` });
+    await show(router, 'session/e5b1d8c3');
+    const bar = () => within(screen.getByTestId('worktree-bar'));
+    // The worktree, its branch, its PR and its task.
+    expect(bar().getByText('delta')).toBeInTheDocument();
+    expect(bar().getByTitle('feat/rotate-auth-tokens-for-every-service')).toBeInTheDocument();
+    expect(bar().getByRole('link', { name: 'PR #118' })).toHaveAttribute(
+      'href',
+      'https://github.com/acme/northwind/pull/118',
+    );
+    expect(bar().getByRole('button', { name: /^NORT-12 / })).toBeInTheDocument();
+    // The two named actions: Changes, and Sync.
+    expect(bar().getByRole('link', { name: 'Changes' })).toHaveAttribute(
+      'href',
+      '/desk/graph?panel=changes/northwind-delta',
+    );
+    expect(bar().getByRole('button', { name: 'Sync' })).toBeInTheDocument();
+    // The rest is in the menu. The repository has no auto-merge, and PR #118 is not ready, so
+    // neither is in it. NORT-12's agent runs in delta, so each close is held.
+    await user.click(bar().getByRole('button', { name: 'Worktree actions' }));
+    const menu = within(screen.getByRole('menu', { name: 'Worktree actions' }));
+    const items = menu
+      .getAllByRole('menuitem')
+      .map((i) => [i.getAttribute('aria-label') ?? i.textContent, i.ariaDisabled === 'true']);
+    expect(items).toEqual([
+      ['Open the dev env', false],
+      ['Open in cmux', false],
+      ['Stop the env', false],
+      ['Restart the env', false],
+      ['Start ladle', false],
+      ['Sync and squash', false],
+      ['Sync and autorepair', false],
+      ['Close', true],
+      ['Shelve', true],
+      ['Trash', true],
+      ['Delete', true],
+    ]);
+  });
 
+  it('counts the dirty files on Changes, and follows the worktree in view', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ url: `/desk/graph?panel=${NORT7}` });
+    await show(router, NORT9);
+    const bar = () => within(screen.getByTestId('worktree-bar'));
+    expect(bar().getByRole('link', { name: 'Changes, 7 files' })).toBeInTheDocument();
     await user.click(worktreeRow('northwind alpha'));
-    expect(bar()).toHaveTextContent('feat/orders');
+    expect(bar().getByTitle('feat/orders')).toBeInTheDocument();
+  });
+
+  it('asks before it trashes a worktree from the menu', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: `/desk/graph?panel=${NORT9}` });
+    exitAgent(server, 'd9a4c7f1');
+    exitAgent(server, 'd9a4c7f1.1');
+    const bar = within(screen.getByTestId('worktree-bar'));
+    await user.click(bar.getByRole('button', { name: 'Worktree actions' }));
+    const menu = within(screen.getByRole('menu', { name: 'Worktree actions' }));
+    await waitFor(() =>
+      expect(menu.getByRole('menuitem', { name: 'Trash' })).not.toHaveAttribute('aria-disabled'),
+    );
+    const from = server.requests.length;
+    await user.click(menu.getByRole('menuitem', { name: 'Trash' }));
+    expect(menu.getByRole('alertdialog')).toHaveAccessibleName(/^Trash feat\/db-migrate\?/);
+    expect(server.requests.slice(from).filter((r) => r.method !== 'GET')).toEqual([]);
+    await user.click(menu.getByRole('button', { name: 'Trash it' }));
+    await waitFor(() =>
+      expect(
+        server.requests.slice(from).some((r) => r.method === 'POST' && /trash/.test(r.path)),
+      ).toBe(true),
+    );
   });
 
   it('offers Dismiss in the session head, and Off desk closes its tab once it has exited', async () => {
     const user = userEvent.setup();
-    const { server } = await renderApp();
-    await openSession(user, 'NORT-7');
-    await openSession(user, 'NORT-9');
+    const { server, router } = await renderApp({ url: `/desk/graph?panel=${NORT7}` });
+    await show(router, NORT9);
     const head = screen.getByTestId('session-head');
     expect(within(head).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
 
@@ -122,13 +181,132 @@ describe('the panel sidebar groups tabs by worktree', () => {
   });
 });
 
+describe("the worktree bar's menu", () => {
+  /** NORT-12's session: northwind delta, PR #118 with CI running, no cmux client limits. */
+  const DELTA_SESSION = 'session/e5b1d8c3';
+  const DIFFERS = 'The local branch differs from the PR. Sync it first.';
+
+  function moveDelta(server: FakeServer, over: Partial<Worktree>) {
+    act(() => {
+      server.change({ kind: 'worktree', ids: ['northwind-delta'] }, (w) => {
+        w.worktrees['northwind-delta'] = { ...w.worktrees['northwind-delta']!, ...over };
+      });
+    });
+  }
+
+  /** Open the worktree bar's menu, and give its items. */
+  async function openMenu(user: UserEvent) {
+    await user.click(
+      within(screen.getByTestId('worktree-bar')).getByRole('button', { name: 'Worktree actions' }),
+    );
+    return within(screen.getByRole('menu', { name: 'Worktree actions' }));
+  }
+  const posts = (server: FakeServer, from: number) =>
+    server.requests
+      .slice(from)
+      .filter((r) => r.method === 'POST')
+      .map((r) => r.path);
+
+  it('offers Merge PR #N only once the PR is ready, and merges after the confirm', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: `/desk/graph?panel=${DELTA_SESSION}` });
+    // CI is still running, so there is nothing to merge yet.
+    expect((await openMenu(user)).queryByRole('menuitem', { name: 'Merge PR #118' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    moveDelta(server, { prState: 'ready' });
+    const menu = await openMenu(user);
+    const from = server.requests.length;
+    await user.click(await menu.findByRole('menuitem', { name: 'Merge PR #118' }));
+    // Asking is not merging: nothing is sent until the answer.
+    expect(posts(server, from)).toEqual([]);
+    const ask = menu.getByRole('alertdialog', { name: 'Merge PR #118 into main?' });
+    await user.click(within(ask).getByRole('button', { name: 'Merge' }));
+    await waitFor(() =>
+      expect(posts(server, from)).toContain('/api/worktrees/northwind-delta/merge-pr'),
+    );
+  });
+
+  it('offers no Merge on a draft PR, whatever its checks say', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: `/desk/graph?panel=${DELTA_SESSION}` });
+    // The dirty files show when the bar has the move.
+    moveDelta(server, { prState: 'ready', prDraft: true, prAutoMergeAllowed: true, dirtyFiles: 3 });
+    await within(screen.getByTestId('worktree-bar')).findByRole('link', {
+      name: 'Changes, 3 files',
+    });
+    const menu = await openMenu(user);
+    expect(menu.getByRole('menuitem', { name: 'Sync and squash' })).toBeInTheDocument();
+    expect(menu.queryByRole('menuitem', { name: /^Merge/ })).toBeNull();
+    expect(menu.queryByRole('menuitem', { name: /auto-merge/ })).toBeNull();
+  });
+
+  it.each([
+    ['ready', 'Merge PR #118'],
+    ['ci-running', 'Turn auto-merge on'],
+  ] as const)(
+    "holds the %s PR's %s while the local branch differs from the PR",
+    async (prState, label) => {
+      const user = userEvent.setup();
+      const { server } = await renderApp({ url: `/desk/graph?panel=${DELTA_SESSION}` });
+      moveDelta(server, { prState, prMatch: 'differ', prAutoMergeAllowed: true });
+      const item = await (await openMenu(user)).findByRole('menuitem', { name: label });
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item).toHaveAccessibleDescription(DIFFERS);
+    },
+  );
+
+  it.each([
+    ['passed', 'Merge', 'merge'],
+    ['stale', 'Rebase and rebuild', 'rebase'],
+    ['failed', 'Rebuild', 'retry'],
+  ] as const)('offers a %s Merge request its one action, %s', async (status, label, action) => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: `/desk/graph?panel=${DELTA_SESSION}` });
+    moveDelta(server, { mergeRequest: makeMergeRequest({ task: 'NORT-12', status }) });
+    const menu = await openMenu(user);
+    const offered = () =>
+      ['Merge', 'Rebase and rebuild', 'Rebuild'].filter((name) =>
+        menu.queryByRole('menuitem', { name }),
+      );
+    await waitFor(() => expect(offered()).toEqual([label]));
+
+    const from = server.requests.length;
+    await user.click(menu.getByRole('menuitem', { name: label }));
+    const ask = menu.queryByRole('alertdialog');
+    if (ask) await user.click(within(ask).getByRole('button', { name: 'Merge' }));
+    await waitFor(() =>
+      expect(posts(server, from)).toContain(`/api/tasks/NORT-12/merge-request/${action}`),
+    );
+  });
+
+  it('creates the terminal when there is none, and opens it', async () => {
+    const user = userEvent.setup();
+    // jsdom's `location` cannot be spied on, and it cannot follow `cmux:`.
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    // NORT-7's alpha has no cmux pane.
+    const { server } = await renderApp({ url: `/desk/graph?panel=${NORT7}` });
+    const from = server.requests.length;
+    await user.click((await openMenu(user)).getByRole('menuitem', { name: 'Open in cmux' }));
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('cmux://workspace/WS-ALPHA/pane/PANE-ALPHA'),
+    );
+    expect(posts(server, from)).toEqual(['/api/worktrees/northwind-alpha/terminal']);
+  });
+});
+
 describe("a node's Dismiss closes its tabs", () => {
-  /** Open NORT-9's session in bravo, then NORT-7's session, plan and changes in alpha. */
-  async function openAlphaWork(user: ReturnType<typeof userEvent.setup>) {
-    await openSession(user, 'NORT-9');
-    await openSession(user, 'NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: /Plan v1/ }));
-    await user.click(within(expanded()).getByRole('link', { name: 'Changes' }));
+  /**
+   * Open NORT-9's session in bravo, then NORT-7's session, plan and changes in alpha, and
+   * expand NORT-7.
+   */
+  async function openAlphaWork(router: AppRouter) {
+    await show(router, NORT9);
+    await show(router, NORT7);
+    await show(router, NORT7_PLAN);
+    await show(router, 'changes/northwind-alpha');
+    clickNode('NORT-7');
     expect(stripKeys()).toEqual([
       'session:a1f3c9e2',
       'document:doc-nort7-plan',
@@ -139,24 +317,28 @@ describe("a node's Dismiss closes its tabs", () => {
 
   it('closes its session, its document and the tabs of the worktree it ends', async () => {
     const user = userEvent.setup();
-    const { server } = await renderApp();
+    const { server, router } = await renderApp();
     exitAgent(server, 'a1f3c9e2');
     // NORT-7.1, queued on the same branch, would hold alpha open.
     await putAway(server, 'NORT-7.1');
-    await openAlphaWork(user);
+    await openAlphaWork(router);
 
-    await user.click(nodeCommands().getByRole('button', { name: 'Dismiss' }));
+    await user.click(nodeCommands().getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dismiss' }));
     await waitFor(() => expect(rows()).toEqual(['northwind bravo']));
     await waitFor(() => expect(stripKeys()).toEqual(['session:d9a4c7f1']));
   });
 
   it('keeps the worktree tabs when it ends no worktree', async () => {
     const user = userEvent.setup();
-    await renderApp();
-    await openAlphaWork(user);
+    const { router } = await renderApp();
+    await openAlphaWork(router);
 
     await user.click(nodeCommands().getByRole('button', { name: 'More actions' }));
-    await user.click(within(expanded()).getByRole('menuitem', { name: '…and take off desk' }));
+    // The close chain is held by NORT-7.1, so Dismiss takes the node off the desk.
+    const dismiss = screen.getByRole('menuitem', { name: 'Dismiss' });
+    expect(dismiss).toHaveAccessibleDescription('…and take off desk');
+    await user.click(dismiss);
     await waitFor(() => expect(stripKeys()).toEqual(['changes:northwind-alpha']));
     expect(rows()).toEqual(['northwind alpha', 'northwind bravo']);
   });

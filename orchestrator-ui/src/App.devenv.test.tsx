@@ -1,30 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import {
-  expanded,
   openSession,
   stripKeys,
   tabBody,
   tabStrip,
+  worktreeBox,
   worktreeRow,
 } from './test/appHelpers';
-import { clickNode, renderApp } from './test/renderApp';
+import { renderApp } from './test/renderApp';
 
 /** NORT-12's agent runs in delta, where `web` runs and `ladle` is stopped. */
 const WEB_TAB = 'devenv:northwind-delta:web';
 const DELTA_SESSION = 'session:e5b1d8c3';
 const DELTA_CHANGES = 'changes:northwind-delta';
 
-/** Press a link on NORT-12's card, which must be open. */
-const fromCard = (user: UserEvent, name: string) =>
-  user.click(within(expanded()).getByRole('link', { name }));
+/** Pick an item of the worktree bar's menu. */
+async function fromBarMenu(user: UserEvent, name: string) {
+  await user.click(
+    within(screen.getByTestId('worktree-bar')).getByRole('button', { name: 'Worktree actions' }),
+  );
+  await user.click(screen.getByRole('menuitem', { name }));
+}
 
-/** Open NORT-12's card, then its session and delta's `web`: web is active. */
+/** Open delta's `web` from the Worktree card of delta's box: web is the one tab. */
+async function openWeb(user: UserEvent) {
+  fireEvent.click(within(worktreeBox('northwind-delta')!).getByRole('button'));
+  await user.click(
+    within(screen.getByRole('dialog', { name: /^Worktree northwind delta/ })).getByRole('link', {
+      name: 'Dev env',
+    }),
+  );
+}
+
+/** Open NORT-12's card, then its session and, from the worktree bar, delta's `web`: web is active. */
 async function openSessionAndWeb(user: UserEvent) {
-  clickNode('NORT-12');
-  await fromCard(user, 'Session');
-  await fromCard(user, 'Dev env');
+  await openSession(user, 'NORT-12');
+  await fromBarMenu(user, 'Open the dev env');
 }
 
 /** The body's half on `side`, or null when that half is not showing. */
@@ -43,8 +56,7 @@ describe('a dev env tab', () => {
   it("opens a running service in its worktree's group, framed", async () => {
     const user = userEvent.setup();
     await renderApp();
-    clickNode('NORT-12');
-    await fromCard(user, 'Dev env');
+    await openWeb(user);
 
     expect(stripKeys()).toEqual([WEB_TAB]);
     expect(worktreeRow('northwind delta')).toHaveAttribute('aria-selected', 'true');
@@ -60,11 +72,10 @@ describe('a dev env tab', () => {
   it('keeps its frame mounted while another tab is in view', async () => {
     const user = userEvent.setup();
     await renderApp();
-    clickNode('NORT-12');
-    await fromCard(user, 'Dev env');
+    await openWeb(user);
     const frame = within(tabBody()).getByTitle('delta web');
 
-    await fromCard(user, 'Session');
+    await openSession(user, 'NORT-12');
     expect(screen.getByTestId('session-tab')).toBeInTheDocument();
     expect(frame).toBeInTheDocument();
     expect(frame.closest('[hidden]')).not.toBeNull();
@@ -77,9 +88,8 @@ describe('a dev env tab', () => {
   it('offers to start a stopped service, and draws no frame', async () => {
     const user = userEvent.setup();
     await renderApp();
-    clickNode('NORT-12');
-    await fromCard(user, 'Dev env');
-    await user.click(within(expanded()).getByRole('button', { name: 'Stop env' }));
+    await openWeb(user);
+    await fromBarMenu(user, 'Stop the env');
 
     await waitFor(() => expect(tabBody()).toHaveTextContent('web is not running.'));
     expect(within(tabBody()).queryByTitle('delta web')).toBeNull();
@@ -90,7 +100,10 @@ describe('a dev env tab', () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    const link = within(screen.getByRole('dialog')).getByRole('link', { name: 'Dev env' });
+    await user.click(
+      within(screen.getByTestId('worktree-bar')).getByRole('button', { name: 'Worktree actions' }),
+    );
+    const link = screen.getByRole('menuitem', { name: 'Open the dev env' });
     expect(link).toHaveAttribute('href', 'http://localhost:4210');
     expect(link).toHaveAttribute('target', '_blank');
   });
@@ -119,8 +132,7 @@ describe('a split tab', () => {
   it('does not split a lone tab', async () => {
     const user = userEvent.setup();
     await renderApp();
-    clickNode('NORT-12');
-    await fromCard(user, 'Dev env');
+    await openWeb(user);
 
     await shiftClick(user, WEB_TAB);
     expect(half('right')).toBeNull();
@@ -131,7 +143,9 @@ describe('a split tab', () => {
     const user = userEvent.setup();
     await renderApp();
     await openSessionAndWeb(user);
-    await fromCard(user, 'Changes');
+    await user.click(
+      within(screen.getByTestId('worktree-bar')).getByRole('link', { name: /^Changes/ }),
+    );
     await user.click(tab(WEB_TAB));
 
     await shiftClick(user, DELTA_SESSION);
@@ -155,7 +169,7 @@ describe('a split tab', () => {
     expect(within(half('left')!).getByTestId('session-tab')).toBeInTheDocument();
     expect(within(half('right')!).getByTitle('delta web')).toBeInTheDocument();
 
-    await fromCard(user, 'Dev env');
+    await fromBarMenu(user, 'Open the dev env');
     expect(half('right')).toBeNull();
     expect(within(half('left')!).getByTitle('delta web')).toBeInTheDocument();
   });
@@ -194,16 +208,15 @@ describe('the live feedback switches', () => {
   const jigSwitch = () => within(tabBody()).queryByRole('switch', { name: 'Jig' });
   const DELTA = 'northwind-delta';
 
-  async function openWeb() {
+  async function openWebTab() {
     const user = userEvent.setup();
     const { server } = await renderApp();
-    clickNode('NORT-12');
-    await fromCard(user, 'Dev env');
+    await openWeb(user);
     return { user, server };
   }
 
   it('flips a param of the service through the server', async () => {
-    const { user } = await openWeb();
+    const { user } = await openWebTab();
     expect(jigSwitch()).toHaveAttribute('aria-checked', 'false');
 
     await user.click(jigSwitch()!);
@@ -214,7 +227,7 @@ describe('the live feedback switches', () => {
   });
 
   it('draws none for a service that exposes no params', async () => {
-    const { server } = await openWeb();
+    const { server } = await openWebTab();
     expect(jigSwitch()).not.toBeNull();
 
     server.change({ kind: 'worktree', ids: [DELTA] }, (w) => {
@@ -225,7 +238,7 @@ describe('the live feedback switches', () => {
   });
 
   it('draws none with no agent in the worktree to hear a change', async () => {
-    const { server } = await openWeb();
+    const { server } = await openWebTab();
     expect(jigSwitch()).not.toBeNull();
 
     server.change({ kind: 'agent', ids: ['e5b1d8c3'] }, (w) => {
