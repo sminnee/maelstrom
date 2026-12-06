@@ -73,7 +73,7 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 - **CLI** — the frame of the `mael` command, and the shell and table helpers. Code: `lib/common/`, `C/cli.py`, `C/orchestrator_client.py`, `C/json_flag.py`, `C/table_cli.py`, `C/templates/`, `D/config.py`, `D/context.py`. Specs: none yet
 - **UI shell** — the frame of the orchestrator UI: the top bar, the body, the panel, layouts and tokens. Code: `U/shell/`, `U/layout/`, `U/panel/`, `U/nav/`, `U/ui/`, `U/store/`, `U/styles/`, `U/markdown/`, `U/live/`, `U/fake/`, `U/test/`, `U/api/`, `U/selectors/`, `U/protocol/`, `U/App.tsx`, `U/main.tsx`, `U/eventsUrl.ts`. The brand's tokens and its live reference: `orchestrator-ui/brand/`. Specs: none yet
 - **Integrations** — the clients of the outside services: Linear, Sentry, Slack, UptimeRobot and OpenAI. Code: `D/integrations/`, `C/integrations/`, `O/linear_source.py`. Specs: none yet
-- **Install** — puts maelstrom on a host and keeps it up to date. Code: `D/release_bundle/`, `D/install_status.py`, `D/system_info.py`, `D/shared_dir.py`, `C/self/`, `bin/`, `U/welcome/`. Specs: none yet
+- **Install** — puts maelstrom on a host and keeps it up to date. Code: `D/release_bundle/`, `D/install_status.py`, `D/system_info.py`, `D/shared_dir.py`, `C/self/`, `bin/`, `U/about/`. Specs: none yet
 
 Gherkin runner: none
 

@@ -249,7 +249,7 @@ agents. When the link comes back, the `reset` reads every kind again.
 
 The parent reads `cmux` and `ssh` from the host's `GET /api/host`, on each `reset` and each
 `host` notice. Both are `null` until the first read, and an offline host keeps the last values.
-`on_state` runs when `online`, `reason`, `cmux` or `ssh` changes. The Welcome dialog shows them.
+`on_state` runs when `online`, `reason`, `cmux` or `ssh` changes. The About box shows them.
 A reset waits up to 5 s for the `/api/host` read before the host goes online, so the state
 publishes once.
 
@@ -286,7 +286,7 @@ The browser's headers drop as `_DROPPED_REQUEST` lists.
 #### By name
 
 Some routes have no entity id: the install, the **Update job** and **Machine metrics**. The
-Welcome dialog reaches them on a host as `/api/hosts/{name}/{rest}`. The parent answers each one
+About box reaches them on a host as `/api/hosts/{name}/{rest}`. The parent answers each one
 as `/api/{rest}` answers on the named host. `HOST_SCOPED_ROUTES` lists each method and `{rest}`:
 
 | Method | `{rest}` |

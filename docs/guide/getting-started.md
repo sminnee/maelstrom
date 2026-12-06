@@ -66,8 +66,8 @@ orchestrator. Put `~/.local/bin` on your PATH if it is not there already: `check
 the line to add.
 
 Run the same line again to upgrade, run `mael self update`, or press **Upgrade** in the
-Welcome dialog. With a remote host online that can update, **Upgrade** upgrades each such remote
-host first, then this server. Its menu also offers this server only. An upgrade runs `check-host --quiet`, which asks nothing on a met host. The
+About box. With a remote host online that can update, **Upgrade** upgrades each such remote
+host first, then this server. Its menu also offers this server only, or one remote host only. An upgrade runs `check-host --quiet`, which asks nothing on a met host. The
 installer asks for `projects_dir:` only when the key is unset. After an upgrade, an open
 orchestrator UI shows "A new version of maelstrom is available" and a Reload button. Click
 Reload to load the new build.
@@ -153,10 +153,11 @@ unattended session. `mael project add` clones the URL you give it and does not r
 the protocol.
 
 The orchestrator UI does the same. On a fresh install with no project, the UI opens the
-**Welcome dialog**. It shows where projects go, which skills `mael self setup` linked, where the
-config is, the version, whether the agent host answers, and the state of each remote host. Its **Machine** entry charts the
-machine's CPU, memory and temperature over the last 15 minutes, with the gate jobs' share. Press **Add your first project**.
-Later, press **Add project** in the **Projects** tab, or click the logo to see the Welcome dialog
+**About box**. It shows the version, then one row for each host with its state and a line of
+its memory or CPU over the last 15 minutes. Then it shows where projects go, where the config
+is, which skills `mael self setup` linked, and whether the agent host answers. Press **Add your
+first project**.
+Later, press **Add project** in the **Projects** tab, or click the logo to see the About box
 again.
 
 Give the git URL. The clone runs as an operation. A failed clone shows git's reason in the

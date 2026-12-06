@@ -13,8 +13,8 @@ import styles from './AboutBox.module.css';
  *
  * `awaiting` is true from a started job until its record replaces the old one: the box polls
  * the install through that gap. `stalled` says the job never wrote its record. After a job this
- * page started installs a new release, the page still runs the old bundle, so the row offers a
- * reload.
+ * page started installs a new release, the page still runs the old bundle, so the version line
+ * offers a reload.
  */
 export function UpdateState({
   info,
@@ -71,7 +71,7 @@ export function UpdateState({
 }
 
 /**
- * The About box's dock, with the Update split button last. The button starts an **Update
+ * The About box's dock, with the Upgrade split button last. The button starts an **Update
  * job** on this server, and can start one on each host of `remotes` first: each host's job runs
  * before this server's, whose restart cuts the page's link. Each remote host can also update
  * alone, from the menu.
@@ -97,10 +97,10 @@ export function UpdateDock({
   liveAgents: (hosts: string[]) => number;
   /** The server accepted the jobs of `hosts`. */
   onStarted: (hosts: string[]) => void;
-  /** Whether Update is the dock's Ink action. */
+  /** Whether Upgrade is the dock's Ink action. */
   ink: boolean;
   aside: ReactNode;
-  /** The dock's other actions, before Update. */
+  /** The dock's other actions, before Upgrade. */
   children: ReactNode;
 }) {
   /** The hosts the confirm asks about, in the order their jobs start. `''` is this server. */

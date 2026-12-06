@@ -196,7 +196,8 @@ _Avoid_: Branch namer, inference model
 
 **Task list**:
 The view that lists every task the server knows, with filters for status, project, branch and
-text. The canvas shares the project, branch and text filters. The task list is where a task joins the desk, and one of the places it leaves it. A task
+text. Its Open or All switch lists the open tasks (todo, in-progress and built) or every task.
+A task opens beside the list, so the list stays in view. The canvas shares the project, branch and text filters. The task list is where a task joins the desk, and one of the places it leaves it. A task
 node's expanded card offers the same toggle for every task its task follows or is followed by.
 The task list lists tasks only: a free agent has no row, and is taken **Off desk** from its node on the canvas.
 _Avoid_: Table view, index
@@ -212,7 +213,9 @@ _Avoid_: Custom level, project command
 The form that edits one task's fields: title, status, content and branch, with the planning level
 and the project's task skills shown above Advanced, and command, mode, priority, model and follows folded away there.
 Below the fields, a Comms section links and unlinks comms at once, not through Save. It
-opens from the task list or a task's node on the desk, and writes through `task.update`, except
+opens from Edit on the open task, which reads first, or from a node's **Edit task**. The open task
+sits beside the task list on the Tasks pane, as a side sheet on any other screen, and as a modal on
+the narrow layout. It writes through `task.update`, except
 status, which writes through its own route. New work composes the same
 field components, so both surfaces read and order fields the same way — except status, which new
 work has no control for.

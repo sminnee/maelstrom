@@ -12,8 +12,7 @@ export type OpenItemPlace = 'slot' | 'side' | 'centre';
  * One open item, such as the open task: its head, its body and its dock, in one of the places
  * of `OpenItemPlace`. The caller says which: only the shell knows the pane in view.
  *
- * In the slot the list stays usable, so the slot traps no focus. Escape still closes it, as
- * it closes the sheet: see `Slot`.
+ * In the slot the list stays usable: see `Slot` for focus and Escape.
  */
 export function OpenItem({
   place,

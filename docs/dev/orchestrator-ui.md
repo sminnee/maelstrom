@@ -101,7 +101,7 @@ Nothing under the gate mounts before then, so no stream opens without a **Sign-i
 creates a **Passkey** or signs in with one, through `@simplewebauthn/browser`. A **Pending
 passkey** shows its `mael auth verify` command, and the status is read every `PENDING_POLL_MS`
 until the host verifies it. Any query refused with 401, or with `passkey_pending`, reads the
-status again, so a revoke on the host closes the app. Sign out is in the **Welcome dialog**.
+status again, so a revoke on the host closes the app. Sign out is in the **About box**.
 
 **Reads are REST.** `api/http.ts` is the client: every failure is an `ApiError` with a code —
 the server's, or `transport` and `timeout` for a request that got no answer. A caller's abort
@@ -202,8 +202,6 @@ busy, with a spinner. A rejection puts it in `error`: it reads "Failed", the mes
 `title`, and a click retries. It is ready again after three seconds. So a refused command shows
 on the button that asked, and no view keeps an error of its own. An **Operation** refused
 mid-run shows on the unit it marks and in the console instead — see "What an operation marks".
-The status picker
-(`ui/StatusPicker.tsx`) is the one row control that is not a button; it shows its own refusal.
 Each **Bulk bar** also keeps its own error: a run over many items can partly fail, and
 "Failed" on one button cannot say which items or why. The
 shaping control calls its mutation, gets the server's 501, and reads "Not implemented yet".
@@ -326,8 +324,8 @@ table and the terminal give one reading. "Agents" is the world's agent rows join
 minus subagents and exited rows; it is not `sessionCount`, which is a process sweep and counts a
 shell as readily as an agent.
 
-A closed worktree is listed only when "Show closed" is ticked, and reads as parked. The box sits
-in the table's toolbar and writes `?closed=1` while the dialog is open. `_main` sorts
+A closed worktree is listed only when the Open or All switch is on All, and reads as parked.
+The switch sits in the table's toolbar and writes `?closed=1` while the dialog is open. `_main` sorts
 first, because it holds the branch the others are cut from.
 
 Each row draws the shared worktree controls from `worktrees/WorktreeControls.tsx`.
@@ -350,22 +348,8 @@ replaces it. It shows the operation's words when it is refused or failed. A refu
 itself, such as a name the world holds, shows the same way.
 
 `shell/ProjectOverlays.tsx` draws the three project dialogs from the location, over any view and
-on every layout: the **Welcome dialog**, Add project and the Project dialog. They open each other,
+on every layout: the **About box**, Add project and the Project dialog. They open each other,
 so one place draws all three.
-
-The Welcome dialog's Hosts row, `welcome/Hosts.tsx`, reads `GET /api/host` and `GET /api/client`.
-It has one line for this server and one for each **Remote host**:
-
-```
-monolith (this server) · cmux · SSH
-cobalt · online since 10:42 · cmux · no SSH: set dev_host
-zinc · offline since 10:40 — Cannot connect to host zinc.ts.net:2772
-This browser is on monolith
-```
-
-An offline host with no reason yet reads `connecting…`. A fact not yet read shows no word. The
-last line says `This browser is on no known host, so no cmux links show` when the browser is on
-no host the server knows.
 
 ### The Foreman tab
 
@@ -436,65 +420,74 @@ status. The button opens the new-work form, seeded with the project.
 A **PanelLink** clears `?detail=`, because the modal dialog would cover the tab it opens. Back
 reopens the dialog.
 
-### The Welcome dialog
+### The About box
 
-`welcome/WelcomeDialog.tsx` reads `GET /api/system` and `GET /api/host`. It shows the projects
-directory, the core plugin's skills, whether `minnstack` is installed, the config directory, the
-version, the last **Update job**, whether the agent host answers, and the **Passkey** this browser
-signed in with, beside Sign out. A run with no release manifest reads "development build". Its main action opens Add project in its place.
+`about/AboutBox.tsx` reads `GET /api/system` and `GET /api/host`. It has three blocks:
 
-`welcome/UpdateRow.tsx` starts an **Update job** after a confirm. The confirm counts the live
-top-level agents that the chosen scope stops. On this server's row the control is a split button.
-The default upgrades each online **Remote host** that can update, then this server. The menu
-upgrades this server only. With no such host, it is a plain "Upgrade". The hosts go first,
-because this server's job restarts it and cuts the page's link. A host that refuses stops the
-sequence, and the row shows `<host>: <its words>`.
+1. **Version.** The tag, the commit, the update state, and the last **Update job**. A run with
+   no release manifest reads "development build".
+2. **Hosts.** One row for this server and one for each **Remote host**, as the brand guide's
+   "The About box" gives it. The figure is `memoryUsedBytes / memoryTotalBytes` or the CPU load.
+3. **Facts.** The projects directory, the config directory, the core plugin's skills, whether
+   `minnstack` is installed, whether the agent host answers, and the **Passkey** this browser
+   signed in with.
 
-`useFollowedSystem` (in `api/system.ts`) holds the started job and its `JOB_START_MS` timer.
-`useSystem` then reads `/api/system` every `UPDATE_POLL_MS`: from the click until the job's
-record replaces the old one, and while the record says `running`. The orchestrator restarts in
-the job, so a failed read keeps the last good body. A job that writes no record in `JOB_START_MS`
-reads "did not start". After a job this page started installs a new tag, the row offers Reload,
-because the page still runs the old bundle. A development build (`canUpdate` false) disables
-the button.
+`AboutBox.tsx` reads `GET /api/host` for the rows and `GET /api/client` for the browser line.
+`about/HostRow.tsx` draws each row: the name, then its words:
 
-`welcome/RemoteHostSection.tsx` adds one section for each **Remote host** in `remoteHosts`. It
-shows the host's name and online state, then its Version, Update row and Machine charts. It reads
-each one through `/api/hosts/{name}/…` (see [dispatch by name](remote-hosts.md#by-name)). An
-offline host shows its heading only. A full upgrade from this server's row does not mark a
-started job in a host section. The section sees the host's `running` record after this server's
-restart, when the change stream reconnects and reads every query again.
+```
+monolith   This server · cmux · SSH
+cobalt     Remote host · online since 10:42 · cmux · no SSH: set dev_host
+zinc       Remote host · offline since 10:40 — Cannot connect to host zinc.ts.net:2772
+This browser is on monolith
+```
 
-It opens itself when the world is ready and holds no project. A close sets `welcomeDismissed` in
-the store, which a reload clears, so it does not open again in that page load. The logo in the
-wide top bar sets `?welcome=1`, which opens it whatever the project count. The narrow layout has
-no logo, so there it opens only by itself.
+An offline host with no reason yet reads `connecting…`. A fact not yet read shows no word. A
+remote host's words also say a failed or interrupted last update, or a failed read of its
+install. The last line says `This browser is on no known host, so no cmux links show` when the
+browser is on no host the server knows.
 
-The **Machine** entry, `welcome/MachineMetrics.tsx`, charts the **Machine metrics** over 15
-minutes:
+The dock has Sign out on the left, and Add project and the Upgrade split button on the right.
+Add project is the Ink button on a world with no project. Else Upgrade is.
 
-- `live/useMetricsStream.ts` opens the metrics socket while the dialog is mounted, so the dialog
-  shows the server's whole history at once. With a `host`, the hook opens
-  `/api/hosts/<name>/machine/metrics/stream`, which the parent joins to the host's own socket.
-- The CPU and memory charts stack the gate jobs' share under the rest. `welcome/machineShares.ts`
-  makes the split; a gate job's CPU is per core.
-- The charts sit in one row. Each chart's header names its latest figure. A left axis names
-  the bottom and top of its scale, and a dotted line marks the top. The legend sits under the
-  charts.
-- Under the legend is one line per gate job, and "other". A pointer on a chart shows that
-  sample's figures and its time instead.
-- The socket factory comes from `SocketFactoryContext`, which `LiveProvider` sets, so the fake
-  server's socket serves the seeded history.
+`about/UpdateRow.tsx` starts an **Update job** after a confirm, which takes the place of the
+dock. The confirm counts the live top-level agents that the chosen scope stops. The split
+button's default upgrades each online **Remote host** that can update, then this server. The
+menu upgrades this server only, or one remote host only. With no such host, it is a plain
+"Upgrade". The hosts go first, because this server's job restarts it and cuts the page's link.
+A host that refuses stops the sequence, and the dock shows `<host>: <its words>`.
+
+`useStartedJobs` (in `api/system.ts`) holds the job each host started, with one
+`JOB_START_MS` timer for each. `useSystem` then reads `/api/system` every `UPDATE_POLL_MS`: from
+the click until the job's record replaces the old one, and while the record says `running`. The
+orchestrator restarts in the job, so a failed read keeps the last good body. A job that writes
+no record in `JOB_START_MS` reads "did not start". After a job this page started installs a new
+tag, the Version block offers Reload, because the page still runs the old bundle. A development
+build (`canUpdate` false) disables the button.
+
+A remote host's row reads its install through `/api/hosts/{name}/…` (see
+[dispatch by name](remote-hosts.md#by-name)). An offline host shows its name and state only.
+
+It opens itself when the world is ready and holds no project. A close sets `aboutDismissed` in
+the store, which a reload clears, so it does not open again in that page load. The mark in the
+top bar sets `?about=1`, which opens it whatever the project count.
+
+Each host row's line comes from `live/useMetricsStream.ts`, which opens the metrics socket while
+the row is mounted, so the row shows the server's whole history at once. With a `host`, the hook
+opens `/api/hosts/<name>/machine/metrics/stream`, which the parent joins to the host's own
+socket. `about/Sparkline.tsx` draws the line. The socket factory comes from `SocketFactoryContext`, which `LiveProvider`
+sets, so the fake server's socket serves the seeded history.
 
 ### The Comms view
 
 `comms/CommList.tsx` draws one row per open **Comm**: its title, its recipients, its linked task
 count, and the highest **Landing** status among its tasks. The rank is none, `done`, `merged`, then
-each deploy step; `selectors/comms.ts` holds it and the strip text. "Show closed" adds the closed
-comms. It is the view's own state, not a filter in the URL, because no other view reads it. On the
+each deploy step; `selectors/comms.ts` holds it and the strip text. The Open or All switch adds the
+closed comms. It is the view's own state, not a filter in the URL, because no other view reads it. On the
 narrow layout the rows stack, as the task list's do.
 
-`comms/CommEditor.tsx` opens over the list as a dialog. It edits the title, the content, the
+`comms/CommEditor.tsx` opens through `shell/OpenItem.tsx`: beside the list on the Comms pane, and
+as a side sheet on any other screen. It edits the title, the content, the
 **Comm category**, the project and the recipients, which are chips: Enter adds one, and Save
 also adds what is left in the field. On a new comm, the project follows the category's
 **Default project** until the user picks one. It lists the linked tasks, each with its landing
@@ -548,35 +541,33 @@ The environment control is `worktrees/EnvControl.tsx`, a split button over the e
 options are listed in [the guide](../guide/dev-environments.md#the-environment-in-the-orchestrator).
 The expanded card draws both controls when its task has an open worktree.
 
-The task list opens on `todo` and `in-progress`, for the same reason the canvas opens
-near-empty. Ticking `done`, `cancelled` or `template` brings that work back; unticking every
-status shows every task.
+The task list opens on Open: `todo`, `in-progress` and `built`, for the same reason the canvas
+opens near-empty. The Open or All switch shows every task. The filter has each more specific
+choice, and a pick that is neither Open nor All shows as a chip.
 
-The task list also writes. A row's status is a button until it is clicked, then a native select
-of the five statuses. The expanded card carries the same control, at the right end of its state
-strip, so a decision taken on the canvas does not need the list. Both use `ui/StatusPicker.tsx`,
-which says why the select is native. Choosing a status posts the new one, and a refusal shows
-beside the control. A click anywhere on a row opens the task editor, which holds title, status,
-content and branch, with command, mode, priority and model under a folded "Advanced". A
-task with an agent has a panel link in its state cell, to the agent's session. The row's click
-guard skips links, so that link does not open the editor. The
-title cell carries a real button, because a table row reaches no keyboard. The dialog opens
-read-only, with Close and Delete on the left and Edit on the right. Edit unlocks the fields:
-Cancel takes Close's place and Save takes Edit's, and Delete stays put. The expanded card's
-**Edit task** opens the dialog in edit mode, and Prev/Next keep the mode. A read-only or disabled
-field has a transparent fill and a dotted border, from one rule in `base.css`. A module that
-styles its fields scopes its fill and border to editable fields. A read-only dialog has nothing
-unsaved, so it always closes at once. Delete asks first, from the dialog and from the row alike.
-Save patches the changed fields, and a changed status goes out through the same route the list's
-own picker uses rather than the batched PATCH, since status is folder-derived. The header also
-carries Prev/Next, which step to the adjacent task in the list's own filtered, sorted order,
-disabled at either end. Both go through the same unsaved-changes guard as the ×, Escape and the
-backdrop. The editor renders from `AppShell`, above both views, and its open task is the location's
-`?edit=`, so the canvas card opens the same editor.
+A row's status is a tag, with the state words after it (`ui/meta/StatusState.tsx`). A click
+anywhere on a row opens the task. The row's click guard skips links, so the agent link in the
+state words does not open the task. The title cell carries a real button, because a table row
+reaches no keyboard.
 
-Each row also has a checkbox, and the header has one that ticks every listed row. When a row is
-ticked, a bar above the table offers three bulk actions: set a status, On desk, and Off
-desk. The server has no batch route, so `tasklist/BulkActions.tsx` calls the per-task routes
+`shell/OpenItem.tsx` draws the open task, from the location's `?edit=`. On the Tasks pane it is a
+slot beside the list, so the list stays usable. On any other screen it is a side sheet. The
+narrow layout keeps a modal. The slot traps no focus, so Escape is a document listener. It acts
+while the focus is in the slot or on no element.
+
+The task opens read: `tasklist/TaskView.tsx` draws a facts row with the pager "n of m", the
+fields as a list, then the content. The dock holds the desk toggle, Edit, and the Ink Start,
+which shows only when the task is `todo` and **Actionable**, and no agent works on it. The "more" menu holds Delete,
+with its confirm. Edit swaps the read view for the form of `tasklist/TaskEditor.tsx` in the same
+place. The expanded card's **Edit task** opens the task in edit mode, and the pager keeps the
+mode. Save patches the changed fields. A changed status goes out through its own route rather
+than the batched PATCH, since status is folder-derived. The pager steps to the adjacent task in
+the list's filtered, sorted order, and is disabled at either end. The pager, the close, Escape
+and the backdrop all go through one unsaved-changes guard.
+
+A row's node becomes its checkbox on hover, on focus, and while any row is ticked. The header has
+one that ticks every listed row. When a row is ticked, the **Bulk bar**, docked under the table,
+reads "N selected" and offers a status menu, On desk, Off desk and Clear. The server has no batch route, so `tasklist/BulkActions.tsx` calls the per-task routes
 one at a time: each status write re-reads the Task tracker, and parallel re-reads race. A row already
 in the target state sends nothing. A refused row does not stop the others. The bar then shows
 the failed count and the first reason, and keeps only the refused rows ticked. The ticked set is
@@ -1484,27 +1475,17 @@ follows the returned link. A browser on another host always gets the button: its
 SSH shell. A browser on no known host gets no control. See
 [cmux.md](cmux.md#remote-clients).
 
-A pull request draws as one chip in the worktree table and the Worktree card, so the same PR reads
-the same there. The desk, the kanban and the card draw the brand `PrRef` instead, in the same tone colours. `shell/PrChip.tsx` is that chip: `#278` in the
-colour GitHub gives the same fact, behind the GitHub mark, linking to the PR. The state is one of
-six values the server decides, listed under **PR state** in `CONTEXT.md`, so the UI never
-re-derives it from raw GitHub fields. The same worktree poll moves a chip from
-gold to green on its own.
+A pull request draws as the brand `PrRef` everywhere: the PR icon and the number, in the colour
+of its state, linking to the PR. `shell/PrChip.tsx` turns a worktree's PR reading into one. Its
+accessible name and its title hold the state in words, such as "PR #118, CI running", so colour
+is never the only channel. The state is one of six values the server decides, listed under **PR
+state** in `CONTEXT.md`, so the UI never re-derives it from raw GitHub fields. The same worktree
+poll moves a number from gold to green on its own.
 
 `selectors/status.ts` turns the value into words and into a **tone**, the reading a colour stands
 for. Six tones cover seven states: merged is `special` and ready is `good` — settled is not the
 same as your turn; a failed check and a conflict are both `bad`, because both are the same demand
-on the operator. Colour is never the only channel — the chip's `aria-label` and `title` name the
-state in words at every size, and the large chip opens to show it.
-
-`ui/HueChip.tsx` is the chip underneath, and it knows nothing about pull requests: a caller hands
-it a tone, a word, and the mark of the service it points at. The large chip opens on hover **and**
-on keyboard focus to say its state, growing a grid track from `0fr` to `1fr` so no width is ever
-named and a long state like `merge conflicts` cannot clip. The word is pinned to the track's right
-edge, so it slides in from the left as the track opens rather than unwrapping letter by letter.
-
-The small chip does not open. Where there is no room to open into, the colour carries the reading
-and the word waits behind the pointer.
+on the operator.
 
 A node resolves its worktree from its agent first, then from the open worktree on its branch,
 which is what keeps a finished task showing its pull request. `selectors/graph.ts` holds both
@@ -2079,7 +2060,7 @@ as its detail screen and the panel tab as a screen over it.
 | `?zone=done` | The deck list's zone tab. The old `notStarted` reads as `todo` |
 | `?edit=<task id>`, `?new=1` | The task editor, the new-work form |
 | `?detail=<project id>&dtab=worktrees` | The Project dialog, on its Worktrees tab. No `dtab` is Overview. `project` is the project filter |
-| `?welcome=1`, `?add=1` | The Welcome dialog, the Add project dialog |
+| `?about=1`, `?add=1` | The About box, the Add project dialog |
 
 `SCREENS` in `nav/location.ts` holds the path patterns, one route each. `nav/routes.tsx` declares
 them under one layout route that draws the shell, so a move between screens keeps the shell
@@ -2094,9 +2075,9 @@ leaves every default out. `nav/location.test.ts` round-trips each row above.
 
 | Held by | What |
 | --- | --- |
-| The URL | The view, the card, the active tab, the filters, the zone, the editor, the new-work form, the Project dialog and its tab, the Welcome dialog, Add project |
+| The URL | The view, the card, the active tab, the filters, the zone, the editor, the new-work form, the Project dialog and its tab, the About box, Add project |
 | The store, in `sessionStorage` | The open tabs, their recency and the split tabs |
-| The store, in memory | Whether the panel is beside, full or hidden, the panel width, the new-work seed, the task editor's mode, whether the Welcome dialog was closed |
+| The store, in memory | Whether the panel is beside, full or hidden, the panel width, the new-work seed, the task editor's mode, whether the About box was closed |
 
 The open tabs survive a refresh but not a copied link: `sessionStorage` is per window, so a link
 opens only its own tab. `resetToPageLoad` in `store/store.ts` resets the store as a page load
@@ -2108,7 +2089,7 @@ touch the URL.
 entry records the href it was pushed from. These moves replace the entry instead:
 
 - A search, committed after a 200ms pause, so Back leaves the search and not one word.
-- Prev and Next in the editor, so Back closes the editor.
+- The pager of the open task, so Back closes the task.
 - Collapsing a card whose node a filter hid: Back must not return to what is gone.
 - Dropping a branch filter that left the world: the user did not pick it.
 - The attention tag's zone move, on the entry under the detail, so Close lands on a list that
