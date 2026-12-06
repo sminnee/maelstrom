@@ -233,14 +233,14 @@ describe('dropStatus', () => {
       'built',
     ],
     [
-      'a task with a live agent would be finalising, so Built refuses it',
+      'a task with a live agent would be finalising, which draws in Built, so Built takes it',
       {
         tasks: [makeTask({ id: 'T9', status: 'in-progress' })],
         agents: [makeAgent({ taskId: 'T9', state: 'processing' })],
       },
       'T9',
       'built',
-      null,
+      'built',
     ],
     [
       'a task with a live agent stays running, so Next refuses it',
