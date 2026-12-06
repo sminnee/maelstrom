@@ -53,6 +53,23 @@ describe('the comms view', () => {
     await waitFor(() => expect(screen.getByTestId('comm-list')).toHaveTextContent('No comms yet.'));
   });
 
+  it('asks before a row click drops a typed new comm, then opens that row', async () => {
+    const user = userEvent.setup();
+    await renderApp({ scenario: 'comms' });
+    await goToComms(user);
+    await user.click(screen.getByRole('button', { name: 'New comm' }));
+    const editor = screen.getByRole('region', { name: 'New comm' });
+    await user.type(within(editor).getByLabelText('Title'), 'Never saved');
+
+    await user.click(within(row('c1')!).getByRole('button', { name: 'Order export is live' }));
+    expect(within(editor).getByText('Throw away your changes?')).toBeInTheDocument();
+
+    await user.click(within(editor).getByRole('button', { name: 'Discard' }));
+    expect(await screen.findByRole('region', { name: 'Order export is live' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'New comm' })).toBeNull();
+    expect(row('c1')).toHaveAttribute('data-open');
+  });
+
   it('writes a new comm, edits its recipients, links a task and closes it', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp({ scenario: 'comms' });

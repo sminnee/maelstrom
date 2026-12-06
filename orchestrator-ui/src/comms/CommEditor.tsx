@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   useComm,
   useComms,
@@ -26,6 +26,7 @@ import { Tag } from '../ui/Tag';
 import { useRecent } from '../ui/recent';
 import { TextArea } from '../ui/TextArea';
 import { useNow } from '../ui/useNow';
+import { holdOpenGuard } from '../nav/openGuard';
 import styles from './CommEditor.module.css';
 
 interface Draft {
@@ -132,6 +133,8 @@ function CommForm({
   // What the recipient field holds but has not added yet. Save adds it too.
   const [recipient, setRecipient] = useState('');
   const [confirming, setConfirming] = useState(false);
+  // A move from outside, such as a row click, that waits on the discard.
+  const [pendingMove, setPendingMove] = useState<(() => void) | null>(null);
 
   const withPending = (d: Draft): Draft => {
     const extra = recipient.trim();
@@ -140,6 +143,14 @@ function CommForm({
       : d;
   };
   const dirty = Object.keys(changed(opened, withPending(draft))).length > 0;
+
+  // Saved work is not lost work: a save lets the guard go before it moves on.
+  const release = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!dirty) return;
+    release.current = holdOpenGuard((proceed) => setPendingMove(() => proceed));
+    return release.current;
+  }, [dirty]);
 
   const leave = () => {
     if (dirty) setConfirming(true);
@@ -161,6 +172,7 @@ function CommForm({
         category: final.category,
         project: final.project,
       });
+      release.current?.();
       onCreated?.(id);
       return;
     }
@@ -292,13 +304,19 @@ function CommForm({
           {comm && <LinkedTasks comm={comm} />}
         </div>
       </OpenItemBody>
-      {confirming && (
+      {(confirming || pendingMove !== null) && (
         <p className={styles.confirm} role="alert">
           <span>Throw away your changes?</span>
-          <AppButton variant="quiet" onClick={() => setConfirming(false)}>
+          <AppButton
+            variant="quiet"
+            onClick={() => {
+              setConfirming(false);
+              setPendingMove(null);
+            }}
+          >
             Keep editing
           </AppButton>
-          <AppButton variant="quiet" onClick={onClose}>
+          <AppButton variant="quiet" onClick={pendingMove ?? onClose}>
             Discard
           </AppButton>
         </p>

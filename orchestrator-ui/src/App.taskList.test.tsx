@@ -516,6 +516,47 @@ describe('the task list', () => {
     expect(listRow('NORT-9')).toHaveTextContent('Migrate to Postgres 16');
   });
 
+  it('asks before a row click drops an unsaved edit, then opens that row read', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await goToList(user);
+    const editor = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    const title = within(editor).getByLabelText('Title');
+    await user.clear(title);
+    await user.type(title, 'Never saved');
+
+    // The list beside the slot stays usable, so its rows go through the same guard.
+    await user.click(
+      within(listRow('NORT-20') as HTMLElement).getByRole('button', {
+        name: 'Add a search to the orders table',
+      }),
+    );
+    expect(within(editor).getByText('Throw away your changes?')).toBeInTheDocument();
+    expect(within(editor).getByLabelText('Title')).toHaveValue('Never saved');
+
+    await user.click(within(editor).getByRole('button', { name: 'Discard' }));
+    const next = await screen.findByRole('region', { name: 'Add a search to the orders table' });
+    expect(within(next).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('keeps the open task on an Escape in the list or in its own menu', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await goToList(user);
+    const editor = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
+
+    // The focus is in the list's search: that Escape is the search's, not the slot's.
+    await user.click(screen.getByRole('searchbox', { name: 'Search the tasks' }));
+    await user.keyboard('{Escape}');
+    expect(openItem()).toBe(editor);
+
+    // A menu takes its own Escape first.
+    await user.click(within(editor).getByRole('button', { name: 'More task actions' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(openItem()).toBe(editor);
+  });
+
   it("links a task's state to its agent's session, and the link opens no editor", async () => {
     const user = userEvent.setup();
     await renderApp();

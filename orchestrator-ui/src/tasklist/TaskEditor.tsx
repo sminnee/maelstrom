@@ -27,6 +27,7 @@ import { TaskFields } from './TaskFields';
 import { TaskView } from './TaskView';
 import { DeskToggle } from './DeskToggle';
 import { actionIcon } from '../ui/actionIcons';
+import { holdOpenGuard } from '../nav/openGuard';
 import styles from './TaskEditor.module.css';
 
 /**
@@ -99,6 +100,8 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
   const [draft, setDraft] = useState(() => seed(task));
   const [confirming, setConfirming] = useState(false);
   const [pendingNav, setPendingNav] = useState<TaskIdValue | null>(null);
+  // A move from outside, such as a row click, that waits on the discard.
+  const [pendingMove, setPendingMove] = useState<(() => void) | null>(null);
   // The store holds the mode, so a step to the next task opens in the mode this one is in.
   const [editing, setEditing] = useState(() => useAppStore.getState().ui.editorEditing);
   const setEditorEditing = useAppStore((s) => s.setEditorEditing);
@@ -159,6 +162,11 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
     },
     [close, dirty],
   );
+
+  useEffect(() => {
+    if (!dirty()) return;
+    return holdOpenGuard((proceed) => setPendingMove(() => proceed));
+  }, [dirty]);
 
   const set = (patch: Partial<TaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -251,7 +259,7 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
           <TaskComms taskId={task.id} held={task.comms} />
         </div>
       </OpenItemBody>
-      {(confirming || pendingNav !== null) && (
+      {(confirming || pendingNav !== null || pendingMove !== null) && (
         <p className={styles.confirm} role="alert">
           <span>Throw away your changes?</span>
           <AppButton
@@ -259,11 +267,14 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
             onClick={() => {
               setConfirming(false);
               setPendingNav(null);
+              setPendingMove(null);
             }}
           >
             Keep editing
           </AppButton>
-          <AppButton onClick={() => close(pendingNav)}>Discard</AppButton>
+          <AppButton onClick={() => (pendingMove ? pendingMove() : close(pendingNav))}>
+            Discard
+          </AppButton>
         </p>
       )}
       {deleteError && (

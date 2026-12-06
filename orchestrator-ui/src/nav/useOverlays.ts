@@ -4,6 +4,7 @@ import type { ProjectId, TaskId } from '../protocol/ids';
 import { currentLoc, useRouter } from './router';
 import type { ProjectTab } from './location';
 import { filterSeed } from '../selectors/filters';
+import { guarded } from './openGuard';
 import { useGo, useLoc } from './useNav';
 
 /**
@@ -22,10 +23,11 @@ export function useEditor() {
   return {
     editingTaskId: edit,
     /** Open a task, in view mode unless `editing` is given. */
-    open: (taskId: TaskId, { editing = false }: { editing?: boolean } = {}) => {
-      setEditing(editing);
-      go({ edit: taskId });
-    },
+    open: (taskId: TaskId, { editing = false }: { editing?: boolean } = {}) =>
+      guarded(() => {
+        setEditing(editing);
+        go({ edit: taskId });
+      }),
     /** Step to another task. The mode does not change. */
     step: (taskId: TaskId) => go({ edit: taskId }, { replace: true }),
     close,
@@ -84,7 +86,7 @@ export function useCommDetail() {
   const go = useGo();
   return {
     commId: commDetail,
-    open: (commId: string) => go({ commDetail: commId }),
+    open: (commId: string) => guarded(() => go({ commDetail: commId })),
     close: () => go({ commDetail: null }, { close: true }),
   };
 }
