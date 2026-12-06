@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildModel } from '../../brand/mockups/kit.js';
-import { projects, type MockZoneId } from '../../brand/mockups/desk-data.js';
+import { projects, session, type MockZoneId } from '../../brand/mockups/desk-data.js';
+import { changes, plan } from '../../brand/mockups/views-data.js';
+import { documentOutline } from '../markdown/outline';
 import { deskLanes } from '../canvas/lanes';
 import { ZONES, type Zone } from '../protocol/progress';
 import { noFilters } from '../selectors/filters';
@@ -19,10 +21,8 @@ const ZONE_OF: Record<MockZoneId, Zone> = {
 describe('the mockup scenario', () => {
   const model = buildModel();
   const order = projects.map((p) => p.id);
-  const lanes = deskLanes(
-    deriveGraph(SCENARIOS.mockup.build().world, { filters: noFilters() }),
-    order,
-  );
+  const { world, transcripts } = SCENARIOS.mockup.build();
+  const lanes = deskLanes(deriveGraph(world, { filters: noFilters() }), order);
 
   it('draws the same count of nodes in each zone of each lane', () => {
     const count = (zones: Zone[]) =>
@@ -44,5 +44,19 @@ describe('the mockup scenario', () => {
       model.lanes.map((l) => [l.id, l.closable.map((w) => w.name).sort()]),
     );
     expect(app).toEqual(mockup);
+  });
+
+  it("gives the panel's task the session, the plan and the changes of the mockups", () => {
+    const agent = world.agents[session.agent]!;
+    expect(transcripts[agent.id]!.items).toHaveLength(session.transcript.length);
+    const doc = Object.values(world.documents).find((d) => d.taskId === agent.taskId)!;
+    // The mockup's outline ends with Referenced by, which the app draws below the body.
+    expect(documentOutline(doc.markdown).map((h) => h.text)).toEqual(
+      plan.outline.map(([text]) => text).filter((text) => text !== 'Referenced by'),
+    );
+    const diff = world.changes[agent.worktreeId]!.diffs.branch!;
+    expect(diff.map((f) => f.path)).toEqual(
+      changes.groups.flatMap((g) => g.files.map(([, path]) => path)),
+    );
   });
 });

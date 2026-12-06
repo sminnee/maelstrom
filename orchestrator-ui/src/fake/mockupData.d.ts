@@ -49,7 +49,15 @@ declare module '*/mockups/desk-data.js' {
   export const worktrees: MockWorktree[];
   export const tasks: MockTask[];
   export const readings: { usage: string; detail: string };
-  export const session: { task: string; agent: string };
+  /** A transcript entry of the session in the panel. */
+  export type MockEntry =
+    | { kind: 'user' | 'low' | 'high' | 'note'; text: string }
+    | { kind: 'tool'; cmd: string; result: string; failed?: boolean }
+    | { kind: 'doc'; name: string; meta: string }
+    | { kind: 'code' | 'diff'; file: string; lines: [string, string][] }
+    | { kind: 'link'; title: string; id: string };
+
+  export const session: { task: string; agent: string; transcript: MockEntry[] };
 }
 
 declare module '*/mockups/kit.js' {
@@ -64,5 +72,43 @@ declare module '*/mockups/kit.js' {
     all: MockTask[];
     lanes: MockLane[];
     onDesk: MockTask[];
+  };
+}
+
+declare module '*/mockups/views-data.js' {
+  /** A block of the plan: [kind, ...content]. */
+  export type MockBlock =
+    | ['h2' | 'h3' | 'p' | 'quote', string]
+    | ['ul', string[]]
+    | ['table', string[], string[][]]
+    | ['code', string, string[]];
+
+  export const plan: {
+    title: string;
+    task: string;
+    version: number;
+    blocks: MockBlock[];
+    /** [heading, depth, in view]. */
+    outline: [string, number, boolean?][];
+  };
+
+  /** A diff row: [kind, old line, new line, text], or a gap or a hunk with its words. */
+  export type MockRow = [string, ...(string | number)[]];
+
+  export interface MockCard {
+    status: 'A' | 'M' | 'D';
+    path: string;
+    added?: number;
+    removed?: number;
+    pinned?: boolean;
+    rows: MockRow[];
+  }
+
+  export const changes: {
+    branch: string;
+    /** [sha, subject], newest first. */
+    commits: [string, string][];
+    groups: { name: string; files: ['A' | 'M' | 'D', string, number, number][] }[];
+    cards: MockCard[];
   };
 }
