@@ -10,7 +10,7 @@ import type { Stop } from './lanes';
 import styles from './NodeCard.module.css';
 
 /** The width of the expanded node's card, as in the mockup. Its height comes from its content. */
-export const CARD_WIDTH = 340;
+export const CARD_WIDTH = 400;
 /** How far right of its node an expanded card reaches: its width and a margin. */
 export const EXPANDED_REACH = CARD_WIDTH + 40;
 /** The height the card is placed for until it is measured. */

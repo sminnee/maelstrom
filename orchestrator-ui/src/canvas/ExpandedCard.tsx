@@ -1,14 +1,11 @@
 import type { ReactNode } from 'react';
-import { useStop } from '../api/agents';
 import { useOwnHost } from '../api/host';
-import { useSetStatus } from '../api/tasks';
 import { useWorld } from '../api/useWorld';
 import { useCardOperation } from '../console/useConsole';
 import { DecisionCard } from '../decisions/DecisionCard';
 import { useAgentStream } from '../live/useAgentStream';
-import { useEditor } from '../nav/useOverlays';
-import { driftFixLabel } from '../protocol/progress';
-import type { Agent, Worktree } from '../protocol/entities';
+import type { Agent, PrState, TaskStatus } from '../protocol/entities';
+import { phaseLabel } from '../protocol/phase';
 import { buildEnded } from '../protocol/entities';
 import { ago, clockTime, silentFor } from '../protocol/time';
 import type { MessageItem, TranscriptItem } from '../protocol/transcript';
@@ -16,39 +13,33 @@ import { cardPr } from '../selectors/cardPr';
 import type { GraphNode } from '../selectors/graph';
 import { isLive, nodeIdLine, nodeTitle, nodeWorktree } from '../selectors/graph';
 import { endedBadly, nodeUnit, unitWords } from '../selectors/operations';
-import { changesTab, documentTab, sessionTab, type TabOf } from '../selectors/tabs';
+import { documentTab } from '../selectors/tabs';
 import { recentMessages } from '../selectors/transcript';
 import { worktreeName } from '../selectors/worktrees';
 import { documentLabel, nodeDocuments } from '../selectors/documents';
 import { MessageInput } from '../session/MessageInput';
 import { RecentMessages } from '../session/RecentMessages';
-import { endOfWorkItems, useEndOfWork, useNodeDismiss } from '../session/useEndOfWork';
-import { START, useLaunchOptions } from '../session/useLaunchOptions';
-import { useResumeOptions } from '../session/useResumeOptions';
 import { useSendMessage } from '../session/useSendMessage';
 import { toolCallTitle } from '../session/toolCards';
 import { PanelLink } from '../shell/PanelLink';
-import { useOpenPanelTab } from '../shell/useOpenPanelTab';
 import { useAppStore } from '../store/store';
 import { AppButton } from '../ui/AppButton';
 import { CommandSet } from '../ui/CommandSet';
 import { Icon } from '../ui/Icon';
-import { Menu, type MenuGroup, type MenuItem } from '../ui/Menu';
+import { NodeIcon } from '../ui/NodeIcon';
+import { Tag } from '../ui/Tag';
 import { BranchRef } from '../ui/meta/BranchRef';
 import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
 import { PrRef } from '../ui/meta/PrRef';
 import { TaskId } from '../ui/meta/TaskId';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
-import { SplitButton } from '../ui/SplitButton';
 import { StepMeter } from '../ui/StepMeter';
 import { useNow } from '../ui/useNow';
-import { CloseControl } from '../worktrees/CloseControl';
-import { MergeControl } from '../worktrees/MergeControl';
+import { useNodeDismiss } from '../session/useEndOfWork';
 import { NextChains } from '../worktrees/NextChains';
-import { useDevEnvItems } from '../worktrees/useDevEnvItems';
 import { nodeLook, type NodeLook } from './nodeLook';
-import { CommRefs, DriftFlag, nodeNote, stateWords } from './NodeText';
-import { stageTools, type ToolId } from './stageTools';
+import { CommRefs, DriftFlag, nodeNote } from './NodeText';
+import { StageToolRow } from './StageToolRow';
 import styles from './ExpandedCard.module.css';
 
 /**
@@ -133,12 +124,6 @@ function WorkCard({
   const pr = cardPr(node, where);
   const deciding = !!agent && agent.pendingRequestIds.length > 0;
   const unanswered = node.progress.state === 'unanswered';
-  const tools = stageTools(node, look, {
-    hasPr: !!pr,
-    hasWorktree: !!where && !where.isClosed,
-    hasAgent: !!agent,
-    liveAgent: isLive(agent),
-  });
   // A view has at most one primary button: the first tool of an attention
   // card. A Decision on the card holds the answer, so it takes the primary.
   const firstVariant = look.waits === 'attention' && !deciding ? 'primary' : 'ink';
@@ -147,39 +132,53 @@ function WorkCard({
   return (
     <>
       <Head title={nodeTitle(node, idPrefix)} closeControl={closeControl} />
-      <div className={styles.facts} data-testid="node-id-line">
+      <div className={`${styles.facts} ${styles.statusLine}`} data-testid="node-id-line">
         {showProject && task && <span className={styles.project}>{task.project}</span>}
         <TaskId id={nodeIdLine(node)} />
+        {task && <Tag>{STATUS_WORDS[task.status] ?? task.status}</Tag>}
         <span
-          className={
+          className={`${styles.agentState} ${
             op
               ? endedBadly(op)
                 ? styles.ended
-                : undefined
+                : ''
               : look.waits === 'attention'
                 ? styles.needs
-                : undefined
-          }
+                : ''
+          }`}
           data-testid="node-state"
         >
-          {op ? unitWords(op) : stateWords(node, look, clock)}
+          <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={12} decorative />
+          <span className="truncate">{op ? unitWords(op) : agentWords(node, look, clock)}</span>
         </span>
-        {pr && <PrRef pr={pr} />}
-        {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
         <DriftFlag node={node} />
         {task && <CommRefs ids={task.comms} interactive />}
       </div>
-      {where && (
-        <div className={styles.facts} data-testid="node-worktree">
-          <WorktreeChip name={worktreeName(where, idPrefix)} />
-          <BranchRef branch={where.branch || 'detached'} />
-        </div>
-      )}
-      {before && (
-        <div className={styles.facts} data-testid="node-after">
-          <span>After</span>
-          <TaskId id={before.project === task?.project ? before.notebookId : before.id} />
-          <span className="truncate">{before.title}</span>
+      {(where || pr || look.cleanUp || before) && (
+        <div className={styles.where}>
+          {where && (
+            <div className={styles.facts} data-testid="node-worktree">
+              <WorktreeChip name={worktreeName(where, idPrefix)} />
+              <BranchRef branch={where.branch || 'detached'} />
+            </div>
+          )}
+          {(pr || look.cleanUp) && (
+            <div className={styles.facts} data-testid="node-pr">
+              {pr && <PrRef pr={pr} />}
+              {look.cleanUp ? (
+                <CleanUpFlag kind={look.cleanUp} />
+              ) : (
+                pr && PR_WORDS[pr.state] && <span>{pr.draft ? 'Draft' : PR_WORDS[pr.state]}</span>
+              )}
+            </div>
+          )}
+          {before && (
+            <div className={styles.facts} data-testid="node-after">
+              <span>After</span>
+              <TaskId id={before.project === task?.project ? before.notebookId : before.id} />
+              <span className="truncate">{before.title}</span>
+            </div>
+          )}
         </div>
       )}
       {op?.state === 'refused' &&
@@ -200,21 +199,54 @@ function WorkCard({
       <Documents node={node} />
       {/* While an operation runs on the unit, nothing else may act on it. */}
       <CommandSet disabled={op?.state === 'running'}>
-        <StageToolRow
-          node={node}
-          look={look}
-          where={where}
-          prUrl={pr?.url ?? ''}
-          prNumber={pr?.number ?? 0}
-          first={tools.first}
-          firstVariant={firstVariant}
-          beside={tools.beside}
-          menu={tools.menu}
-          onDone={onDone}
-        />
+        <div className={styles.tools}>
+          <StageToolRow
+            node={node}
+            look={look}
+            show="row"
+            firstVariant={firstVariant}
+            onDone={onDone}
+          />
+        </div>
       </CommandSet>
     </>
   );
+}
+
+/** The words of each task status, as the tag of the card says them. */
+const STATUS_WORDS: Partial<Record<TaskStatus, string>> = {
+  todo: 'Todo',
+  'in-progress': 'In progress',
+  built: 'Built',
+  merged: 'Merged',
+  cancelled: 'Cancelled',
+};
+
+/** The words of each **PR state** that needs no clean-up. */
+const PR_WORDS: Partial<Record<PrState | '', string>> = {
+  'ci-running': 'Checks run',
+  ready: 'Ready to merge',
+  merged: 'Merged',
+};
+
+/**
+ * The state of a node's agent in words, apart from the status of its task: "No agent", or
+ * "Agent" and what the agent does. A wait names what the agent waits for.
+ */
+function agentWords(node: GraphNode, look: NodeLook, now: number): string {
+  const { agent, progress } = node;
+  if (!agent) return 'No agent';
+  if (look.waits === 'attention') return `Agent waits · ${node.reason || progress.words}`;
+  if (look.waits === 'unanswered') {
+    const age = ago(agent.lastMessageAt, now);
+    return age ? `Agent unanswered · ${age}` : 'Agent unanswered';
+  }
+  if (!isLive(agent)) return progress.state === 'exited' ? 'Agent exited' : 'Agent stopped';
+  // An idle agent has ended its turn. Its phase says nothing of what it does now.
+  if (agent.state === 'idle') return 'Agent idle';
+  const phase = node.phase ? phaseLabel(node.phase) : null;
+  const extra = progress.words !== 'Working' && look.mark === 'working' ? progress.words : null;
+  return ['Agent works', phase, extra].filter(Boolean).join(' · ');
 }
 
 /**
@@ -355,207 +387,5 @@ function UnansweredBox({
         {...send}
       />
     </section>
-  );
-}
-
-/** The words of each tool that has fixed words. */
-const LABELS: Partial<Record<ToolId, string>> = {
-  edit: 'Edit',
-  cancel: 'Cancel',
-  'open-session': 'Open the session',
-  stop: 'Stop',
-  changes: 'Changes',
-  'edit-task': 'Edit the task',
-  'dev-env': 'Open the dev env',
-  review: 'Review',
-  'stop-agent': 'Stop the agent',
-  'cancel-task': 'Cancel the task',
-  reopen: 'Reopen the task',
-};
-
-/**
- * The **Stage tools** of a node: the first tool as a button, the tools beside
- * it as quiet actions and links, and the rest in a menu.
- */
-function StageToolRow({
-  node,
-  look,
-  where,
-  prUrl,
-  prNumber,
-  first,
-  firstVariant,
-  beside,
-  menu,
-  onDone,
-}: {
-  node: GraphNode;
-  look: NodeLook;
-  where: Worktree | undefined;
-  prUrl: string;
-  prNumber: number;
-  first: ToolId | null;
-  firstVariant: 'primary' | 'ink';
-  beside: ToolId[];
-  menu: ToolId[];
-  onDone: () => void;
-}) {
-  const { task, agent } = node;
-  const setStatus = useSetStatus();
-  const stop = useStop();
-  const { open: editTask } = useEditor();
-  const openTab = useOpenPanelTab();
-  const launch = useLaunchOptions(task?.actionable ? task : undefined, { words: START });
-  const resume = useResumeOptions(agent && !isLive(agent) ? agent : undefined);
-  const endOfWork = useEndOfWork({ agent, taskId: task?.id, where, onTakenOffDesk: onDone });
-  const devEnv = useDevEnvItems(where);
-  const status = (to: Parameters<typeof setStatus.mutateAsync>[0]['status']) =>
-    task ? setStatus.mutateAsync({ taskId: task.id, status: to }) : Promise.resolve();
-  type LinkTab = TabOf<'session' | 'document' | 'changes'>;
-  const reviewTab: LinkTab | null = (() => {
-    const documentId = node.attention.find((a) => a.documentId)?.documentId;
-    if (documentId) return documentTab(documentId);
-    return agent ? sessionTab(agent.id) : null;
-  })();
-  const tabOf = (tool: ToolId): LinkTab | null => {
-    if (tool === 'open-session') return agent ? sessionTab(agent.id) : null;
-    if (tool === 'changes') return where ? changesTab(where.id) : null;
-    if (tool === 'review') return reviewTab;
-    return null;
-  };
-  const run = (tool: ToolId): (() => unknown) | null => {
-    switch (tool) {
-      case 'edit':
-      case 'edit-task':
-        return task ? () => editTask(task.id, { editing: true }) : null;
-      case 'cancel':
-      case 'cancel-task':
-        return () => status('cancelled');
-      case 'reopen':
-        return () => status('in-progress');
-      case 'fix-status':
-        return node.progress.fixStatus ? () => status(node.progress.fixStatus!) : null;
-      case 'stop':
-      case 'stop-agent':
-        return agent ? () => stop.mutateAsync({ agentId: agent.id }) : null;
-      default: {
-        const tab = tabOf(tool);
-        return tab ? () => openTab(tab) : null;
-      }
-    }
-  };
-
-  const leadClass = `${styles.lead} ${firstVariant === 'primary' ? styles.leadPrimary : ''}`;
-  const firstTool = (() => {
-    if (!first || first === 'reply') return null;
-    const tab = tabOf(first);
-    if (tab)
-      return (
-        <PanelLink tab={tab} className={leadClass} icon={false}>
-          {first === 'review' ? <Icon name="doc" /> : <Icon name="session" />}
-          {LABELS[first]}
-        </PanelLink>
-      );
-    switch (first) {
-      case 'start':
-        return launch.length > 0 ? (
-          <SplitButton variant={firstVariant} menuLabel="Start on another host" options={launch} />
-        ) : null;
-      case 'resume':
-        return resume.length > 0 ? (
-          <SplitButton variant={firstVariant} menuLabel="More resume actions" options={resume} />
-        ) : null;
-      case 'merge':
-        return where ? <MergeControl worktree={where} /> : null;
-      case 'close-worktree':
-        return where ? <CloseControl worktree={where} /> : null;
-      case 'pr':
-        return prUrl ? (
-          <a className={leadClass} href={prUrl} target="_blank" rel="noreferrer">
-            <Icon name="external" />
-            PR {prNumber}
-          </a>
-        ) : null;
-      default: {
-        const action = run(first);
-        return action ? (
-          <AppButton
-            variant={firstVariant}
-            icon={<Icon name="edit" />}
-            onClick={() => action() as Promise<unknown> | undefined}
-          >
-            {LABELS[first]}
-          </AppButton>
-        ) : null;
-      }
-    }
-  })();
-
-  const besideTool = (tool: ToolId) => {
-    const tab = tabOf(tool);
-    if (tab)
-      return (
-        <PanelLink key={tool} tab={tab} className={styles.beside} icon={false}>
-          <Icon name={tool === 'changes' ? 'changes' : 'session'} />
-          {LABELS[tool]}
-        </PanelLink>
-      );
-    if (tool === 'pr')
-      return prUrl ? (
-        <a key={tool} className={styles.beside} href={prUrl} target="_blank" rel="noreferrer">
-          <Icon name="external" />
-          PR {prNumber}
-        </a>
-      ) : null;
-    const action = run(tool);
-    if (!action) return null;
-    return (
-      <AppButton
-        key={tool}
-        variant="quiet"
-        icon={<Icon name={tool === 'stop' ? 'stop' : 'edit'} />}
-        onClick={() => action() as Promise<unknown> | undefined}
-      >
-        {LABELS[tool]}
-      </AppButton>
-    );
-  };
-
-  const menuItem = (tool: ToolId): MenuItem | MenuItem[] | null => {
-    if (tool === 'dismiss') return null;
-    if (tool === 'dev-env')
-      return devEnv.length > 0
-        ? devEnv
-        : { label: LABELS[tool]!, disabled: true, detail: 'The dev env is not running' };
-    if (tool === 'fix-status' && node.progress.fixStatus) {
-      const fix = node.progress.fixStatus;
-      return { label: driftFixLabel(fix), onSelect: () => status(fix) };
-    }
-    const action = run(tool);
-    if (!action) return null;
-    return {
-      label: LABELS[tool] ?? tool,
-      onSelect: () => action() as Promise<unknown> | void,
-    };
-  };
-  const items = menu.flatMap((tool) => menuItem(tool) ?? []);
-  const groups: MenuGroup[] = [];
-  if (items.length > 0) groups.push({ items });
-  if (menu.includes('dismiss') && endOfWork.length > 0) {
-    groups.push({ heading: 'End the work', items: endOfWorkItems(endOfWork) });
-  }
-
-  return (
-    <div
-      className={styles.tools}
-      data-testid="node-commands"
-      data-first={look.waits ?? undefined}
-      data-lead={firstVariant}
-    >
-      {firstTool}
-      {beside.map(besideTool)}
-      <span className={styles.spacer} />
-      {groups.length > 0 && <Menu label="More actions" groups={groups} />}
-    </div>
   );
 }

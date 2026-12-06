@@ -82,7 +82,7 @@ describe('the wide layout: the main view and the panel', () => {
     const user = userEvent.setup();
     await renderApp({ url: SESSION });
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: 'Review' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Review the plan' }));
     await user.click(within(panel()).getByRole('button', { name: 'Full width' }));
     expect(screen.getByTestId('document-tab')).toBeVisible();
     expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('the wide layout: the main view and the panel', () => {
     const user = userEvent.setup();
     await renderApp({ url: SESSION });
     clickNode('NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: 'Review' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Review the plan' }));
     expect(screen.getByTestId('document-tab')).toBeVisible();
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
     expect(panel()).toBeVisible();

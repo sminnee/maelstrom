@@ -167,7 +167,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('MAEL-52');
-    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Answer' }));
     expect(screen.getAllByTestId('question-prompt')).toHaveLength(1);
     expect(within(expanded()).getByTestId('question-prompt')).toBeInTheDocument();
     expect(screen.getByTestId('deferred-wait')).toBeInTheDocument();
@@ -177,7 +177,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('MAEL-52');
-    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Answer' }));
     await user.keyboard('{Escape}');
     // The Decision takes the composer's place at the foot, and the transcript
     // draws no row of its own for the wait.
@@ -199,7 +199,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('MAEL-52');
-    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Answer' }));
     await user.keyboard('{Escape}');
     const tab = within(tabBody());
 
@@ -241,7 +241,7 @@ describe('the session tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('MAEL-52');
-    await user.click(within(expanded()).getByRole('link', { name: 'Open the session' }));
+    await user.click(within(expanded()).getByRole('link', { name: 'Answer' }));
     await user.keyboard('{Escape}');
     const tab = within(tabBody());
     await user.click(tab.getByRole('button', { name: 'Answer later' }));

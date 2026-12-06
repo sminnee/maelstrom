@@ -1,0 +1,59 @@
+/* The Stage tool row, as `.row-tools` in brand/mockups/desk.css. The named tools wrap when the
+   row is too long. The menu button stays at the end of the first line. */
+.tools {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--u) * 1.25);
+}
+.named {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 0.75) calc(var(--u) * 2.25);
+  min-width: 0;
+}
+/* The first tool when it is a link: the look of the Ink button. */
+.lead {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  min-height: var(--control);
+  padding: 0 calc(var(--u) * 1.75);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lead:hover {
+  background: color-mix(in srgb, var(--ink), var(--ground) 15%);
+}
+/* The one primary button of a view: the first tool of an attention card. */
+.leadPrimary {
+  background: var(--seal);
+  color: var(--on-seal);
+}
+.leadPrimary:hover {
+  background: color-mix(in srgb, var(--seal), var(--ink) 15%);
+}
+/* A tool beside the first one: an icon and a word, Slate. The icon is close to its word, and
+   the tools are far apart, so two tools do not read as one. */
+.beside {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.375);
+  min-height: var(--control);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  color: var(--slate);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.beside:hover {
+  color: var(--ink);
+}

@@ -56,7 +56,7 @@ describe('document tabs', () => {
     addPlan(server);
 
     clickNode('NORT-7');
-    await fromCard(user, 'Review');
+    await fromCard(user, 'Review the plan');
     await openDocument(user, 'NORT-9', 'Open the session', /Plan v1/);
     const strip = () =>
       within(tabStrip())
@@ -80,7 +80,7 @@ describe('document tabs', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-7');
-    await fromCard(user, 'Review');
+    await fromCard(user, 'Review the plan');
     expect(document.querySelector('[data-task-id="NORT-7"]')).toHaveAttribute('data-focused');
     clickNode('NORT-9');
     expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute('data-expanded');
@@ -96,17 +96,17 @@ describe('document tabs', () => {
     expect(document.querySelector('[data-task-id="NORT-7"]')).not.toHaveAttribute('data-focused');
   });
 
-  it('Review opens the document behind the attention item, or the session when there is none', async () => {
+  it('Review the plan opens the document behind the attention item, and Answer opens the session', async () => {
     const user = userEvent.setup();
     await renderApp();
     const selected = () =>
       within(tabStrip()).getByRole('tab', { selected: true }).getAttribute('data-tab-key');
     clickNode('NORT-7');
-    await fromCard(user, 'Review');
+    await fromCard(user, 'Review the plan');
     expect(selected()).toBe('document:doc-nort7-plan');
     // MAEL-52's agent asks a question: no document stands behind it.
     clickNode('MAEL-52');
-    await fromCard(user, 'Review');
+    await fromCard(user, 'Answer');
     expect(selected()).toMatch(/^session:/);
   });
 });
@@ -141,7 +141,7 @@ describe('review in a document tab', () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-7');
-    await fromCard(user, 'Review');
+    await fromCard(user, 'Review the plan');
     const tab = await screen.findByTestId('document-tab');
     expect(tab).toHaveTextContent('awaiting review');
     expect(within(tab).queryByRole('textbox', { name: 'Feedback' })).toBeNull();
@@ -170,7 +170,7 @@ describe('review in a document tab', () => {
   /** Open NORT-7's plan, and type `text` into its dock. */
   async function askInDock(user: ReturnType<typeof userEvent.setup>, text: string) {
     clickNode('NORT-7');
-    await fromCard(user, 'Review');
+    await fromCard(user, 'Review the plan');
     const dock = within(await screen.findByTestId('document-tab')).getByTestId('review-dock');
     await user.type(within(dock).getByRole('textbox', { name: 'Change or question' }), text);
     await user.click(within(dock).getByRole('button', { name: 'Ask' }));
@@ -325,7 +325,7 @@ describe('a document an agent tagged in its own message', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addStoredVerification(server);
-    await openDocument(user, 'NORT-7', 'Review', /Login flow v1/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Login flow v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('It works.'));
     expect(tab.querySelector('video')).toHaveAttribute(
@@ -498,7 +498,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addPlanVersions(server);
-    await openDocument(user, 'NORT-7', 'Review', /Rotate tokens v2/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Rotate tokens v2/);
     const tab = await screen.findByTestId('document-tab');
     await user.click(await within(tab).findByRole('button', { name: 'Answer later' }));
     expect(within(tab).queryByRole('button', { name: 'Approve' })).toBeNull();
@@ -522,7 +522,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addPlanVersions(server);
-    await openDocument(user, 'NORT-7', 'Review', /Rotate tokens v2/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Rotate tokens v2/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Rotate nightly.'));
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
@@ -543,7 +543,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Run the installer.'));
 
@@ -558,7 +558,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Run the installer.'));
     const outline = within(tab).getByRole('navigation', { name: 'Outline' });
@@ -595,7 +595,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
 
     await user.click(await within(tab).findByRole('button', { name: 'Archive' }));
@@ -611,7 +611,7 @@ describe('versions, fragments and links in a document tab', () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     addLinkedAndArchived(server);
-    await openDocument(user, 'NORT-7', 'Review', /Setup #install/);
+    await openDocument(user, 'NORT-7', 'Review the plan', /Setup #install/);
     const tab = await screen.findByTestId('document-tab');
     const section = await within(tab).findByRole('region', { name: 'Referenced by' });
     const linked = () =>
