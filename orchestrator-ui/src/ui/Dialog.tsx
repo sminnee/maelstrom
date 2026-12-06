@@ -222,7 +222,10 @@ function onBackdrop(e: React.MouseEvent<HTMLDialogElement>): boolean {
   );
 }
 
-/** The dialog's title row, with the close button. */
+/**
+ * The dialog's title row. The close is the icon button in the box's corner,
+ * `--edge-small` from each edge, by the corner rule.
+ */
 export function DialogHeader({
   title,
   onClose,
@@ -248,8 +251,9 @@ export function DialogHeader({
 }
 
 /**
- * The button row a dialog ends with: `aside` on the left, `children` on the
- * right. A comment box ends with it too.
+ * The dock a dialog ends with: 48 px, a hairline above, `aside` on the left
+ * and `children` on the right. In a dialog it runs to the box's edges and stays
+ * in view as the box scrolls. A comment box ends with it too, without the rule.
  */
 export function DialogFooter({
   aside,
@@ -257,8 +261,8 @@ export function DialogFooter({
   children,
 }: {
   /**
-   * Exception actions: `AppButton variant="link"` with no icon, or a destructive action such as
-   * a Delete `ConfirmButton`.
+   * The dock's note: a quiet action such as Clear, a destructive action such as a Delete
+   * `ConfirmButton`, or a line of Slate text.
    */
   aside?: React.ReactNode;
   className?: string;

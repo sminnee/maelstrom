@@ -40,4 +40,11 @@ describe('KnobSwitch', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'All' }));
     expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
   });
+
+  it('draws no knob for a null value, and leaves the tab stop on the first option', () => {
+    render(<KnobSwitch label="Show" options={OPTIONS} value={null} onChange={() => {}} />);
+    expect(screen.getByRole('radio', { name: 'Open' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'All' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Open' })).toHaveAttribute('tabindex', '0');
+  });
 });

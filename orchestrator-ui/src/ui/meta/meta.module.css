@@ -86,3 +86,17 @@ a.pr[data-tone='bad']:hover {
   font-weight: 700;
   color: var(--ink);
 }
+.statusState {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) / 2) var(--u);
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+.statusState[data-needs-you] .stateWords {
+  color: var(--seal-text);
+}
