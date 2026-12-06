@@ -1,4 +1,4 @@
-/* The comm list's chassis: the task list's table on the panel, hairline rows. */
+/* The list chassis of the comm list: the task list's table on the panel, hairline rows. */
 .view {
   composes: view from '../comms/CommList.module.css';
 }

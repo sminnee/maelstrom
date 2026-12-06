@@ -671,16 +671,15 @@ The drawer at the foot of the orchestrator UI that lists **Operations**: a one-l
 running and **Unseen** ones when closed, and the history with each log by step when open.
 _Avoid_: Log panel, activity feed, drawer (alone), toast
 
-**Welcome dialog**:
-The orchestrator UI dialog that shows where this install keeps its projects, skills and config,
-whether **minnstack** is installed, its version, the last **Update job**, whether the agent
-host answers, and each **Remote host**'s link and whether cmux links can work on each host. On
-the narrow layout it also holds the usage and gates readings. It also shows each **Remote
-host**: whether it is online, and when online its version, last **Update job** and **Machine
-metrics**. It opens by itself on a world with no **Project**, once per page load, and the mark
-opens it at any time. Its actions start Add project and an **Update job**: on this server, on
-one remote host, or on each remote host and then this server.
-_Avoid_: Onboarding, splash, about box
+**About box**:
+The orchestrator UI dialog about this install. It shows the version and the last **Update job**
+first. Then it shows one row for each host: this server, then each **Remote host**, with its
+state, its release and its **Machine metrics**. Then it shows where the install keeps its
+projects, config and skills, whether **minnstack** is installed, whether the agent host answers,
+and the **Passkey**. It opens by itself on a world with no **Project**, once per page load, and
+the mark opens it at any time. Its actions start Add project and an **Update job**: on this
+server, on one remote host, or on each remote host and then this server.
+_Avoid_: Welcome dialog, splash, onboarding
 
 **Project dialog**:
 The orchestrator UI dialog for one **Project**. Its Overview tab shows where `_main` and the
@@ -859,7 +858,7 @@ _Avoid_: Owner, watcher
 **Machine metrics**:
 The machine's CPU, memory and CPU temperature, with the usage of each running **Gate job**. The
 orchestrator server samples them every 15 s and keeps the last 15 minutes in memory. The
-**Welcome dialog** charts them, and the metrics of each online **Remote host** too.
+**About box** charts the memory or the CPU of this server and of each online **Remote host**.
 _Avoid_: system stats, host metrics (the agent host is a separate thing)
 
 **Checkpoint**:
@@ -1809,7 +1808,7 @@ _Avoid_: Service, daemon (for the orchestrator), self-env
 
 **Update job**:
 A one-shot unit of the OS supervisor that runs `mael self update` apart from the **Host
-services**, so it outlives their restart. `mael self update --detach` and the Welcome dialog
+services**, so it outlives their restart. `mael self update --detach` and the About box
 start it. It writes its record to `~/.maelstrom/install/update.json`. It is not an **Operation**:
 an Operation runs in the orchestrator, and the job restarts the orchestrator.
 _Avoid_: update operation, background update

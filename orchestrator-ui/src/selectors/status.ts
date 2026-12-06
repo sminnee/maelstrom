@@ -46,8 +46,8 @@ export function describePrState(state: PrState | '', isDraft: boolean): string {
  * on the operator, and the chip's icon is what tells them apart. `merged` and
  * `ready` part: settled is not the same as your turn.
  *
- * The chip and `PrRef` share these tones. The brand guide's PR state table
- * gives their colours.
+ * `PrRef` reads these tones. The brand guide's PR state table gives their
+ * colours.
  *
  * `checks-unreadable` is `quiet` for the reason a stale usage chip is: the app
  * has no reading to stand behind, so it must not draw one in a colour that

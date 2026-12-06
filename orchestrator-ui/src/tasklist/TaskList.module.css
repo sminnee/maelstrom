@@ -125,7 +125,6 @@
   text-align: left;
   cursor: pointer;
 }
-/* The title of a task on the desk is 700. */
 tr[data-on-desk='true'] .title {
   font-weight: 700;
 }

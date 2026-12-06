@@ -5,8 +5,8 @@ decides. The tool is for a person who thinks: it is light by day, flat and exact
 dark factory. This document has the rules of the look. Follow it for all work on the orchestrator
 UI.
 
-The app imports the brand tokens. `orchestrator-ui/src/styles/tokens.css` points each older token
-name at a brand token, until each screen reads the brand tokens itself.
+The app imports the brand tokens, and each component names them directly. A source gate,
+`orchestrator-ui/src/styles/retiredTokens.test.ts`, refuses the older names.
 
 The kit has six parts:
 
@@ -371,7 +371,7 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **One switch: Open or All.** Open is todo, in progress and built. The filter has each more
   specific choice.
 - The open task is a panel beside the list, so the list stays in view. Start is the Ink button of
-  the view.
+  the view. On any other screen the open task is a side sheet, at the right edge of the screen.
 - A filter chip that is on has an Ink fill and ground-colour text.
 - The desk toggle is the Toggle of the Controls table.
 
@@ -405,11 +405,31 @@ chip use the same colours:
 
 ### The About box
 
-- The About box takes the place of the Welcome dialog. It is a box with a 24 px radius on a scrim
-  of the ground colour at 72 %.
+- The About box is a box with a 24 px radius on a scrim of the ground colour at 72 %.
 - The version and the hosts come first. The paths and the passkey follow. The mark is the only
   drawn thing.
-- A reading of a host is one Ink line, 1.5 px.
+- Each host is one row: its name, its role and state words, its release, its reading and its
+  figure now.
+- A reading of a host is one Ink line, 1.5 px, over the last 15 minutes. A Memory or CPU switch
+  in the head of the hosts picks the reading of every row. Memory is the default.
+
+### Other panes
+
+- **Comms.** The comm list is a table, as the task list is. Its head has the Open or All switch
+  and the count; New comm is the Ink button. A comm opens beside the list, as a task does, and
+  as a side sheet on any other screen.
+- **Projects.** The project list is a table, with Add project as the Ink button. The Project
+  dialog stays in the centre, because its worktree table needs the width. Its tabs have the look
+  of the panel tabs.
+- **New work.** Kind is a segmented control. The dock has Clear on the left, and Save and the Ink
+  Start on the right. The close in the corner is the only way to cancel.
+- **Console.** The drawer rises from the foot with the upward float shadow. Its head is 48 px,
+  with a hairline below and an icon button to close. A row of its list is 40 px between
+  hairlines.
+- **Sign-in.** A box with the box radius on the ground, the lockup, and the Ink "Sign in with a
+  passkey".
+- **Banners.** A banner is one 32 px row on the panel, with a hairline below. Its words are Ink,
+  after the warn icon. A banner has no Seal, because it is not an attention item.
 
 ### Narrow layout
 

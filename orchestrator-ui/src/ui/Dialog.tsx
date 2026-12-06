@@ -222,10 +222,7 @@ function onBackdrop(e: React.MouseEvent<HTMLDialogElement>): boolean {
   );
 }
 
-/**
- * The dialog's title row. The close is the icon button in the box's corner,
- * `--edge-small` from each edge, by the corner rule.
- */
+/** The dialog's title row, with the close in the box's corner. */
 export function DialogHeader({
   title,
   onClose,
@@ -233,7 +230,7 @@ export function DialogHeader({
 }: {
   title: string;
   onClose: () => void;
-  /** Extra controls beside the title, e.g. a task editor's Prev/Next. */
+  /** Extra controls beside the title, e.g. a rendered file's Display and Mode switches. */
   children?: React.ReactNode;
 }) {
   return (
@@ -242,8 +239,8 @@ export function DialogHeader({
       <h2 className={`${styles.heading} truncate`} title={title}>
         {title}
       </h2>
-      {/* One flex item, so a multi-button child (e.g. Prev/Next) clusters
-          beside the close button rather than spreading across the header. */}
+      {/* One flex item, so a multi-control child clusters beside the close button rather than
+          spreading across the header. */}
       {children && <span className={styles.headerControls}>{children}</span>}
       <IconButton label="Close" icon="close" className={styles.close} onClick={onClose} />
     </header>
@@ -251,9 +248,8 @@ export function DialogHeader({
 }
 
 /**
- * The dock a dialog ends with: 48 px, a hairline above, `aside` on the left
- * and `children` on the right. In a dialog it runs to the box's edges and stays
- * in view as the box scrolls. A comment box ends with it too, without the rule.
+ * The dock a dialog ends with: `aside` on the left and `children` on the right. It stays in
+ * view as the box scrolls. A comment box ends with it too, without the rule.
  */
 export function DialogFooter({
   aside,

@@ -191,7 +191,6 @@ dialog.box[open] {
   color: var(--ink);
 }
 
-/* The dock, at the foot of the box. */
 .frame > footer {
   flex: none;
   padding: var(--edge) var(--edge) var(--edge) calc(var(--u) * 3.5);
