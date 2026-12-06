@@ -6,6 +6,7 @@ import { ExternalLink } from '../shell/ExternalLink';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import styles from '../shell/link.module.css';
+import { canCmux } from './useWorktreeMenuParts';
 
 /**
  * The worktree's terminal in the cmux this browser can see.
@@ -20,8 +21,7 @@ import styles from '../shell/link.module.css';
 export function CmuxControl({ worktree }: { worktree: Worktree | undefined }) {
   const create = useCreateWorktreeTerminal();
   const { data: client } = useClient();
-  if (!worktree || worktree.isClosed || !client) return null;
-  if (!client.local && !client.host) return null;
+  if (!worktree || worktree.isClosed || !canCmux(client)) return null;
   const ssh = ownerOf(worktree.id) !== client.host;
 
   if (!ssh && worktree.shellUrl) {
