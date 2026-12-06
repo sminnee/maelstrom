@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { HEADING_ID_PREFIX } from '../markdown/Markdown';
 import { documentOutline } from '../markdown/outline';
 import styles from './DocumentTab.module.css';
+import { TABLE_REGION } from '../ui/TableScroll';
+import { OUTLINE_GAP, OUTLINE_WIDTH, outlineLeft } from './outlinePlace';
 
 /**
  * The outline of a document: its level-2 and level-3 headings. The heading in view is
@@ -9,12 +11,15 @@ import styles from './DocumentTab.module.css';
  */
 export function Outline({
   body,
+  column,
   source,
   title,
   onPick,
 }: {
   /** The document's scroll box: the outline watches its headings scroll in it. */
   body: RefObject<HTMLElement | null>;
+  /** The text column in the scroll box: with the tables, the content the outline sits left of. */
+  column: RefObject<HTMLElement | null>;
   /** The markdown the body renders. */
   source: string;
   title: string;
@@ -47,8 +52,42 @@ export function Outline({
     return () => observer.disconnect();
   }, [body, headings]);
 
+  // Measure the whole document, not the part in view, so the outline does not move on scroll.
+  // Hidden until the first measure, so it does not paint at the panel edge and then jump.
+  const nav = useRef<HTMLElement>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    const root = body.current;
+    const self = nav.current;
+    const text = column.current;
+    if (!root || !self || !text) return;
+    const measure = () => {
+      const panel = self.offsetParent ?? root;
+      const edges = [text, ...root.querySelectorAll(TABLE_REGION)].map(
+        (n) => n.getBoundingClientRect().left,
+      );
+      const contentLeft = Math.min(...edges) - panel.getBoundingClientRect().left;
+      setLeft(outlineLeft({ contentLeft, width: OUTLINE_WIDTH, gap: OUTLINE_GAP }));
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [body, column, source]);
+
   return (
-    <nav className={styles.outline} aria-label="Outline">
+    <nav
+      ref={nav}
+      className={styles.outline}
+      style={{
+        left: left ?? 0,
+        width: OUTLINE_WIDTH,
+        visibility: left === null ? 'hidden' : undefined,
+      }}
+      aria-label="Outline"
+    >
       <span className="eyebrow">{title}</span>
       {headings.map((h) => (
         <button

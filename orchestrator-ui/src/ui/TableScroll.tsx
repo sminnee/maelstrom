@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import styles from './TableScroll.module.css';
 
+/** A selector for each table region: the content that can break out of its column. */
+export const TABLE_REGION = '[role="region"][aria-label="Table"]';
+
 /**
  * The region a wide table scrolls in, so the table does not widen the prose
  * around it. The wrapper scrolls, not the table: a table set to

@@ -140,12 +140,14 @@
 }
 
 /*
- * The reading columns: the outline and the document at 78ch. `views.html` also draws a comment
- * column, which the app does not have. A panel too narrow for both keeps the document alone.
+ * The reading area: the scroll box spans the panel and centres the 78ch column. `views.html`
+ * also draws a comment column, which the app does not have. In a wide panel the outline
+ * floats over the left side; `Outline` places it.
  */
 .cols {
   flex: 1;
   min-height: 0;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -153,16 +155,13 @@
   display: none;
 }
 @container (min-width: 1100px) {
-  .cols {
-    grid-template-columns: 220px minmax(0, 860px);
-    justify-content: center;
-  }
   .cols > .outline {
     display: flex;
   }
 }
-/* The document's scroll box. It is the size container that `.prose`'s
-   `--table-breakout: 100cqi` measures: a wide table grows past the measure, up to this width. */
+/* The document's scroll box, the full panel wide, so its scrollbar is at the panel's right
+   edge. It is the size container that `.prose`'s `--table-breakout: 100cqi` measures: a wide
+   table grows past the measure, up to this width less the gutters. */
 .body {
   container-type: inline-size;
   min-height: 0;
@@ -182,6 +181,7 @@
    that cannot shrink below 50vh overhangs the dock on a phone. */
 .column {
   max-width: 78ch;
+  margin-inline: auto;
   padding-bottom: 50vh;
 }
 .header {
@@ -241,11 +241,18 @@
 .prose :is(pre, code) {
   font-family: var(--font-mono);
 }
-/* The outline: the headings, a Slate line each, the one in view in Ink on an Ink rule. */
+/* The outline: the headings, a Slate line each, the one in view in Ink on an Ink rule. It
+   draws above the content with no background, so it does not hide a table under it and its
+   items stay clickable. The box ends with its headings, so the space below them passes the
+   pointer and the wheel to the document. `left` and `width` come from `Outline`. */
 .outline {
+  position: absolute;
+  top: 0;
+  max-height: 100%;
+  z-index: 1;
+  background: none;
   flex-direction: column;
   gap: var(--u-half);
-  min-height: 0;
   overflow-y: auto;
   padding: calc(var(--u) * 5) calc(var(--u) * 1.5) var(--u-3) calc(var(--u) * 2.5);
   scrollbar-width: none;
