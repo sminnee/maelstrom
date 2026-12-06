@@ -43,22 +43,10 @@
      tells the two apart. */
   --diff-modified: var(--slate);
   --diff-renamed: var(--slate);
-  /* The four phases map to measured text colours for now. Brand UI 2 removes the phase hue
-     from the desk. No lane colour means a phase. */
-  --phase-shape: var(--code-keyword);
-  --phase-plan: var(--ink);
-  --phase-build: var(--code-string);
-  --phase-land: var(--code-number);
   /* Two readings the state colours do not cover: finished and filed away, and parked on
      purpose. */
   --tone-archival: var(--slate);
   --tone-dormant: var(--slate);
-  /* The current phase's colour: `base.css` sets it from `[data-phase]`. */
-  --phase: var(--slate);
-  /* How far a stopped node's phase bar drains. One value: `base.css` mixes it once per phase. */
-  --phase-drain: 40%;
-  /* The phase colour drained, for a stopped node. `base.css` re-derives it per phase. */
-  --phase-dormant: color-mix(in srgb, var(--phase) var(--phase-drain), var(--border));
 
   --shadow-card: var(--shadow-float);
   --shadow-drawer: var(--shadow-float-up);

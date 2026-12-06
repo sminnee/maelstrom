@@ -159,7 +159,6 @@ export const InAMetaRow: Story = () => (
           borderRadius: 'var(--radius)',
           background: 'var(--bg-raised)',
           border: '1px solid var(--border)',
-          borderLeft: '4px solid var(--phase-build)',
           overflow: 'hidden',
         }}
       >
@@ -176,7 +175,6 @@ export const InAMetaRow: Story = () => (
           <span style={{ fontFamily: 'var(--mono)' }}>NORT-12</span>
           <span style={{ fontFamily: 'var(--mono)' }}>delta</span>
           <PrChip pr={worktreePr(worktree('ci-running'))} />
-          <span style={{ marginLeft: 'auto', color: 'var(--phase-build)' }}>BUILD</span>
         </div>
       </div>
     </Row>

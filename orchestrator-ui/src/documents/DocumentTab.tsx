@@ -197,7 +197,7 @@ export function DocumentTab({
     </header>
   );
   return (
-    <div className={styles.document} data-phase={phase ?? undefined} data-testid="document-tab">
+    <div className={styles.document} data-testid="document-tab">
       {chrome ? <ScreenSheet>{header}</ScreenSheet> : header}
       <div className={styles.split}>
         <div className={styles.body} ref={body} data-testid="document-body">

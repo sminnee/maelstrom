@@ -54,7 +54,6 @@ function FoundCard({ target }: { target: FoundLink }) {
     'data-testid': 'link-card',
     'data-kind': target.kind,
     'data-state': target.state || undefined,
-    'data-phase': target.phase ?? undefined,
   };
   if (action.kind === 'external')
     return (

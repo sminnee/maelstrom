@@ -58,7 +58,7 @@ export function phaseForTask(
  * on a node that shows both.
  */
 export function phaseLabel(phase: Phase): string {
-  return phase.toUpperCase();
+  return phase[0]!.toUpperCase() + phase.slice(1);
 }
 
 /** May maelstrom launch this task now. Same rule as the notebook. */
