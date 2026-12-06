@@ -1,310 +1,47 @@
 /*
- * Three registers, read top to bottom: what it is, whether it needs you, which
- * one it is. The meta row is pushed to the bottom by `justify-content`, so the
- * gap above it separates identity from the decision the operator is making.
+ * A node of the desk graph. The root is a point at the centre of the shape, so
+ * the stop sits on the lane line. The text hangs below the shape, as in
+ * `drawGraph` of `brand/mockups/desk.js`.
  */
 .node {
-  width: 220px;
-  height: 76px;
-  padding: var(--u) var(--u);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--phase);
-  color: var(--fg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--u-half);
-  position: relative;
-  overflow: hidden;
-  transition:
-    box-shadow 0.2s,
-    background 0.2s,
-    opacity 0.2s;
-}
-.node > * {
-  transition: opacity var(--duration-fast);
-}
-.node[data-expanded] > *:not(.handle) {
-  opacity: 0;
-}
-.node[data-state='working'] {
-  border-color: var(--phase);
-  animation: pulse 2.4s ease-in-out infinite;
-}
-.node[data-state='needs-attention'] {
-  border-color: var(--attention);
-  box-shadow:
-    0 0 0 1px var(--attention),
-    0 0 14px 2px color-mix(in srgb, var(--attention) 55%, transparent);
-}
-.node[data-state='idle'] {
-  opacity: 0.8;
-}
-/* The ask's ring and glow, in Reply Yellow: the two differ by hue alone. Only
-   these two states glow, because only they call the operator. */
-.node[data-state='unanswered'] {
-  border-color: var(--unanswered);
-  box-shadow:
-    0 0 0 1px var(--unanswered),
-    0 0 14px 2px color-mix(in srgb, var(--unanswered) 55%, transparent);
-}
-.node[data-state='unanswered'] .status {
-  color: var(--unanswered);
-}
-/* Parked. Recedes by sinking, not fading: a stopped session is resumable, so it is not history. */
-.node[data-state='stopped'] {
-  opacity: 0.9;
-  background: var(--bg-sunken);
-  border-left-color: var(--phase-dormant);
-}
-.node[data-state='stopped'] .title,
-.node[data-state='stopped'] .status {
-  color: var(--fg-muted);
-}
-.node[data-state='queued'] {
-  border-style: dashed;
-  opacity: 0.65;
-}
-.node[data-state='done'],
-.node[data-state='cancelled'] {
-  opacity: 0.5;
-}
-.node[data-state='exited'] {
-  border-color: var(--danger);
-  box-shadow: 0 0 0 1px var(--danger);
-}
-/* Under an operation the operation speaks: no pulse, and a working node's
-   border goes back to plain. The left edge stays the phase alone. */
-.node[data-operation] {
-  animation: none;
-}
-.node[data-operation][data-state='working'] {
-  border-color: var(--border);
-  border-left-color: var(--phase);
-}
-.node[data-operation='refused'],
-.node[data-operation='failed'] {
-  border-color: var(--danger);
-  border-left-color: var(--phase);
-}
-.node[data-focused] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.node[data-selected] {
-  outline: 2px dashed var(--accent);
-  outline-offset: 3px;
-}
-
-/* 1. What it is. The title leads and takes every pixel the badge leaves. */
-.head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--u-half);
-  min-width: 0;
-}
-.title {
-  flex: 1;
-  font-size: var(--text-ui);
-  font-weight: 500;
-  line-height: 1.25;
-}
-
-/* 2. Whether it needs you. Sits tight under the title: one decision, one pair. */
-.status {
-  display: flex;
-  align-items: center;
-  gap: var(--u);
-  min-width: 0;
-  font-size: var(--text-sm);
-  color: var(--fg);
-}
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--mark-neutral);
-  flex-shrink: 0;
-}
-.node[data-state='working'] .dot {
-  background: var(--phase);
-}
-.node[data-state='needs-attention'] .dot {
-  background: var(--attention);
-}
-.node[data-state='unanswered'] .dot {
-  background: var(--unanswered);
-}
-/* Hollow means the node waits on the operator; filled means it is running. Both take
-   the phase hue, so shape alone carries the difference. */
-.node[data-state='ready'] .dot,
-.node[data-state='awaiting-merge'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--phase);
-}
-.node[data-state='done'] .dot {
-  background: var(--ok);
-}
-/* Closed but not settled: the ok hue, hollow until CI is green. */
-.node[data-state='finalising'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--ok);
-}
-.node[data-state='cancelled'] .dot {
-  background: var(--mark-neutral);
-}
-/* Hollow says the process is not running, the way `ready` says it has not
-   started. `--tone-dormant` is the token written for exactly this reading. */
-.node[data-state='stopped'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--tone-dormant);
-}
-.node[data-state='exited'] .dot {
-  background: var(--danger);
-}
-.reason {
-  color: var(--attention);
-}
-.ended {
-  color: var(--danger);
-}
-/* Drift mark. A caret, never a border or a glow: a note on the state, not a state of its own. */
-.drift {
-  flex: none;
-  color: var(--attention);
-  font-size: 0.75em;
-  line-height: 1;
-}
-
-/*
- * 3. Which one it is. Faint, so it never competes with the two rows above, and
- * strictly one line: a wrapped id is what pushed the title off this card.
- */
-.meta {
-  display: flex;
-  align-items: baseline;
-  gap: var(--u);
-  min-width: 0;
-  font-size: var(--text-sm);
-  color: var(--fg-faint);
-  line-height: 1.2;
-}
-.id {
-  flex: 1 1 auto;
-  font-family: var(--mono);
-}
-/* The chip owns its own type and shape; the row only places it. */
-.pr {
-  flex: none;
-  align-self: center;
-}
-/* `.head .badge` outranks PanelLink's `.link`, whatever order the stylesheets load in. */
-.head .badge {
-  flex: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  background: var(--attention);
-  color: var(--fg-on-hue);
-  font-weight: 700;
-  border-radius: var(--radius-pill);
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-sm);
-  text-decoration: none;
-}
-.head .badge:hover {
-  text-decoration: none;
-  filter: brightness(1.1);
-}
-.tick {
-  flex: none;
-  color: var(--ok);
-  font-size: var(--text-sm);
-}
-/*
- * The two anchors a wire is dragged from. A dot clear of the phase bar, not a
- * second border: the left border carries the phase and only the phase.
- */
-.handle {
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--bg-raised);
-  border-radius: 50%;
-  background: var(--border-strong);
-  opacity: 0;
-  transition: opacity var(--duration-fast);
-}
-.node:hover .handle,
-.handle:focus-visible {
-  opacity: 1;
-}
-.handle:hover {
-  background: var(--accent);
-}
-/* A wire being dragged needs every target lit, not just the one under it. */
-:global(.react-flow:has(.react-flow__connectionline)) .handle {
-  opacity: 1;
-}
-/* The (+) below each anchor. Outside `.node`, which clips; hidden mid-drag so it covers no target. */
-.plus {
   position: absolute;
-  top: calc(50% + 7px);
-  width: 14px;
-  height: 14px;
-  min-height: 0;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--bg-raised);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  line-height: 1;
+  width: 0;
+  height: 0;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--duration-fast);
 }
-.plusAfter {
+.shape {
+  position: absolute;
   left: 0;
-  transform: translateX(-50%);
+  top: 0;
+  display: block;
+  transform: translate(-50%, -50%);
 }
-.plusBefore {
-  right: 0;
-  transform: translateX(50%);
+.shape > svg {
+  display: block;
 }
-:global(.react-flow__node):hover .plus,
-.plus:focus-visible {
-  opacity: 1;
+.text {
+  position: absolute;
 }
-.plus:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+/* A node that works or waits on the user is a card. */
+.card {
+  left: -16px;
+  top: 20px;
+  width: 140px;
+  padding: calc(var(--u) * 0.75) calc(var(--u) * 1.25) calc(var(--u) * 0.875);
 }
-:global(.react-flow:has(.react-flow__connectionline)) .plus {
-  opacity: 0;
-  pointer-events: none;
+/* Each other node is one quiet title. */
+.quiet {
+  left: -10px;
+  top: 11px;
+  width: 128px;
 }
-/* Without the pulse, a working node still reads as live. */
-@media (prefers-reduced-motion: reduce) {
-  .node[data-state='working'] {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--phase) 45%, transparent);
-  }
+/* A node of the Selection: a ring round its text. */
+.node[data-selected] .text {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--radius-code);
 }
-@keyframes pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--phase) 45%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--phase) 0%, transparent);
-  }
+/* The source of the panel's open tab. */
+.node[data-focused] .text {
+  box-shadow: inset 3px 0 0 var(--ink);
 }

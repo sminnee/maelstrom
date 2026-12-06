@@ -1,0 +1,109 @@
+/* The world of the desk graph. The rules are in the "Canvas" section of
+   docs/design/brand-guide.md; the geometry copies brand/mockups/desk.js. */
+.world {
+  position: relative;
+}
+/* The canvas grid: faint dots, 40 px apart. A node sits on a dot. */
+.plane {
+  position: relative;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ink) 20%, transparent) 1.1px,
+    transparent 1.7px
+  );
+  background-size: 40px 40px;
+  background-position: -20px -20px;
+}
+.svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.zoneRule {
+  stroke: var(--hairline);
+}
+.lane {
+  fill: none;
+  stroke-width: var(--lane-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A sixth project starts again at the first lane colour, with a dashed line. */
+.lane[data-dashed] {
+  stroke-dasharray: 20 16;
+}
+/* One worktree box round a run of nodes of one worktree. */
+.box {
+  fill: none;
+  stroke: var(--slate);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 5;
+  opacity: 0.75;
+}
+.boxLabel {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  line-height: var(--u-2);
+  white-space: nowrap;
+  color: var(--slate);
+}
+.boxName {
+  min-width: 0;
+  min-height: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.boxName:hover {
+  text-decoration: underline;
+}
+.boxLabel [data-ended] {
+  color: var(--seal-text);
+}
+/* The lane head: a block of the lane colour, then the project's name. */
+.laneHead {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  white-space: nowrap;
+}
+/* The worktrees that can close: one row of chips below the lane. */
+.closeRow {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u-half) var(--u-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: calc(var(--u) * 2.25);
+  color: var(--slate);
+}
+.closeLead {
+  font-weight: 700;
+}
+.closeItem {
+  min-width: 0;
+  min-height: 0;
+  font-size: inherit;
+  line-height: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  white-space: nowrap;
+  color: var(--slate);
+  cursor: pointer;
+}
+.closeItem:hover {
+  color: var(--ink);
+}

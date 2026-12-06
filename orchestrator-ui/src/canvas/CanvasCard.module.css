@@ -1,24 +1,25 @@
-/* What every card on the canvas shares. A card composes this and sets its width. */
+/* What every card on the desk graph shares, as `.expanded` in brand/mockups/desk.css. A card
+   composes this and sets its width. */
 .card {
   position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: all;
-  z-index: var(--z-card);
+  z-index: 5;
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-card);
-  color: var(--fg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
   cursor: default;
   user-select: text;
 }
+.card[data-waits='attention'] {
+  border-color: var(--seal);
+}
 .inner {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--u);
-  padding: var(--u-2);
+  padding: var(--edge-small) var(--edge) var(--edge);
   max-height: 70vh;
   overflow: auto;
 }

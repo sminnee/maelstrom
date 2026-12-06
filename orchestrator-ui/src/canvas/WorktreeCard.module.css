@@ -16,15 +16,15 @@
 }
 .title {
   margin: 0;
-  font-family: var(--mono);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.5);
 }
 .project {
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--slate);
 }
 .commands {
   display: flex;

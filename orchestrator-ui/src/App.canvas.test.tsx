@@ -10,10 +10,7 @@ import {
   chipCount,
   commandsSince,
   exitAgent,
-  expanded,
   isShowing,
-  listChips,
-  nodePlus,
   nodeState,
   openSession,
   paneItem,
@@ -35,9 +32,13 @@ const openTab = (key: string) => document.querySelector(`[data-tab-key="${key}"]
 const nodeEl = (taskId: string) =>
   document.querySelector<HTMLElement>(`[data-task-id="${taskId}"]`);
 
-/** The labels of the open menu in `card`, in order. */
+/** The "End the work" group of the open menu in `card`. */
+const endTheWork = (card: HTMLElement) =>
+  within(within(card).getByRole('group', { name: 'End the work' }));
+
+/** The labels of the "End the work" group of the open menu in `card`, in order. */
 function menuLabels(card: HTMLElement): (string | null)[] {
-  return within(card)
+  return endTheWork(card)
     .getAllByRole('menuitem')
     .map((i) => i.getAttribute('aria-label'));
 }
@@ -50,18 +51,36 @@ function dismissBodies(server: FakeServer, from: number): unknown[] {
     .map((r) => r.body);
 }
 
-/** The label of the end-of-work item that Dismiss runs, read from its menu. */
+/** Open the card's own menu. The env control in the worktree area has a menu of the same name. */
+async function openMenu(user: ReturnType<typeof userEvent.setup>, card: HTMLElement) {
+  await user.click(commands(card).getByRole('button', { name: 'More actions' }));
+}
+
+/** The chain Dismiss runs: the detail of the last item of "End the work". */
 async function dismissRuns(
   user: ReturnType<typeof userEvent.setup>,
   card: HTMLElement,
-): Promise<string | null> {
-  // The env control in the worktree area has a menu of the same name.
-  await user.click(commands(card).getByRole('button', { name: 'More actions' }));
-  const item = within(card)
-    .getAllByRole('menuitem')
-    .find((i) => i.hasAttribute('data-default'));
+): Promise<string> {
+  await openMenu(user, card);
+  const items = endTheWork(card).getAllByRole('menuitem');
+  const last = items.at(-1)!;
+  expect(last).toHaveAttribute('aria-label', 'Dismiss');
+  // Read the description before Escape closes the menu.
+  const runs = computeDescription(last);
   await user.keyboard('{Escape}');
-  return item?.getAttribute('aria-label') ?? null;
+  return runs;
+}
+
+/** The accessible description of `el`: the text its `aria-describedby` names. */
+function computeDescription(el: HTMLElement): string {
+  const id = el.getAttribute('aria-describedby');
+  return (id && document.getElementById(id)?.textContent) || '';
+}
+
+/** Pick Dismiss from the card's menu. */
+async function dismiss(user: ReturnType<typeof userEvent.setup>, card: HTMLElement) {
+  await openMenu(user, card);
+  await user.click(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' }));
 }
 
 describe('App', () => {
@@ -72,10 +91,38 @@ describe('App', () => {
     expect(title.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('leaves Space to scroll the page, as the canvas has no pan key', async () => {
+  it('leaves Space to scroll the desk, as the canvas has no pan key', async () => {
     await renderApp();
-    const title = screen.getByRole('heading', { name: 'maelstrom' });
-    expect(fireEvent.keyDown(title, { key: ' ', code: 'Space' })).toBe(true);
+    expect(fireEvent.keyDown(screen.getByTestId('canvas-view'), { key: ' ', code: 'Space' })).toBe(
+      true,
+    );
+  });
+
+  it('steps the zoom of the desk from the zoom tools', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const zoom = within(screen.getByRole('group', { name: 'Zoom' }));
+    const world = screen.getByTestId('desk-world');
+    expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('100%');
+
+    await user.click(zoom.getByRole('button', { name: 'Zoom out' }));
+    expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('80%');
+    expect(world.style.zoom).toBe('0.8');
+
+    await user.click(zoom.getByRole('button', { name: 'Zoom in' }));
+    await user.click(zoom.getByRole('button', { name: 'Zoom in' }));
+    expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('125%');
+    expect(world.style.zoom).toBe('1.25');
+  });
+
+  it('frames the part of the desk in view on the small map, and follows a scroll', async () => {
+    await renderApp();
+    const view = screen.getByTestId('canvas-view');
+    const frame = () => screen.getByTestId('minimap-frame');
+    expect(frame()).toHaveAttribute('x', '0');
+    view.scrollLeft = 200;
+    fireEvent.scroll(view);
+    await waitFor(() => expect(frame()).toHaveAttribute('x', '200'));
   });
 
   it('renders one node per task on the desk, and one per free agent', async () => {
@@ -93,64 +140,6 @@ describe('App', () => {
     expect(rendered).toEqual([...tasks, ...free].sort());
   });
 
-  it('opens New work on a task that follows the node from the (+) below its left anchor', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await screen.findAllByTestId('task-node');
-    await user.click(nodePlus('NORT-9', 'after')!);
-
-    const form = screen.getByRole('dialog', { name: 'New work' });
-    expect(within(form).getByRole('radio', { name: 'Task' })).toBeChecked();
-    expect(within(form).getByRole('radio', { name: 'northwind' })).toBeChecked();
-    // A filled-in link shows with Advanced folded.
-    expect(listChips(form, 'Follows')).toEqual(['Migrate to Postgres 16']);
-    expect(listChips(form, 'Followed by')).toBeNull();
-  });
-
-  it('replaces the links the form holds from the (+) below the right anchor, and keeps the prose', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await screen.findAllByTestId('task-node');
-    await user.click(nodePlus('NORT-9', 'after')!);
-    const form = screen.getByRole('dialog', { name: 'New work' });
-    await user.type(within(form).getByLabelText('What needs doing?'), 'Check the indexes');
-    // A free agent in another project, on a branch of that project.
-    await user.click(within(form).getByRole('radio', { name: 'maelstrom' }));
-    await user.click(within(form).getByRole('radio', { name: 'Free agent' }));
-    await user.type(within(form).getByLabelText('Branch'), 'feat/elsewhere');
-    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
-
-    await user.click(nodePlus('NORT-9.1', 'before')!);
-    const again = screen.getByRole('dialog', { name: 'New work' });
-    expect(within(again).getByRole('radio', { name: 'Task' })).toBeChecked();
-    expect(within(again).getByRole('radio', { name: 'northwind' })).toBeChecked();
-    expect(within(again).getByLabelText('Branch')).toHaveValue('');
-    expect(listChips(again, 'Follows')).toBeNull();
-    expect(listChips(again, 'Followed by')).toEqual(['Watch the migration PR']);
-    expect(within(again).getByLabelText('What needs doing?')).toHaveValue('Check the indexes');
-  });
-
-  it('draws no (+) on a free agent', async () => {
-    await renderApp();
-    await screen.findAllByTestId('task-node');
-    expect(nodePlus('NORT-9', 'after')).toBeInTheDocument();
-    expect(nodePlus('f2c6a9d4', 'after')).toBeNull();
-    expect(nodePlus('f2c6a9d4', 'before')).toBeNull();
-  });
-
-  // The wire itself never draws in jsdom, but a Handle does: this is what
-  // `nodesConnectable` buys, and flipping it back would pass unnoticed.
-  it('draws both wire anchors on a task node', async () => {
-    await renderApp();
-    const node = (await screen.findAllByTestId('task-node'))[0]!;
-    const handles = node.querySelectorAll('.react-flow__handle');
-    expect(handles).toHaveLength(2);
-    expect(node.querySelector('.react-flow__handle-left')).toBeInTheDocument();
-    expect(node.querySelector('.react-flow__handle-right')).toBeInTheDocument();
-    // React Flow marks a handle connectable only when the board allows it.
-    expect(handles[0]).toHaveClass('connectable');
-  });
-
   it('dismisses a live agent that shares its worktree with a stop, and sends no close', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
@@ -160,7 +149,7 @@ describe('App', () => {
     // c3e8f1b5 still runs in maelstrom-bravo, so Dismiss does not close it.
     expect(await dismissRuns(user, card)).toBe('…and take off desk');
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="f2c6a9d4"]')).not.toBeInTheDocument(),
     );
@@ -181,19 +170,18 @@ describe('App', () => {
     server.change({ kind: 'agent', ids: ['f2c6a9d4'] }, (w) => {
       w.agents['f2c6a9d4'] = { ...w.agents['f2c6a9d4']!, state: 'exited', exitCode: 0 };
     });
-    await waitFor(() =>
-      expect(within(card).getByRole('button', { name: 'Resume' })).toBeInTheDocument(),
-    );
-    await user.click(within(card).getByRole('button', { name: 'More actions' }));
+    await waitFor(() => expect(nodeState('f2c6a9d4')).not.toBe('working'));
+    await openMenu(user, card);
+    // Dismiss is last, and its detail names the chain it runs.
     expect(menuLabels(card)).toEqual([
-      'Off desk',
       '…and close bravo',
       '…shelving the branch',
       '…or trashing the branch',
       '…or ignoring the branch',
+      'Dismiss',
     ]);
-    expect(within(card).getByRole('menuitem', { name: 'Off desk' })).toHaveAttribute(
-      'data-default',
+    expect(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' })).toHaveAccessibleDescription(
+      'Off desk',
     );
     // c3e8f1b5 still runs in maelstrom-bravo.
     for (const name of [
@@ -208,7 +196,7 @@ describe('App', () => {
 
     expect(document.querySelector('[data-task-id="f2c6a9d4"]')).toBeInTheDocument();
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="f2c6a9d4"]')).not.toBeInTheDocument(),
     );
@@ -222,7 +210,7 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'Watch the migration PR' });
 
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="NORT-9.1"]')).not.toBeInTheDocument(),
     );
@@ -248,7 +236,7 @@ describe('App', () => {
     await within(card).findByRole('button', { name: 'Resume' });
     expect(await dismissRuns(user, card)).toBe('…and close alpha');
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="NORT-7"]')).not.toBeInTheDocument(),
     );
@@ -285,7 +273,7 @@ describe('App', () => {
     await user.click(within(ask).getByRole('button', { name: 'Keep it' }));
     expect(commandsSince(server, before)).toEqual([]);
 
-    await user.click(within(card).getByRole('button', { name: 'More actions' }));
+    // Keep it goes back to the items.
     await user.click(within(card).getByRole('menuitem', { name: '…or trashing the branch' }));
     await user.click(within(card).getByRole('button', { name: 'Trash it' }));
     await waitFor(() =>
@@ -335,16 +323,18 @@ describe('App', () => {
     },
   );
 
-  it('draws a plain Dismiss, with no menu, on a task with no worktree to close', async () => {
+  it('ends the work of a task with no worktree to close with Dismiss alone', async () => {
+    const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-15');
     const card = screen.getByRole('dialog', { name: 'Shape the reporting module' });
 
-    expect(commands(card).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    await openMenu(user, card);
+    expect(menuLabels(card)).toEqual(['Dismiss']);
   });
 
-  it('draws a plain Dismiss, with no menu, when the worktree is closed already', async () => {
+  it('ends the work with Dismiss alone when the worktree is closed already', async () => {
+    const user = userEvent.setup();
     const { server } = await renderApp();
     clickNode('f2c6a9d4');
     const card = screen.getByRole('dialog', { name: 'bravo · feat/task-index' });
@@ -355,10 +345,9 @@ describe('App', () => {
       w.worktrees['maelstrom-bravo'] = { ...w.worktrees['maelstrom-bravo']!, isClosed: true };
     });
 
-    await waitFor(() =>
-      expect(within(card).queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument(),
-    );
-    expect(commands(card).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+    await waitFor(() => expect(nodeState('f2c6a9d4')).not.toBe('working'));
+    await openMenu(user, card);
+    await waitFor(() => expect(menuLabels(card)).toEqual(['Dismiss']));
   });
 
   it('resumes a terminated agent from the card that terminated it, and terminate sends only a stop', async () => {
@@ -383,15 +372,19 @@ describe('App', () => {
     await waitFor(() =>
       expect(commands(card).getByRole('button', { name: 'More actions' })).toBeEnabled(),
     );
-    await user.click(commands(card).getByRole('button', { name: 'More actions' }));
+    await openMenu(user, card);
+    // NORT-9.1 still uses bravo, so the close is held and Dismiss takes off desk.
     expect(menuLabels(card)).toEqual([
       'Terminate',
-      '…and take off desk',
       '…and close bravo',
       '…shelving the branch',
       '…or trashing the branch',
       '…or ignoring the branch',
+      'Dismiss',
     ]);
+    expect(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' })).toHaveAccessibleDescription(
+      '…and take off desk',
+    );
   });
 
   it('resumes and compacts from the Resume menu, and the main segment resumes alone', async () => {
@@ -469,7 +462,7 @@ describe('App', () => {
 
     expect(await dismissRuns(user, card)).toBe('…and close delta');
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Rotate auth tokens' })).toBeNull(),
     );
@@ -493,7 +486,7 @@ describe('App', () => {
     // The subagent d9a4c7f1.1 is live in the same worktree, and does not hold the close.
     expect(await dismissRuns(user, card)).toBe('…and close bravo');
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Migrate to Postgres 16' })).toBeNull(),
     );
@@ -533,8 +526,9 @@ describe('App', () => {
     clickNode('NORT-9');
     const card = screen.getByRole('dialog', { name: 'Migrate to Postgres 16' });
 
-    await user.click(within(card).getByRole('button', { name: 'More actions' }));
-    await user.click(within(card).getByRole('menuitem', { name: '…and take off desk' }));
+    // NORT-9.1 holds the close, so Dismiss stops the agent and takes it off the desk.
+    expect(await dismissRuns(user, card)).toBe('…and take off desk');
+    await dismiss(user, card);
     await waitFor(() => expect(nodeEl('NORT-9')).toHaveTextContent('no such agent'));
   });
 
@@ -553,10 +547,10 @@ describe('App', () => {
     clickNode('NORT-9');
     const card = screen.getByRole('dialog', { name: 'Migrate to Postgres 16' });
 
-    await user.click(within(card).getByRole('button', { name: 'More actions' }));
+    expect(await dismissRuns(user, card)).toBe('…and take off desk');
     const before = server.requests.length;
     server.stepMs = 300;
-    await user.click(within(card).getByRole('menuitem', { name: '…and take off desk' }));
+    await dismiss(user, card);
     // Stopped, with no entry, it still draws: the Dismiss is not over.
     await waitFor(() => expect(server.world.agents['d9a4c7f1']!.state).toBe('exited'));
     await waitFor(() =>
@@ -565,7 +559,7 @@ describe('App', () => {
         'stopped',
       ),
     );
-    expect(document.querySelector('[data-task-id="NORT-9"]')).toHaveAttribute(
+    expect(document.querySelector('[data-task-id="NORT-9"] [data-operation]')).toHaveAttribute(
       'data-operation',
       'running',
     );
@@ -625,21 +619,22 @@ describe('App', () => {
 
     expect(await dismissRuns(user, card)).toBe('Off desk');
     const before = server.requests.length;
-    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
+    await dismiss(user, card);
     await waitFor(() => expect(nodeEl('NORT-7')).not.toBeInTheDocument());
     expect(commandsSince(server, before)).toEqual(['DELETE /api/desk/task:NORT-7']);
   });
 
-  it('reads the PR number and its state in the collapsed node identity', async () => {
+  it('reads the PR number in the facts of a card node', async () => {
     await renderApp();
-    const node = document.querySelector('[data-task-id="NORT-12"]') as HTMLElement;
-    expect(node).toHaveTextContent('#118');
-    // The chip carries the state as a colour, so the board reads at a glance;
-    // the name carries it in words, so colour is never the only channel.
-    const chip = within(node).getByRole('link', { name: 'PR #118, CI running' });
-    expect(chip).toHaveAttribute('data-tone', 'busy');
+    const facts = () =>
+      document.querySelector('[data-task-id="NORT-12"] [data-testid="node-facts"]');
+    expect(
+      within(facts() as HTMLElement).getByRole('link', { name: 'PR #118' }),
+    ).toBeInTheDocument();
     // A task on a worktree with no PR says nothing.
-    expect(document.querySelector('[data-task-id="NORT-9"]')).not.toHaveTextContent('#118');
+    expect(
+      document.querySelector('[data-task-id="NORT-9"] [aria-label^="PR #"]'),
+    ).not.toBeInTheDocument();
   });
 
   it('draws no PR its task did not register, though its branch has one', async () => {
@@ -653,59 +648,6 @@ describe('App', () => {
       const node = document.querySelector('[data-task-id="NORT-12"]') as HTMLElement;
       expect(node).not.toHaveTextContent('#118');
     });
-  });
-
-  it('reads a draft PR as a draft on the chip, whatever its checks say', async () => {
-    const { server } = await renderApp();
-    act(() => {
-      server.change({ kind: 'worktree', ids: ['northwind-delta'] }, (w) => {
-        w.worktrees['northwind-delta'] = {
-          ...w.worktrees['northwind-delta']!,
-          prState: 'ci-failed',
-          prDraft: true,
-        };
-      });
-    });
-    await waitFor(() => {
-      const node = document.querySelector('[data-task-id="NORT-12"]') as HTMLElement;
-      // Draft wins, so the chip must not read as the failure underneath it.
-      expect(within(node).getByRole('link', { name: 'PR #118, draft' })).toHaveAttribute(
-        'data-tone',
-        'quiet',
-      );
-    });
-  });
-
-  it('follows the PR state on the collapsed node as CI finishes', async () => {
-    const { server } = await renderApp();
-    act(() => {
-      server.change({ kind: 'worktree', ids: ['northwind-delta'] }, (w) => {
-        w.worktrees['northwind-delta'] = {
-          ...w.worktrees['northwind-delta']!,
-          prState: 'ci-failed',
-        };
-      });
-    });
-    await waitFor(() => {
-      const node = document.querySelector('[data-task-id="NORT-12"]') as HTMLElement;
-      expect(within(node).getByRole('link', { name: 'PR #118, CI failed' })).toHaveAttribute(
-        'data-tone',
-        'bad',
-      );
-    });
-  });
-
-  it('keeps every identity field on an expanded card, cost included', async () => {
-    await renderApp();
-    clickNode('NORT-12');
-    const card = screen.getByRole('dialog', { name: 'Rotate auth tokens' });
-
-    // jsdom applies no `text-overflow`, so this passes on the old CSS too: it
-    // guards that every field reaches the line, not that the line wraps. Check
-    // the wrap in a browser.
-    expect(within(card).getByTestId('node-meta')).toHaveTextContent(
-      /^claude:opus · normal · \$0\.66$/,
-    );
   });
 
   it('draws a free agent once, named by the worktree it runs in', async () => {
@@ -730,7 +672,7 @@ describe('change notices', () => {
   it('marks the lane label of a project with a Project warning', async () => {
     const { server } = await renderApp();
     const group = (id: string) =>
-      document.querySelector<HTMLElement>(`[data-testid="group-node"][data-group-id="${id}"]`)!;
+      document.querySelector<HTMLElement>(`[data-testid="lane"][data-lane="${id}"]`)!;
     expect(within(group('northwind')).queryByTestId('project-warning')).not.toBeInTheDocument();
     server.change({ kind: 'project', ids: ['northwind'] }, (w) => {
       w.projects.northwind!.warnings = [
@@ -759,33 +701,64 @@ describe('change notices', () => {
 });
 
 describe('grouping and filters', () => {
+  /** Open the Filter popout of the view on screen. */
+  const openFilter = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    return within(screen.getByRole('dialog', { name: 'Filter' }));
+  };
+  /** The words of each filter chip, in order. */
+  const chips = () => screen.queryAllByTestId('filter-chip').map((chip) => chip.textContent);
+  const deskIds = () =>
+    screen.getAllByTestId('task-node').map((node) => node.getAttribute('data-task-id'));
+
   it('puts a filter in the URL, and Back takes it off again', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp();
-    await user.selectOptions(screen.getByLabelText('Project'), 'northwind');
-    await user.selectOptions(screen.getByLabelText('Agent status'), 'idle');
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await user.selectOptions(filter.getByLabelText('Agent state'), 'idle');
     expect(router.state.location.search).toBe('?project=northwind&agents=idle');
     await act(() => router.navigate(-1));
-    expect(screen.getByLabelText('Agent status')).toHaveValue('all');
-    expect(screen.getByLabelText('Project')).toHaveValue('northwind');
+    expect(filter.getByLabelText('Agent state')).toHaveValue('all');
+    expect(filter.getByLabelText('Project')).toHaveValue('northwind');
   });
 
-  it('opens on the filters the URL names', async () => {
+  it('opens on the filters the URL names, each as a chip', async () => {
+    const user = userEvent.setup();
     await renderApp({ url: '/desk?project=maelstrom&branch=maelstrom/feat/orchestrator-ui' });
-    expect(screen.getByLabelText('Project')).toHaveValue('maelstrom');
-    expect(screen.getByLabelText('Branch')).toHaveValue('maelstrom/feat/orchestrator-ui');
+    expect(chips()).toEqual(['Project: maelstrom', 'Branch: feat/orchestrator-ui']);
+    const filter = await openFilter(user);
+    expect(filter.getByLabelText('Project')).toHaveValue('maelstrom');
+    expect(filter.getByLabelText('Branch')).toHaveValue('maelstrom/feat/orchestrator-ui');
+  });
+
+  it('draws a chip for each chosen filter, and its remove control takes the filter off', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp();
+    expect(chips()).toEqual([]);
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await user.selectOptions(filter.getByLabelText('Agent state'), 'idle');
+    await user.keyboard('{Escape}');
+    expect(chips()).toEqual(['Project: northwind', 'Agent state: Idle']);
+
+    await user.click(screen.getByRole('button', { name: 'Remove the Project filter' }));
+    expect(router.state.location.search).toBe('?agents=idle');
+    expect(chips()).toEqual(['Agent state: Idle']);
   });
 
   it('uses one Project and Branch filter in Desk and Tasks', async () => {
     const user = userEvent.setup();
     await renderApp();
 
-    await user.selectOptions(screen.getByLabelText('Project'), 'northwind');
-    await user.selectOptions(screen.getByLabelText('Branch'), 'northwind/feat/orders');
+    let filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await user.selectOptions(filter.getByLabelText('Branch'), 'northwind/feat/orders');
     await user.click(paneItem('Tasks'));
 
-    expect(screen.getByLabelText('Project')).toHaveValue('northwind');
-    expect(screen.getByLabelText('Branch')).toHaveValue('northwind/feat/orders');
+    filter = await openFilter(user);
+    expect(filter.getByLabelText('Project')).toHaveValue('northwind');
+    expect(filter.getByLabelText('Branch')).toHaveValue('northwind/feat/orders');
     expect(
       within(screen.getByTestId('task-list'))
         .getAllByRole('row')
@@ -794,28 +767,31 @@ describe('grouping and filters', () => {
     expect(isShowing('Tasks')).toBe(true);
 
     await user.click(paneItem('Desk'));
-    expect(screen.getByLabelText('Project')).toHaveValue('northwind');
-    expect(screen.getByLabelText('Branch')).toHaveValue('northwind/feat/orders');
+    filter = await openFilter(user);
+    expect(filter.getByLabelText('Project')).toHaveValue('northwind');
+    expect(filter.getByLabelText('Branch')).toHaveValue('northwind/feat/orders');
   });
 
   it('keeps a branch picked on Tasks on the Desk, and otherwise offers only the desk work', async () => {
     const user = userEvent.setup();
     await renderApp();
-    const values = (label: string) =>
-      [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.value);
+    const values = (filter: ReturnType<typeof within>, label: string) =>
+      [...(filter.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.value);
 
     // spike/graphql has no desk work, so only Tasks offers it.
     await user.click(paneItem('Tasks'));
-    await user.selectOptions(screen.getByLabelText('Branch'), 'northwind/spike/graphql');
+    let filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Branch'), 'northwind/spike/graphql');
     await user.click(paneItem('Desk'));
-    expect(screen.getByLabelText('Branch')).toHaveValue('northwind/spike/graphql');
+    filter = await openFilter(user);
+    expect(filter.getByLabelText('Branch')).toHaveValue('northwind/spike/graphql');
 
     // Choosing a project, even "all", clears the branch, so nothing is kept.
-    await user.selectOptions(screen.getByLabelText('Project'), '');
-    expect(screen.getByLabelText('Branch')).toHaveValue('');
+    await user.selectOptions(filter.getByLabelText('Project'), '');
+    expect(filter.getByLabelText('Branch')).toHaveValue('');
     // riverbend has no work at all.
-    expect(values('Project')).toEqual(['', 'maelstrom', 'northwind']);
-    expect(values('Branch')).toEqual([
+    expect(values(filter, 'Project')).toEqual(['', 'maelstrom', 'northwind']);
+    expect(values(filter, 'Branch')).toEqual([
       '',
       'maelstrom/feat/orchestrator-ui',
       'maelstrom/feat/task-index',
@@ -827,24 +803,39 @@ describe('grouping and filters', () => {
     ]);
   });
 
-  it('filters Desk nodes by agent status', async () => {
+  it('filters Desk nodes by agent state', async () => {
     const user = userEvent.setup();
     await renderApp();
 
-    await user.selectOptions(screen.getByLabelText('Agent status'), 'planned');
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Agent state'), 'planned');
 
-    expect(
-      screen.getAllByTestId('task-node').map((node) => node.getAttribute('data-task-id')),
-    ).toEqual(expect.arrayContaining(['NORT-15']));
+    expect(deskIds()).toEqual(expect.arrayContaining(['NORT-15']));
     expect(document.querySelector('[data-task-id="NORT-9"]')).not.toBeInTheDocument();
+  });
+
+  it('opens the search field from its button, and a field with text stays open', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    expect(screen.queryByLabelText('Search')).not.toBeInTheDocument();
+
+    // An empty field closes when the focus leaves it.
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
+    expect(screen.getByLabelText('Search')).toHaveFocus();
+    await user.click(screen.getByTestId('desk-tools'));
+    expect(screen.queryByLabelText('Search')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
+    await user.type(screen.getByLabelText('Search'), 'order');
+    await user.click(screen.getByTestId('desk-tools'));
+    expect(screen.getByLabelText('Search')).toHaveValue('order');
   });
 
   it('one Search filters the Desk nodes and the Tasks rows', async () => {
     const user = userEvent.setup();
     await renderApp();
-    const deskIds = () =>
-      screen.getAllByTestId('task-node').map((node) => node.getAttribute('data-task-id'));
 
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
     await user.type(screen.getByLabelText('Search'), 'ORDER EXPORT');
     await waitFor(() => expect(deskIds().sort()).toEqual(['NORT-7', 'NORT-7.1']));
 
@@ -860,9 +851,11 @@ describe('grouping and filters', () => {
     const user = userEvent.setup();
     const { router } = await renderApp();
     const search = () => screen.getByLabelText('Search');
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
     await user.type(search(), 'order');
     await waitFor(() => expect(router.state.location.search).toBe('?q=order'));
-    await user.selectOptions(screen.getByLabelText('Project'), 'northwind');
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
     await user.clear(search());
     await waitFor(() => expect(router.state.location.search).toBe('?project=northwind'));
     await act(() => router.navigate(-1));
@@ -873,9 +866,11 @@ describe('grouping and filters', () => {
     const user = userEvent.setup();
     const { router } = await renderApp();
     const search = () => screen.getByLabelText('Search');
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
     await user.type(search(), 'order');
     await waitFor(() => expect(router.state.location.search).toBe('?q=order'));
-    await user.selectOptions(screen.getByLabelText('Project'), 'northwind');
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
     await user.clear(search());
     // One act: the clear commits, and Back runs, with no render between. A loaded
     // machine does this; the field must still not take the '' it never rendered.
@@ -890,62 +885,68 @@ describe('grouping and filters', () => {
   it('filtering by branch removes the nodes of other branches', async () => {
     const user = userEvent.setup();
     await renderApp();
-    await user.selectOptions(screen.getByLabelText('Branch'), 'northwind/feat/orders');
-    const nodes = [...document.querySelectorAll('[data-testid="task-node"]')];
-    expect(nodes.map((n) => n.getAttribute('data-task-id')).sort()).toEqual(['NORT-7', 'NORT-7.1']);
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Branch'), 'northwind/feat/orders');
+    expect(deskIds().sort()).toEqual(['NORT-7', 'NORT-7.1']);
   });
 
-  it('labels the progress zones the board uses', async () => {
+  it('heads each progress zone with its name and the count of its nodes', async () => {
     await renderApp();
-    const labels = [...document.querySelectorAll('[data-testid="zone-label"]')];
-    // The desk holds no done task, so that zone collapses and draws no label.
-    expect(labels.map((el) => el.textContent)).toEqual(['Queued', 'Next', 'Running']);
+    const heads = [...document.querySelectorAll<HTMLElement>('[data-testid="zone-label"]')];
+    const zones = heads.map((el) => el.parentElement!.dataset.zone!);
+    expect(zones).toEqual(['queued', 'todo', 'running', 'built', 'done']);
+    for (const [i, head] of heads.entries()) {
+      const nodes = document.querySelectorAll(
+        `[data-testid="task-node"][data-zone="${zones[i]}"]`,
+      ).length;
+      expect(within(head).getByTestId('zone-count')).toHaveTextContent(String(nodes));
+    }
+    expect(heads.map((el) => el.firstChild?.textContent)).toEqual([
+      'Queued',
+      'Next',
+      'Running',
+      'Built',
+      'Done',
+    ]);
   });
 
   // The canvas has one grouping: project lanes with worktree boxes.
   it('draws a lane per project', async () => {
     await renderApp();
-    const lanes = [...document.querySelectorAll('[data-testid="group-node"]')];
-    expect(lanes.map((l) => l.getAttribute('data-group-id'))).toEqual(['maelstrom', 'northwind']);
+    const lanes = [...document.querySelectorAll('[data-testid="lane"]')];
+    expect(lanes.map((l) => l.getAttribute('data-lane'))).toEqual(['maelstrom', 'northwind']);
   });
 
-  // A collapsed zone holds no column, so a label for it would sit on top of
-  // the next zone's rather than over anything of its own.
-  it('draws no label for a zone no lane uses', async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    // One branch whose every task is queued: nothing is done, nothing runs.
-    await user.selectOptions(screen.getByLabelText('Branch'), 'maelstrom/feat/orchestrator-ui');
-    const labels = [...document.querySelectorAll('[data-testid="zone-label"]')];
-    expect(labels.map((el) => el.getAttribute('data-zone'))).not.toContain('done');
-    const lefts = labels.map((el) => (el as HTMLElement).style.left);
-    expect(new Set(lefts).size).toBe(lefts.length);
-  });
-
-  it('a project lane draws a box for each worktree, empty ones included', async () => {
+  it('a project lane boxes each worktree that holds a node, and puts an empty one in Can close', async () => {
     const { server } = await renderApp();
-    // Every box on the board, so one that should not draw cannot hide.
-    const boxes = (empty: boolean) =>
-      [...document.querySelectorAll('[data-testid="worktree-box"]')]
-        .filter((box) => box.getAttribute('data-empty') === String(empty))
-        .map((box) => box.getAttribute('data-worktree-id'));
-    // Lane by lane, oldest node first: in northwind, NORT-12 in delta, then
-    // NORT-9 in bravo, then NORT-7 in alpha. `_main` holds no node, so it has
-    // no box. Every open worktree holds a node, so no empty box draws.
-    expect(boxes(false)).toEqual([
-      'maelstrom-bravo',
+    // Every box on the board, so one that should not draw cannot hide. A
+    // worktree whose nodes sit in two zones draws a box in each.
+    const boxes = (empty: boolean) => [
+      ...new Set(
+        [...document.querySelectorAll('[data-testid="worktree-box"]')]
+          .filter((box) => box.getAttribute('data-empty') === String(empty))
+          .map((box) => box.getAttribute('data-worktree-id')),
+      ),
+    ];
+    // `_main` holds no node, so it has no box. Every open worktree holds a
+    // node, so nothing can close.
+    expect(boxes(false).sort()).toEqual([
       'maelstrom-alpha',
-      'northwind-delta',
-      'northwind-bravo',
+      'maelstrom-bravo',
       'northwind-alpha',
+      'northwind-bravo',
+      'northwind-delta',
     ]);
     expect(boxes(true)).toEqual([]);
 
-    // Opening a worktree that holds nothing adds an empty box to its project.
+    // Opening a worktree that holds nothing adds it to its lane's Can close row.
     server.change({ kind: 'worktree', ids: ['northwind-charlie'] }, (w) => {
       w.worktrees['northwind-charlie']!.isClosed = false;
     });
     await waitFor(() => expect(boxes(true)).toEqual(['northwind-charlie']));
+    expect(screen.getByRole('group', { name: 'Can close, northwind' })).toContainElement(
+      document.querySelector('[data-worktree-id="northwind-charlie"]'),
+    );
   });
 });
 
@@ -953,7 +954,9 @@ describe('selection', () => {
   const bar = () => screen.queryByRole('region', { name: 'Bulk actions' });
   const shiftClick = (taskId: string) => fireEvent.click(nodeEl(taskId)!, { shiftKey: true });
   const selected = () =>
-    [...document.querySelectorAll('[data-selected]')].map((n) => n.getAttribute('data-task-id'));
+    [...document.querySelectorAll('[data-task-id][data-selected]')].map((n) =>
+      n.getAttribute('data-task-id'),
+    );
 
   it('Shift-click toggles nodes in the selection, and a plain click clears it and expands', async () => {
     await renderApp();
@@ -979,7 +982,7 @@ describe('selection', () => {
       shiftClick('NORT-9.1');
       shiftClick('f2c6a9d4');
     });
-    expect(selected()).toEqual(['NORT-9.1', 'f2c6a9d4']);
+    expect(selected().sort()).toEqual(['NORT-9.1', 'f2c6a9d4']);
   });
 
   it('leaves an opening node out, and keeps the Selection on a Shift-click that misses', async () => {
@@ -1026,7 +1029,7 @@ describe('selection', () => {
     );
   });
 
-  it('Esc, a pane click and Clear each clear the selection', async () => {
+  it('Esc, a click on the plane and Clear each clear the selection', async () => {
     const user = userEvent.setup();
     await renderApp();
     const selectTwo = () => {
@@ -1044,7 +1047,7 @@ describe('selection', () => {
     expect(selected()).toEqual([]);
 
     selectTwo();
-    fireEvent.click(document.querySelector('.react-flow__pane')!);
+    fireEvent.click(screen.getByTestId('canvas-view'));
     expect(selected()).toEqual([]);
 
     selectTwo();
@@ -1111,9 +1114,9 @@ describe('selection', () => {
 
   it("asks before a Dismiss that ends a live agent, closes a shared worktree once, and closes the nodes' tabs as it starts", async () => {
     const user = userEvent.setup();
-    const { server } = await renderApp();
+    // NORT-7 waits on a review, so its card has no Changes link: the URL opens the tab.
+    const { server } = await renderApp({ url: '/desk?panel=changes/northwind-alpha' });
     await openSession(user, 'NORT-7');
-    await user.click(within(expanded()).getByRole('link', { name: 'Changes' }));
     await user.keyboard('{Escape}');
     expect(openTab('session:a1f3c9e2')).not.toBeNull();
     expect(openTab('changes:northwind-alpha')).not.toBeNull();

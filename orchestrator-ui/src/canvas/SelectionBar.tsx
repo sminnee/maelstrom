@@ -105,7 +105,7 @@ export function SelectionBar({
   };
 
   return (
-    <section className={`${styles.bar} nowheel nopan nodrag`} aria-label="Bulk actions">
+    <section className={styles.bar} data-no-pan aria-label="Bulk actions">
       <span>{nodes.length} selected</span>
       {/* Applies on change, so the value always rests on the placeholder. */}
       <select

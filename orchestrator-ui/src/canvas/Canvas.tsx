@@ -1,57 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import {
-  Background,
-  ReactFlow,
-  useReactFlow,
-  type Connection,
-  type Edge,
-  type Node,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import { useUpdateTask } from '../api/tasks';
-import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
-import { usedByParent, worktreeName } from '../selectors/worktrees';
-import type { TaskId } from '../protocol/ids';
-import { buildEnded } from '../protocol/entities';
+import type { Worktree } from '../protocol/entities';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
-import { deriveGraph, type GraphNode } from '../selectors/graph';
+import { deriveGraph } from '../selectors/graph';
 import { focusedTaskId } from '../selectors/tabs';
-import { useShowing } from '../layout/useShowing';
+import { useBody } from '../layout/useBody';
 import { useEscape } from '../ui/useEscape';
 import { useAppStore } from '../store/store';
 import { cardOf, useCard } from '../nav/useCard';
 import { useLoc } from '../nav/useNav';
-import { layoutSwimlanes, type WorktreeBox } from './layout';
-import { GroupNode, type GroupFlowNode } from './GroupNode';
-import { canConnect, followsAfterConnect } from './connect';
-import { FollowsEdge } from './FollowsEdge';
-import { reduceEdges } from './reduce';
-import { CARD_WIDTH, NodeCard } from './NodeCard';
-import { WORKTREE_CARD_WIDTH, WorktreeCard } from './WorktreeCard';
-import { TaskNode, type TaskFlowNode } from './TaskNode';
-import { WorktreeBoxNode, type WorktreeBoxFlowNode } from './WorktreeBoxNode';
-import { ZonesNode, type ZonesFlowNode } from './ZonesNode';
+import { DeskWorld } from './DeskWorld';
+import { GEOMETRY, packLanes, type Stop } from './lanes';
+import { MiniMap } from './MiniMap';
+import { EXPANDED_REACH, NodeCard, shapeRect, type Rect } from './NodeCard';
+import { projectOrder } from './projectOrder';
 import { SelectionBar } from './SelectionBar';
-import { VIEW_MOVE_MS } from './viewport';
+import { SHOW_AT, scrollFrame, useDeskView } from './useDeskView';
+import { WorktreeCard } from './WorktreeCard';
 import styles from './Canvas.module.css';
-
-const nodeTypes = {
-  task: TaskNode,
-  group: GroupNode,
-  zones: ZonesNode,
-  worktreeBox: WorktreeBoxNode,
-};
-const edgeTypes = { follows: FollowsEdge };
-
-/** The strip of zone labels sits above the first lane. */
-const ZONES_HEIGHT = 24;
-
-/** Below this zoom the card is hard to read, so expanding eases in to 1. */
-const LEGIBLE_ZOOM = 0.75;
-/** Roughly half a typical card's height: the card's real height is only known once it renders. */
-const CARD_CENTRE_Y = 140;
 
 /** What the canvas has grown into a card: a node, or a worktree. One at a time. */
 interface Expanded {
@@ -59,25 +26,34 @@ interface Expanded {
   id: string;
 }
 
-/** What a refusal says, in the server's own words where it gave any. */
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 const NONE: ReadonlySet<string> = new Set();
 
+/** The height of a card of a node that waits, which another card must not cover. */
+const WAITING_CARD_HEIGHT = 96;
+
+/** The box of a waiting node's shape and its card text, in plane px. */
+function waitingRects({ x, y, look }: Stop): Rect[] {
+  const text = {
+    left: x - 16,
+    top: y + 20,
+    right: x - 16 + GEOMETRY.cardWidth,
+    bottom: y + 20 + WAITING_CARD_HEIGHT,
+  };
+  return [shapeRect({ x, y, look }), text];
+}
+
+/**
+ * The desk in graph mode: the world of `packLanes` in a scroll container,
+ * with the zoom tools' view, the small map, the **Selection** and its **Bulk
+ * bar**, and the one open card.
+ */
 export function Canvas() {
   const { world, status, errors, retry } = useWorld();
-  // A refused rewire has no wire to draw on, so the refusal says so over the
-  // board. Local state and `role="alert"`, as `StatusPicker` does it.
-  const [rewireError, setRewireError] = useState<string | null>(null);
   const { filters } = useLoc();
   const tabs = useAppStore((s) => s.ui.tabs);
   const activeTabKey = useLoc().panel?.key ?? null;
   const { expandedNodeId, expandedWorktreeId, open, collapse } = useCard();
-  const { fitView, getZoom, setCenter } = useReactFlow();
-  const updateTask = useUpdateTask();
-  const panelShowing = useShowing().includes('tabs');
+  const panelShown = useBody().panel;
   // The canvas **Selection**.
   const [selection, setSelection] = useState<ReadonlySet<string>>(NONE);
   // Why the last bulk run failed. It describes that run's nodes, so any selection change clears it.
@@ -87,125 +63,51 @@ export function Canvas() {
     setSelection(NONE);
   }, []);
   // A panel off screen shows no tab, so no node is marked as its source.
-  const focused = panelShowing ? focusedTaskId(world, tabs, activeTabKey) : null;
+  const focused = panelShown ? focusedTaskId(world, tabs, activeTabKey) : null;
 
-  const { idPrefix } = useOwnHost();
-  const { nodes, edges, byId, positions, boxes } = useMemo(() => {
-    const graph = deriveGraph(world, { filters });
-    const layout = layoutSwimlanes(graph);
-    const groupNodes: GroupFlowNode[] = graph.groups.map((group) => {
-      const box = layout.groups[group.id]!;
-      return {
-        id: `group:${group.id}`,
-        type: 'group',
-        position: { x: box.x, y: box.y },
-        width: box.width,
-        height: box.height,
-        draggable: false,
-        selectable: false,
-        data: { group },
-      };
-    });
-    const zonesNode: ZonesFlowNode = {
-      id: 'zones',
-      type: 'zones',
-      position: { x: 0, y: -ZONES_HEIGHT },
-      width: layout.boardWidth,
-      height: ZONES_HEIGHT,
-      draggable: false,
-      selectable: false,
-      data: { zones: layout.zones },
-    };
-    // Each drawn box, with its corner on the board: where its card opens.
-    const boxes: Record<string, { box: WorktreeBox; at: { x: number; y: number } }> = {};
-    const boxNodes: WorktreeBoxFlowNode[] = graph.groups.flatMap((group) =>
-      (layout.worktreeBoxes[group.id] ?? []).map((box) => {
-        const lane = layout.groups[group.id]!;
-        boxes[box.worktree.id] = { box, at: { x: lane.x + box.x, y: lane.y + box.y } };
-        return boxNode(group.id, box);
-      }),
-    );
-    function boxNode(groupId: string, box: WorktreeBox): WorktreeBoxFlowNode {
-      return {
-        id: `worktree-box:${groupId}:${box.worktree.id}`,
-        type: 'worktreeBox',
-        parentId: `group:${groupId}`,
-        position: { x: box.x, y: box.y },
-        width: box.width,
-        height: box.height,
-        draggable: false,
-        selectable: false,
-        data: {
-          box,
-          name: worktreeName(box.worktree, idPrefix),
-          usedBy: usedByParent(world, box.worktree, idPrefix),
-        },
-      };
+  const { packed, byId, worktreeAt } = useMemo(() => {
+    const packed = packLanes(deriveGraph(world, { filters }), projectOrder(world));
+    const byId = new Map(packed.stops.map((stop) => [stop.node.id, stop]));
+    // Where each worktree's card opens: below its first box, or below its "Can close" row.
+    const worktreeAt = new Map<string, { worktree: Worktree; at: { x: number; y: number } }>();
+    for (const box of packed.boxes) {
+      if (worktreeAt.has(box.worktree.id)) continue;
+      worktreeAt.set(box.worktree.id, {
+        worktree: box.worktree,
+        at: { x: box.x, y: box.y + box.height + 8 },
+      });
     }
-    const positions: Record<string, { x: number; y: number }> = {};
-    const byId: Record<string, GraphNode> = {};
-    const taskNodes: TaskFlowNode[] = graph.nodes.map((node) => {
-      const box = layout.groups[node.groupId]!;
-      const local = layout.nodes[node.id]!;
-      positions[node.id] = { x: box.x + local.x, y: box.y + local.y };
-      byId[node.id] = node;
-      return {
-        id: node.id,
-        type: 'task',
-        parentId: `group:${node.groupId}`,
-        position: local,
-        width: layout.nodeSize.width,
-        height: layout.nodeSize.height,
-        draggable: false,
-        data: {
-          node,
-          focused: node.id === focused,
-          expanded: node.id === expandedNodeId,
-          selected: false,
-        },
-      };
-    });
-    // Drawn edges only. `layoutSwimlanes` above took the full set, so hiding a
-    // redundant wire moves no column and changes nothing on disk.
-    const drawn = reduceEdges(
-      graph.edges,
-      graph.nodes.map((node) => ({ id: node.id, buildEnded: buildEnded(node.task) })),
-    );
-    // The edge carries the target's whole `follows`, so cutting one wire can
-    // rewrite the list without re-reading it: a stale read here would clear
-    // every other wire on that task.
-    const flowEdges: Edge[] = drawn.map((e) => ({
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      type: 'follows',
-      data: { targetFollows: byId[e.target]?.task?.follows ?? [] },
-    }));
-    return {
-      nodes: [zonesNode, ...groupNodes, ...boxNodes, ...taskNodes] as Node[],
-      edges: flowEdges,
-      byId,
-      positions,
-      boxes,
-    };
-  }, [world, filters, focused, expandedNodeId, idPrefix]);
-  // Apart from the layout: a Shift-click marks nodes, and moves none.
-  const flowNodes = useMemo(
-    () =>
-      selection.size === 0
-        ? nodes
-        : nodes.map((n) =>
-            selection.has(n.id) ? ({ ...n, data: { ...n.data, selected: true } } as Node) : n,
-          ),
-    [nodes, selection],
+    for (const lane of packed.lanes) {
+      if (lane.closeRowY === null) continue;
+      for (const { worktree } of lane.closable) {
+        worktreeAt.set(worktree.id, { worktree, at: { x: 56, y: lane.closeRowY + 28 } });
+      }
+    }
+    // A free agent draws outside the boxes, so a worktree that holds only a
+    // free agent has its card below that node.
+    for (const { node, x, y } of packed.stops) {
+      const worktree = node.worktree;
+      if (!worktree || worktreeAt.has(worktree.id)) continue;
+      worktreeAt.set(worktree.id, { worktree, at: { x: x - 16, y: y + 40 } });
+    }
+    return { packed, byId, worktreeAt };
+  }, [world, filters]);
+
+  const locate = useCallback(
+    (id: string) => {
+      const stop = byId.get(id);
+      return stop ? { x: stop.x, y: stop.y + GEOMETRY.headHeight } : null;
+    },
+    [byId],
   );
+  const { frameRef, frameProps, frame, zoom, showPoint } = useDeskView({ width: packed.width });
 
   // A hidden node leaves the Selection, so it does not come back selected
   // when the filter shows it again.
-  if (status === 'ready' && [...selection].some((id) => !byId[id])) {
-    setSelection(new Set([...selection].filter((id) => byId[id])));
+  if (status === 'ready' && [...selection].some((id) => !byId.has(id))) {
+    setSelection(new Set([...selection].filter((id) => byId.has(id))));
   }
-  const selected = [...selection].flatMap((id) => byId[id] ?? []);
+  const selected = [...selection].flatMap((id) => byId.get(id)?.node ?? []);
 
   // An open offer stops its Esc before here.
   useEscape(clearSelection, selection.size > 0);
@@ -221,106 +123,96 @@ export function Canvas() {
   const onClosed = useCallback(() => setShown(null), []);
   // A collapsed card whose node or box is gone has nothing to draw, so it
   // plays no collapse to end on. Forget it, or it flashes when the box returns.
-  if (!expanded && shown && !(shown.kind === 'node' ? byId[shown.id] : boxes[shown.id])) {
+  if (
+    !expanded &&
+    shown &&
+    !(shown.kind === 'node' ? byId.has(shown.id) : worktreeAt.has(shown.id))
+  ) {
     setShown(null);
   }
 
+  // A node whose expanded card does not fit the view, from a click near the
+  // right edge, the attention tag or a URL, comes into view. A click on a node
+  // whose card fits moves nothing.
   useEffect(() => {
-    const at = expandedNodeId
-      ? positions[expandedNodeId]
-      : expandedWorktreeId
-        ? boxes[expandedWorktreeId]?.at
-        : undefined;
-    if (!at || getZoom() >= LEGIBLE_ZOOM) return;
-    const width = expandedNodeId ? CARD_WIDTH : WORKTREE_CARD_WIDTH;
-    void setCenter(at.x + width / 2, at.y + CARD_CENTRE_Y, { zoom: 1, duration: VIEW_MOVE_MS });
-    // Only on expand: a later relayout must not move the viewport.
+    if (!expandedNodeId || !frame) return;
+    const at = locate(expandedNodeId);
+    if (!at) return;
+    const x = at.x * zoom - frame.scrollLeft;
+    const y = at.y * zoom - frame.scrollTop;
+    const right = x + EXPANDED_REACH * zoom;
+    if (x >= 0 && y >= 0 && right <= frame.clientWidth && y <= frame.clientHeight) return;
+    // At 55 % across, a narrow frame clips the card: then the card's right edge meets the frame's.
+    const fit = at.x + EXPANDED_REACH - (frame.clientWidth * (1 - SHOW_AT.x)) / zoom;
+    showPoint(Math.max(at.x, fit), at.y);
+    // Only on expand, and once the node draws: a later relayout must not move the view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expandedNodeId, expandedWorktreeId]);
+  }, [expandedNodeId, frame, status]);
 
-  // A filter change re-lays the lanes, so the view fits the whole desk again.
-  // The `fitView` prop fits at mount; a world update must not move the viewport.
+  // A filter change lays the lanes out again, so the view goes back to the top left.
   const seenFilters = useRef(filters);
   useEffect(() => {
     if (seenFilters.current === filters) return;
     seenFilters.current = filters;
-    if (status !== 'ready') return;
-    void fitView({ duration: VIEW_MOVE_MS });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+    if (frame) scrollFrame(frame, 0, 0, false);
+  }, [filters, frame]);
 
   // A filter that hides the expanded node collapses it, so a later click
-  // reopens it. A worktree whose box no longer draws collapses the same way:
-  // it closed, or a filter now hides the empty boxes.
+  // reopens it. A worktree that no longer draws collapses the same way.
   // Not while the world loads: nothing draws yet, so nothing has left.
   useEffect(() => {
     if (status !== 'ready') return;
     const gone =
-      (expandedNodeId && !byId[expandedNodeId]) ||
-      (expandedWorktreeId && !boxes[expandedWorktreeId]);
+      (expandedNodeId && !byId.has(expandedNodeId)) ||
+      (expandedWorktreeId && !worktreeAt.has(expandedWorktreeId));
     if (!gone) return;
     // Replace, not push: Back must not return to a card that cannot draw.
     collapse({ replace: true });
-  }, [status, expandedNodeId, expandedWorktreeId, byId, boxes, collapse]);
+  }, [status, expandedNodeId, expandedWorktreeId, byId, worktreeAt, collapse]);
 
-  const onNodeClick = useCallback(
-    (event: MouseEvent, node: Node) => {
-      // A click on a lane, a zone or a box is a click outside the card. A
-      // Shift-click there is a near miss of a node, so it keeps the Selection.
-      if (node.type !== 'task') {
-        if (event.shiftKey) return;
-        clearSelection();
-        collapse();
-        return;
-      }
-      const graphNode = (node as TaskFlowNode).data.node;
-      if (!event.shiftKey) {
-        clearSelection();
-        open(cardOf(graphNode));
-        return;
-      }
-      // An opening node is an operation's stand-in, with nothing a bulk action can act on.
-      if (graphNode.kind === 'opening') return;
-      // The open card's node is the one the user was looking at, so it joins first.
-      const card = expandedNodeId ? byId[expandedNodeId] : undefined;
-      const joins = card && card.kind !== 'opening' && card.id !== graphNode.id ? card.id : null;
-      // From the latest Selection: two clicks can land before a render.
-      setBulkFailure(null);
-      setSelection((prev) => {
-        const next = new Set(prev);
-        if (next.size === 0 && joins) next.add(joins);
-        if (!next.delete(graphNode.id)) next.add(graphNode.id);
-        return next;
-      });
-      // The card would cover the nodes the bar acts on.
-      if (expandedNodeId || expandedWorktreeId) collapse();
-    },
-    [open, collapse, clearSelection, expandedNodeId, expandedWorktreeId, byId],
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element;
+    // A click in a card, the small map or a control is theirs.
+    if (target.closest('[role="dialog"], [data-no-pan], button, a, input, textarea, select')) {
+      return;
+    }
+    const hit = target.closest<HTMLElement>('[data-task-id]');
+    const stop = hit ? byId.get(hit.dataset.taskId ?? '') : undefined;
+    // A click on the plane is a click outside the card. A Shift-click there is
+    // a near miss of a node, so it keeps the Selection.
+    if (!stop) {
+      if (event.shiftKey) return;
+      clearSelection();
+      collapse();
+      return;
+    }
+    const node = stop.node;
+    if (!event.shiftKey) {
+      clearSelection();
+      open(cardOf(node));
+      return;
+    }
+    // An opening node is an operation's stand-in, with nothing a bulk action can act on.
+    if (node.kind === 'opening') return;
+    // The open card's node is the one the user was looking at, so it joins first.
+    const card = expandedNodeId ? byId.get(expandedNodeId)?.node : undefined;
+    const joins = card && card.kind !== 'opening' && card.id !== node.id ? card.id : null;
+    // From the latest Selection: two clicks can land before a render.
+    setBulkFailure(null);
+    setSelection((prev) => {
+      const next = new Set(prev);
+      if (next.size === 0 && joins) next.add(joins);
+      if (!next.delete(node.id)) next.add(node.id);
+      return next;
+    });
+    // The card would cover the nodes the bar acts on.
+    if (expandedNodeId || expandedWorktreeId) collapse();
+  };
+
+  const onOpenWorktree = useCallback(
+    (worktree: Worktree) => open({ kind: 'worktree', id: worktree.id }),
+    [open],
   );
-
-  // Direction is followed -> follower, the way `deriveGraph` builds an edge,
-  // so a drag writes the *target's* follows.
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      if (!canConnect(connection)) return;
-      const target = byId[connection.target]?.task;
-      if (!target) return;
-      setRewireError(null);
-      updateTask
-        .mutateAsync({
-          taskId: target.id,
-          fields: { follows: followsAfterConnect(target.follows, connection.source as TaskId) },
-        })
-        // The refusal has nowhere to draw on a wire that never appeared, so it
-        // says so where a canvas error already goes rather than going unheard.
-        .catch((err: unknown) => setRewireError(errorText(err)));
-    },
-    [byId, updateTask],
-  );
-
-  const shownNode = shown?.kind === 'node' ? byId[shown.id] : undefined;
-  const shownNodeAt = shownNode ? positions[shownNode.id] : undefined;
-  const shownBox = shown?.kind === 'worktree' ? boxes[shown.id] : undefined;
 
   // No nodes without lanes: the canvas waits for every table it draws from.
   if (status === 'loading') {
@@ -341,20 +233,14 @@ export function Canvas() {
     );
   }
 
+  const shownStop = shown?.kind === 'node' ? byId.get(shown.id) : undefined;
+  const shownWorktree = shown?.kind === 'worktree' ? worktreeAt.get(shown.id) : undefined;
+  const keep = shownStop
+    ? packed.stops.filter((s) => s.look.waits && s !== shownStop).flatMap(waitingRects)
+    : [];
+
   return (
     <div className={styles.canvas} data-testid="canvas">
-      {rewireError && (
-        <div className={styles.rewireError} role="alert" data-testid="rewire-error">
-          {rewireError}
-          <AppButton
-            icon={actionIcon('dismiss')}
-            variant="quiet"
-            onClick={() => setRewireError(null)}
-          >
-            Dismiss
-          </AppButton>
-        </div>
-      )}
       {(selected.length >= 2 || (bulkFailure && selected.length > 0)) && (
         <SelectionBar
           nodes={selected}
@@ -367,51 +253,44 @@ export function Canvas() {
           onClear={clearSelection}
         />
       )}
-      <ReactFlow
-        nodes={flowNodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        fitView
-        minZoom={0.2}
-        edgeTypes={edgeTypes}
-        nodesConnectable
-        onConnect={onConnect}
-        isValidConnection={canConnect}
-        onNodeClick={onNodeClick}
-        onEdgeClick={() => collapse()}
-        onPaneClick={() => {
-          clearSelection();
-          collapse();
-        }}
-        elementsSelectable
-        // Shift is the canvas **Selection**: the nodes are controlled, so
-        // React Flow's own box and Meta selection would select nothing.
-        selectionKeyCode={null}
-        multiSelectionKeyCode={null}
-        // Its window listener cancels Space app-wide, so no pane scrolled with it.
-        // Drag pans already.
-        panActivationKeyCode={null}
+      {/* The frame is a scroll container with its own pan; a click on it is read by the nodes. */}
+      <div
+        ref={frameRef}
+        className={styles.view}
+        data-testid="canvas-view"
+        {...frameProps}
+        onClick={onClick}
       >
-        <Background gap={24} color="var(--border)" />
-        {shownNode && shownNodeAt && (
-          <NodeCard
-            key={shownNode.id}
-            node={shownNode}
-            position={shownNodeAt}
-            open={shownNode.id === expandedNodeId}
-            onClosed={onClosed}
-          />
-        )}
-        {shownBox && (
-          <WorktreeCard
-            key={shownBox.box.worktree.id}
-            worktree={shownBox.box.worktree}
-            position={shownBox.at}
-            open={shownBox.box.worktree.id === expandedWorktreeId}
-            onClosed={onClosed}
-          />
-        )}
-      </ReactFlow>
+        <DeskWorld
+          packed={packed}
+          zoom={zoom}
+          expandedNodeId={expandedNodeId}
+          expandedWorktreeId={expandedWorktreeId}
+          selection={selection}
+          focused={focused}
+          onOpenWorktree={onOpenWorktree}
+        >
+          {shownStop && (
+            <NodeCard
+              key={shownStop.node.id}
+              stop={shownStop}
+              keep={keep}
+              open={shownStop.node.id === expandedNodeId}
+              onClosed={onClosed}
+            />
+          )}
+          {shownWorktree && (
+            <WorktreeCard
+              key={shownWorktree.worktree.id}
+              worktree={shownWorktree.worktree}
+              position={shownWorktree.at}
+              open={shownWorktree.worktree.id === expandedWorktreeId}
+              onClosed={onClosed}
+            />
+          )}
+        </DeskWorld>
+      </div>
+      <MiniMap packed={packed} frame={frame} zoom={zoom} headHeight={GEOMETRY.headHeight} />
     </div>
   );
 }

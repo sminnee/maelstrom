@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ViewportPortal, useReactFlow } from '@xyflow/react';
 import { useCard } from '../nav/useCard';
 import { useEscape } from '../ui/useEscape';
 import styles from './CanvasCard.module.css';
-import { VIEW_MOVE_MS } from './viewport';
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const GROW_MS = 260;
@@ -11,13 +9,13 @@ const SHRINK_MS = 180;
 const FADE_MS = 120;
 
 /**
- * The shell of a card on the canvas: a node's card and a worktree's card are
- * both this, round their own content.
+ * The frame of a card on the desk graph: a node's card and a worktree's card
+ * are both this, round their own content.
  *
- * It sits in React Flow's viewport portal, so it pans and zooms with the
- * canvas. It grows from `from`, the size of what was clicked, and pans into
- * view when it runs past the canvas edge. Esc collapses it. `open` false plays
- * the collapse, then calls `onClosed`.
+ * It is a child of the world, at `position` in plane px, so it pans and zooms
+ * with the graph. It grows from `from`, the size of what was clicked. Esc
+ * collapses it. `open` false plays the collapse, then calls `onClosed`.
+ * `onHeight` hears the card's height, so the caller can place it.
  *
  * `className` is the caller's own card class, which composes `card` from
  * `CanvasCard.module.css` and sets the width.
@@ -29,8 +27,8 @@ export function CanvasCard({
   from,
   open,
   onClosed,
-  phase,
-  state,
+  onHeight,
+  waits,
   children,
 }: {
   /** The dialog's accessible name. */
@@ -40,41 +38,34 @@ export function CanvasCard({
   from: { width: number; height: number };
   open: boolean;
   onClosed: () => void;
-  phase?: string;
-  state?: string;
+  onHeight?: (height: number) => void;
+  /** The node waits on the user: the card of an attention item has a Seal edge. */
+  waits?: string;
   children: ReactNode;
 }) {
   const { collapse } = useCard();
-  const { getViewport, setViewport } = useReactFlow();
   const card = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   // Read once: a card grows from what was clicked, and that does not change.
   const start = useRef(from);
+  const heard = useRef(onHeight);
+  useLayoutEffect(() => {
+    heard.current = onHeight;
+  });
 
-  // A card that runs past the canvas edge pans into view. It measures the
-  // laid-out box (the grow animation only plays towards it), and again
-  // whenever the content changes the card's size.
+  // The card's height comes from its content: tell the caller each time it changes.
   useLayoutEffect(() => {
     const el = card.current;
-    const pane = el?.closest('.react-flow');
-    if (!el || !pane || typeof el.getBoundingClientRect !== 'function') return;
-    const intoView = () => {
-      const box = el.getBoundingClientRect();
-      const edge = pane.getBoundingClientRect();
-      if (box.width === 0 || box.height === 0) return;
-      const margin = 16;
-      const dx = Math.min(0, edge.right - margin - box.right);
-      const dy = Math.min(0, edge.bottom - margin - box.bottom);
-      if (dx === 0 && dy === 0) return;
-      const { x, y, zoom } = getViewport();
-      void setViewport({ x: x + dx, y: y + dy, zoom }, { duration: VIEW_MOVE_MS });
+    if (!el) return;
+    const tell = () => {
+      if (el.offsetHeight > 0) heard.current?.(el.offsetHeight);
     };
-    intoView();
+    tell();
     if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(intoView);
+    const observer = new ResizeObserver(tell);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [getViewport, setViewport]);
+  }, []);
 
   // Grow from the clicked thing's size to the card's measured size; the content fades in after.
   useLayoutEffect(() => {
@@ -133,22 +124,20 @@ export function CanvasCard({
   useEscape(collapse);
 
   return (
-    <ViewportPortal>
-      <div
-        ref={card}
-        className={`${className ?? ''} nowheel nopan nodrag`}
-        role="dialog"
-        aria-label={label}
-        tabIndex={-1}
-        data-phase={phase}
-        data-state={state}
-        style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
-      >
-        <div ref={inner} className={styles.inner}>
-          {children}
-        </div>
+    <div
+      ref={card}
+      className={className}
+      role="dialog"
+      aria-label={label}
+      tabIndex={-1}
+      data-no-pan=""
+      data-waits={waits}
+      style={{ left: position.x, top: position.y }}
+    >
+      <div ref={inner} className={styles.inner}>
+        {children}
       </div>
-    </ViewportPortal>
+    </div>
   );
 }
 

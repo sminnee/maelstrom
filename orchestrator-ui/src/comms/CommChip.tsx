@@ -35,7 +35,7 @@ export function CommChip({
   return (
     <button
       type="button"
-      className={[styles.chip, 'nodrag nopan', className].filter(Boolean).join(' ')}
+      className={[styles.chip, className].filter(Boolean).join(' ')}
       {...shared}
       onClick={(e) => {
         // The node behind it is itself a click target: opening the comm must not expand it.

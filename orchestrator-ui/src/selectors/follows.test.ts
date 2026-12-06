@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../protocol/entities';
 import type { TaskRow } from '../api/types';
 import { makeTask } from '../fake/fixtures';
-import { followsReach } from './follows';
+import { followsAfterConnect, followsAfterDisconnect, followsReach } from './follows';
 
 const byId = (tasks: Task[]) => Object.fromEntries(tasks.map((t) => [t.id, t]));
 const ids = (tasks: TaskRow[]) => tasks.map((t) => t.id);
@@ -73,5 +73,43 @@ describe('followsReach', () => {
       makeTask({ id: 'MAEL-52.9', follows: ['MAEL-52'] }),
     ]);
     expect(ids(followsReach(tasks, 'MAEL-52').after)).toEqual(['MAEL-52.9', 'MAEL-52.10']);
+  });
+});
+
+describe('followsAfterConnect', () => {
+  it('adds the followed id to what the target already follows', () => {
+    expect(followsAfterConnect(['northwind/NORT-1'], 'northwind/NORT-7')).toEqual([
+      'northwind/NORT-1',
+      'northwind/NORT-7',
+    ]);
+  });
+
+  it('writes the first wire onto a task that follows nothing', () => {
+    expect(followsAfterConnect([], 'northwind/NORT-7')).toEqual(['northwind/NORT-7']);
+  });
+
+  // Dragging the same wire twice must not write the id twice.
+  it('leaves a wire that is already there alone', () => {
+    expect(followsAfterConnect(['northwind/NORT-7'], 'northwind/NORT-7')).toEqual([
+      'northwind/NORT-7',
+    ]);
+  });
+});
+
+describe('followsAfterDisconnect', () => {
+  it('drops the followed id and keeps the rest', () => {
+    expect(
+      followsAfterDisconnect(['northwind/NORT-1', 'northwind/NORT-7'], 'northwind/NORT-7'),
+    ).toEqual(['northwind/NORT-1']);
+  });
+
+  it('clears the last wire to an empty list, which is a real edit', () => {
+    expect(followsAfterDisconnect(['northwind/NORT-7'], 'northwind/NORT-7')).toEqual([]);
+  });
+
+  it('leaves a list that never held the id alone', () => {
+    expect(followsAfterDisconnect(['northwind/NORT-1'], 'northwind/NORT-7')).toEqual([
+      'northwind/NORT-1',
+    ]);
   });
 });

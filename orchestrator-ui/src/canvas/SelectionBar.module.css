@@ -1,29 +1,30 @@
-/* Floats over the board, top-centre, where a refused rewire also says so. */
+/* The Bulk bar floats over the graph, top-centre: a pill of the library's controls. */
 .bar {
   position: absolute;
-  z-index: var(--z-card);
+  z-index: 6;
   top: var(--u);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--u);
+  gap: calc(var(--u) * 1.25);
   width: max-content;
-  max-width: calc(100% - 2 * var(--u));
-  padding: var(--u-half) var(--u);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
-  box-shadow: var(--shadow-card);
-  color: var(--fg-muted);
+  max-width: calc(100% - var(--u-2));
+  padding: var(--u-half) var(--u-half) var(--u-half) var(--u-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  color: var(--slate);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
 .bar select {
   font: inherit;
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
 }
 .group {
   display: inline-flex;
@@ -31,5 +32,5 @@
   gap: var(--u-half);
 }
 .failure {
-  color: var(--danger);
+  color: var(--seal-text);
 }
