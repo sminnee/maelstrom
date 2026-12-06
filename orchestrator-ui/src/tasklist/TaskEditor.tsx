@@ -4,82 +4,101 @@ import { ApiError, describeError } from '../api/http';
 import { useDeleteTask, useSetStatus, useTask, useUpdateTask } from '../api/tasks';
 import type { TaskEdit } from '../api/types';
 import { useWorld } from '../api/useWorld';
+import { deskIdForTask } from '../protocol/deskId';
 import type { Task } from '../protocol/entities';
-import type { TaskId } from '../protocol/ids';
+import type { TaskId as TaskIdValue } from '../protocol/ids';
+import { agentsByTask, isLive } from '../selectors/graph';
 import { listTasks } from '../selectors/taskList';
 import { useLoc } from '../nav/useNav';
 import { useAppStore } from '../store/store';
 import { useEditor } from '../nav/useOverlays';
+import { START, useLaunchOptions } from '../session/useLaunchOptions';
+import { OpenItem, OpenItemBody, OpenItemHead, type OpenItemPlace } from '../shell/OpenItem';
 import { AppButton } from '../ui/AppButton';
-import { ConfirmButton } from '../ui/ConfirmButton';
 import { useRecent } from '../ui/recent';
-import { Dialog, DialogFooter, DialogHeader } from '../ui/Dialog';
+import { DialogFooter, DialogHeader } from '../ui/Dialog';
+import { IconButton } from '../ui/IconButton';
+import { Menu } from '../ui/Menu';
+import { SplitButton } from '../ui/SplitButton';
+import { Tag } from '../ui/Tag';
+import { TaskId } from '../ui/meta/TaskId';
 import type { TaskDraft } from './TaskFields';
 import { TaskFields } from './TaskFields';
+import { TaskView } from './TaskView';
+import { DeskToggle } from './DeskToggle';
 import { actionIcon } from '../ui/actionIcons';
 import styles from './TaskEditor.module.css';
 
 /**
- * Edits one task's fields. The list holds slim rows, so the editor fetches
- * the task's prose itself and opens once it has it.
+ * The open task, in the place the shell gives it: read first, then edited on Edit. The list
+ * holds slim rows, so it fetches the task's prose itself and draws it once it has it.
  */
-export function TaskEditor({ taskId }: { taskId: TaskId }) {
+export function TaskEditor({ taskId, place }: { taskId: TaskIdValue; place: OpenItemPlace }) {
   const task = useTask(taskId);
-  if (task.data) return <TaskForm key={task.data.id} task={task.data} />;
+  if (task.data)
+    return (
+      <OpenTask
+        key={task.data.id}
+        task={task.data}
+        content={task.data.displayContent}
+        place={place}
+      />
+    );
   return (
     <WaitShell
       taskId={taskId}
+      place={place}
       error={task.isError ? task.error.message : null}
       retry={() => void task.refetch()}
     />
   );
 }
 
-/** The editor before its task has arrived: a way out on Escape and a button, and a Retry on failure. */
+/** The open task before it has arrived: the close, and a Retry on failure. */
 function WaitShell({
   taskId,
+  place,
   error,
   retry,
 }: {
-  taskId: TaskId;
+  taskId: TaskIdValue;
+  place: OpenItemPlace;
   error: string | null;
   retry: () => void;
 }) {
   const { close } = useEditor();
   const leave = useCallback(() => close(), [close]);
   return (
-    <Dialog label={taskId} onClose={leave} testId="task-editor-wait">
-      <p role={error ? 'alert' : undefined}>
-        {error ? `Could not load ${taskId}: ${error}` : 'Loading…'}
-      </p>
-      <DialogFooter
-        aside={
-          <AppButton variant="link" onClick={leave}>
-            Cancel
-          </AppButton>
-        }
-      >
-        {error && (
+    <OpenItem place={place} label={taskId} onClose={leave} testId="task-editor-wait">
+      <OpenItemHead>
+        <DialogHeader title={taskId} onClose={leave} />
+      </OpenItemHead>
+      <OpenItemBody>
+        <p className={styles.wait} role={error ? 'alert' : undefined}>
+          {error ? `Could not load ${taskId}: ${error}` : 'Loading…'}
+        </p>
+      </OpenItemBody>
+      {error && (
+        <DialogFooter>
           <AppButton icon={actionIcon('retry')} onClick={retry}>
             Retry
           </AppButton>
-        )}
-      </DialogFooter>
-    </Dialog>
+        </DialogFooter>
+      )}
+    </OpenItem>
   );
 }
 
-function TaskForm({ task }: { task: Task }) {
+function OpenTask({ task, content, place }: { task: Task; content: string; place: OpenItemPlace }) {
   const editor = useEditor();
   // To another task, or shut. A step replaces the location; see `useEditor`.
-  const close = (id: TaskId | null) => (id ? editor.step(id) : editor.close());
+  const close = (id: TaskIdValue | null) => (id ? editor.step(id) : editor.close());
   const update = useUpdateTask();
   const setStatus = useSetStatus();
   const remove = useDeleteTask();
   const [draft, setDraft] = useState(() => seed(task));
   const [confirming, setConfirming] = useState(false);
-  const [pendingNav, setPendingNav] = useState<TaskId | null>(null);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [pendingNav, setPendingNav] = useState<TaskIdValue | null>(null);
   // The store holds the mode, so a step to the next task opens in the mode this one is in.
   const [editing, setEditing] = useState(() => useAppStore.getState().ui.editorEditing);
   const setEditorEditing = useAppStore((s) => s.setEditorEditing);
@@ -96,14 +115,23 @@ function TaskForm({ task }: { task: Task }) {
 
   const { world } = useWorld();
   const { filters, listFilters } = useLoc();
-  const { prevId, nextId } = useMemo(() => {
+  // The pager walks the list order, the order the user sees.
+  const { index, count, prevId, nextId } = useMemo(() => {
     const rows = listTasks(world, filters, listFilters);
-    const index = rows.findIndex((r) => r.task.id === task.id);
+    const at = rows.findIndex((r) => r.task.id === task.id);
     return {
-      prevId: index > 0 ? rows.at(index - 1)?.task.id : undefined,
-      nextId: index >= 0 && index < rows.length - 1 ? rows.at(index + 1)?.task.id : undefined,
+      index: at,
+      count: rows.length,
+      prevId: at > 0 ? rows.at(at - 1)?.task.id : undefined,
+      nextId: at >= 0 && at < rows.length - 1 ? rows.at(at + 1)?.task.id : undefined,
     };
   }, [world, filters, listFilters, task.id]);
+  const onDesk = deskIdForTask(task.id) in world.desk;
+  // The row, not the fetched task: the world is what moves when the agent starts.
+  const row = world.tasks[task.id];
+  const agent = useMemo(() => agentsByTask(world).get(task.id), [world, task.id]);
+  const startable = row?.status === 'todo' && row.actionable && !isLive(agent);
+  const start = useLaunchOptions(startable ? row : undefined, { words: START });
 
   // A function, not a render-time value: `opened` is a ref, and reading it
   // during render (rather than from an event handler) is unsafe even though
@@ -114,17 +142,17 @@ function TaskForm({ task }: { task: Task }) {
   );
 
   // Leaving with unsaved edits asks first: the content field holds the task's
-  // whole body, and a stray click on the scrim would otherwise lose it. A
-  // read-only dialog has nothing to lose, so it always closes at once.
+  // whole body, and a stray Escape would otherwise lose it. The read view has
+  // nothing to lose, so it always closes at once.
   const leave = useCallback(() => {
     if (!dirty()) close(null);
     else setConfirming(true);
   }, [close, dirty]);
 
-  // Prev/Next go through the same guard as the close/Escape/backdrop: a dirty
+  // The pager goes through the same guard as the close and Escape: a dirty
   // draft asks before it is dropped, whichever adjacent id it is dropped for.
   const go = useCallback(
-    (id: TaskId | undefined) => {
+    (id: TaskIdValue | undefined) => {
       if (id === undefined) return;
       if (!dirty()) close(id);
       else setPendingNav(id);
@@ -146,48 +174,88 @@ function TaskForm({ task }: { task: Task }) {
     close(null);
   };
 
+  // A refused delete leaves the task open and says why: the server names what
+  // holds the task, and that is what the user has to act on.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const destroy = async () => {
-    await remove.mutateAsync({ taskId: task.id });
-    close(null);
+    setDeleteError(null);
+    try {
+      await remove.mutateAsync({ taskId: task.id });
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : describeError(err));
+      return;
+    }
+    // The location may have moved on while the delete ran.
+    editor.closeIf(task.id);
   };
 
-  // A refused delete leaves the dialog open, so the reason is shown rather
-  // than left to the button's own "Failed".
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
   return (
-    <Dialog label={task.title} onClose={leave}>
-      <DialogHeader title={task.notebookId} onClose={leave}>
-        <AppButton disabled={prevId === undefined} onClick={() => go(prevId)}>
-          {actionIcon('pagePrevious')}
-          Prev
-        </AppButton>
-        <AppButton disabled={nextId === undefined} onClick={() => go(nextId)}>
-          Next
-          {actionIcon('pageNext')}
-        </AppButton>
-      </DialogHeader>
-      <TaskFields
-        draft={draft}
-        onChange={set}
-        project={task.project}
-        taskId={task.id}
-        bucket={task.notebookId}
-        readOnly={!editing}
-      />
-      {task.schedule && (
-        <p className={styles.schedule} data-testid="task-schedule">
-          Schedule: {task.schedule} — {task.scheduleZone}
-          {task.trigger && `, and on ${task.trigger}`}
-        </p>
-      )}
-      <TaskComms taskId={task.id} held={task.comms} />
-
+    <OpenItem place={place} label={task.title} onClose={leave} testId="open-task">
+      <OpenItemHead>
+        <DialogHeader title={task.title} onClose={leave} />
+        <div className={styles.facts}>
+          <TaskId id={task.notebookId} />
+          <span>{task.project}</span>
+          <Tag>{task.status}</Tag>
+          <span className={styles.pager}>
+            <IconButton
+              label="Previous task"
+              icon="back"
+              disabled={prevId === undefined}
+              onClick={() => go(prevId)}
+            />
+            {index >= 0 && (
+              <span>
+                {index + 1} of {count}
+              </span>
+            )}
+            <IconButton
+              label="Next task"
+              icon="chevron"
+              disabled={nextId === undefined}
+              onClick={() => go(nextId)}
+            />
+          </span>
+          <Menu
+            label="More task actions"
+            groups={[
+              {
+                items: [
+                  {
+                    label: 'Delete',
+                    confirm: { question: 'Delete this task?', confirm: 'Delete it' },
+                    processing: 'Deleting',
+                    onSelect: destroy,
+                  },
+                ],
+              },
+            ]}
+          />
+        </div>
+      </OpenItemHead>
+      <OpenItemBody>
+        {editing ? (
+          <div className={styles.form}>
+            <TaskFields
+              draft={draft}
+              onChange={set}
+              project={task.project}
+              taskId={task.id}
+              bucket={task.notebookId}
+            />
+          </div>
+        ) : (
+          <TaskView task={task} content={content} />
+        )}
+        <div className={styles.comms}>
+          <TaskComms taskId={task.id} held={task.comms} />
+        </div>
+      </OpenItemBody>
       {(confirming || pendingNav !== null) && (
         <p className={styles.confirm} role="alert">
           <span>Throw away your changes?</span>
           <AppButton
-            variant="link"
+            variant="quiet"
             onClick={() => {
               setConfirming(false);
               setPendingNav(null);
@@ -203,53 +271,29 @@ function TaskForm({ task }: { task: Task }) {
           {deleteError}
         </p>
       )}
-      <DialogFooter
-        aside={
-          <>
-            {editing ? (
-              <AppButton variant="link" onClick={leave}>
-                Cancel
-              </AppButton>
-            ) : (
-              <AppButton variant="link" onClick={() => close(null)}>
-                Close
-              </AppButton>
-            )}
-            {/* In the aside in both modes, so it does not move when Edit is pressed. */}
-            <ConfirmButton
-              icon={actionIcon('delete')}
-              question="Delete this task?"
-              confirm="Delete it"
-              asking={confirmingDelete}
-              onAsk={() => {
-                setDeleteError(null);
-                setConfirmingDelete(true);
-              }}
-              onDismiss={() => setConfirmingDelete(false)}
-              onConfirm={destroy}
-              // The server's own words, not the button's "Failed": a refused
-              // delete names what is holding the task, and that is what the
-              // user has to act on.
-              onError={(err) =>
-                setDeleteError(err instanceof ApiError ? err.message : describeError(err))
-              }
-            >
-              Delete
-            </ConfirmButton>
-          </>
-        }
-      >
-        {editing ? (
+      {editing ? (
+        <DialogFooter
+          aside={
+            <AppButton variant="quiet" onClick={leave}>
+              Cancel
+            </AppButton>
+          }
+        >
           <AppButton variant="ink" icon={actionIcon('save')} onClick={save}>
             Save
           </AppButton>
-        ) : (
-          <AppButton variant="ink" icon={actionIcon('edit')} onClick={startEditing}>
+        </DialogFooter>
+      ) : (
+        <DialogFooter aside={<DeskToggle taskId={task.id} onDesk={onDesk} />}>
+          <AppButton variant="quiet" icon={actionIcon('edit')} onClick={startEditing}>
             Edit
           </AppButton>
-        )}
-      </DialogFooter>
-    </Dialog>
+          {start.length > 0 && (
+            <SplitButton variant="ink" menuLabel="Start on another host" options={start} />
+          )}
+        </DialogFooter>
+      )}
+    </OpenItem>
   );
 }
 

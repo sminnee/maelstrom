@@ -226,12 +226,12 @@ describe('the comms view', () => {
   it("offers the tasks viewed most recently first in a comm's task picker", async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ scenario: 'comms', url: '/tasks?edit=NORT-23' });
-    await screen.findByRole('dialog', { name: 'Reword the refund email' });
+    await screen.findByRole('region', { name: 'Reword the refund email' });
     await router.navigate('/tasks?edit=NORT-22');
-    await screen.findByRole('dialog', { name: 'Retry a failed refund webhook' });
+    await screen.findByRole('region', { name: 'Retry a failed refund webhook' });
     // NORT-20 is viewed last, but c1 already links it, so it is not offered.
     await router.navigate('/tasks?edit=NORT-20');
-    await screen.findByRole('dialog', { name: 'Export orders as CSV' });
+    await screen.findByRole('region', { name: 'Export orders as CSV' });
     await router.navigate('/tasks');
     await goToComms(user);
 
@@ -262,7 +262,7 @@ describe('the comms view', () => {
     await user.keyboard('{Escape}');
 
     await router.navigate('/tasks?edit=NORT-12');
-    const dialog = await screen.findByRole('dialog', {
+    const dialog = await screen.findByRole('region', {
       name: server.world.tasks['NORT-12']!.title,
     });
     const comms = within(within(dialog).getByRole('region', { name: 'Comms' }));

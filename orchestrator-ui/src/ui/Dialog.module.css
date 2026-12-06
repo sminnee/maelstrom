@@ -109,16 +109,6 @@
   color: var(--fg);
   cursor: pointer;
 }
-.advanced {
-  display: flex;
-  flex-direction: column;
-  gap: var(--u);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-}
-.advanced summary {
-  cursor: pointer;
-}
 .row {
   display: flex;
   gap: var(--u);
@@ -183,8 +173,7 @@
     padding: var(--u-2);
     padding-bottom: max(var(--u-2), env(safe-area-inset-bottom));
   }
-  /* A radio is small. Its label is the target the thumb gets, and so is the
-     summary of the Advanced fold. */
+  /* A radio is small. Its label is the target the thumb gets. */
   .kinds {
     flex-wrap: wrap;
     gap: 0 var(--u-2);
@@ -192,13 +181,8 @@
   .kinds legend {
     width: 100%;
   }
-  .kind,
-  .advanced summary {
+  .kind {
     min-height: var(--control);
-  }
-  .advanced summary {
-    display: flex;
-    align-items: center;
   }
   /* The title and the close button keep the first row. The controls drop to the rows under it. */
   .header {

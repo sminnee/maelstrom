@@ -21,6 +21,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { HostBanner } from './HostBanner';
 import { NewBuildBanner } from './NewBuildBanner';
 import { MobileShell } from './MobileShell';
+import { OpenItemSplit } from './OpenItem';
 import { GatesOverlay } from './GatesDialog';
 import { UsageOverlay } from './UsageDialog';
 import { ProjectOverlays } from './ProjectOverlays';
@@ -68,6 +69,8 @@ function BodyShell() {
   }, []);
 
   const split = body.view && body.panel;
+  // On its own pane the open task sits in a slot beside the list; elsewhere it is a side sheet.
+  const slotted = body.view && view === 'list';
   const width = clamp(panelWidth ?? window.innerWidth / 2);
   return (
     <div className={styles.shell}>
@@ -84,6 +87,11 @@ function BodyShell() {
               <CommList />
             ) : view === 'projects' ? (
               <ProjectList />
+            ) : editingTaskId ? (
+              <OpenItemSplit>
+                <TaskList />
+                <TaskEditor key={editingTaskId} taskId={editingTaskId} place="slot" />
+              </OpenItemSplit>
             ) : (
               <TaskList />
             )}
@@ -106,7 +114,9 @@ function BodyShell() {
       {/* After the project dialogs, so the Gate jobs dialog opens over them. */}
       <GatesOverlay />
       <UsageOverlay />
-      {editingTaskId && <TaskEditor key={editingTaskId} taskId={editingTaskId} />}
+      {editingTaskId && !slotted && (
+        <TaskEditor key={editingTaskId} taskId={editingTaskId} place="side" />
+      )}
       {/* After the task editor: its comm chips open a comm over it. */}
       <CommOverlay />
       {newWorkOpen && <NewWork />}

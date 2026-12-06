@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTaskSkills } from '../api/projects';
 import type { TaskEdit } from '../api/types';
 import { useWorld } from '../api/useWorld';
@@ -12,10 +12,11 @@ import { withoutRef, type Attachment } from '../api/attachments';
 import { followsAfterConnect, followsAfterDisconnect } from '../selectors/follows';
 import { AttachField } from '../ui/AttachField';
 import { ComboBox, type ComboOption } from '../ui/ComboBox';
-import styles from '../ui/Dialog.module.css';
+import { Field } from '../ui/Field';
 import { MultiComboBox } from '../ui/MultiComboBox';
 import { TextArea } from '../ui/TextArea';
 import { PlanningLevelField } from './PlanningLevelField';
+import styles from './TaskFields.module.css';
 
 /** From `task.PRIORITIES`, highest first. */
 const PRIORITIES = ['critical', 'high', 'medium', 'low'];
@@ -68,7 +69,6 @@ export function TaskFields({
   project,
   taskId,
   bucket,
-  readOnly,
 }: {
   draft: TaskDraft;
   onChange: (patch: Partial<TaskDraft>) => void;
@@ -77,49 +77,41 @@ export function TaskFields({
   taskId: TaskId;
   /** Groups this task's images in the task repo. */
   bucket: string;
-  /** Shows the task without offering to change it. */
-  readOnly?: boolean;
 }) {
   const skills = useTaskSkills(project);
   return (
     <>
-      <TaskTitleField draft={draft} onChange={onChange} readOnly={readOnly} />
-      <label className={styles.field}>
-        <span>Status</span>
-        {/* `readOnly` is not a thing on a select, so a locked one is disabled. */}
-        <select
-          value={draft.status}
-          disabled={readOnly}
-          onChange={(e) => onChange({ status: e.target.value as TaskStatus })}
-        >
-          {TASK_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </label>
-      <TaskContentField
-        draft={draft}
-        onChange={onChange}
-        project={project}
-        bucket={bucket}
-        readOnly={readOnly}
-      />
-      <label className={styles.field}>
-        <span>Branch</span>
-        <input
-          value={draft.branch}
-          readOnly={readOnly}
-          onChange={(e) => onChange({ branch: e.target.value })}
-        />
-      </label>
+      <TaskTitleField draft={draft} onChange={onChange} />
+      <Field label="Status">
+        {(id) => (
+          <select
+            id={id}
+            value={draft.status}
+            onChange={(e) => onChange({ status: e.target.value as TaskStatus })}
+          >
+            {TASK_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <TaskContentField draft={draft} onChange={onChange} project={project} bucket={bucket} />
+      <Field label="Branch">
+        {(id) => (
+          <input
+            id={id}
+            value={draft.branch}
+            onChange={(e) => onChange({ branch: e.target.value })}
+          />
+        )}
+      </Field>
       <PlanningLevelField
         command={draft.command}
         mode={draft.mode}
         skills={skills}
         onChange={(fields) => onChange(fields)}
-        readOnly={readOnly}
       />
       <TaskAdvancedFields
         draft={draft}
@@ -127,7 +119,6 @@ export function TaskFields({
         project={project}
         skills={skills}
         taskId={taskId}
-        readOnly={readOnly}
       />
     </>
   );
@@ -143,21 +134,16 @@ export function TaskFields({
 export function TaskTitleField({
   draft,
   onChange,
-  readOnly,
 }: {
   draft: TaskDraft;
   onChange: (patch: Partial<TaskDraft>) => void;
-  readOnly?: boolean;
 }) {
   return (
-    <label className={styles.field}>
-      <span>Title</span>
-      <input
-        value={draft.title}
-        readOnly={readOnly}
-        onChange={(e) => onChange({ title: e.target.value })}
-      />
-    </label>
+    <Field label="Title">
+      {(id) => (
+        <input id={id} value={draft.title} onChange={(e) => onChange({ title: e.target.value })} />
+      )}
+    </Field>
   );
 }
 
@@ -167,25 +153,18 @@ export function TaskContentField({
   onChange,
   project,
   bucket,
-  readOnly,
 }: {
   draft: TaskDraft;
   onChange: (patch: Partial<TaskDraft>) => void;
   project: string;
   /** Groups this task's images in the task repo. */
   bucket: string;
-  readOnly?: boolean;
 }) {
-  // Document-global, so two field sets on one page must not share it.
-  const contentId = useId();
   const [attached, setAttached] = useState<Attachment[]>([]);
 
   return (
-    <>
-      {/* An explicit id, not a wrapping label: AttachField sits between the
-          label and the field, so the implicit association is broken. */}
-      <div className={styles.field}>
-        <label htmlFor={contentId}>Content</label>
+    <Field label="Content">
+      {(id) => (
         <AttachField
           project={project}
           bucket={bucket}
@@ -207,15 +186,14 @@ export function TaskContentField({
         >
           <TextArea
             grow
-            id={contentId}
+            id={id}
             rows={1}
             value={draft.content}
-            readOnly={readOnly}
             onChange={(e) => onChange({ content: e.target.value })}
           />
         </AttachField>
-      </div>
-    </>
+      )}
+    </Field>
   );
 }
 
@@ -236,7 +214,6 @@ export function TaskAdvancedFields({
   project,
   skills,
   taskId,
-  readOnly,
   followedBy,
 }: {
   draft: TaskDraft;
@@ -245,7 +222,6 @@ export function TaskAdvancedFields({
   /** The task skills of the task's project, which Command offers too. */
   skills: readonly TaskSkill[];
   taskId?: TaskId;
-  readOnly?: boolean;
   /** The tasks that will follow the new task. Only New work passes it. */
   followedBy?: { value: TaskId[]; onChange: (followedBy: TaskId[]) => void };
 }) {
@@ -255,53 +231,49 @@ export function TaskAdvancedFields({
     {
       key: 'command',
       showsFolded: false,
+      // Free-form in the notebook, so this offers the known ones and keeps
+      // anything else typed. Empty runs the task itself.
       node: (
-        <label className={styles.field}>
-          <span>Command</span>
-          {/* Free-form in the notebook, so this offers the known ones and
-              keeps anything else typed. Empty runs the task itself. */}
-          <ComboBox
-            value={draft.command}
-            options={commandOptions(skills)}
-            readOnly={readOnly}
-            onChange={(command) => onChange({ command })}
-          />
-        </label>
+        <Field label="Command">
+          {(id) => (
+            <ComboBox
+              id={id}
+              value={draft.command}
+              options={commandOptions(skills)}
+              onChange={(command) => onChange({ command })}
+            />
+          )}
+        </Field>
       ),
     },
     {
       key: 'mode',
       showsFolded: false,
       node: (
-        <label className={styles.field}>
-          <span>Mode</span>
-          <ModeSelect
-            mode={draft.mode}
-            onChange={(mode) => onChange({ mode })}
-            readOnly={readOnly}
-          />
-        </label>
+        <Field label="Mode">
+          {(id) => <ModeSelect id={id} mode={draft.mode} onChange={(mode) => onChange({ mode })} />}
+        </Field>
       ),
     },
     {
       key: 'priority',
       showsFolded: draft.priority !== DEFAULT_PRIORITY,
       node: (
-        <label className={styles.field}>
-          <span>Priority</span>
-          {/* `readOnly` is not a thing on a select, so a locked one is disabled. */}
-          <select
-            value={draft.priority}
-            disabled={readOnly}
-            onChange={(e) => onChange({ priority: e.target.value })}
-          >
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Field label="Priority">
+          {(id) => (
+            <select
+              id={id}
+              value={draft.priority}
+              onChange={(e) => onChange({ priority: e.target.value })}
+            >
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       ),
     },
     {
@@ -309,14 +281,11 @@ export function TaskAdvancedFields({
       showsFolded: draft.model !== UNSET_MODEL,
       row: true,
       node: (
-        <label className={styles.field}>
-          <span>Model</span>
-          <ModelSelect
-            model={draft.model}
-            onChange={(model) => onChange({ model })}
-            readOnly={readOnly}
-          />
-        </label>
+        <Field label="Model">
+          {(id) => (
+            <ModelSelect id={id} model={draft.model} onChange={(model) => onChange({ model })} />
+          )}
+        </Field>
       ),
     },
     {
@@ -324,14 +293,15 @@ export function TaskAdvancedFields({
       showsFolded: draft.executeModel !== UNSET_MODEL,
       row: true,
       node: (
-        <label className={styles.field}>
-          <span>Execute Model</span>
-          <ExecuteModelSelect
-            model={draft.executeModel}
-            onChange={(executeModel) => onChange({ executeModel })}
-            readOnly={readOnly}
-          />
-        </label>
+        <Field label="Execute Model">
+          {(id) => (
+            <ExecuteModelSelect
+              id={id}
+              model={draft.executeModel}
+              onChange={(executeModel) => onChange({ executeModel })}
+            />
+          )}
+        </Field>
       ),
     },
     {
@@ -344,7 +314,6 @@ export function TaskAdvancedFields({
           project={project ?? ''}
           taskId={taskId}
           exclude={followedBy?.value}
-          readOnly={readOnly}
         />
       ),
     },
@@ -360,7 +329,6 @@ export function TaskAdvancedFields({
                 onChange={followedBy.onChange}
                 project={project ?? ''}
                 exclude={draft.follows}
-                readOnly={readOnly}
               />
             ),
           },
@@ -408,7 +376,6 @@ export function TaskFollowsField({
   project,
   taskId,
   exclude = [],
-  readOnly,
   label = 'Follows',
 }: {
   follows: TaskId[];
@@ -418,13 +385,8 @@ export function TaskFollowsField({
   taskId?: TaskId;
   /** Ids the other list of New work names. */
   exclude?: TaskId[];
-  readOnly?: boolean;
   label?: string;
 }) {
-  // Explicit id, not a wrapping label: the chips sit between the label and
-  // the field, the way `AttachField` does above, so an implicit association
-  // would fold their text into the field's accessible name.
-  const followsId = useId();
   const { world } = useWorld();
   const all = Object.values(world.tasks).filter((t) => t.id !== taskId && !exclude.includes(t.id));
   const siblings = all.filter((t) => t.project === project);
@@ -448,38 +410,29 @@ export function TaskFollowsField({
   };
 
   return (
-    <div className={styles.field}>
-      <label htmlFor={followsId}>{label}</label>
-      <MultiComboBox
-        id={followsId}
-        value={follows}
-        options={options}
-        onChange={change}
-        readOnly={readOnly}
-      />
-    </div>
+    // `Field` ties the label by id: the chips sit between the label and the
+    // field, so a wrapping label would fold their text into its name.
+    <Field label={label}>
+      {(id) => <MultiComboBox id={id} value={follows} options={options} onChange={change} />}
+    </Field>
   );
 }
 
 /** The permission mode a session launches under. */
 export function ModeSelect({
+  id,
   mode,
   onChange,
-  readOnly,
   modes = MODES,
 }: {
+  id?: string;
   mode: PermissionMode;
   onChange: (mode: PermissionMode) => void;
-  readOnly?: boolean;
   /** The modes on offer, for work that cannot run under all of them. */
   modes?: readonly PermissionMode[];
 }) {
   return (
-    <select
-      value={mode}
-      disabled={readOnly}
-      onChange={(e) => onChange(e.target.value as PermissionMode)}
-    >
+    <select id={id} value={mode} onChange={(e) => onChange(e.target.value as PermissionMode)}>
       {modes.map((m) => (
         <option key={m} value={m}>
           {m}
@@ -491,17 +444,17 @@ export function ModeSelect({
 
 /** The model a session runs under. A stored model outside `MODELS` is offered too. */
 export function ModelSelect({
+  id,
   model,
   onChange,
-  readOnly,
 }: {
+  id?: string;
   model: string;
   onChange: (model: string) => void;
-  readOnly?: boolean;
 }) {
   const offered: readonly string[] = [UNSET_MODEL, ...MODELS];
   return (
-    <select value={model} disabled={readOnly} onChange={(e) => onChange(e.target.value)}>
+    <select id={id} value={model} onChange={(e) => onChange(e.target.value)}>
       {(offered.includes(model) ? offered : [...offered, model]).map((m) => (
         <option key={m} value={m}>
           {m === UNSET_MODEL ? 'not set' : m}
@@ -517,17 +470,17 @@ export function ModelSelect({
  * `EXECUTE_MODELS` is offered too.
  */
 export function ExecuteModelSelect({
+  id,
   model,
   onChange,
-  readOnly,
 }: {
+  id?: string;
   model: string;
   onChange: (model: string) => void;
-  readOnly?: boolean;
 }) {
   const offered: readonly string[] = [UNSET_MODEL, ...EXECUTE_MODELS];
   return (
-    <select value={model} disabled={readOnly} onChange={(e) => onChange(e.target.value)}>
+    <select id={id} value={model} onChange={(e) => onChange(e.target.value)}>
       {(offered.includes(model) ? offered : [...offered, model]).map((m) => (
         <option key={m} value={m}>
           {m === UNSET_MODEL ? '(Same as plan)' : m}

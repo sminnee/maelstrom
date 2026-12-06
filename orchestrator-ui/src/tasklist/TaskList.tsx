@@ -256,10 +256,10 @@ function Row({
             state={linkState}
             className={styles.idLink}
           >
-            <TaskId id={task.id} />
+            <TaskId id={task.notebookId} />
           </Link>
         ) : (
-          <TaskId id={task.id} />
+          <TaskId id={task.notebookId} />
         )}
       </td>
       <td className={styles.titleCell}>
@@ -293,7 +293,7 @@ function Row({
           {pr && <PrRef pr={pr} />}
         </span>
       </td>
-      <td>{stateCell}</td>
+      <td className={styles.status}>{stateCell}</td>
       <td>
         <DeskToggle taskId={task.id} onDesk={onDesk} />
       </td>

@@ -1,18 +1,50 @@
+/* A row of facts about the open task: its id, project and status, then the pager and the menu. */
+.facts {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  color: var(--slate);
+  white-space: nowrap;
+}
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.25);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.form {
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
+}
+.comms {
+  padding: 0 calc(var(--u) * 2.5) calc(var(--u) * 2);
+}
+.comms:empty {
+  display: none;
+}
+.wait {
+  margin: 0;
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
+  color: var(--slate);
+}
+/* A question or a refusal, above the dock. */
 .confirm {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--u);
   margin: 0;
+  padding: var(--u) calc(var(--u) * 2.5);
+  border-top: 1px solid var(--hairline);
   font-size: var(--text-sm);
-  color: var(--attention);
+  color: var(--seal-text);
 }
-/* Keep editing is a link, but still a thumb target on the narrow layout. */
+/* Keep editing is quiet, but still a thumb target on the narrow layout. */
 .confirm > button {
   min-height: var(--control);
-}
-/* Read-only: the CLI sets a schedule. */
-.schedule {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
 }

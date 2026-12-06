@@ -55,7 +55,7 @@ describe('the task list', () => {
     await user.click(screen.getByRole('menuitem', { name: status }));
   };
   /**
-   * How each of the dialog's fields is locked: `readonly` for the ones that
+   * How each of the edit form's fields is locked: `readonly` for the ones that
    * take it, `disabled` for the selects it is not a thing on, `null` when the
    * field is free. One object, so a field that failed to lock shows up in the
    * comparison rather than needing an assertion of its own.
@@ -76,16 +76,18 @@ describe('the task list', () => {
         },
       ),
     );
-  /** Open a task's dialog, which the row does from anywhere on it. */
+  /** The open task, in its slot beside the list or in its side sheet. */
+  const openItem = () => screen.queryByTestId('open-task');
+  /** Open a task, which the row does from anywhere on it. */
   const openTask = async (
     user: ReturnType<typeof userEvent.setup>,
     taskId: string,
     name: string,
   ) => {
     await user.click(within(listRow(taskId) as HTMLElement).getByRole('button', { name }));
-    return screen.findByRole('dialog', { name });
+    return screen.findByRole('region', { name });
   };
-  /** Open a task's dialog and press Edit, leaving its fields editable. */
+  /** Open a task and press Edit, leaving its fields editable. */
   const openForEditing = async (
     user: ReturnType<typeof userEvent.setup>,
     taskId: string,
@@ -213,7 +215,7 @@ describe('the task list', () => {
     );
     await waitFor(() => expect(listRow('NORT-9')).toHaveAttribute('data-on-desk', 'false'));
     // The toggle is the row's control, not a way into the task.
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(openItem()).toBeNull();
 
     await user.click(paneItem('Desk'));
     expect(document.querySelector('[data-task-id="NORT-9"]')).toBeInTheDocument();
@@ -248,7 +250,7 @@ describe('the task list', () => {
     await user.type(title, 'Migrate to Postgres 17');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     await waitFor(() => expect(listRow('NORT-9')).toHaveTextContent('Migrate to Postgres 17'));
   });
 
@@ -273,7 +275,7 @@ describe('the task list', () => {
     await user.click(within(editor).getByRole('radio', { name: 'Provision project' }));
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
     expect(patch!.body).toMatchObject({ command: 'provision-project', mode: 'normal' });
     const reopened = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
@@ -290,7 +292,7 @@ describe('the task list', () => {
     await user.click(within(editor).getByRole('radio', { name: 'High' }));
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
     expect(patch!.body).toMatchObject({ command: 'plan-task', mode: 'normal' });
   });
@@ -333,7 +335,7 @@ describe('the task list', () => {
     await user.click(within(editor).getByRole('option', { name: /Rotate auth tokens/ }));
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
     expect(patch!.body).toMatchObject({ follows: ['NORT-9', 'NORT-12'] });
   });
@@ -350,7 +352,7 @@ describe('the task list', () => {
     await user.click(within(editor).getByRole('button', { name: 'Remove Migrate to Postgres 16' }));
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
     expect(patch!.body).toMatchObject({ follows: [] });
   });
@@ -370,7 +372,7 @@ describe('the task list', () => {
     await user.type(title, 'Migrate to Postgres 17');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
     expect(patch!.body).not.toHaveProperty('model');
   });
@@ -386,7 +388,7 @@ describe('the task list', () => {
     await user.selectOptions(within(editor).getByLabelText('Model'), '');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     const patch = server.requests.filter((r) => r.method === 'PATCH').at(-1);
     expect(patch!.body).toMatchObject({ model: '' });
   });
@@ -467,7 +469,7 @@ describe('the task list', () => {
     await user.selectOptions(within(editor).getByLabelText('Status'), 'todo');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     // Status goes out on its own route, not folded into the PATCH body.
     const patch = server.requests.find((r) => r.method === 'PATCH');
     expect(patch?.body).toEqual({ title: 'Migrate to Postgres 17' });
@@ -486,7 +488,7 @@ describe('the task list', () => {
 
     await user.keyboard('{Escape}');
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     expect(listRow('NORT-9')).toHaveTextContent('Migrate to Postgres 16');
   });
 
@@ -503,14 +505,14 @@ describe('the task list', () => {
     await user.keyboard('{Escape}');
 
     // The editor stays, holding what was typed, until the discard is confirmed.
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByLabelText('Title')).toHaveValue('Never saved');
+    expect(openItem()!).toBeInTheDocument();
+    expect(within(openItem()!).getByLabelText('Title')).toHaveValue('Never saved');
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(openItem()!).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(openItem()).toBeNull();
     expect(listRow('NORT-9')).toHaveTextContent('Migrate to Postgres 16');
   });
 
@@ -522,7 +524,7 @@ describe('the task list', () => {
       within(listRow('NORT-7') as HTMLElement).getByRole('link', { name: /needs you/i }),
     );
     expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAccessibleName(/NORT-7/);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(openItem()).toBeNull();
     // NORT-9.1 has no agent, so its state is words only: its one link is its id.
     expect(
       within(listRow('NORT-9.1') as HTMLElement)
@@ -531,34 +533,54 @@ describe('the task list', () => {
     ).toEqual(['NORT-9.1']);
   });
 
-  it('a click anywhere on a row opens the task, read-only', async () => {
+  it('opens a task from its row in a slot beside the list, read-only', async () => {
     const user = userEvent.setup();
     await renderApp();
     await goToList(user);
 
     const editor = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
 
-    // Shown, but not editable: the dialog is a way of reading a task first,
-    // and editing only once that is asked for. Every field, not just the
-    // first: one that failed to lock would otherwise pass unnoticed.
-    expect(within(editor).getByLabelText('Title')).toHaveValue('Migrate to Postgres 16');
-    await user.click(within(editor).getByText('Advanced'));
-    expect(locked(editor)).toEqual({
-      Title: 'readonly',
-      Status: 'disabled',
-      Content: 'readonly',
-      Branch: 'readonly',
-      Command: 'readonly',
-      Mode: 'disabled',
-      Priority: 'disabled',
-      Model: 'disabled',
-    });
+    // A slot, not a modal: the list stays in the page and usable.
+    expect(screen.getByTestId('task-list')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Migrate to Postgres 16' })).toBeNull();
+    expect(listRow('NORT-9')).toHaveAttribute('aria-selected', 'true');
+    // Read first: the fields are facts, and editing waits for Edit.
+    expect(within(editor).getByText('feat/db-migrate')).toBeInTheDocument();
+    expect(within(editor).queryByRole('textbox')).toBeNull();
     expect(within(editor).queryByRole('button', { name: 'Save' })).toBeNull();
     expect(within(editor).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    // The planning radios lock, in a fieldset `locked()` does not read; Follows
-    // locks like `ComboBox`'s own fields, as a readonly combobox.
-    expect(within(editor).getByRole('radio', { name: 'None' })).toBeDisabled();
-    expect(within(editor).getByRole('combobox', { name: 'Follows' })).toHaveAttribute('readonly');
+  });
+
+  it('opens a task from another screen as a side sheet over it', async () => {
+    await renderApp({ url: '/desk?edit=NORT-9' });
+
+    const sheet = await screen.findByRole('dialog', { name: 'Migrate to Postgres 16' });
+    expect(within(sheet).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    // The canvas stays under the sheet.
+    expect(document.querySelector('[data-task-id="NORT-9"]')).toBeInTheDocument();
+  });
+
+  it('starts a task that can launch, and drops Start once its agent works', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    await goToList(user);
+
+    // NORT-20 follows nothing and has no agent.
+    const editor = await openTask(user, 'NORT-20', 'Add a search to the orders table');
+    await user.click(within(editor).getByRole('button', { name: 'Start' }));
+
+    await waitFor(() =>
+      expect(server.requests.some((r) => r.path === '/api/tasks/NORT-20/launch')).toBe(true),
+    );
+    await waitFor(() => expect(within(editor).queryByRole('button', { name: 'Start' })).toBeNull());
+    // A task with a working agent offers no Start.
+    await user.click(
+      within(listRow('NORT-9') as HTMLElement).getByRole('button', {
+        name: 'Migrate to Postgres 16',
+      }),
+    );
+    const working = await screen.findByRole('region', { name: 'Migrate to Postgres 16' });
+    expect(within(working).queryByRole('button', { name: 'Start' })).toBeNull();
   });
 
   it('pressing Edit unlocks the fields and offers Save', async () => {
@@ -577,30 +599,33 @@ describe('the task list', () => {
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
-  it('steps to the adjacent task in the list order, disabled at the ends', async () => {
+  it('pages to the adjacent task in the list order, and counts its place', async () => {
     const user = userEvent.setup();
     await renderApp();
     await goToList(user);
 
-    // NORT-9.1 is the row after NORT-9 in the live-status, oldest-first order
-    // the list itself uses.
+    // NORT-9.1 is the row after NORT-9 in the order the list itself uses.
+    const order = rowOrder();
+    const at = order.indexOf('NORT-9');
+    expect(order[at + 1]).toBe('NORT-9.1');
     let editor = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
-    await user.click(within(editor).getByRole('button', { name: 'Next' }));
-    editor = await screen.findByRole('dialog', { name: 'Watch the migration PR' });
-    expect(within(editor).getByLabelText('Title')).toHaveValue('Watch the migration PR');
+    expect(editor).toHaveTextContent(`${at + 1} of ${order.length}`);
+    await user.click(within(editor).getByRole('button', { name: 'Next task' }));
+    editor = await screen.findByRole('region', { name: 'Watch the migration PR' });
+    expect(editor).toHaveTextContent(`${at + 2} of ${order.length}`);
 
-    await user.click(within(editor).getByRole('button', { name: 'Prev' }));
-    editor = await screen.findByRole('dialog', { name: 'Migrate to Postgres 16' });
+    await user.click(within(editor).getByRole('button', { name: 'Previous task' }));
+    editor = await screen.findByRole('region', { name: 'Migrate to Postgres 16' });
     // Neither end of the list, so both directions stay live.
-    expect(within(editor).getByRole('button', { name: 'Prev' })).toBeEnabled();
-    expect(within(editor).getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(within(editor).getByRole('button', { name: 'Previous task' })).toBeEnabled();
+    expect(within(editor).getByRole('button', { name: 'Next task' })).toBeEnabled();
   });
 
   it('opens the editor the URL names, and steps without a history entry per task', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/tasks?edit=NORT-9' });
-    const editor = await screen.findByRole('dialog', { name: 'Migrate to Postgres 16' });
-    await user.click(within(editor).getByRole('button', { name: 'Next' }));
+    const editor = await screen.findByRole('region', { name: 'Migrate to Postgres 16' });
+    await user.click(within(editor).getByRole('button', { name: 'Next task' }));
     expect(router.state.location.search).toBe('?edit=NORT-9.1');
     expect(router.state.historyAction).toBe('REPLACE');
   });
@@ -611,7 +636,7 @@ describe('the task list', () => {
     await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
     expect(router.state.location.search).toBe('?edit=NORT-9');
     await act(() => router.navigate(-1));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(openItem()).toBeNull();
   });
 
   it('closes the editor by going back, so Back does not reopen it', async () => {
@@ -626,7 +651,7 @@ describe('the task list', () => {
   it('closes an editor a copied link opened by replacing its entry', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/tasks?edit=NORT-9' });
-    const editor = await screen.findByRole('dialog', { name: 'Migrate to Postgres 16' });
+    const editor = await screen.findByRole('region', { name: 'Migrate to Postgres 16' });
     await user.click(within(editor).getAllByRole('button', { name: 'Close' })[0]!);
     await waitFor(() => expect(router.state.location.search).toBe(''));
     expect(router.state.historyAction).toBe('REPLACE');
@@ -639,7 +664,7 @@ describe('the task list', () => {
     ).toHaveAttribute('href', '/desk/graph/task/NORT-9');
   });
 
-  it('disables Prev on the first row and Next on the last', async () => {
+  it('holds the pager back on the first row and forward on the last', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     await goToList(user);
@@ -648,17 +673,17 @@ describe('the task list', () => {
     const titleOf = (id: string) => server.world.tasks[id]!.title;
 
     const openFirst = await openTask(user, ids[0]!, titleOf(ids[0]!));
-    expect(within(openFirst).getByRole('button', { name: 'Prev' })).toBeDisabled();
-    expect(within(openFirst).getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(within(openFirst).getByRole('button', { name: 'Previous task' })).toBeDisabled();
+    expect(within(openFirst).getByRole('button', { name: 'Next task' })).toBeEnabled();
     await user.keyboard('{Escape}');
 
     const last = ids.at(-1)!;
     const openLast = await openTask(user, last, titleOf(last));
-    expect(within(openLast).getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(within(openLast).getByRole('button', { name: 'Prev' })).toBeEnabled();
+    expect(within(openLast).getByRole('button', { name: 'Next task' })).toBeDisabled();
+    expect(within(openLast).getByRole('button', { name: 'Previous task' })).toBeEnabled();
   });
 
-  it('asks before Next drops an unsaved edit, and lands on the next task in edit mode', async () => {
+  it('asks before the pager drops an unsaved edit, and lands on the next task in edit mode', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     await goToList(user);
@@ -667,40 +692,43 @@ describe('the task list', () => {
     const title = within(editor).getByLabelText('Title');
     await user.clear(title);
     await user.type(title, 'Never saved');
-    await user.click(within(editor).getByRole('button', { name: 'Next' }));
+    await user.click(within(editor).getByRole('button', { name: 'Next task' }));
 
     expect(within(editor).getByText('Throw away your changes?')).toBeInTheDocument();
     await user.click(within(editor).getByRole('button', { name: 'Discard' }));
 
-    const next = await screen.findByRole('dialog', { name: 'Watch the migration PR' });
+    const next = await screen.findByRole('region', { name: 'Watch the migration PR' });
     expect(within(next).getByLabelText('Title')).toHaveValue('Watch the migration PR');
     // A step keeps the mode: Edit was pressed, so the next task opens in edit mode too.
     expect(within(next).getByLabelText('Title')).not.toHaveAttribute('readonly');
     expect(server.requests.some((r) => r.method === 'PATCH')).toBe(false);
   });
 
-  it('asks before it deletes from the dialog in edit mode, and closes once it has', async () => {
+  /** Pick Delete in the open task's menu, then confirm it. */
+  const deleteFromMenu = async (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement) => {
+    await user.click(within(editor).getByRole('button', { name: 'More task actions' }));
+    await user.click(within(editor).getByRole('menuitem', { name: 'Delete' }));
+    // The question itself, before anything is deleted.
+    expect(within(editor).getByText('Delete this task?')).toBeInTheDocument();
+    await user.click(within(editor).getByRole('button', { name: 'Delete it' }));
+  };
+
+  it("deletes from the open task's menu after a confirm, and closes the task", async () => {
     const user = userEvent.setup();
     await renderApp();
     await goToList(user);
-    // View mode's Delete is covered by 'a delete the dialog cannot make says why'.
-    const editor = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    const editor = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
 
-    await user.click(within(editor).getByRole('button', { name: 'Delete' }));
-    // The question itself, not just a dialog that was open anyway.
-    expect(within(editor).getByText('Delete this task?')).toBeInTheDocument();
-    expect(listRow('NORT-9')).not.toBeNull();
+    await deleteFromMenu(user, editor);
 
-    await user.click(within(editor).getByRole('button', { name: 'Delete it' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(openItem()).toBeNull());
     await waitFor(() => expect(listRow('NORT-9')).toBeNull());
   });
 
-  it('a delete the dialog cannot make says why, and keeps the task', async () => {
+  it('a delete the server refuses says why, and keeps the task open', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
-    // The method too: a bare path would refuse the GET that loads the dialog.
+    // The method too: a bare path would refuse the GET that loads the task.
     server.refuse(/^DELETE \/api\/tasks\/NORT-9$/, {
       status: 400,
       code: 'invalid',
@@ -709,12 +737,11 @@ describe('the task list', () => {
     await goToList(user);
     const editor = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
 
-    await user.click(within(editor).getByRole('button', { name: 'Delete' }));
-    await user.click(within(editor).getByRole('button', { name: 'Delete it' }));
+    await deleteFromMenu(user, editor);
 
-    // The reason the server gave, not the button's own "Failed": a refused
-    // delete is something the user has to act on.
+    // The reason the server gave: a refused delete is something the user has to act on.
     expect(await within(editor).findByText(/stop it first/)).toBeInTheDocument();
+    expect(openItem()).toBe(editor);
     expect(listRow('NORT-9')).not.toBeNull();
   });
 
@@ -734,7 +761,7 @@ describe('the task list', () => {
       await tick(user, 'NORT-9.1');
 
       expect(bar()).toHaveTextContent('2 selected');
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(openItem()).toBeNull();
       // While a row is ticked, every row's node is its checkbox.
       expect(within(screen.getByTestId('task-list')).getByRole('table')).toHaveAttribute(
         'data-ticking',

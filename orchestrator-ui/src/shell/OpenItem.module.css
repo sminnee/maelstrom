@@ -1,0 +1,65 @@
+/* A pane's list and its open item, as the mockup's `.split-tasks`. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(400px, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.split > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The item: a head, a body that scrolls, and the dock. */
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+}
+.slot {
+  border-left: 1px solid var(--hairline);
+}
+.slot:focus {
+  outline: none;
+}
+/* The sheet is the box of the item, so the item owns the padding. `[open]` outweighs the
+   placement's own padding. */
+dialog.sheet[open] {
+  width: min(92vw, calc(var(--u) * 60));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+/* The centred box, on the narrow layout, keeps its safe-area insets. */
+@media (--narrow) {
+  dialog.sheet[open] {
+    width: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.head {
+  display: grid;
+  gap: calc(var(--u) * 0.75);
+  flex: none;
+  padding: var(--edge-small) var(--edge-small) calc(var(--u) * 1.5) calc(var(--u) * 2.5);
+  border-bottom: 1px solid var(--hairline);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* The dock, at the foot of the item. */
+.item > footer {
+  flex: none;
+  padding: var(--edge) var(--edge) var(--edge) calc(var(--u) * 2.5);
+  border-top: 1px solid var(--hairline);
+  background: var(--panel);
+}

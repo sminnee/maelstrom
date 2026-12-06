@@ -48,6 +48,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-align: left;
+  white-space: nowrap;
   color: var(--slate);
 }
 .table td {
@@ -156,6 +157,10 @@ tr[data-on-desk='true'] .title {
 .where {
   max-width: calc(var(--u) * 24);
   overflow: hidden;
+}
+/* The status and the state keep one line, as the row keeps one height. */
+.status > * {
+  flex-wrap: nowrap;
 }
 .empty {
   padding-left: var(--u-2) !important;

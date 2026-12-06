@@ -1,0 +1,64 @@
+/* A radio group: the legend in the label face, then the choices on one line. */
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u) calc(var(--u) * 2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.kinds legend {
+  float: left;
+  padding: 0;
+  margin-right: var(--u);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--slate);
+}
+/* The brand checkbox rule: the box is Ink when it is on. */
+.kind {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  font-size: var(--text-ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.kind input {
+  margin: 0;
+  accent-color: var(--ink);
+}
+.advanced {
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+}
+.advanced summary {
+  font-size: var(--text-sm);
+  color: var(--slate);
+  cursor: pointer;
+}
+.row {
+  display: flex;
+  gap: calc(var(--u) * 1.5);
+}
+.row > * {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+
+/* A radio is small. Its label is the target the thumb gets, and so is the
+   summary of the Advanced fold. */
+@media (--narrow) {
+  .kinds legend {
+    width: 100%;
+  }
+  .kind,
+  .advanced summary {
+    min-height: var(--control);
+  }
+  .advanced summary {
+    display: flex;
+    align-items: center;
+  }
+}

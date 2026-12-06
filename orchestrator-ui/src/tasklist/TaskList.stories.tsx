@@ -28,3 +28,23 @@ export const All: Story = () => (
     />
   </div>
 );
+
+/** The open task in its slot beside the list, as the mockup draws it. Press Edit for the form. */
+export const OpenTask: Story = () => (
+  <div style={{ height: '100vh' }}>
+    <FakeApp
+      scenario="mockup"
+      router={createMemoryRouter(routes, { initialEntries: ['/tasks?edit=maelstrom/3x7a'] })}
+    />
+  </div>
+);
+
+/** The open task from another screen: a side sheet over the desk. */
+export const SideSheet: Story = () => (
+  <div style={{ height: '100vh' }}>
+    <FakeApp
+      scenario="mockup"
+      router={createMemoryRouter(routes, { initialEntries: ['/desk?edit=maelstrom/3x7a'] })}
+    />
+  </div>
+);
