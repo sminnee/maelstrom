@@ -118,7 +118,7 @@ export function MobileShell() {
           ) : view === 'desk' ? (
             <DeckList />
           ) : view === 'comms' ? (
-            <CommList />
+            <CommList place="centre" />
           ) : view === 'projects' ? (
             <ProjectList />
           ) : (
@@ -149,7 +149,7 @@ export function MobileShell() {
         <UsageOverlay />
         {editingTaskId && <TaskEditor key={editingTaskId} taskId={editingTaskId} place="centre" />}
         {/* After the task editor: its comm chips open a comm over it. */}
-        <CommOverlay />
+        {(view !== 'comms' || top) && <CommOverlay place="centre" />}
         {newWorkOpen && <NewWork />}
       </div>
     </ScreenChromeContext.Provider>

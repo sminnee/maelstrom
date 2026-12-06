@@ -1,12 +1,38 @@
-/* The recipients: the multi-pick field's chips, so one dialog has one chip. */
-.chips {
-  composes: chips from '../ui/MultiComboBox.module.css';
+/* The form in the item's body. */
+.form {
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
 }
-.chip {
-  composes: chip from '../ui/MultiComboBox.module.css';
+.wait {
+  margin: 0;
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
+  color: var(--slate);
+}
+/* The recipients: a Tag each, with its remove, over the field that adds one. */
+.recipients {
+  display: grid;
+  gap: var(--u);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.75);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chips > li > span {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.25);
+  padding-right: calc(var(--u) * 0.25);
 }
 .remove {
-  composes: remove from '../ui/MultiComboBox.module.css';
+  width: calc(var(--u) * 2);
+  height: calc(var(--u) * 2);
+  min-width: 0;
+  min-height: 0;
 }
 .tasks,
 .updates {
@@ -66,13 +92,17 @@
   justify-content: flex-end;
   gap: var(--u);
 }
+/* A question above the dock. */
 .confirm {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--u);
   margin: 0;
+  padding: var(--u) calc(var(--u) * 2.5);
+  border-top: 1px solid var(--hairline);
   font-size: var(--text-sm);
-  color: var(--attention);
+  color: var(--seal-text);
 }
 /* Category and project, side by side: one fact about where the comm belongs. */
 .pair {

@@ -7,16 +7,27 @@ import { hasDraft, highestLanding, listComms, queueSize } from '../selectors/com
 import { noFilters } from '../selectors/filters';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { KnobSwitch } from '../ui/KnobSwitch';
 import { useCommDetail } from '../nav/useOverlays';
+import { OpenItemSplit } from '../shell/OpenItem';
 import { CommChip } from './CommChip';
 import { CommEditor } from './CommEditor';
 import styles from './CommList.module.css';
 
-/** Every open comm, with how far its work has landed. */
-export function CommList() {
+const SHOW_OPTIONS = [
+  { id: 'open', label: 'Open' },
+  { id: 'all', label: 'All' },
+] as const;
+
+/**
+ * Every open comm, with how far its work has landed. The comm open on this pane draws beside
+ * the list (`slot`), or over it on the narrow layout (`centre`).
+ */
+export function CommList({ place }: { place: 'slot' | 'centre' }) {
   const comms = useComms();
   const { world } = useWorld();
-  const [showClosed, setShowClosed] = useState(false);
+  const [show, setShow] = useState<'open' | 'all'>('open');
+  const showClosed = show === 'all';
   // A new comm's form is the list's own; a comm's editor is the location's.
   const [creating, setCreating] = useState(false);
   const detail = useCommDetail();
@@ -27,19 +38,32 @@ export function CommList() {
   const draftUpdates = useDraftUpdates();
   const queued = queueSize(comms.data?.comms ?? []);
 
-  return (
+  const editor = creating ? (
+    <CommEditor
+      key="new"
+      commId={null}
+      place={place}
+      onCreated={(id) => {
+        setCreating(false);
+        detail.open(id);
+      }}
+      onClose={() => setCreating(false)}
+    />
+  ) : detail.commId ? (
+    <CommEditor key={detail.commId} commId={detail.commId} place={place} onClose={detail.close} />
+  ) : null;
+
+  const list = (
     <div className={styles.view} data-testid="comm-list">
-      <div className={styles.toolbar}>
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={showClosed}
-            onChange={() => setShowClosed((shown) => !shown)}
-          />
-          <span>Show closed</span>
-        </label>
+      <div className={styles.head}>
+        <KnobSwitch label="Show" options={SHOW_OPTIONS} value={show} onChange={setShow} />
+        <span className={styles.count}>
+          {rows.length} {show === 'open' ? 'open ' : ''}
+          {rows.length === 1 ? 'comm' : 'comms'}
+        </span>
         <div className={styles.actions}>
           <AppButton
+            variant="quiet"
             icon={actionIcon('edit')}
             disabled={queued === 0}
             title={queued === 0 ? 'No comm has news yet' : undefined}
@@ -47,7 +71,7 @@ export function CommList() {
           >
             {queued === 0 ? 'Draft updates' : `Draft updates (${queued})`}
           </AppButton>
-          <AppButton icon={actionIcon('new')} onClick={() => setCreating(true)}>
+          <AppButton variant="ink" icon={actionIcon('new')} onClick={() => setCreating(true)}>
             New comm
           </AppButton>
         </div>
@@ -55,10 +79,10 @@ export function CommList() {
       <table className={styles.table}>
         <thead>
           <tr>
-            <th>title</th>
-            <th>recipients</th>
-            <th>tasks</th>
-            <th>landing</th>
+            <th>Title</th>
+            <th>Recipients</th>
+            <th>Tasks</th>
+            <th>Landing</th>
           </tr>
         </thead>
         <tbody>
@@ -70,6 +94,7 @@ export function CommList() {
                 key={comm.id}
                 data-comm-id={comm.id}
                 data-closed={comm.closedAt !== ''}
+                data-open={comm.id === detail.commId || undefined}
                 onClick={(e) => {
                   if (!(e.target as HTMLElement).closest('button, a')) open();
                 }}
@@ -83,8 +108,8 @@ export function CommList() {
                   {comm.closedAt && <span className={styles.closed}> closed</span>}
                   {hasDraft(comm) && <span className={styles.draft}> draft</span>}
                 </td>
-                <td className={`${styles.recipients} wrap`}>{comm.recipients.join(', ')}</td>
-                <td className={`${styles.count} nowrap`}>
+                <td className="wrap">{comm.recipients.join(', ')}</td>
+                <td className="nowrap">
                   <TasksLink comm={comm.id} count={comm.taskIds.length} />
                 </td>
                 <td data-testid="comm-landing" className={landing ? undefined : styles.faint}>
@@ -119,17 +144,21 @@ export function CommList() {
           )}
         </tbody>
       </table>
-      {creating && (
-        <CommEditor
-          commId={null}
-          onCreated={(id) => {
-            setCreating(false);
-            detail.open(id);
-          }}
-          onClose={() => setCreating(false)}
-        />
-      )}
     </div>
+  );
+  if (!editor) return list;
+  if (place === 'centre')
+    return (
+      <>
+        {list}
+        {editor}
+      </>
+    );
+  return (
+    <OpenItemSplit>
+      {list}
+      {editor}
+    </OpenItemSplit>
   );
 }
 
