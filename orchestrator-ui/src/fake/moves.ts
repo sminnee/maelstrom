@@ -17,6 +17,14 @@ export function endTurn(server: FakeServer) {
   });
 }
 
+/** Answer every wait: no attention item, and no agent with an open request. */
+export function clearWaits(server: FakeServer) {
+  server.change({ kind: 'attention', ids: Object.keys(server.world.attention) }, (w) => {
+    w.attention = {};
+    for (const agent of Object.values(w.agents)) agent.pendingRequestIds = [];
+  });
+}
+
 /** Park NORT-9's agent on a question, as the server would after a control_request. */
 export function askQuestion(server: FakeServer) {
   const requestId = 'req-nort9-q';

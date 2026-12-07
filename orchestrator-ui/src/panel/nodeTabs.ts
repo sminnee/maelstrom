@@ -20,8 +20,9 @@ export interface NodeTab {
 }
 
 /**
- * The **Node tabs** of a node's screens: Task (with a task), Session (with an agent), Plan (the
- * task's plan document), Changes (with an open worktree), then `open` when it is none of them.
+ * The **Node tabs** of a node's screens: the detail (Task, or Agent for a free agent), Session
+ * (with an agent), Plan (the task's plan document), Changes (with an open worktree), then `open`
+ * when it is none of them.
  */
 export function nodeTabs(world: WorldView, node: GraphNode, open: ScreenTab | null): NodeTab[] {
   const { task, agent } = node;
@@ -30,7 +31,7 @@ export function nodeTabs(world: WorldView, node: GraphNode, open: ScreenTab | nu
     (d) => !d.linked && d.doc.kind === 'plan',
   );
   const tabs: NodeTab[] = [
-    ...(task ? [{ key: 'task', label: 'Task', icon: 'list' as const, tab: null }] : []),
+    { key: 'task', label: task ? 'Task' : 'Agent', icon: 'list', tab: null },
     ...(agent ? [screenTab(sessionTab(agent.id), 'Session', 'session')] : []),
     ...(plan ? [screenTab(documentTab(plan.doc.id), 'Plan', 'doc')] : []),
     ...(where && !where.isClosed

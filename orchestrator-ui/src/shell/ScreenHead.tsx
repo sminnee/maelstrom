@@ -13,11 +13,7 @@ import { BranchRef } from '../ui/meta/BranchRef';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import styles from './ScreenHead.module.css';
 
-/**
- * The **Screen head** of a pushed screen of the narrow layout: Back, the title, where the node
- * is (the lane tick, the worktree and the branch), and More, which opens the side sheet. A
- * node's screen has the **Node tabs** under it. The console and Chat have no node, so no tabs.
- */
+/** The **Screen head** of a pushed narrow screen, with the **Node tabs** under it on a node's screen. */
 export function ScreenHead({
   node,
   title,
@@ -62,12 +58,12 @@ export function ScreenHead({
           onClick={onMore}
         />
       </div>
-      {node && (node.task || where) && <NodeTabs node={node} open={open} />}
+      {node && <NodeTabs node={node} open={open} />}
     </header>
   );
 }
 
-/** The **Node tabs**. A tap replaces the screen in history, so Back still goes to the view. */
+/** The **Node tabs**. */
 function NodeTabs({ node, open }: { node: GraphNode; open: ScreenTab | null }) {
   const { world } = useWorld();
   const go = useGo();
