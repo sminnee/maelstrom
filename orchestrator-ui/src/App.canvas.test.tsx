@@ -113,16 +113,6 @@ describe('App', () => {
     expect(world.style.zoom).toBe('1.25');
   });
 
-  it('frames the part of the desk in view on the small map, and follows a scroll', async () => {
-    await renderApp();
-    const view = screen.getByTestId('canvas-view');
-    const frame = () => screen.getByTestId('minimap-frame');
-    expect(frame()).toHaveAttribute('x', '0');
-    view.scrollLeft = 200;
-    fireEvent.scroll(view);
-    await waitFor(() => expect(frame()).toHaveAttribute('x', '200'));
-  });
-
   it('renders one node per task on the desk, and one per free agent', async () => {
     await renderApp();
     const world = seedWorld().world;

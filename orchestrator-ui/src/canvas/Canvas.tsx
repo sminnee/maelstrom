@@ -12,7 +12,6 @@ import { cardOf, useCard } from '../nav/useCard';
 import { useLoc } from '../nav/useNav';
 import { DeskWorld } from './DeskWorld';
 import { GEOMETRY, packLanes, type Stop } from './lanes';
-import { MiniMap } from './MiniMap';
 import { EXPANDED_REACH, NodeCard, shapeRect, type Rect } from './NodeCard';
 import { projectOrder } from '../selectors/laneColour';
 import { SelectionBar } from './SelectionBar';
@@ -44,8 +43,8 @@ function waitingRects({ x, y, look }: Stop): Rect[] {
 
 /**
  * The desk in graph mode: the world of `packLanes` in a scroll container,
- * with the zoom tools' view, the small map, the **Selection** and its **Bulk
- * bar**, and the one open card.
+ * with the zoom tools' view, the **Selection** and its **Bulk bar**, and the
+ * one open card.
  */
 export function Canvas() {
   const { world, status, errors, retry } = useWorld();
@@ -172,7 +171,7 @@ export function Canvas() {
 
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as Element;
-    // A click in a card, the small map or a control is theirs.
+    // A click in a card or a control is theirs.
     if (target.closest('[role="dialog"], [data-no-pan], button, a, input, textarea, select')) {
       return;
     }
@@ -290,7 +289,6 @@ export function Canvas() {
           )}
         </DeskWorld>
       </div>
-      <MiniMap packed={packed} frame={frame} zoom={zoom} headHeight={GEOMETRY.headHeight} />
     </div>
   );
 }
