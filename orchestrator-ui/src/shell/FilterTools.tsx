@@ -31,6 +31,8 @@ interface Chip {
   remove: () => void;
 }
 
+const NO_OPTIONS: ReturnType<typeof filterOptions> = { projects: [], branches: [] };
+
 /**
  * A popout that opens below its button: a `popover="auto"`, so a click
  * outside or Escape closes it. It is not a menu: it holds fields.
@@ -48,8 +50,10 @@ function usePopout() {
       openRef.current = isOpen;
       setOpen(isOpen);
     };
-    el.addEventListener('toggle', onToggle);
-    return () => el.removeEventListener('toggle', onToggle);
+    // `beforetoggle` fires inside the click that opens the popout, so its fields
+    // render in the same frame as the popout.
+    el.addEventListener('beforetoggle', onToggle);
+    return () => el.removeEventListener('beforetoggle', onToggle);
   }, [el]);
   return {
     open,
@@ -104,10 +108,13 @@ export function FilterTools({
   const comms = useComms().data?.comms ?? [];
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
   const { project, branch } = filters;
-  // The desk options run the graph over every task, so build them only on a change.
+  const popout = usePopout();
+  // The desk options run the graph over every task, so build them only on a change, and
+  // only while the popout shows them or a branch chip names one.
+  const needed = popout.open || branch !== null;
   const options = useMemo(
-    () => filterOptions(world, { project, branch }, [view]),
-    [world, project, branch, view],
+    () => (needed ? filterOptions(world, { project, branch }, [view]) : NO_OPTIONS),
+    [needed, world, project, branch, view],
   );
   // Not while the world loads: a branch from a copied link names work that has not arrived.
   const stale =
@@ -120,7 +127,6 @@ export function FilterTools({
     if (stale) go({ filters: { branch: null } }, { replace: true });
   }, [stale, go]);
 
-  const popout = usePopout();
   const { anchorStyle } = useAnchorName();
 
   const agentStatus = filters.agentStatus ?? 'all';

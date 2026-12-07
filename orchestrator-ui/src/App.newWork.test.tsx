@@ -1,4 +1,4 @@
-import { listChips, paneItem } from './test/appHelpers';
+import { listChips, openFilter, paneItem } from './test/appHelpers';
 import { describe, expect, it } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -729,7 +729,7 @@ describe('new work', () => {
       await renderApp();
       // Through the filter bar rather than a reseed: the radios follow the
       // canvas, so narrowing it is what expresses "one project in view".
-      await user.selectOptions(screen.getByLabelText('Project'), 'maelstrom');
+      await user.selectOptions((await openFilter(user)).getByLabelText('Project'), 'maelstrom');
       const form = await openNewWork(user);
 
       expect(within(form).getByRole('radio', { name: 'maelstrom' })).toBeChecked();
@@ -739,7 +739,7 @@ describe('new work', () => {
     it('reveals the remaining projects behind Other', async () => {
       const user = userEvent.setup();
       await renderApp();
-      await user.selectOptions(screen.getByLabelText('Project'), 'maelstrom');
+      await user.selectOptions((await openFilter(user)).getByLabelText('Project'), 'maelstrom');
       const form = await openNewWork(user);
       // Not on offer until asked: a project outside the view is the exception.
       expect(within(form).queryByLabelText('Other project')).toBeNull();
@@ -768,7 +768,7 @@ describe('new work', () => {
     it('writes against a project chosen behind Other', async () => {
       const user = userEvent.setup();
       const { server } = await renderApp();
-      await user.selectOptions(screen.getByLabelText('Project'), 'maelstrom');
+      await user.selectOptions((await openFilter(user)).getByLabelText('Project'), 'maelstrom');
       const form = await openNewWork(user);
       await user.click(within(form).getByRole('radio', { name: 'Other' }));
       await user.selectOptions(within(form).getByLabelText('Other project'), 'riverbend');
