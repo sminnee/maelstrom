@@ -21,8 +21,8 @@
   flex: none;
 }
 .link > svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 .menu {
   max-width: min(480px, calc(100vw - 2 * var(--u)));

@@ -71,9 +71,13 @@ const BRAND: Partial<Record<ActionVerb, IconName>> = {
   filter: 'filter',
   merge: 'merge',
   new: 'plus',
+  next: 'chevron',
   pageNext: 'chevron',
   pagePrevious: 'back',
   pin: 'pin',
+  refresh: 'sync',
+  resolve: 'check',
+  resume: 'play',
   send: 'send',
   start: 'play',
   stop: 'stop',
@@ -155,11 +159,13 @@ export function actionIcon(verb: ActionVerb, className?: string): ReactElement {
 const STEP_ICONS = {
   pending: Circle,
   running: CircleDot,
-  done: Check,
+  done: 'check',
   refused: Ban,
-  failed: X,
-} satisfies Record<string, LucideIcon>;
+  failed: 'close',
+} satisfies Record<string, LucideIcon | IconName>;
 
 export function stepIcon(state: keyof typeof STEP_ICONS, className?: string): ReactElement {
-  return createElement(STEP_ICONS[state], { className });
+  const icon = STEP_ICONS[state];
+  if (typeof icon === 'string') return createElement(Icon, { name: icon, size: '1em', className });
+  return createElement(icon, { className });
 }

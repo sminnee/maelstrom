@@ -81,8 +81,8 @@
 .pin {
   flex-shrink: 0;
   align-self: center;
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   margin-left: auto;
   color: var(--slate);
 }

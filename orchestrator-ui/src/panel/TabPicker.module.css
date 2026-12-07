@@ -24,11 +24,11 @@
 .mark {
   flex: none;
   display: inline-flex;
-  width: 12px;
+  width: 14px;
 }
 .mark > svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 /* Mono Means Literal: the id is a literal. */
 .prefix {

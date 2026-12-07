@@ -225,7 +225,7 @@ export function Menu({
           }}
         >
           {text}
-          {chevron && <Icon name="down" size={12} />}
+          {chevron && <Icon name="down" size={16} />}
         </button>
       )}
       <div

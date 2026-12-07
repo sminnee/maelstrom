@@ -1,11 +1,11 @@
 /* The hue reports the direction of the act, not state: accent onto the desk, archival off it. */
-.on .arrow {
+.on [data-part='arrow'] {
   color: var(--ink);
 }
-.off .arrow {
+.off [data-part='arrow'] {
   color: var(--slate);
 }
 /* A disabled menu item mutes its text, and the arrow follows it. Keep this rule last: it wins by order. */
-:global([aria-disabled='true']) .arrow {
+:global([aria-disabled='true']) [data-part='arrow'] {
   color: inherit;
 }

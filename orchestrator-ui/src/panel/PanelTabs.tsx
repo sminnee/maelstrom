@@ -23,23 +23,6 @@ const TAB_ICON: Record<PanelTab['kind'], IconName> = {
   foreman: 'session',
 };
 
-/** A small panel with its right half filled: this tab shows in the body's right half. */
-function SplitMark() {
-  return (
-    <svg
-      className={styles.splitMark}
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="1" y="1.5" width="10" height="9" rx="1.5" fill="none" stroke="currentColor" />
-      <rect x="6" y="1.5" width="5" height="9" fill="currentColor" />
-    </svg>
-  );
-}
-
 export const PANEL_BODY_ID = 'panel-body';
 /** What a sidebar row controls: the Task bar, the strip and the body. */
 export const PANEL_GROUP_ID = 'panel-group';
@@ -117,7 +100,7 @@ export function PanelTabs({
             >
               <Icon name={TAB_ICON[tab.kind]} size={14} />
               {attribution.id && <TabChip attribution={attribution} />}
-              {split && <SplitMark />}
+              {split && <Icon name="split" size={14} className={styles.splitMark} />}
               {attribution.label && (
                 <span className={`${styles.label} truncate`}>{attribution.label}</span>
               )}
