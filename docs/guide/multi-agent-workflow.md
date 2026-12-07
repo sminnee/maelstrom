@@ -186,6 +186,22 @@ To manage work by chat, open **Chat** in the orchestrator UI's top bar. Ask the 
 it turns code work into tasks rather than doing it. See
 [the foreman](concepts.md#the-orchestrator-ui-and-server).
 
+### Notifications on your phone
+
+When an agent asks a question or a plan waits for review, maelstrom can notify your phone. A tap
+opens the task, the session or the document. To turn it on with an iPhone on the tailnet (iOS
+16.4 or later), the app must be served over HTTPS: see
+[Serve over HTTPS](dev-environments.md#serve-over-https).
+
+1. Open the app's `https://` URL in Safari.
+2. Tap Share, then Add to Home Screen.
+3. Open maelstrom from the Home Screen.
+4. Open the About box (the mark in the top bar), then tap Enable notifications, then Allow.
+5. Tap Send a test.
+
+The About box also picks the kinds that notify. Each device has its own choice. A desktop
+browser turns them on the same way, with no Home Screen step.
+
 ### How many at once?
 
 The limit is your attention, not the machine. Each agent needs review when it finishes.

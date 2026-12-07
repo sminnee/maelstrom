@@ -1020,6 +1020,19 @@ one when the entry script of the server's `index.html` is not the entry script o
 and shows a bar with a Reload button. See `docs/dev/orchestrator-ui.md`, "The new-build check".
 _Avoid_: Update, new release (a release can leave the UI as it was)
 
+**Push notification**:
+A notification on the user's device for a new **Attention item** that a surface shows. It
+reaches the device also when the app is closed. The orchestrator server pushes each item once,
+and the items of one task go as one notification. A tap opens the place the item's **Link card**
+opens. A clear sends no push. See `docs/dev/orchestrator-server.md`, "Push notifications".
+_Avoid_: Alert, web notification
+
+**Push device**:
+One browser that gets **Push notifications**: its push subscription, and the attention kinds it
+pushes. The user turns it on in the **About box**. The server deletes a device whose push service
+says the subscription is gone.
+_Avoid_: Subscriber, endpoint
+
 **Held text**:
 What the user typed into a surface of the orchestrator UI and has not submitted, kept in the
 browser so that closing a dialog, switching a tab or reloading the page does not lose it. Held
@@ -1208,6 +1221,7 @@ An open item is **dormant** while no live agent runs in its task, or, with no ta
 agent is stopped. No surface shows a dormant item: not the node, the attention tag, nor
 `mael attention`. When an agent starts or resumes in the task, the item shows again, with no new
 item raised. An `agent_exited` item is never dormant: it reports the stop.
+A new item that a surface shows sends a **Push notification**.
 
 **Dismiss a review**:
 Ending a document's review with no verdict. The review bar offers it only after an approve or a
