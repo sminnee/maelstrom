@@ -104,10 +104,19 @@ def card_href(link: CardLink, document_id: DocumentId) -> str:
     if target.kind in ("doc", "plan"):
         project, task_id = target.parts[0], target.parts[1]
         name = target.parts[2] if target.kind == "doc" else PLAN_NAME
-        href = f"{SCHEME}doc/{quote(document_id(task_key(project, task_id), name), safe=_SAFE)}"
+        href = link_uri("doc", document_id(task_key(project, task_id), name))
         return href if target.version is None else f"{href}?v={target.version}"
-    path = "/".join(quote(part, safe=_SAFE) for part in target.parts)
-    return f"{SCHEME}{target.kind}/{path}"
+    return link_uri(target.kind, *target.parts)
+
+
+def link_uri(kind: str, *parts: str) -> str:
+    """The ``mael:`` URI of ``kind`` with ``parts``, each segment encoded.
+
+    A document is ``link_uri("doc", document_id)``: its world id, as
+    :func:`card_href` writes it.
+    """
+    path = "/".join(quote(part, safe=_SAFE) for part in parts)
+    return f"{SCHEME}{kind}/{path}"
 
 
 def card_markdown(link: CardLink, document_id: DocumentId) -> str:

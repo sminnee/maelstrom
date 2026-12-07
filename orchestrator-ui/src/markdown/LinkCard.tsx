@@ -5,10 +5,9 @@ import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { CommChip } from '../comms/CommChip';
 import { useLayoutMode } from '../layout/useLayoutMode';
-import type { LocPatch } from '../nav/location';
+import { linkLocPatch } from '../nav/linkLoc';
 import { useHrefFor, useLinkState } from '../nav/useNav';
 import { resolveLinkTarget, taskLink, type FoundLink } from '../selectors/linkTargets';
-import { changesTab } from '../selectors/tabs';
 import { ExternalLink } from '../shell/ExternalLink';
 import { GateLozenge } from '../shell/GateLozenge';
 import { PanelLink } from '../shell/PanelLink';
@@ -59,7 +58,8 @@ function FoundCard({ target }: { target: FoundLink }) {
   const narrow = useLayoutMode() === 'narrow';
   const { action } = target;
   const body = <CardBody target={target} />;
-  const patch = locPatch(target, narrow);
+  const patch = linkLocPatch(target, narrow);
+  // A panel and a URL out draw their own links below: this is for the rest.
   const to = useHrefFor(patch ?? {});
   const linkState = useLinkState();
   const shared = {
@@ -76,13 +76,10 @@ function FoundCard({ target }: { target: FoundLink }) {
         </ExternalLink>
       </span>
     );
-  if (action.kind === 'tab' || (action.kind === 'worktree' && narrow))
+  if (patch?.panel && patch.panel.kind !== 'devenv')
     return (
       <span {...shared}>
-        <PanelLink
-          tab={action.kind === 'tab' ? action.tab : changesTab(action.worktreeId)}
-          className={styles.link}
-        >
+        <PanelLink tab={patch.panel} className={styles.link}>
           {body}
         </PanelLink>
       </span>
@@ -94,16 +91,6 @@ function FoundCard({ target }: { target: FoundLink }) {
       </Link>
     </span>
   );
-}
-
-/** The location a card opens, for the targets a panel tab or a URL out does not open. */
-function locPatch(target: FoundLink, narrow: boolean): LocPatch | null {
-  const { action } = target;
-  if (action.kind === 'card') return { card: action.card };
-  if (action.kind === 'comm') return { commDetail: action.commId };
-  if (action.kind === 'worktree' && !narrow)
-    return { card: { kind: 'worktree', id: action.worktreeId } };
-  return null;
 }
 
 function CardBody({ target }: { target: FoundLink }) {
