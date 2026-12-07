@@ -11,6 +11,7 @@ import { TaskList } from '../tasklist/TaskList';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useBody } from '../layout/useBody';
 import { useLocSync } from '../nav/useLocSync';
+import { usePushSync } from '../push/usePushSync';
 import { useLoc } from '../nav/useNav';
 import { useAppStore } from '../store/store';
 import { Console } from '../console/Console';
@@ -41,6 +42,7 @@ const clamp = (width: number) =>
  */
 export function AppShell() {
   useLocSync();
+  usePushSync();
   if (useLayoutMode() === 'narrow') return <MobileShell />;
   return <BodyShell />;
 }

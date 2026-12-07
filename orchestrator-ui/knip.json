@@ -3,6 +3,7 @@
   "entry": [
     "src/**/*.stories.tsx",
     "src/fake/main.tsx",
+    "public/sw.js",
     "brand/rhythm.js",
     "brand/mockups/desk.js",
     "brand/mockups/mobile.js",

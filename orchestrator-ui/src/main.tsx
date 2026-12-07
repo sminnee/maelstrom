@@ -10,6 +10,13 @@ import { trackVisualViewport } from './layout/visualViewport';
 
 trackVisualViewport(document.documentElement, window.visualViewport);
 
+// The service worker shows each **Push notification**. It caches nothing. See `public/sw.js`.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register('/sw.js', { scope: '/' })
+    .catch((e: unknown) => console.warn('push: the service worker did not register', e));
+}
+
 // The REST API and the transcript sockets are same-origin: the dev server
 // proxies `/api` to the orchestrator. The change stream is not — see
 // `eventsUrl`.

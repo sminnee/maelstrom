@@ -154,7 +154,8 @@ the protocol.
 
 The orchestrator UI does the same. On a fresh install with no project, the UI opens the
 **About box**. It shows the version, then one row for each host with its state and a line of
-its memory or CPU over the last 15 minutes. Then it shows where projects go, where the config
+its memory or CPU over the last 15 minutes. Then it shows a block that turns on notifications for
+this browser. Then it shows where projects go, where the config
 is, which skills `mael self setup` linked, and whether the agent host answers. Press **Add your
 first project**.
 Later, press **Add project** in the **Projects** tab, or click the logo to see the About box

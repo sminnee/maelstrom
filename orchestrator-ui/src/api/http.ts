@@ -52,6 +52,7 @@ export interface ApiClient {
   /** A POST whose success is bytes, not JSON: synthesized speech. A refusal is JSON as ever. */
   postBlob(path: string, body?: unknown, opts?: RequestOptions): Promise<Blob>;
   patch<T>(path: string, body?: unknown, opts?: RequestOptions): Promise<T>;
+  put<T>(path: string, body?: unknown, opts?: RequestOptions): Promise<T>;
   delete<T>(path: string, opts?: RequestOptions): Promise<T>;
 }
 
@@ -145,6 +146,7 @@ export function createApiClient(opts: ApiClientOptions = {}): ApiClient {
     post: (path, body = {}, opts = {}) => request('POST', path, body, opts),
     postBlob: (path, body = {}, opts = {}) => request<Blob>('POST', path, body, opts, true),
     patch: (path, body = {}, opts = {}) => request('PATCH', path, body, opts),
+    put: (path, body = {}, opts = {}) => request('PUT', path, body, opts),
     delete: (path, opts = {}) => request('DELETE', path, undefined, opts),
   };
 }

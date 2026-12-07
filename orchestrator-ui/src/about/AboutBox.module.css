@@ -218,3 +218,19 @@ dialog.box[open] {
     flex-wrap: wrap;
   }
 }
+
+/* The Notifications block: a switch per attention kind, two columns where they fit, then the
+   test and the turn off, with the test's answer beside them. */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 24), 1fr));
+  gap: calc(var(--u) * 0.25) calc(var(--u) * 2);
+  justify-items: start;
+}
+.pushActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u);
+  font-size: var(--text-sm);
+}
