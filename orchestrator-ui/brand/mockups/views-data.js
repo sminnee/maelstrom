@@ -2,7 +2,7 @@
 // one changeset and the facts of the About box.
 //
 // The tasks, the plan text, the commits, the file names and the versions are a copy of the live
-// state of 2026-12-02. The comments, the hunks, the pin and the machine readings are written for the mockup.
+// state of 2026-12-02. The hunks, the pin and the machine readings are written for the mockup.
 
 /** Tasks that are not on the desk: [project, id, title, status, branch]. */
 export const offDesk = [
@@ -133,7 +133,7 @@ export const plan = {
       [
         'One static page shows the core view in the brand: the desk on the left, a session on the right.',
         "The data is a copy of today's real desk, with real project names, task titles, branches and PR numbers.",
-        '{The light scheme is tuned first.} The dark scheme works and is checked, with less tuning.',
+        'The light scheme is tuned first. The dark scheme works and is checked, with less tuning.',
         'The page states each choice it makes that the brand guide does not cover, so you can accept or refuse each one.',
       ],
     ],
@@ -194,19 +194,6 @@ export const plan = {
     ['Contract changes', 0],
     ['Risks', 0],
     ['Referenced by', 0],
-  ],
-  comments: [
-    {
-      on: 'The light scheme is tuned first.',
-      text: 'Check the dark scheme at each round too. I use it at night.',
-      by: 'You · v3 · 14:36',
-    },
-    {
-      on: 'The session stops for your review before a PR',
-      text: 'Good. Present a verification document each round.',
-      by: 'You · v2 · resolved',
-      resolved: true,
-    },
   ],
   referencedBy: [
     ['3x7a', 'Redesign 2: the canvas as lanes and nodes'],

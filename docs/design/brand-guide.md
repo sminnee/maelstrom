@@ -104,7 +104,7 @@ both on the same day, so each rule holds in both.
 | `--lamp-text`    | `#81600F`                | Lamp `#EDB84A`           | Gold text: a PR whose CI works  |
 | `--heather-text` | `#6E4A9E`                | `#C4A8EB`                | Purple text: a merged PR        |
 | `--comm`         | `--code-string`          | `--code-string`          | A Comm codename                 |
-| `--highlight`    | Lamp at 45% on the panel | Lamp at 30% on the panel | The span that a comment is on   |
+| `--highlight`    | Lamp at 45% on the panel | Lamp at 30% on the panel | The line that a comment is on   |
 
 Black is not used. Text is Ink or Slate.
 
@@ -366,20 +366,22 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   documents and the old sessions of the worktree are in the picker.
 - "Full width" gives the panel the whole body, for every tab. "Show the desk", with the graph
   icon, gives the split back.
-- A plan has an outline on its left, with an Ink rule at the part in view, and the comments on its
-  right.
+- A plan has an outline on its left, with an Ink rule at the part in view.
 - A plan or a document follows the Reading size and the rhythm. Its title is the Title size, and a
-  mono line of Slate below it gives the kind, the task, the version and the reading time.
-- A table has mono upper-case headers above a 1.5 px Ink rule, and hairlines between rows.
+  mono line of Slate below it gives the kind, the task, the version menu, the status and the
+  reading time.
+- A table has mono upper-case headers above a 1.5 px Ink rule, and hairlines between rows. A wide
+  table breaks out of the 78ch measure, up to the panel's width, and the outline floats left of
+  it.
 - A quote has a Spray rule on its left, and Slate text.
-- The span that a comment is on has the `--highlight` fill and a 2 px Lamp rule below it. The
-  comment is a block with a Lamp rule on its left. A line of a diff with a comment takes the same
-  highlight.
-- A resolved comment is Slate, with a Spray rule, and its span has no highlight. Lamp is for a
-  comment that is open.
+- A line of a diff with a comment has the `--highlight` fill and a 2 px Lamp rule below it, while
+  the comment is written and after it is added. The comment is a block below its lines with a
+  Lamp rule on its left, a head that names its lines, and "You · held".
 - The review dock is at the foot of the panel. Its field is wide and grows with the text. With no
   text, the primary button approves. With text, it asks for changes.
 - The comment dock of a changeset has the Ink button: to post a comment answers no attention item.
+- In the Changes tab, the rail lists the revs, then a Changed or All switch and a directory tree.
+  The head has the branch, Prev, Next and Refresh. A file list comes before the file cards.
 
 ### Transcript
 
