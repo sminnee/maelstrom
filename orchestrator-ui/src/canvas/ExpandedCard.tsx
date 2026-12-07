@@ -200,13 +200,7 @@ function WorkCard({
       {/* While an operation runs on the unit, nothing else may act on it. */}
       <CommandSet disabled={op?.state === 'running'}>
         <div className={styles.tools}>
-          <StageToolRow
-            node={node}
-            look={look}
-            show="row"
-            firstVariant={firstVariant}
-            onDone={onDone}
-          />
+          <StageToolRow node={node} look={look} firstVariant={firstVariant} onDone={onDone} />
         </div>
       </CommandSet>
     </>

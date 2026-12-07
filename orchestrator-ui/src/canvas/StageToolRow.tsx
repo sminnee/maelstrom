@@ -1,40 +1,22 @@
 import type { ReactNode } from 'react';
-import { useClient } from '../api/client';
-import { useSetStatus } from '../api/tasks';
-import { useWorld } from '../api/useWorld';
-import { useEditor } from '../nav/useOverlays';
 import { driftFixLabel } from '../protocol/progress';
-import { cardPr } from '../selectors/cardPr';
-import { documentLabel, nodeDocuments } from '../selectors/documents';
+import { documentLabel } from '../selectors/documents';
 import type { GraphNode } from '../selectors/graph';
-import { isLive, nodeWorktree } from '../selectors/graph';
-import { changesTab, devEnvTab, documentTab, sessionTab, type TabOf } from '../selectors/tabs';
+import { changesTab, devEnvTab, documentTab } from '../selectors/tabs';
 import { canClose } from '../selectors/worktrees';
-import { menuItemOf, TERMINATE, useEndOfWork } from '../session/useEndOfWork';
-import { START, useLaunchOptions } from '../session/useLaunchOptions';
-import { useResumeOptions } from '../session/useResumeOptions';
+import { menuItemOf, TERMINATE } from '../session/useEndOfWork';
 import { PanelLink } from '../shell/PanelLink';
-import { useOpenPanelTab } from '../shell/useOpenPanelTab';
+import type { PanelTab } from '../store/uiSlice';
 import { AppButton } from '../ui/AppButton';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import { Menu, type MenuGroup, type MenuItem } from '../ui/Menu';
 import { SplitButton } from '../ui/SplitButton';
 import { AutoMergeControl } from '../worktrees/AutoMergeControl';
 import { MergeControl } from '../worktrees/MergeControl';
-import { autoMergeApplies, canCmux, useWorktreeMenuParts } from '../worktrees/useWorktreeMenuParts';
 import type { NodeLook } from './nodeLook';
 import { stageTools, type MenuHeading, type ToolId } from './stageTools';
+import { TAB_TOOLS, TOOL_WORDS as TOOLS, useToolActions } from './useToolActions';
 import styles from './StageToolRow.module.css';
-
-/** The icon and the words of each tool that has fixed words. `short` is the tool as a link. */
-const TOOLS: Partial<Record<ToolId, { icon: IconName; label: string; short?: string }>> = {
-  edit: { icon: 'edit', label: 'Edit' },
-  'open-session': { icon: 'session', label: 'Open the session', short: 'Session' },
-  changes: { icon: 'changes', label: 'Changes' },
-  'review-plan': { icon: 'doc', label: 'Review the plan' },
-  review: { icon: 'doc', label: 'Review' },
-  answer: { icon: 'comment', label: 'Answer' },
-};
 
 /** The groups of the right column of the menu: what changes the work, and what ends it. */
 const RIGHT: readonly MenuHeading[] = ['Branch', 'Task', 'End the work'];
@@ -42,12 +24,17 @@ const RIGHT: readonly MenuHeading[] = ['Branch', 'Task', 'End the work'];
 export interface StageToolRowProps {
   node: GraphNode;
   look: NodeLook;
-  /** `first` draws the first tool alone, and only when the node waits on the user. */
-  show: 'first' | 'row';
-  /** `primary` on the one attention item of a view that has the primary button. */
-  firstVariant: 'primary' | 'ink';
+  /**
+   * `primary` on the one attention item of a view that has the primary button. `ghost` when
+   * another part of the view holds that primary button.
+   */
+  firstVariant: 'primary' | 'ink' | 'ghost';
+  /** The panel tab in view. The tool that opens it is in no part of the row. */
+  tabInView?: PanelTab | null;
   /** Called when Dismiss has taken the node off the desk. */
   onDone: () => void;
+  /** Keep the row on one line: the Task bar is one line high. */
+  oneLine?: boolean;
 }
 
 /**
@@ -55,51 +42,36 @@ export interface StageToolRowProps {
  * actions and links, and each other tool in a menu. It reads the worktree, the PR and the
  * documents of the node itself, so each view passes a node only.
  */
-export function StageToolRow({ node, look, show, firstVariant, onDone }: StageToolRowProps) {
-  const { world } = useWorld();
-  const { data: client } = useClient();
-  const { task, agent } = node;
-  const where = nodeWorktree(world, node);
-  const open = where && !where.isClosed ? where : undefined;
-  const pr = cardPr(node, where);
-  const docs = nodeDocuments(world, task?.id ?? null, agent?.id ?? null);
-  const setStatus = useSetStatus();
-  const { open: editTask } = useEditor();
-  const openTab = useOpenPanelTab();
-  const launch = useLaunchOptions(task?.actionable ? task : undefined, { words: START });
-  const resume = useResumeOptions(agent && !isLive(agent) ? agent : undefined);
-  const endOfWork = useEndOfWork({ agent, taskId: task?.id, where, onTakenOffDesk: onDone });
-  const parts = useWorktreeMenuParts(where);
+export function StageToolRow({
+  node,
+  look,
+  firstVariant,
+  tabInView,
+  onDone,
+  oneLine = false,
+}: StageToolRowProps) {
+  const {
+    task,
+    where,
+    open,
+    pr,
+    docs,
+    facts,
+    launch,
+    resume,
+    endOfWork,
+    parts,
+    session,
+    service,
+    tabOf,
+    tabKey,
+    editTask,
+    status,
+    openTab,
+  } = useToolActions(node, onDone);
+  const omit = tabInView ? TAB_TOOLS.filter((tool) => tabKey(tool) === tabInView.key) : [];
+  const tools = stageTools(node, look, facts, omit);
 
-  const tools = stageTools(node, look, {
-    hasPr: !!pr,
-    hasWorktree: !!open,
-    hasAgent: !!agent,
-    liveAgent: isLive(agent),
-    prReady: open?.mergeRequest
-      ? open.mergeRequest.status === 'passed'
-      : pr?.state === 'ready' && !pr.draft,
-    canMerge: parts.merge.length > 0,
-    autoMergeAllowed: autoMergeApplies(open),
-    hasDocuments: docs.length > 0,
-    canCmux: !!open && canCmux(client),
-  });
-
-  const status = (to: Parameters<typeof setStatus.mutateAsync>[0]['status']) =>
-    task ? setStatus.mutateAsync({ taskId: task.id, status: to }) : Promise.resolve();
-  type LinkTab = TabOf<'session' | 'document' | 'changes'>;
-  const session = agent ? sessionTab(agent.id) : null;
-  const reviewTab: LinkTab | null = (() => {
-    const documentId = node.attention.find((a) => a.documentId)?.documentId;
-    return documentId ? documentTab(documentId) : session;
-  })();
-  const tabOf = (tool: ToolId): LinkTab | null => {
-    if (tool === 'open-session' || tool === 'answer') return session;
-    if (tool === 'changes') return open ? changesTab(open.id) : null;
-    if (tool === 'review' || tool === 'review-plan') return reviewTab;
-    return null;
-  };
-  const service = (open?.env?.services ?? []).find((s) => s.running && s.url);
   const envStopped = (open?.env?.state ?? 'stopped') === 'stopped';
   const startEnv = parts.envStart[0];
   const prLink = (className: string) =>
@@ -110,7 +82,13 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
       </a>
     ) : null;
 
-  const leadClass = `${styles.lead} ${firstVariant === 'primary' ? styles.leadPrimary : ''}`;
+  const leadClass = `${styles.lead} ${
+    firstVariant === 'primary'
+      ? styles.leadPrimary
+      : firstVariant === 'ghost'
+        ? styles.leadGhost
+        : ''
+  }`;
   const firstTool = ((): ReactNode => {
     const { first } = tools;
     if (!first) return null;
@@ -143,11 +121,7 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
         ) : null;
       case 'edit':
         return task ? (
-          <AppButton
-            variant={firstVariant}
-            icon={<Icon name="edit" />}
-            onClick={() => editTask(task.id, { editing: true })}
-          >
+          <AppButton variant={firstVariant} icon={<Icon name="edit" />} onClick={editTask}>
             Edit
           </AppButton>
         ) : null;
@@ -156,8 +130,6 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
         return null;
     }
   })();
-
-  if (show === 'first') return tools.waitsOnUser ? firstTool : null;
 
   const besideTool = (tool: ToolId): ReactNode => {
     const tab = tabOf(tool);
@@ -182,12 +154,7 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
         return prLink(styles.beside!);
       case 'edit':
         return task ? (
-          <AppButton
-            key={tool}
-            variant="quiet"
-            icon={<Icon name="edit" />}
-            onClick={() => editTask(task.id, { editing: true })}
-          >
+          <AppButton key={tool} variant="quiet" icon={<Icon name="edit" />} onClick={editTask}>
             Edit
           </AppButton>
         ) : null;
@@ -244,7 +211,7 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
     icon: 'doc',
     onSelect: () => openTab(documentTab(d.doc.id, { fragment: d.fragment })),
   }));
-  const byDefault = endOfWork.find((o) => o.isDefault);
+  const dismissDefault = endOfWork.find((o) => o.isDefault);
   const named = new Set<ToolId>([tools.first, ...tools.beside].filter((t) => t !== null));
   /** The menu items of one tool. A tool with nothing to act on gives none. */
   const menuItems = (tool: ToolId): MenuItem[] => {
@@ -281,7 +248,7 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
               {
                 label: 'Edit the task',
                 icon: 'edit',
-                onSelect: () => editTask(task.id, { editing: true }),
+                onSelect: editTask,
               },
             ]
           : [];
@@ -301,10 +268,12 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
           .map((o) => ({ ...menuItemOf(o), icon: 'stop' }));
       case 'dismiss':
         return [
-          ...(byDefault ? [{ ...menuItemOf(byDefault, 'Dismiss'), icon: 'close' as const }] : []),
+          ...(dismissDefault
+            ? [{ ...menuItemOf(dismissDefault, 'Dismiss'), icon: 'close' as const }]
+            : []),
           // Each other way to end the work is an option of Dismiss.
           ...endOfWork
-            .filter((o) => o !== byDefault && o.label !== TERMINATE)
+            .filter((o) => o !== dismissDefault && o.label !== TERMINATE)
             .map((o) => ({ ...menuItemOf(o), sub: true })),
           // A Dismiss chain closes an open worktree. A closed one has its Delete only.
           ...(where && !canClose(where) ? parts.close : []),
@@ -337,6 +306,7 @@ export function StageToolRow({ node, look, show, firstVariant, onDone }: StageTo
       data-stage={tools.stage}
       data-first={look.waits ?? undefined}
       data-lead={firstVariant}
+      data-one-line={oneLine || undefined}
     >
       <div className={styles.named}>
         {firstTool}

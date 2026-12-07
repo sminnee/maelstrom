@@ -60,7 +60,18 @@ export function autoMergeApplies(worktree: Worktree | undefined): boolean {
 }
 
 /**
- * The menu items of `worktree`. The worktree bar's menu and the **Stage tools** menu both
+ * Whether the worktree has a merge action: the merge of a ready PR, or the next action of its
+ * **Merge request**. `parts.merge` holds an item exactly when this holds.
+ */
+export function mergeApplies(worktree: Worktree | undefined): boolean {
+  if (!worktree || worktree.isClosed) return false;
+  const mr = worktree.mergeRequest;
+  if (mr) return mr.status === 'passed' || mr.status === 'stale' || mr.status === 'failed';
+  return !!worktree.prNumber && !worktree.prDraft && worktree.prState === 'ready';
+}
+
+/**
+ * The menu items of `worktree`. The worktree menu and the **Stage tools** menu both
  * draw them, so the two cannot drift on what an item does.
  */
 export function useWorktreeMenuParts(worktree: Worktree | undefined): WorktreeMenuParts {
@@ -231,7 +242,7 @@ export function useWorktreeMenuParts(worktree: Worktree | undefined): WorktreeMe
         detail: !on && differs ? DIFFERS : 'GitHub merges the PR when its checks pass.',
         onSelect: () => setAutoMerge.mutateAsync({ worktreeId: worktree.id, on: !on }),
       });
-    if (worktree.prState === 'ready')
+    if (mergeApplies(worktree))
       parts.merge.push({
         label: `Merge PR #${worktree.prNumber}`,
         icon: 'merge',
