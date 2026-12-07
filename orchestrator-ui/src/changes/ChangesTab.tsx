@@ -568,6 +568,7 @@ function Fold({
       aria-controls={controls}
       onClick={() => onOpen(!open)}
     >
+      <Icon name="chevron" size={14} className={styles.foldMark} />
       {children}
     </button>
   );

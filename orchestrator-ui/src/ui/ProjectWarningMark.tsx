@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react';
+import { Icon } from './Icon';
 import styles from './ProjectWarningMark.module.css';
 
 /** The mark beside a project's name when the project has **Project warnings**. */
@@ -13,7 +13,7 @@ export function ProjectWarningMark({ warnings }: { warnings: readonly string[] }
       title={text}
       data-testid="project-warning"
     >
-      <TriangleAlert size={12} aria-hidden="true" />
+      <Icon name="warn" size={13} />
     </span>
   );
 }

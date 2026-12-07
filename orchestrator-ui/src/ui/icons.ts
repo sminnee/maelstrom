@@ -44,6 +44,15 @@ export const ICONS = {
   pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/>',
+  /* A desk with an arrow up from it, and one down at it. The arrow is its own part, so a
+     caller can colour it (`shell/DeskIcon.module.css`). */
+  offDesk:
+    '<path d="M7 16h10l3 5H4z"/><path data-part="arrow" stroke="currentColor" d="M12 12V3M8 7l4-4 4 4"/>',
+  onDesk:
+    '<path d="M7 16h10l3 5H4z"/><path data-part="arrow" stroke="currentColor" d="M12 3v9M8 8l4 4 4-4"/>',
+  /* A panel with its right half filled: a tab that shows in the body's right half. */
+  split:
+    '<rect x="3" y="5" width="18" height="14" rx="2"/><path fill="currentColor" d="M12 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7z"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

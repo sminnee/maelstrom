@@ -253,7 +253,7 @@ export function FilterTools({
             title={`Remove the ${chip.field} filter`}
             onClick={chip.remove}
           >
-            <Icon name="close" size={12} />
+            <Icon name="close" size={13} />
           </button>
         </span>
       ))}

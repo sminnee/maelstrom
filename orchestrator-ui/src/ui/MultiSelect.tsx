@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useAnchorName } from './useAnchorName';
+import { Icon } from './Icon';
 import { usePopoverMenu } from './usePopoverMenu';
 import menuStyles from './popoverMenu.module.css';
 import styles from './MultiSelect.module.css';
@@ -56,9 +57,7 @@ export function MultiSelect<V extends string>({
         <span id={valueId} className="truncate">
           {shown}
         </span>
-        <svg className={styles.caret} viewBox="0 0 10 6" aria-hidden="true">
-          <path d="M1 1l4 4 4-4" />
-        </svg>
+        <Icon name="down" className={styles.caret} />
       </button>
       {/* Named by the label alone: a name does not chain through the
           trigger's own `aria-labelledby`. */}

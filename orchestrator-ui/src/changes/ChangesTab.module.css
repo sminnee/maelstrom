@@ -208,13 +208,14 @@
   text-align: left;
   cursor: pointer;
 }
-.fold::before {
-  content: '▸';
-  flex-shrink: 0;
+/* The fold mark: the set's chevron, turned down when the fold is open. */
+.foldMark {
+  flex: none;
+  align-self: center;
   color: var(--slate);
 }
-.fold[aria-expanded='true']::before {
-  content: '▾';
+.fold[aria-expanded='true'] .foldMark {
+  transform: rotate(90deg);
 }
 .subject {
   font-weight: 700;

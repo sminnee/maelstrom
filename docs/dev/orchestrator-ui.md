@@ -208,7 +208,7 @@ shaping control calls its mutation, gets the server's 501, and reads "Not implem
 
 An action's icon comes from `ui/actionIcons.ts`: a call site names a verb and never imports
 lucide. `AppButton` and `SplitButton` take it as `icon`. The
-desk icons and the GitHub mark stay hand-drawn.
+GitHub mark stays hand-drawn.
 
 **Loading and errors.** `useWorld` is `loading` until the six tables the canvas draws from have
 data, so the canvas never draws nodes without lanes: it shows "Loading the world…" and the task
