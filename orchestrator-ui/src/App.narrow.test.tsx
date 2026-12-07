@@ -4,10 +4,11 @@ import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import {
   commandsSince,
+  footBar,
+  goToPlace,
   nodeState,
   openSheet,
   screenStrip,
-  paneItem,
   putAway,
   touchDrag,
 } from './test/appHelpers';
@@ -139,14 +140,14 @@ describe('the narrow layout', () => {
   it('opens a node full-screen from its row, and the screen strip replaces the top bar until it returns', async () => {
     const { router } = await renderApp({ viewport: 'narrow' });
     const bar = () => within(screen.getByTestId('top-bar'));
-    expect(bar().getByRole('group', { name: 'Views' })).toBeInTheDocument();
+    expect(footBar().getByRole('link', { name: 'Desk' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Migrate to Postgres 16');
     expect(screen.queryByTestId('deck-list')).not.toBeInTheDocument();
     // One strip: Close, what the screen is, and More. The readings and
     // New move into the side sheet.
-    expect(bar().queryByRole('group', { name: 'Views' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Places' })).toBeNull();
     expect(bar().getByTestId('screen-title')).toHaveTextContent('Migrate to Postgres 16');
     expect(bar().queryByRole('button', { name: 'New' })).toBeNull();
     expect(bar().queryByRole('button', { name: 'About maelstrom' })).toBeNull();
@@ -156,7 +157,7 @@ describe('the narrow layout', () => {
     // The detail was pushed from the deck, so Close is the browser's Back: a later Back does not
     // reopen it.
     expect(router.state.historyAction).toBe('POP');
-    expect(bar().getByRole('group', { name: 'Views' })).toBeInTheDocument();
+    expect(footBar().getByRole('link', { name: 'Desk' })).toBeInTheDocument();
     expect(bar().queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
@@ -171,7 +172,7 @@ describe('the narrow layout', () => {
     expect(bar.getByRole('button', { name: 'Open a tab' })).toBeInTheDocument();
   });
 
-  it('opens the About box from the mark on the deck bar', async () => {
+  it('opens the About box from the lockup on the desk, and from More', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     const bar = within(screen.getByTestId('top-bar'));
@@ -179,6 +180,74 @@ describe('the narrow layout', () => {
 
     await user.click(bar.getByRole('button', { name: 'About maelstrom' }));
     expect(await screen.findByRole('dialog', { name: 'About maelstrom' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Off the desk the bar names the place, and About is in More.
+    await goToPlace(user, 'Tasks');
+    expect(bar.getByRole('heading', { level: 1, name: 'Tasks' })).toBeInTheDocument();
+    expect(bar.queryByRole('button', { name: 'About maelstrom' })).toBeNull();
+    await goToPlace(user, 'About');
+    expect(await screen.findByRole('dialog', { name: 'About maelstrom' })).toBeInTheDocument();
+  });
+
+  it('goes to each place from the foot bar, and marks the place in front', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ viewport: 'narrow' });
+    const placeOn = () =>
+      footBar()
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('aria-current') === 'page')
+        .map((a) => a.textContent);
+    expect(placeOn()).toEqual(['Desk']);
+
+    await goToPlace(user, 'Tasks');
+    expect(screen.getByTestId('task-list')).toBeInTheDocument();
+    expect(placeOn()).toEqual(['Tasks']);
+
+    await goToPlace(user, 'Projects');
+    expect(router.state.location.pathname).toBe('/projects');
+    // A place in More marks More.
+    expect(placeOn()).toEqual([]);
+    expect(footBar().getByRole('button', { name: 'More' }).parentElement).toHaveAttribute(
+      'data-on',
+    );
+
+    await goToPlace(user, 'Comms');
+    expect(router.state.location.pathname).toBe('/comms');
+
+    await goToPlace(user, 'Chat');
+    expect(await screen.findByTestId('foreman-tab')).toBeInTheDocument();
+    // A pushed screen has no foot bar.
+    expect(screen.queryByRole('navigation', { name: 'Places' })).toBeNull();
+  });
+
+  it('opens the console from More', async () => {
+    const user = userEvent.setup();
+    await renderApp({ viewport: 'narrow' });
+    await goToPlace(user, 'Console');
+    expect(await screen.findByRole('region', { name: 'Console' })).toBeInTheDocument();
+  });
+
+  it('counts the waits on Needs you, and hides the count at 0', async () => {
+    const user = userEvent.setup();
+    const { server, router } = await renderApp({ viewport: 'narrow' });
+    expect(footBar().getByTestId('needs-count')).toHaveTextContent('3');
+    await goToPlace(user, 'Needs you');
+    expect(router.state.location.pathname).toBe('/needs');
+
+    act(() => {
+      server.change({ kind: 'attention', ids: Object.keys(server.world.attention) }, (w) => {
+        w.attention = {};
+        for (const agent of Object.values(w.agents)) agent.pendingRequestIds = [];
+      });
+    });
+    await waitFor(() => expect(footBar().queryByTestId('needs-count')).toBeNull());
+  });
+
+  it('opens on the list: a path with no screen lands on the desk in list mode', async () => {
+    const { router } = await renderApp({ viewport: 'narrow', url: '/' });
+    expect(router.state.location.pathname).toBe('/desk/list');
+    expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
 
   it('opens the side sheet from More, with New in it, which closes it', async () => {
@@ -414,7 +483,7 @@ describe('the narrow layout', () => {
     it('holds the Tasks filters on Tasks', async () => {
       const user = userEvent.setup();
       await renderApp({ viewport: 'narrow' });
-      await user.click(paneItem('Tasks'));
+      await goToPlace(user, 'Tasks');
       expect(screen.getByTestId('task-list')).toBeInTheDocument();
       expect(screen.queryByTestId('deck-list')).not.toBeInTheDocument();
       await user.click(filtersButton());
@@ -426,17 +495,17 @@ describe('the narrow layout', () => {
 
   it("pushes the agent's session from a task's state link, with no editor", async () => {
     await renderApp({ viewport: 'narrow' });
-    await userEvent.click(paneItem('Tasks'));
+    await goToPlace(userEvent.setup(), 'Tasks');
     const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
     await userEvent.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
     expect(await screen.findByTestId('session-tab')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('still starts new work, typing in the field it focused', async () => {
+  it('still starts new work from the foot bar, typing in the field it focused', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
-    await user.click(screen.getByRole('button', { name: 'New' }));
+    await user.click(footBar().getByRole('button', { name: 'New' }));
     const dialog = screen.getByRole('dialog', { name: 'New work' });
     // The focused textarea is the same element, never an overlay: iOS opens the
     // keyboard only for a focus that a tap made.

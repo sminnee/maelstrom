@@ -14,14 +14,14 @@ export type PanelTab =
   | { key: 'foreman'; kind: 'foreman' };
 
 /**
- * A main view: the desk, every task, every comm, or every project.
+ * A main view: the desk, every task, every comm, every project, or **Needs you**.
  *
  * Only `originsOf` in `selectors/filterOptions.ts` switches on this
  * exhaustively. Every other site must be edited by hand when it widens:
  * AppShell, MobileShell, FilterBar, `SCREENS` in `nav/location.ts`, and
  * the branch-naming views in `filterOptions`.
  */
-export type View = 'desk' | 'list' | 'comms' | 'projects';
+export type View = 'desk' | 'list' | 'comms' | 'projects' | 'needs';
 
 /**
  * What the body shows: `split` the main view and the panel, `rightOnly` the panel alone,

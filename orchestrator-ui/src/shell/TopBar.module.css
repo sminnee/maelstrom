@@ -38,22 +38,17 @@
   display: flex;
   justify-content: flex-end;
 }
-/* The narrow layout's menu, until Brand UI 5 gives it the pane links. */
-.views {
-  composes: group from '../ui/SegmentedControl.module.css';
-}
-.view {
-  composes: segment from '../ui/SegmentedControl.module.css';
+/* A place's name, where the desk has the lockup. */
+.place {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
-/* The narrow layout: two rows on the deck, or one where they fit, and the
-   screen strip on a pushed screen. */
+/* The narrow layout: one row on a view, and the screen strip on a pushed screen. */
 @media (--narrow) {
-  /* The menu joins the readings' row where it fits, as on a phone in
-     landscape, and wraps to a row of its own where it does not. Each line takes
-     the line's spare width: the menu on a shared line, the row alone. */
   .bar {
-    flex-wrap: wrap;
     align-items: stretch;
     gap: 0;
     min-height: 0;
@@ -62,7 +57,8 @@
     border-bottom: 1px solid var(--hairline);
     background: var(--panel);
   }
-  .brand {
+  .brand,
+  .place {
     font-size: var(--text-control);
   }
   .mark {
@@ -77,41 +73,9 @@
     min-width: 0;
     padding: var(--bar-pad);
   }
-  /* A rule on the top and the left: whichever edge meets the row shows, and
-     the other falls outside the bar. Below about 380px the five views cannot
-     fit: the strip scrolls, and the page keeps its width. */
-  .views {
-    flex: 1000 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-radius: 0;
-    background: transparent;
-    box-shadow:
-      0 -1px 0 var(--hairline),
-      -1px 0 0 var(--hairline);
-  }
-  .view + .view {
-    border-left-color: var(--hairline);
-  }
-  /* Five views share a phone's width: each gives up its padding before its label. */
-  .view,
-  .view:first-child,
-  .view:last-child {
-    flex: 1 0 auto;
-    padding-inline: var(--u-half);
-  }
-  /* The raised fill does not show on a raised bar, so the view in front takes
-     the rule the deck's zone tabs use. */
-  .view[aria-current='true'] {
-    background: transparent;
-    box-shadow: inset 0 -2px 0 var(--ink);
-  }
-  /* The mark alone, a control square: a finger needs the full control height. */
+  /* A finger needs the full control height. */
   .brandButton {
     flex: none;
-    justify-content: center;
-    min-width: var(--control);
     min-height: var(--control);
   }
   /* The screen strip: one row, a control high. */

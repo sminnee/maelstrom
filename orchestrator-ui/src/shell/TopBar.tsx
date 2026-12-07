@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { Link, useHref, useLinkClickHandler } from 'react-router';
+import { useHref, useLinkClickHandler } from 'react-router';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useBody, useShowView } from '../layout/useBody';
 import { activeFilterCount } from '../selectors/filterCount';
@@ -19,6 +19,15 @@ import styles from './TopBar.module.css';
 
 /** A pane link of the top bar: a main view, or Chat, which opens the **Foreman tab**. */
 type Pane = View | 'chat';
+
+/** The name of each view, as a narrow top bar names the place off the desk. */
+const PLACE_NAMES: Record<View, string> = {
+  desk: 'Desk',
+  needs: 'Needs you',
+  list: 'Tasks',
+  comms: 'Comms',
+  projects: 'Projects',
+};
 
 const PANES: { pane: Pane; label: string }[] = [
   { pane: 'desk', label: 'Desk' },
@@ -56,6 +65,7 @@ export function TopBar({
   filters?: { open: boolean; onOpen: () => void };
 }) {
   const newWork = useNewWork();
+  const { view } = useLoc();
   const mode = useLayoutMode();
   const narrow = mode === 'narrow';
   if (narrow && strip) {
@@ -94,18 +104,18 @@ export function TopBar({
     return (
       <header className={styles.bar} data-narrow data-testid="top-bar">
         <div className={styles.row}>
-          {/* The narrow type scale leaves no room for the word. A screen reader keeps it. */}
-          <Brand word={false} />
+          {/* The lockup on the desk, which opens the About box; the place's name elsewhere. */}
+          {view === 'desk' ? (
+            <Brand word />
+          ) : (
+            <h1 className={styles.place}>{PLACE_NAMES[view]}</h1>
+          )}
+          <div className={styles.spacer} />
           {/* The one reading: its popout holds the rest. */}
           <UsageReading />
-          <div className={styles.spacer} />
           <AttentionChip />
           {filters && <FiltersButton {...filters} />}
-          <AppButton variant="ink" icon={actionIcon('new')} onClick={() => newWork.open()}>
-            New
-          </AppButton>
         </div>
-        <NarrowPaneMenu />
       </header>
     );
   }
@@ -228,52 +238,5 @@ function TopPaneLink({ pane, label }: { pane: Pane; label: string }) {
     <PaneLink href={href} on={on} onClick={onClick}>
       {label}
     </PaneLink>
-  );
-}
-
-/**
- * The narrow layout's menu: one segment per pane. Narrow: the card and the panel tab draw
- * over the view, so a move to a view leaves them, and Chat opens the Foreman tab as a screen.
- */
-function NarrowPaneMenu() {
-  const { view, panel } = useLoc();
-  const linkState = useLinkState();
-  const chat = panel?.kind === 'foreman';
-  return (
-    <div className={styles.views} role="group" aria-label="Views">
-      {PANES.map(({ pane, label }) => (
-        <NarrowItem
-          key={pane}
-          label={label}
-          patch={pane === 'chat' ? { panel: foremanTab } : { view: pane, card: null, panel: null }}
-          on={pane === 'chat' ? chat : !chat && view === pane}
-          state={linkState}
-        />
-      ))}
-    </div>
-  );
-}
-
-function NarrowItem({
-  label,
-  patch,
-  on,
-  state,
-}: {
-  label: string;
-  patch: LocPatch;
-  on: boolean;
-  state: unknown;
-}) {
-  const to = useHrefFor(patch);
-  return (
-    <Link
-      to={to}
-      state={state}
-      className={`${styles.view} nowrap`}
-      aria-current={on ? 'true' : undefined}
-    >
-      {label}
-    </Link>
   );
 }

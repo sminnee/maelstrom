@@ -8,6 +8,7 @@ import { NewWork } from '../newwork/NewWork';
 import { CommOverlay } from '../comms/CommOverlay';
 import { TaskEditor } from '../tasklist/TaskEditor';
 import { TaskList } from '../tasklist/TaskList';
+import { NeedsYou } from '../needs/NeedsYou';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useBody } from '../layout/useBody';
 import { useLocSync } from '../nav/useLocSync';
@@ -89,6 +90,8 @@ function BodyShell() {
               <CommList place="slot" />
             ) : view === 'projects' ? (
               <ProjectList />
+            ) : view === 'needs' ? (
+              <NeedsYou />
             ) : editingTaskId ? (
               <OpenItemSplit>
                 <TaskList />

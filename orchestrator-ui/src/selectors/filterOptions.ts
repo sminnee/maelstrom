@@ -40,6 +40,9 @@ function originsOf(world: WorldView, view: View): Origin[] {
     case 'projects':
       // The view lists every project, filtered or not.
       return [];
+    case 'needs':
+      // Needs you lists the desk's nodes, under the Desk filters.
+      return originsOf(world, 'desk');
   }
 }
 

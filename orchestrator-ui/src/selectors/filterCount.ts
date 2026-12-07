@@ -9,7 +9,9 @@ import { OPEN_STATUSES } from './taskList';
  * button's count. Which view has which control mirrors `shell/FilterBar.tsx`;
  * a control added there is counted here too.
  */
-export function activeFilterCount(view: View, filters: Filters, listFilters: ListFilters): number {
+export function activeFilterCount(shown: View, filters: Filters, listFilters: ListFilters): number {
+  // Needs you holds the Desk filters.
+  const view = shown === 'needs' ? 'desk' : shown;
   const work = view === 'desk' || view === 'list';
   return [
     filters.project !== null,

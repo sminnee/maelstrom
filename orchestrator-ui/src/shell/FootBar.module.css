@@ -1,0 +1,66 @@
+/* The foot bar of the narrow layout: four places and New, over the safe area. */
+.bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: calc(var(--u) * 7);
+  padding: 0 calc(var(--u) * 1.75) env(safe-area-inset-bottom) var(--u-half);
+  border-top: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+/* A place: its icon over its label. The open one is Ink at 700, the rest Slate. */
+.place {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.placeButton {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--u) / 4);
+  padding: var(--u-half) 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  color: var(--slate);
+  text-decoration: none;
+}
+.place[data-on] .placeButton,
+.placeButton[data-on] {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* The count of waits: a Seal disc at the icon's top right. */
+.count {
+  position: absolute;
+  top: 0;
+  left: calc(50% + var(--u));
+  min-width: var(--u-2);
+  padding: 0 var(--u-half);
+  border-radius: var(--radius-pill);
+  background: var(--seal);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: var(--u-2);
+  text-align: center;
+  color: var(--on-seal);
+}
+
+/* New: the one Ink action, a round button that ends the bar. */
+.new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+  margin-left: var(--u-half);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--ground);
+}

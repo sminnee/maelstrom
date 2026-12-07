@@ -11,12 +11,25 @@ import { clickNode } from './renderApp';
  * app, and these read the DOM it produced or push the world past it.
  */
 
-/** A pane link of the top bar: a main view, or Chat. The narrow layout draws a group. */
+/** A pane link of the top bar of the wide and the medium layout: a main view, or Chat. */
 export const paneItem = (name: string) =>
-  within(
-    screen.queryByRole('navigation', { name: 'Views' }) ??
-      screen.getByRole('group', { name: 'Views' }),
-  ).getByRole('link', { name });
+  within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name });
+
+/** The foot bar of the narrow layout. */
+export const footBar = () => within(screen.getByRole('navigation', { name: 'Places' }));
+
+/**
+ * Go to a place: a pane link on the wide and the medium layout. On the narrow layout, a link
+ * of the foot bar, or an item of its More menu.
+ */
+export async function goToPlace(user: UserEvent, name: string) {
+  const foot = screen.queryByRole('navigation', { name: 'Places' });
+  if (!foot) return user.click(paneItem(name));
+  const link = within(foot).queryByRole('link', { name: new RegExp(`^${name}`) });
+  if (link) return user.click(link);
+  await user.click(within(foot).getByRole('button', { name: 'More' }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
 
 /** Whether a pane link's view is in front. */
 export const isShowing = (name: string) => paneItem(name).getAttribute('aria-current') === 'true';
