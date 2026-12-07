@@ -7,18 +7,14 @@
 }
 /* A lane's own name keeps the lane colour over the label's Slate. */
 .named {
+  composes: eyebrow from global;
   width: auto;
   padding: 0 var(--u);
   white-space: nowrap;
   color: var(--prussian);
 }
 .laneName {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  font-weight: 700;
-  line-height: calc(var(--u) * 2.25);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  composes: eyebrow from global;
   white-space: nowrap;
 }
 /* The lane tick: a short bar of the lane colour, beside a node's facts. */

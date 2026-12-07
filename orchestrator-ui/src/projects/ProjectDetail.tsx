@@ -77,11 +77,11 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
           <WorktreeTable project={row.id} />
         ) : (
           <dl className={styles.facts}>
-            <dt>main</dt>
+            <dt className={styles.term}>main</dt>
             <dd className={paths ? styles.mono : styles.faint} data-testid="project-main-path">
               {paths?.main ?? '…'}
             </dd>
-            <dt>worktrees</dt>
+            <dt className={styles.term}>worktrees</dt>
             <dd>
               {paths && (
                 <span className={styles.mono} data-testid="project-worktree-paths">
@@ -90,7 +90,7 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
               )}
               <span className={styles.faint}>{` ${row.openWorktrees} open`}</span>
             </dd>
-            <dt>linear</dt>
+            <dt className={styles.term}>linear</dt>
             <dd className={row.hasLinear ? undefined : styles.faint}>
               {row.hasLinear ? 'Linear' : 'none'}
             </dd>

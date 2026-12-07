@@ -20,8 +20,8 @@
   font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
-.facts dt {
-  color: var(--slate);
+.term {
+  composes: eyebrow from global;
 }
 .facts dd {
   margin: 0;

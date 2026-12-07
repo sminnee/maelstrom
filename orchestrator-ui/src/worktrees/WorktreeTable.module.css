@@ -21,11 +21,11 @@
   border-top: 1px solid var(--hairline);
 }
 .table th {
-  font-size: var(--text-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--slate);
+  font-weight: inherit;
+}
+/* The head row is a label: `th` takes its type from it. */
+.columns {
+  composes: eyebrow from global;
 }
 .table tbody tr:hover {
   background: color-mix(in srgb, var(--ground) 50%, transparent);

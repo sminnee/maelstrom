@@ -11,10 +11,8 @@
 }
 /* A label, as a popover's group has. */
 .heading {
+  composes: eyebrow from global;
   padding: var(--u-half) calc(var(--u) * 1.5);
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  color: var(--slate);
 }
 .row {
   position: relative;

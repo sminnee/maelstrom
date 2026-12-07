@@ -49,8 +49,6 @@
   background: var(--ground);
 }
 .group {
+  composes: eyebrow from global;
   padding: calc(var(--u) * 0.75) calc(var(--u) * 1.25) calc(var(--u) / 4);
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  color: var(--slate);
 }

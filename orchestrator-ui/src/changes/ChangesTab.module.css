@@ -306,13 +306,9 @@
 
 /* The file list's group names: a label, in the status column. */
 .listGroup {
+  composes: eyebrow from global;
   display: block;
   padding: var(--u-half) var(--head-inset) 0;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--slate);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .listGroupFiles {
   list-style: none;

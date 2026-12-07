@@ -24,7 +24,7 @@ export function ProjectList() {
         </AppButton>
       </div>
       <table className={styles.table}>
-        <thead>
+        <thead className={styles.columns}>
           <tr>
             <th>Project</th>
             <th>Worktrees</th>
