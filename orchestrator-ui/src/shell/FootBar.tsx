@@ -20,11 +20,7 @@ const PLACES: { view: View; icon: IconName; label: string }[] = [
 /** The views the More menu holds: its place is marked on them. */
 const IN_MORE: readonly View[] = ['comms', 'projects'];
 
-/**
- * The **Foot bar** of the narrow layout: Desk, Needs you, Tasks, More, and New. It is under
- * each view, and never under a pushed screen. Needs you counts the waits, hidden at 0. More
- * is a menu of the other places: Comms, Projects, Chat, Console, and About.
- */
+/** The **Foot bar**. Needs you hides its count at 0. */
 export function FootBar() {
   const { view } = useLoc();
   const { count } = useWaits();

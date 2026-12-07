@@ -237,7 +237,8 @@ what makes running work always visible: an agent shows the moment it starts, bef
 own desk entry arrives. It opens near-empty against the real server, because the world holds
 about 700 tasks across every project and most of them are finished. The task list lists every
 task with filters for status, project, branch and text, and each row toggles that task on or off
-the desk. The top bar links Desk, Tasks, Comms, Projects and Chat; see "The three layouts". The
+the desk. The top bar links Desk, Tasks, Comms, Projects and Chat, and a phone's **Foot bar**
+links its places; see "The three layouts". The
 filters are at the top of the desk and the task list: `shell/FilterTools.tsx` draws a Filter
 button with a popout, a chip for each chosen filter with a remove control, and a search button
 that opens the search field. A field with text stays open. `shell/DeskTools.tsx` adds the
@@ -260,10 +261,11 @@ under it.
 A filter change takes the canvas view back to the top left. A world update never moves the view
 of the canvas.
 
-The narrow layout has no room for the desk tools. A Filters button on the top bar opens
+The narrow layout has no room for the desk tools. Filter and search in a view's tools row open
 `shell/FilterBar.tsx` in a side sheet, as `<FilterBar layout="stack" />`: one control a row. The
-location's view is the one main view there, so the sheet holds only that view's controls. The button counts the filters off their
-default (`selectors/filterCount.ts`).
+location's view is the one main view there, so the sheet holds only that view's controls. Filter
+counts the filters off their default (`selectors/filterCount.ts`). Needs you holds the Desk
+filters: `filterView` in `selectors/filterOptions.ts` maps the view.
 
 `View` has one exhaustive switch, in `selectors/filterOptions.ts`. Its docstring in
 `store/uiSlice.ts` lists the other sites to edit by hand when it widens.
@@ -1086,8 +1088,8 @@ The session head keeps Stop the turn, Compact and Permission mode when its sessi
 the end of work is in the Task bar. The head keeps Resume unless the Task bar names it as the
 first tool of the session's node. The Stage tools name Resume in the `stopped` and `free` stages
 only, so an exited agent of a built task keeps Resume in its head. A session with no node keeps
-Resume and "End the work" in its head. The narrow layout draws the Task bar under a node's detail with `tools={false}`:
-the worktree and the **Tab picker**. The detail holds the row.
+Resume and "End the work" in its head. The narrow layout has no Task bar: see "The screen head
+and the node tabs".
 
 **The tab picker.** `panel/TabPicker.tsx` is the `+` after the last tab. It sits outside the
 `tablist`, so the arrow keys pass over it. Its menu lists a `Documents` heading, then `Sessions`,
@@ -1320,8 +1322,9 @@ In a panel narrower than 40rem, the strip stacks above the diff and hides the tr
 short there, and the file list in the scroll already jumps to a file. A container query sets
 this, because the panel's width, not the window's, decides.
 
-On a phone the rev list and the tree are in the side sheet. The screen strip names the rev and
-holds Prev and Next, so the scroll draws no title line. Only a file's head sticks there.
+On a phone the rev list and the tree are in the side sheet. The rev row under the **Node tabs**
+names the rev and holds Prev and Next, so the scroll draws no title line. Only a file's head
+sticks there.
 
 The scroll holds five parts, in this order:
 
@@ -1599,7 +1602,7 @@ page `brand/mockups/desk.html` keeps an older packing:
 
 - `deskLanes` gives each lane its nodes, each with its look, its **Can close row**, and its lane
   colour. The colour comes from the project's place among all the projects, which
-  `canvas/projectOrder.ts` reads from the world, so a filter does not change it.
+  `projectOrder` in `selectors/laneColour.ts` reads from the world, so a filter does not change it.
 - `packLanes` gives each node, lane line, **Worktree box** and Can close row its place. It also
   gives each thin **Follows link** its path, and each lane the gaps where a row passes over a
   riser. It reads the follows links from `graph.edges`, after `reduceEdges`, and ignores a link
@@ -2073,7 +2076,7 @@ The app draws one of three layouts, chosen by the viewport.
 | --- | --- | --- |
 | Wide | 1600px and wider | The main view on the left, the panel on the right |
 | Medium | 840px to 1599px | The main view, or the panel over it |
-| Narrow | below 840px, or a touch screen below 960px wide and 540px high | The deck list, one screen at a time |
+| Narrow | below 840px, or a touch screen below 960px wide and 540px high | One view and the **Foot bar**, or one pushed screen |
 
 A phone in landscape is the short touch screen: it stays narrow. Below 840px the canvas
 has no room for a node and a card beside it. Below 1600px a main view and the panel do not both fit
@@ -2086,8 +2089,8 @@ fails on a CSS file that writes a layout breakpoint or names undefined custom me
 that each query names the same layout as the hook. In the suite, `setViewport` in `test/setup.ts` sets the width, the height and the pointer
 kind that the `matchMedia` stub answers from.
 
-**The body.** The top bar links Desk, Tasks, Comms, Projects and Chat (`ui/PaneLink.tsx`). The
-first four are the location's view. Chat opens the **Foreman tab**. `ui.body` is `split`,
+**The body.** On the wide and the medium layout, the top bar links Desk, Tasks, Comms, Projects
+and Chat (`ui/PaneLink.tsx`). The first four are the location's view. Chat opens the **Foreman tab**. `ui.body` is `split`,
 `rightOnly` or `leftOnly`, and `bodyLayout` in `layout/useBody.ts` turns it, the layout and
 whether a tab is open into what the body draws:
 
@@ -2113,6 +2116,20 @@ The CSS carries cosmetic sizing only. `renderApp({ viewport: 'narrow' })` render
 `AppShell` branches first, so the narrow layout mounts no canvas and no panel: a phone renders
 no board it cannot use.
 
+**The places of a phone.** `shell/FootBar.tsx` draws the **Foot bar** under each view; More is a
+`ui/Menu`. The top bar of a view is the lockup on the desk, else the place's name, then the usage
+reading and the attention tag. `shell/useWaits.ts` gives the waits to the tag, the foot bar and
+`needs/NeedsYou.tsx`. Needs you has its own path,
+`/needs`, and `BodyShell` draws it too. A path with no screen redirects to `defaultDeskMode()`
+in `nav/location.ts`: `list` on a phone, else `graph`. The redirect reads `matchMedia`, because
+it runs in a route loader before any component.
+
+**The desk on a phone.** `deck/DeskListTools.tsx` is the tools row: the List or Graph switch,
+Filter with its count (`shell/FilterButton.tsx`), and search, which opens the Filters sheet with
+its Search field focused. A kanban path turns into the list in `MobileShell`, because the
+viewport is known only at render. `/desk/graph` draws `deck/MobileGraph.tsx` over `deskLanes`.
+The task list has the same tools row, with the Open or All switch in place of the mode switch.
+
 **The deck list** (`deck/`) tabs the desk by zone and opens on running. `selectors/deck.ts`
 derives it from `deriveGraph`, so the list and the canvas draw the same nodes in the same states.
 `deck/DeckRow.tsx` carries the canvas node's `data-state` and its `NodeIcon`, so the state
@@ -2135,26 +2152,35 @@ scrolls as a whole, so a frame round it holds the drop error in view.
 `shell/Desk.tsx` draws the desk tools, then the mode. In kanban and list, `deck/SlotCard.tsx`
 draws the open card at the view's right edge, round `ExpandedCard`.
 
-**One screen at a time.** The location gives the stack: its panel tab over its card's detail over
-its view. A row links to a node's card, and the detail's links add a session or a document as the
-panel tab. The strip's Close goes to the view; see "The URL". `shell/PanelLink.tsx` is the only control
-that opens a session or a document, so one href rule carries every link on every layout.
+**One screen at a time.** The location gives the screen: the panel tab, else the card's detail,
+over the view. A row links to a node's card, and the detail's links add a session or a document
+as the panel tab. The **Screen head**'s Back clears both and goes to the view; see "The URL".
+`shell/PanelLink.tsx` is the only control that opens a session or a document, so one href rule
+carries every link on every layout.
 
-**The screen strip and the side sheet.** A pushed screen has one row of chrome. `MobileShell` owns
-the open state and two DOM targets: the strip's action slot and the sheet's body. A screen renders
-`<ScreenStrip>` and `<ScreenSheet>` from `shell/ScreenChrome.tsx`, which portal into those targets.
-`useScreenChrome()` in `shell/screenChromeContext.ts` returns `null` outside a pushed narrow screen,
-so a panel tab draws its own head. The screen decides in TypeScript, not CSS, because the suite
-runs with no CSS. The open state holds the screen it was opened for, so a screen change closes the
-sheet. The two target setters stay out of the context value: the React compiler lint reads an
-object that holds a callback ref as a ref. Each screen puts these in the strip and
-in the side sheet:
+**The screen head and the node tabs.** `shell/ScreenHead.tsx` replaces the top bar on a pushed
+screen. `MobileShell` finds the screen's node: the card's, else the node of the panel tab's
+agent, document or worktree. `panel/nodeTabs.ts` builds the **Node tabs** from the node. A tab
+calls `go` with `replace`, so the history holds one entry for the node, and Back goes to the
+view. The detail is `ExpandedCard` alone.
 
-| Screen | Strip | Side sheet |
+**The side sheet.** `MobileShell` owns the open state and the sheet's body. A screen renders
+`<ScreenSheet>` from `shell/ScreenChrome.tsx`, which portals into the body. `useScreenChrome()`
+in `shell/screenChromeContext.ts` returns `null` outside a pushed narrow screen, so a panel tab
+draws its own head. The screen decides in TypeScript, not CSS, because the suite runs with no
+CSS. The open state holds the screen it was opened for, so a screen change closes the sheet.
+The target setter stays out of the context value: the React compiler lint reads an object that
+holds a callback ref as a ref. Each screen puts these in a body row and in the side sheet:
+
+| Screen | Body row | Side sheet |
 | --- | --- | --- |
-| Changes | the rev; `‹` `›` for a commit | the branch and Refresh, the rev list, the file tree |
-| Session | the agent; Stop | the state, the mode, the meta line, Compact, the subagents |
-| Document | the title | the task, phase, version, status, Session link, siblings |
+| Detail | none | the worktree's Changes, Sync and menu |
+| Changes | the rev row: the rev; `‹` `›` for a commit | the branch and Refresh, the rev list, the file tree |
+| Session | the status row: the node, the id, the state, the meta line, Stop | the More menu, the subagents, the worktree's actions |
+| Document | none | the task, phase, version, status, Session link, siblings |
+
+Stop hides while a **Decision** shows: the Decision is the act. A phone's Decision shows the
+agent's last message only (`said` on `DecisionCard`); the wide layout shows three.
 
 `ui/SideSheet.tsx` draws every side sheet: the dialog at the right
 edge, and a head row that starts with a bare × named Close. The More sheet and the Filters sheet both use it.
@@ -2166,7 +2192,7 @@ after 8px, and lets a vertical drag go.
 | Gesture | Code | What it does |
 | --- | --- | --- |
 | A row swipes left | `gesture/useSwipeAction.ts`, `deck/useRowAction.tsx` | Runs the row's **Swipe action** past the threshold. |
-| A swipe in from the right edge | `gesture/useEdgeSwipe.ts` | Opens Filters on the deck list, More on a pushed screen. |
+| A swipe in from the right edge | `gesture/useEdgeSwipe.ts` | Opens Filters on a view, More on a pushed screen. |
 | A sheet drags right | `gesture/useSheetDrag.ts`, in `ui/SideSheet.tsx` | Closes the sheet. |
 
 - The row threshold is 80px or 35% of the row's width, whichever is more. The row gets
@@ -2219,9 +2245,8 @@ as its detail screen and the panel tab as a screen over it.
 `SCREENS` in `nav/location.ts` holds the path patterns, one route each. `nav/routes.tsx` declares
 them under one layout route that draws the shell, so a move between screens keeps the shell
 mounted. A catch-all route's loader redirects any other path. `/desk` and the card paths from
-before the desk had modes, such as `/desk/task/<id>`, redirect to the same card in graph mode, so
-an old link still opens its card. The narrow layout draws only the list: `MobileShell` replaces a
-graph or kanban path with the list path. `useLoc` reads the matched screen,
+before the desk had modes, such as `/desk/task/<id>`, redirect to the same card in the default
+mode, so an old link still opens its card. `useLoc` reads the matched screen,
 its params and the search into a `Loc`. `toHref` fills the same patterns with `generatePath` and
 leaves every default out. `nav/location.test.ts` round-trips each row above.
 
@@ -2246,9 +2271,10 @@ entry records the href it was pushed from. These moves replace the entry instead
 - The pager of the open task, so Back closes the task.
 - Collapsing a card whose node a filter hid: Back must not return to what is gone.
 - Dropping a branch filter that left the world: the user did not pick it.
-- The attention tag's zone move, on the entry under the detail, so Close lands on a list that
+- The attention tag's zone move, on the entry under the detail, so Back lands on a list that
   holds the node.
-- A redirect, such as `/` to `/desk/graph`, or a narrow graph path to its list path.
+- A **Node tabs** tap, so Back from any screen of a node goes to the view.
+- A redirect, such as `/` to `/desk/graph`, or a narrow kanban path to its list path.
 
 A close goes back: closing the editor, the new-work form, a card or the active tab. When the
 entry was pushed from the location the close leads to, the close is the browser's Back, so a
@@ -2258,10 +2284,9 @@ later Back does not reopen what was closed. Otherwise, as on a copied link, it r
 the router's location when it runs, not the one the component rendered with. Two moves built from
 one rendered copy would undo each other: a tab close followed by an effect that collapses a card.
 
-**Close on a phone.** The narrow layout's strip has Close. Close on a session, a document or the
-changes drops the panel tab, so it goes to the detail under it. Close on a detail drops the card
-and the panel tab as one close, so it goes to the view. The attention tag pushes an entry for each
-node it opens, so a Back button would go through each of them. The browser's Back still does.
+**Back on a phone.** The **Screen head**'s Back drops the card and the panel tab as one close, so
+it goes to the view. The attention tag pushes an entry for each node it opens, so the browser's
+Back goes through each of them.
 
 **Tests and stories.** `renderApp({ url })` mounts the app on a memory router and returns it, so a
 test reads `router.state.location` and calls `router.navigate(-1)`. A move is a router navigation,

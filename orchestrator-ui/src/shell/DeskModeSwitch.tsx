@@ -4,7 +4,7 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 
 const MODE_LABELS: Record<DeskMode, string> = { graph: 'Graph', kanban: 'Kanban', list: 'List' };
 
-/** The **Desk mode** switch: one icon segment for each of `modes`. A phone has no kanban. */
+/** The **Desk mode** switch: one icon segment for each of `modes`. */
 export function DeskModeSwitch({ modes = DESK_MODES }: { modes?: readonly DeskMode[] }) {
   const { mode, card } = useLoc();
   const go = useGo();

@@ -9,21 +9,14 @@ export default { title: 'Shell / Phone' };
 const phone = (path: string): Story => {
   const story: Story = () => (
     <div style={{ height: '100vh' }}>
-      <FakeApp
-        scenario="mockup"
-        router={createMemoryRouter(routes, { initialEntries: [path] })}
-      />
+      <FakeApp scenario="mockup" router={createMemoryRouter(routes, { initialEntries: [path] })} />
     </div>
   );
   story.meta = { width: 'xsmall' };
   return story;
 };
 
-/**
- * The desk, with the foot bar: Desk, Needs you with its count, Tasks, More and New. Compare it
- * with `/brand/mockups/mobile.html`, in both schemes. Open More for Comms, Projects, Chat,
- * Console and About.
- */
+/** The desk, with the foot bar. Compare it with `/brand/mockups/mobile.html`, in both schemes. */
 export const Desk = phone('/desk/list');
 
 /** Tasks: the top bar names the place, and the foot bar marks it. */
