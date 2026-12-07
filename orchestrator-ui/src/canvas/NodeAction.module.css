@@ -1,0 +1,39 @@
+/* The quiet action of a collapsed node: `.node-acts` and `.node-btn` of brand/mockups/desk.css. */
+.acts {
+  display: flex;
+  margin-top: calc(var(--u) * 0.375);
+}
+.acts .act {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: calc(var(--u) * 0.375);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--u) * 2);
+  color: var(--slate);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.acts .act:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+.acts .act svg {
+  width: calc(var(--u) * 1.5);
+  height: calc(var(--u) * 1.5);
+}
+/* On a card, the node waits on the user now, so the action is Ink. */
+.acts[data-card] .act {
+  font-weight: 700;
+  color: var(--ink);
+}
+/* The first attention item of the view: Seal text. */
+.acts[data-primary] .act {
+  color: var(--seal-text);
+}

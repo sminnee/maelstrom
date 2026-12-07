@@ -62,7 +62,7 @@ function Label({ children }: { children: ReactNode }) {
 }
 
 /** The node as the graph draws it, at the top left of a box the size of its place. */
-function Node({ node }: { node: GraphNode }) {
+function Node({ node, primary = false }: { node: GraphNode; primary?: boolean }) {
   return (
     <div style={{ position: 'relative', width: 160, height: 140 }}>
       <TaskNode
@@ -74,16 +74,25 @@ function Node({ node }: { node: GraphNode }) {
         expanded={false}
         selected={false}
         focused={false}
+        primary={primary}
       />
     </div>
   );
 }
 
-function Cell({ label, node }: { label: string; node: GraphNode }) {
+function Cell({
+  label,
+  node,
+  primary = false,
+}: {
+  label: string;
+  node: GraphNode;
+  primary?: boolean;
+}) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--u)' }}>
       <Label>{label}</Label>
-      <Node node={node} />
+      <Node node={node} primary={primary} />
     </div>
   );
 }
@@ -108,6 +117,33 @@ export const AllStates: Story = () => (
     </div>
   </Board>
 );
+
+/**
+ * The quiet action of each node that waits on the user: its first **Stage tool** below the title.
+ * The first attention node has its action in Seal text; a card has it in Ink, a small node in
+ * Slate. Check that the action line does not reach the next row of the graph (140 px).
+ */
+export const WaitingActions: Story = () => {
+  const waiting = byState.filter(({ state }) =>
+    ['needs-attention', 'unanswered', 'ready', 'exited', 'awaiting-merge', 'done'].includes(state),
+  );
+  return (
+    <Board>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+          gap: 'var(--u-3)',
+          width: '100%',
+        }}
+      >
+        {waiting.map(({ state, label, node }, i) => (
+          <Cell key={state} label={`${state} · ${label}`} node={node} primary={i === 0} />
+        ))}
+      </div>
+    </Board>
+  );
+};
 
 /**
  * The pair the split exists for. A process that is up and waiting at a prompt,

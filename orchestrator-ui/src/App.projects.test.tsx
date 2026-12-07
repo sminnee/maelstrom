@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { keys } from './api/keys';
 import { fakeSystem } from './fake/fakeServer';
 import { faultKey } from './fake/operations';
 import { paneItem } from './test/appHelpers';
@@ -278,8 +279,10 @@ describe('the About box', () => {
     },
   ])('shows each remote host, and $said', async ({ client, said }) => {
     const user = userEvent.setup();
-    const { server } = await renderApp({ scenario: 'remote-host' });
+    const { server, queryClient } = await renderApp({ scenario: 'remote-host' });
     server.world.client = client;
+    // A waiting node's actions read the client at load. It never changes in a page's life.
+    await act(() => queryClient.invalidateQueries({ queryKey: keys.client() }));
 
     await user.click(screen.getByRole('button', { name: 'About maelstrom' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'About maelstrom' }));

@@ -2,7 +2,9 @@ import type { DragEvent } from 'react';
 import { Link } from 'react-router';
 import { useOwnHost } from '../api/host';
 import { useUnitOperation } from '../console/useConsole';
+import { NodeAction } from '../canvas/NodeAction';
 import type { NodeLook } from '../canvas/nodeLook';
+import { useWaitingTool } from '../canvas/useWaitingTool';
 import { CommRefs, NodeText } from '../canvas/NodeText';
 import { useLinkState } from '../nav/useNav';
 import { cardPr } from '../selectors/cardPr';
@@ -28,6 +30,7 @@ export function KanbanCard({
   node,
   look,
   selected,
+  primary = false,
   to,
   onDragStart,
   onDragEnd,
@@ -36,6 +39,8 @@ export function KanbanCard({
   look: NodeLook;
   /** The node's card is open. */
   selected: boolean;
+  /** The node is the first attention item of the view: its action is in Seal text. */
+  primary?: boolean;
   /** The href of the node's card. */
   to: string;
   onDragStart: () => void;
@@ -47,6 +52,7 @@ export function KanbanCard({
   const draggable = node.kind === 'task' && op?.state !== 'running';
   const live = look.prominence === 'card';
   const pr = cardPr(node);
+  const waiting = useWaitingTool(node, look);
   return (
     <div
       className={live ? `${textStyles.card} ${styles.item} ${styles.live}` : styles.item}
@@ -55,6 +61,7 @@ export function KanbanCard({
       data-prominence={look.prominence}
       data-waits={look.waits}
       data-selected={selected || undefined}
+      data-acts={waiting ? true : undefined}
       draggable={draggable}
       onDragStart={
         draggable
@@ -92,6 +99,15 @@ export function KanbanCard({
             </div>
             <CommRefs ids={node.task?.comms ?? []} />
           </>
+        )}
+        {waiting && (
+          <NodeAction
+            node={node}
+            look={look}
+            first={waiting}
+            primary={primary}
+            className={live ? undefined : styles.quietAction}
+          />
         )}
       </div>
       {!live && look.cleanUp && <CleanUpFlag kind={look.cleanUp} iconOnly />}
