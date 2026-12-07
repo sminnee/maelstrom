@@ -2049,7 +2049,8 @@ as every file outside `/assets/`.
 Enable calls `Notification.requestPermission()` first in the tap: iOS refuses the ask after an
 await. It then subscribes with the server's VAPID key and PUTs the subscription with every kind.
 A kind switch PUTs at once. Turn off unsubscribes and DELETEs the device. Send a test shows the
-push service's answer.
+push service's answer. When Enable, Send a test or Turn off fails, the button shows the error
+message until the next tap: a phone cannot show the `title` that holds it by default.
 
 The device id is made once and kept in local storage as `mael.pushDevice`. Plain HTTP has no
 `crypto.randomUUID`, so the id falls back to random bytes. `push/subscribe.ts` holds the browser
