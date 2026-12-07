@@ -55,6 +55,7 @@ from mael_domain.notebook_root import (
 from mael_domain.operation_store import SqliteOperationStore
 from mael_domain.orchestrator_data import SqliteOrchestratorDataStore
 from mael_domain.pr_ledger_store import SqlitePrLedgerStore
+from mael_domain.push.store import PushDeviceStore, SqlitePushDeviceStore
 from mael_domain.release_bundle.layout import installed_web_root
 from mael_domain.session_logs import SessionLogArchive
 from mael_domain.ssh_target import SshTarget
@@ -91,6 +92,7 @@ from .codex_daemon import CodexDaemonClient
 from .daemon_bridge import DaemonRouter
 from .gate_source import watch_gates
 from .language_servers import LanguageServers
+from .push import PushNotifier, WebPushSender, ensure_vapid_key, public_key
 from .remote_hosts import RemoteHost
 from .routes import Bind, build_app, serve_app
 from .server import WORKTREE_POLL_SECS, Orchestrator
@@ -517,6 +519,9 @@ LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
 DEFAULT_LOG_LEVEL = "INFO"
 
+#: The VAPID ``sub`` claim of a server with no public ``https://`` URL.
+PUSH_SUBJECT = "https://localhost"
+
 
 def setup_logging(level: str = DEFAULT_LOG_LEVEL) -> None:
     """Send timestamped logs to stderr, which ``mael env`` captures to a file.
@@ -542,6 +547,22 @@ def _log_unhandled(_loop: asyncio.AbstractEventLoop, context: dict) -> None:
         "unhandled error in the event loop: %s",
         context.get("message", "(no message)"),
         exc_info=context.get("exception"),
+    )
+
+
+def build_push(orch: Orchestrator, devices: PushDeviceStore) -> PushNotifier:
+    """The notifier that sends ``orch``'s new attention items to ``devices``.
+
+    Makes the VAPID key at the first start. See ``docs/dev/orchestrator-server.md``,
+    "The VAPID key".
+    """
+    vapid = ensure_vapid_key(notebook_root())
+    subject = orch.own_url if orch.own_url.startswith("https://") else PUSH_SUBJECT
+    return PushNotifier(
+        devices,
+        WebPushSender(vapid, subject),
+        lambda: orch.world,
+        key=public_key(vapid),
     )
 
 
@@ -584,6 +605,7 @@ def run_server(
             log.info("minted the %s key", scope)
         await sweep(auth_store, datetime.now(timezone.utc))
         orchestrator.delegate_keys = auth_store
+        orchestrator.push = build_push(orchestrator, SqlitePushDeviceStore(db))
         party = AuthParty(
             auth_store, user_name=user_name(), ui_origins=frozenset(ui_origins)
         )

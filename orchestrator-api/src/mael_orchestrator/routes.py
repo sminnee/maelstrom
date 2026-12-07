@@ -30,6 +30,7 @@ from mael_domain.diff_groups import group_files, read_diff_groups
 from mael_domain.live_feedback_key import verify
 from mael_domain.operation_store import operation_number
 from mael_domain.protocol import HOST_ID, TaskDetail, document_row, task_row
+from mael_domain.push.store import PUSH_KINDS, PushDevice
 from mael_domain.session_logs import BadSessionPack
 from mael_domain.system_info import system_reply
 from mael_domain.worktree_changes import (
@@ -50,6 +51,7 @@ from .clients import client_is_local
 from .errors import BadBody, error_response, read_body
 from .hubs import Lagging
 from .lsp_client import LspError
+from .push import PushNotifier
 from .remote_hosts import HostUnreachable
 from .server import Orchestrator, task_document_refusal
 from .voice import Voice, VoiceRefused, VoiceUnavailable
@@ -244,6 +246,11 @@ def build_app(
     app.router.add_get("/api/linear/issues", _linear_issues)
     app.router.add_post("/api/linear/tasks", _linear_plan)
     app.router.add_post("/api/attachments", _upload_attachment)
+    app.router.add_get("/api/push/key", _push_key)
+    app.router.add_put("/api/push/devices/{id}", _save_push_device)
+    app.router.add_get("/api/push/devices/{id}", _push_device)
+    app.router.add_delete("/api/push/devices/{id}", _delete_push_device)
+    app.router.add_post("/api/push/devices/{id}/test", _test_push_device)
     app.router.add_get("/api/voice", _voice)
     app.router.add_post("/api/voice/transcription", _voice_transcription)
     app.router.add_post("/api/voice/speech", _voice_speech)
@@ -1946,6 +1953,97 @@ async def _dismiss(request: web.Request) -> web.StreamResponse:
         },
         status=202,
     )
+
+
+# -- push notifications --
+
+
+def _push_or_none(request: web.Request) -> PushNotifier | None:
+    return request.app[ORCH].push
+
+
+def _no_push() -> web.Response:
+    return error_response("push_unavailable", "Push notifications are not set up")
+
+
+async def _push_key(request: web.Request) -> web.Response:
+    """The VAPID public key a browser subscribes with."""
+    push = _push_or_none(request)
+    if push is None:
+        return _no_push()
+    return web.json_response({"key": push.key})
+
+
+async def _save_push_device(request: web.Request) -> web.Response:
+    """Replace the device's subscription and the kinds it pushes.
+
+    The body is ``{subscription: {endpoint, keys: {p256dh, auth}}, kinds}``.
+    """
+    push = _push_or_none(request)
+    if push is None:
+        return _no_push()
+    try:
+        body = await read_body(request)
+    except BadBody as exc:
+        return error_response("invalid", str(exc))
+    subscription = body.get("subscription")
+    keys = subscription.get("keys") if isinstance(subscription, dict) else None
+    kinds = body.get("kinds", list(PUSH_KINDS))
+    if not (
+        isinstance(subscription, dict)
+        and isinstance(keys, dict)
+        and all(
+            isinstance(v, str) and v
+            for v in (
+                subscription.get("endpoint"),
+                keys.get("p256dh"),
+                keys.get("auth"),
+            )
+        )
+    ):
+        return error_response("invalid", "A device needs a push subscription")
+    if not (isinstance(kinds, list) and all(k in PUSH_KINDS for k in kinds)):
+        return error_response("invalid", f"kinds must be some of {PUSH_KINDS}")
+    device = PushDevice(
+        id=request.match_info["id"],
+        endpoint=subscription["endpoint"],
+        p256dh=keys["p256dh"],
+        auth=keys["auth"],
+        kinds=kinds,
+    )
+    await push.devices.save_device(device)
+    return web.json_response({"kinds": device.kinds})
+
+
+async def _push_device(request: web.Request) -> web.Response:
+    """The kinds the device pushes, or 404 when it has no subscription."""
+    push = _push_or_none(request)
+    if push is None:
+        return _no_push()
+    device = await push.devices.read_device(request.match_info["id"])
+    if device is None:
+        return error_response("unknown_id", "This device has no subscription")
+    return web.json_response({"kinds": device.kinds})
+
+
+async def _delete_push_device(request: web.Request) -> web.Response:
+    """Turn notifications off for the device."""
+    push = _push_or_none(request)
+    if push is None:
+        return _no_push()
+    await push.devices.delete_device(request.match_info["id"])
+    return web.json_response({})
+
+
+async def _test_push_device(request: web.Request) -> web.Response:
+    """Push a test notification to the device alone; answer with the push service's status."""
+    push = _push_or_none(request)
+    if push is None:
+        return _no_push()
+    device = await push.devices.read_device(request.match_info["id"])
+    if device is None:
+        return error_response("unknown_id", "This device has no subscription")
+    return web.json_response({"status": await push.send_test(device)})
 
 
 # -- voice --

@@ -2436,6 +2436,72 @@ rather than a half-written task, and all four UI surfaces share one path.
 The size cap is 5 MB, and the bytes must sniff as PNG, JPEG, GIF or WEBP. Both refusals answer
 400 `invalid`.
 
+## Push notifications
+
+The server sends a **Push notification** for each new **Attention item** that a surface shows. It
+uses Web Push with a Voluntary Application Server Identification (VAPID) key, through
+`pywebpush`. The code is `push.py`, and the store is `mael_domain/push/store.py`.
+
+```
+_apply ──▶ PushNotifier.mark ──2 s──▶ flush: waiting_on_user, diff
+   ──▶ PushSender ──▶ push service (Apple, Google, Mozilla) ──▶ sw.js ──▶ /link?uri=…
+```
+
+`_apply` calls `mark` when its notices name an `attention`, an `agent` or a `task`. The first
+mark starts a 2 s timer. At its end, `flush` reads `waiting_on_user` once. So `_apply` stays
+cheap, and a burst on one task gives one notification.
+
+`flush` pushes each item that is shown, not pushed before, and raised after the notifier
+started. These rules have these results:
+
+- A dormant item, and an item on a history task, never pushes: no surface shows it.
+- A restart, or a backlog replay, does not send old items again.
+- An item leaves the pushed set when it clears. When the same item opens again, it pushes again.
+
+The items of one task, else of one agent, go as one notification. The payload is JSON:
+
+| Field | Value |
+|---|---|
+| `title` | The task title, else `maelstrom` |
+| `body` | The oldest item's summary, then "and N more" |
+| `tag` | The task id, else the agent id. A newer notification with the tag replaces the older one |
+| `uri` | The **Link card** URI: `mael:doc/<id>` for a document review, else `mael:task/<project>/<id>`, else `mael:session/<agent id>` |
+| `badge` | The count of shown open items |
+
+Each push has urgency `high`, a time to live of 1 day, and a `Topic` header: the first 32 hex
+characters of the tag's SHA-256. A push service keeps one push per topic, so a queued push for the
+task is replaced. Each device gets only the items of the kinds it picked.
+
+A push service answer of 404 or 410 deletes the device: the subscription is gone. Any other
+failure keeps the device and logs a warning. A good push records its time on the device.
+
+A clear sends no push. iOS shows every push, so a silent clear is not possible. The open app
+updates the badge and closes old notifications. See `docs/dev/orchestrator-ui.md`.
+
+### The VAPID key
+
+`cli.py` makes the key pair at the first start and keeps it at `<notebook root>/push/vapid.pem`,
+mode 0600. Delete the file to rotate the key. A device then gets no push until its app opens
+again: the app subscribes with the new key. The
+`sub` claim is the server's `orchestrator_url` when it is `https://`, else `https://localhost`.
+So no personal address goes to a push service.
+
+### The routes
+
+| Route | Body | Returns |
+|---|---|---|
+| `GET /api/push/key` | | `{key}`: the VAPID public key, base64url |
+| `PUT /api/push/devices/{id}` | `{subscription: {endpoint, keys: {p256dh, auth}}, kinds}` | `{kinds}`. Replaces the device |
+| `GET /api/push/devices/{id}` | | `{kinds}`, or `unknown_id` |
+| `DELETE /api/push/devices/{id}` | | `{}` |
+| `POST /api/push/devices/{id}/test` | | `{status}`: the push service's HTTP status, `0` when it could not be reached; or `unknown_id` |
+
+The UI makes the device id once and keeps it in local storage. `kinds` defaults to every kind. A
+server with no notifier answers `push_unavailable`, 409. Each route needs a sign-in.
+
+A **Remote host**'s items reach `_apply` on the parent, so the parent pushes them. A remote host
+pushes only to its own devices.
+
 ## Voice
 
 Three routes serve **Voice mode**. They proxy OpenAI, so the key never reaches the browser.
@@ -2577,6 +2643,7 @@ The world is validated before the host is asked.
 | `wrong_wait_kind` | An answer to a permission, or an approve of a question. A deny suits every kind |
 | `stale_version` | The document version is not current |
 | `voice_unavailable` | No OpenAI key resolves for **Voice mode**. 409. See "Voice" |
+| `push_unavailable` | The server has no **Push notification** sender. 409. See "Push notifications" |
 | `too_large` | A voice clip over 25 MB. 413. An attachment over its cap is still `invalid` |
 | `upstream_failed` | OpenAI refused a voice call, or could not be reached. 502 |
 | `cannot_update` | `self.update` on a development build, or `mael self update --detach` refused; the message carries its stderr. 409 |

@@ -237,6 +237,7 @@ from .operations import (
     OperationRunner,
     worktree_key,
 )
+from .push import PushNotifier
 from .remote_hosts import MERGED_KINDS, HostUnreachable, RemoteHost, owns
 from .sources import (
     CloseBlocked,
@@ -322,6 +323,8 @@ BACKLOG_TIMEOUT_SECS = 5.0
 CHILD_DETACH_SECS = 5.0
 #: How long a Compaction hold lasts when no outcome comes. Matches the UI's compact backstop.
 COMPACT_BACKSTOP_SECS = 300.0
+#: The notice kinds that can change which attention items are shown.
+_PUSH_NOTICES = frozenset(("attention", "agent", "task"))
 
 
 def _kilo(tokens: int) -> str:
@@ -906,6 +909,9 @@ class Orchestrator:
         self.epoch = uuid.uuid4().hex[:8]
         self.notices = NoticeHub(notice_coalesce)
         self.notices.on_first_subscriber = self._watch_arrived
+        #: Sends a **Push notification** for each new shown attention item.
+        #: ``None`` pushes nothing. See ``push.py``.
+        self.push: PushNotifier | None = None
         #: The catch-up read an arriving client triggers, kept so it can be
         #: cancelled at stop and awaited by a test.
         self._catch_up: asyncio.Task[None] | None = None
@@ -1068,6 +1074,8 @@ class Orchestrator:
             self._pollers.append(asyncio.create_task(self._sample_metrics()))
         if self.session_logs is not None:
             self._pollers.append(asyncio.create_task(self._sweep_session_logs()))
+        if self.push is not None:
+            self.push.start()
 
     async def stop(self) -> None:
         # First: a shielded PR read outlives its cancelled caller, and must not
@@ -1106,6 +1114,8 @@ class Orchestrator:
         self._pollers = []
         self._catch_up = None
         self._event_read = None
+        if self.push is not None:
+            await self.push.stop()
         await self.build_queue.stop()
         await self.operations.stop()
         await asyncio.gather(*self._server_stops, return_exceptions=True)
@@ -1301,6 +1311,8 @@ class Orchestrator:
             self.task_revision += 1
         if "comm" in notices:
             self.comm_revision += 1
+        if self.push is not None and _PUSH_NOTICES.intersection(notices):
+            self.push.mark()
         self.notices.notify(notices)
 
     def _task_edits(self, events: list[ServerEvent]) -> list[tuple[str, Task]]:

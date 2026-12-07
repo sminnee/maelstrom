@@ -13,6 +13,10 @@ dependencies = [
     "aiohttp>=3.13",
     "psutil>=6",
     "webauthn>=2.5",
+    "pywebpush>=2.5.0",
+    "py-vapid>=1.9",
+    "cryptography>=43",
+    "requests>=2.32",
 ]
 
 [project.scripts]
