@@ -1,0 +1,13 @@
+/* One row of tools over the desk on a phone. */
+.tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--u-2);
+  padding: var(--u-half) var(--u-2);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--ground);
+}
+.spacer {
+  flex: 1;
+}

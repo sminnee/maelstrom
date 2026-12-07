@@ -1,33 +1,32 @@
 import type { DragEvent } from 'react';
 import { Link } from 'react-router';
 import { useLinkState } from '../nav/useNav';
-import { useDocuments } from '../api/documents';
 import { useOwnHost } from '../api/host';
 import { worktreeName } from '../selectors/worktrees';
-import { driftLabel } from '../protocol/progress';
 import type { GraphNode } from '../selectors/graph';
-import { nodeIdLine, nodeTitle } from '../selectors/graph';
+import { nodeTitle } from '../selectors/graph';
 import { cardPr } from '../selectors/cardPr';
-import { documentTab } from '../selectors/tabs';
-import { PanelLink } from '../shell/PanelLink';
 import { GateLozenge } from '../shell/GateLozenge';
-import { PrChip } from '../shell/PrChip';
-import { MergeRequestChip } from '../shell/MergeRequestChip';
-import { CommChips } from '../comms/CommChip';
 import { useSwipeAction } from '../gesture/useSwipeAction';
 import { useUnitOperation } from '../console/useConsole';
 import { nodeUnit, unitWords } from '../selectors/operations';
 import { nodeLook } from '../canvas/nodeLook';
+import { CommRefs, DriftFlag, stateWords } from '../canvas/NodeText';
 import { NodeIcon } from '../ui/NodeIcon';
+import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
+import { PrRef } from '../ui/meta/PrRef';
+import { WorktreeChip } from '../ui/meta/WorktreeChip';
+import { useNow } from '../ui/useNow';
 import styles from './DeckRow.module.css';
 import { useRowAction } from './useRowAction';
 
 /**
  * One node in the deck list.
  *
- * It reads three registers: the title, the node shape and the state in
- * words, then the identity. The shape comes from `nodeLook`, as on the
- * canvas. The row is a link: a tap opens the node.
+ * It reads as the kanban does: a node that works or waits is live, with its node at 20 px, its
+ * title at 700 and its state words. Each other node is quiet: a 14 px node and a plain title.
+ * Then the facts: the worktree, the PR, the clean-up flag, the gate and the comms. An attention
+ * item has a Seal rule on its left. The row is a link: a tap opens the node.
  *
  * A row whose work can start or has ended swipes left to Launch or Dismiss
  * (CONTEXT.md, "Swipe action"). The action shows behind the row as it moves.
@@ -47,20 +46,25 @@ export function DeckRow({
   /** The kanban's drag handlers. Without them the row does not drag. */
   drag?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void };
 }) {
-  const documentId = node.attention.find((a) => a.documentId)?.documentId;
-  const documents = useDocuments();
   const linkState = useLinkState();
   const { idPrefix } = useOwnHost();
-  const documentTitle = documentId
-    ? documents.data?.documents.find((d) => d.id === documentId)?.title
-    : undefined;
+  const now = useNow();
   const op = useUnitOperation(nodeUnit(node));
   // While an operation runs on the unit, nothing else may act on it.
   const rowAction = useRowAction(node);
   const action = op?.state === 'running' ? null : rowAction;
-  const words = op ? unitWords(op) : node.reason || node.progress.words;
   const swipe = useSwipeAction(action?.run ?? null);
   const look = nodeLook(node);
+  const live = look.prominence === 'card';
+  // The words of the row: its operation, else the state of a live node, else a stop.
+  const words = op
+    ? unitWords(op)
+    : live
+      ? stateWords(node, look, now)
+      : look.mark === 'stopped'
+        ? node.progress.words
+        : null;
+  const pr = cardPr(node);
   return (
     <div
       className={styles.row}
@@ -69,6 +73,8 @@ export function DeckRow({
       data-testid="deck-row"
       data-task-id={node.id}
       data-state={node.progress.state}
+      data-live={live || undefined}
+      data-waits={look.waits}
       data-operation={op?.state}
       draggable={drag !== undefined}
       onDragStart={drag?.onDragStart}
@@ -102,55 +108,39 @@ export function DeckRow({
         // release must still reach the hook to end it.
         {...swipe.handlers}
       >
-        <span className={styles.title}>{nodeTitle(node, idPrefix)}</span>
-        <span className={styles.status}>
-          <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={14} decorative />
-          <span className={`${styles.state} truncate`} title={words}>
-            {words}
+        <NodeIcon
+          state={look.mark}
+          built={look.built}
+          waits={look.waits}
+          size={live ? 20 : 14}
+          decorative
+        />
+        <span className={styles.text}>
+          <span className={styles.title}>{nodeTitle(node, idPrefix)}</span>
+          <span className={styles.facts}>
+            {words && (
+              <span
+                className={`${look.waits === 'attention' ? styles.needs : ''} truncate`}
+                title={words}
+              >
+                {words}
+              </span>
+            )}
+            {showProject && node.task && (
+              <span className="truncate" title={node.task.project}>
+                {node.task.project}
+              </span>
+            )}
+            {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
+            {/* Not a link: the whole row is one, and an anchor may not nest inside one. */}
+            {pr && <PrRef pr={{ ...pr, url: '' }} />}
+            {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
+            <DriftFlag node={node} />
+            {node.worktree?.gate && <GateLozenge gate={node.worktree.gate} interactive={false} />}
+            <CommRefs ids={node.task?.comms ?? []} />
           </span>
-          {node.progress.drift && (
-            <span
-              className={styles.drift}
-              role="img"
-              aria-label={driftLabel(node.progress)}
-              data-drift={node.progress.drift}
-            >
-              ▲
-            </span>
-          )}
-        </span>
-        <span className={styles.meta}>
-          {showProject && node.task && (
-            <span className={`${styles.project} truncate`} title={node.task.project}>
-              {node.task.project}
-            </span>
-          )}
-          <span className={`${styles.id} truncate`} title={nodeIdLine(node)}>
-            {nodeIdLine(node)}
-          </span>
-          {node.worktree && (
-            <span className={`${styles.worktree} truncate`}>
-              {worktreeName(node.worktree, idPrefix)}
-            </span>
-          )}
-          <PrChip pr={cardPr(node)} link={false} className={styles.pr} />
-          <MergeRequestChip mr={node.worktree?.mergeRequest} interactive={false} />
-          {node.worktree?.gate && <GateLozenge gate={node.worktree.gate} interactive={false} />}
-          <CommChips ids={node.task?.comms ?? []} interactive={false} />
         </span>
       </Link>
-      {/* The badge sits outside the row's own link: it opens the document
-          the agent waits on, which is a different destination. */}
-      {node.progress.state === 'needs-attention' && documentId && (
-        <PanelLink
-          tab={documentTab(documentId)}
-          className={styles.badge}
-          aria-label={`needs attention: open ${documentTitle ?? 'the document'}`}
-          icon={false}
-        >
-          !
-        </PanelLink>
-      )}
     </div>
   );
 }

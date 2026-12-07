@@ -72,7 +72,8 @@ describe('the narrow layout', () => {
     expect(deckRows()).toContain('NORT-9.1');
   });
 
-  it('draws the desk as the list in every mode, with five tabs and no mode switch', async () => {
+  it('turns a kanban path into the list, and switches between List and Graph', async () => {
+    const user = userEvent.setup();
     const { router } = await renderApp({
       viewport: 'narrow',
       url: '/desk/kanban/task/NORT-12?zone=done',
@@ -80,8 +81,7 @@ describe('the narrow layout', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/desk/list/task/NORT-12'));
     expect(router.state.location.search).toBe('?zone=done');
     expect(router.state.historyAction).toBe('REPLACE');
-    expect(screen.queryByRole('navigation', { name: 'Desk mode' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /close/i }));
+    await user.click(screen.getByRole('button', { name: /close/i }));
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('data-zone'))).toEqual([
       'queued',
       'todo',
@@ -89,6 +89,75 @@ describe('the narrow layout', () => {
       'built',
       'done',
     ]);
+    // A phone has no kanban: the switch holds List and Graph.
+    const modes = within(screen.getByRole('group', { name: 'Desk mode' }));
+    expect(modes.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'List',
+      'Graph',
+    ]);
+    await user.click(modes.getByRole('button', { name: 'Graph' }));
+    expect(router.state.location.pathname).toBe('/desk/graph');
+    expect(screen.getByTestId('mobile-graph')).toBeInTheDocument();
+    expect(screen.queryByTestId('deck-list')).toBeNull();
+  });
+
+  describe('the mobile graph', () => {
+    const lane = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="mobile-graph"] [data-lane="${id}"]`)!;
+    const stops = (id: string) =>
+      [...lane(id).querySelectorAll<HTMLElement>('[data-testid="graph-stop"]')];
+
+    it('draws each project as a line: its live nodes, three built nodes, then the counts', async () => {
+      await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/desk/graph' });
+      const lanes = [...screen.getByTestId('mobile-graph').querySelectorAll('section')];
+      expect(lanes.map((l) => l.getAttribute('data-lane'))).toEqual([
+        'askastro',
+        'askastrowww',
+        'aws-infra',
+        'elastane',
+        'maelstrom',
+        'mathgame',
+        'talkback',
+      ]);
+      const looks = stops('askastro').map((s) => s.getAttribute('data-prominence'));
+      // The live nodes as cards, then the quiet built nodes: three at most.
+      const quiet = looks.filter((l) => l !== 'card');
+      expect(quiet).toHaveLength(3);
+      expect(looks.slice(looks.length - 3)).toEqual(quiet);
+      // The unanswered agent leads its lane, as the canvas ranks it.
+      expect(stops('askastro')[0]).toHaveAttribute('data-task-id', 'askastro/6tcg');
+      // A built node with a clean-up flag comes before one with none.
+      const flags = stops('askastro')
+        .slice(-3)
+        .map((s) => s.hasAttribute('data-clean-up'));
+      expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
+      expect(within(lane('askastro')).getByTestId('lane-fold')).toHaveTextContent(
+        '1 more built · 2 stopped · 8 next · 12 queued · 4 done',
+      );
+    });
+
+    it('unfolds a lane to every node on a tap of its fold, and folds it on a second', async () => {
+      const user = userEvent.setup();
+      await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/desk/graph' });
+      const fold = within(lane('askastro')).getByTestId('lane-fold');
+      await user.click(fold);
+      expect(fold).toHaveAttribute('aria-expanded', 'true');
+      // 13 shown, then the 27 the fold counted.
+      expect(stops('askastro')).toHaveLength(40);
+      await user.click(fold);
+      expect(stops('askastro')).toHaveLength(13);
+    });
+
+    it("opens a node's card on a tap", async () => {
+      const user = userEvent.setup();
+      const { router } = await renderApp({
+        viewport: 'narrow',
+        scenario: 'mockup',
+        url: '/desk/graph',
+      });
+      await user.click(within(stops('talkback')[0]!).getByRole('link', { name: /Investigate/ }));
+      expect(router.state.location.pathname).toBe('/desk/graph/task/talkback/q2b3');
+    });
   });
 
   // Five tabs fit a phone only with short names; a screen reader still hears the full ones.
@@ -421,7 +490,7 @@ describe('the narrow layout', () => {
   });
 
   describe('the Filters side sheet', () => {
-    const filtersButton = () => screen.getByRole('button', { name: /^Filters/ });
+    const filtersButton = () => screen.getByRole('button', { name: /^Filter/ });
     const sheet = () => within(screen.getByRole('dialog', { name: 'Filters' }));
     const sheetOpen = () => screen.queryByRole('dialog', { name: 'Filters' }) !== null;
 
@@ -445,11 +514,11 @@ describe('the narrow layout', () => {
     it('counts the filters that narrow the view, so none is hidden', async () => {
       const user = userEvent.setup();
       await renderApp({ viewport: 'narrow' });
-      expect(filtersButton()).toHaveAccessibleName('Filters');
+      expect(filtersButton()).toHaveAccessibleName('Filter');
       await user.click(filtersButton());
       await user.selectOptions(sheet().getByLabelText('Project'), 'northwind');
       await user.selectOptions(sheet().getByLabelText('Agent status'), 'planned');
-      expect(filtersButton()).toHaveAccessibleName('Filters · 2');
+      expect(filtersButton()).toHaveAccessibleName('Filter · 2');
     });
 
     it('closes on its Close button, and on a tap on the backdrop', async () => {
@@ -469,6 +538,13 @@ describe('the narrow layout', () => {
       fireEvent.pointerDown(box, { clientX: 20, clientY: 20 });
       fireEvent.click(box, { clientX: 20, clientY: 20 });
       expect(sheetOpen()).toBe(false);
+    });
+
+    it('opens from the search tool with its Search field focused', async () => {
+      const user = userEvent.setup();
+      await renderApp({ viewport: 'narrow' });
+      await user.click(screen.getByRole('button', { name: 'Search' }));
+      expect(sheet().getByLabelText('Search')).toHaveFocus();
     });
 
     it('keeps a search typed just before the sheet closes', async () => {

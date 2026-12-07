@@ -1,0 +1,99 @@
+/* The mobile graph: each project is one line that runs down the screen. */
+.graph {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--u-2);
+  background: var(--ground);
+}
+.empty {
+  margin: 0;
+  padding: var(--u-3) var(--u-2);
+  color: var(--slate);
+  text-align: center;
+}
+.lane {
+  padding: var(--u-2) var(--u-2) 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  margin: 0;
+}
+.stops {
+  position: relative;
+  display: grid;
+  gap: calc(var(--u) * 1.25);
+  padding: calc(var(--u) * 1.5) 0 var(--u);
+}
+/* The lane line, under the nodes. Past the fifth lane it is dashed. */
+.stops::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--u) * 0.5);
+  width: var(--lane-width);
+  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
+  background: var(--lane);
+}
+.lane[data-dashed] .stops::before {
+  background: repeating-linear-gradient(var(--lane) 0 20px, transparent 20px 36px);
+}
+.stop {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--u-half);
+  min-width: 0;
+}
+/* The link fills the stop. Each link inside the stop sits over it. */
+.open {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.open:focus-visible {
+  outline: 2px solid var(--ink);
+}
+.stop > :not(.open) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.stop a[href]:not(.open) {
+  pointer-events: auto;
+}
+/* The node is on the line: each size has its centre at the centre of the line. */
+.stop > svg {
+  flex: none;
+  margin: calc(var(--u) * -0.75) 0 0 calc(var(--u) * -1);
+}
+.stop:not([data-live]) > svg {
+  margin: calc(var(--u) * -0.625) calc(var(--u) * 0.375) 0 calc(var(--u) * -0.625);
+}
+.text {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  flex: 1;
+  min-width: 0;
+}
+.stop[data-live] .text {
+  padding: var(--u) calc(var(--u) * 1.5);
+}
+.pr {
+  flex: none;
+  padding-left: var(--u);
+}
+/* The nodes the lane folds: one row of counts that opens. */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--u-half);
+  min-height: var(--control);
+  padding-left: calc(var(--u) * 3.75);
+  font-size: var(--text-sm);
+  color: var(--slate);
+  text-align: left;
+}

@@ -1,21 +1,15 @@
-/* A full-width band rather than a card on a board. The node shape before the state words
-   carries the state, as on the canvas. */
+/* One row of the list, on the ground. The node carries the state, as on the canvas. */
 .row {
   position: relative;
   display: flex;
   align-items: stretch;
   border-bottom: 1px solid var(--hairline);
-  background: var(--panel);
-  /* The sink into the sunken plane crossfades, as it does on the node. */
-  transition: background 0.2s;
+  background: var(--ground);
 }
 .open {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--u-half);
-  padding: var(--u-2) var(--u-2);
   font: inherit;
   color: inherit;
   text-align: left;
@@ -84,139 +78,71 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.title {
-  font-size: var(--text-ui);
-  font-weight: 500;
-  color: var(--ink);
-  /* Two lines, then the ellipsis: a phone's width makes one line too little to
-     tell two tasks apart, and the row has the height to spare. */
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+/* The node, then the text. The node is on the row's first line. */
+.open {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: calc(var(--u) / 4);
+  padding: var(--u) var(--u-2) var(--u);
 }
-.status {
+.open > svg {
+  flex: none;
+  margin: calc(var(--u) * -0.75) 0 0 calc(var(--u) * -1.25);
+}
+.row:not([data-live]) .open > svg {
+  margin: calc(var(--u) * -0.5) calc(var(--u) * 0.375) 0 calc(var(--u) * -0.875);
+}
+.text {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  flex: 1;
+  min-width: 0;
+}
+/* Two lines, then the ellipsis: a phone's width makes one line too little to tell two tasks
+   apart. A live title is 700; a quiet one is plain. */
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--text-ui);
+  line-height: var(--u-2);
+  color: var(--ink);
+}
+.row[data-live] .title {
+  font-weight: 700;
+}
+.facts {
   display: flex;
   align-items: center;
   gap: var(--u);
   min-width: 0;
-  font-size: var(--text-sm);
-}
-/* The node shape has room round it for its ring. The row does not need that room. */
-.status > svg {
-  margin: calc(var(--u) * -0.75) calc(var(--u) * -0.5);
-}
-/* `flex: 1` with the `min-width: 0` of `truncate` is what lets it shrink below
-   its content; `min-width` alone loses to the flex item's automatic minimum. */
-.state {
-  flex: 1;
-  color: var(--slate);
-}
-.meta {
-  display: flex;
-  align-items: baseline;
-  gap: var(--u);
-  min-width: 0;
-  font-family: var(--font-mono);
+  overflow: hidden;
   font-size: var(--text-sm);
   color: var(--slate);
+  white-space: nowrap;
 }
-.project,
-.id,
-.worktree {
+.facts > * {
+  flex: none;
+}
+.facts > .truncate {
   flex: 0 1 auto;
 }
-/* In a narrow kanban column the names share the first line and truncate, and a chip that does
-   not fit drops to a second line rather than run past the edge. A list row
-   has no container, so this never applies there. */
-@container (max-width: 220px) {
-  .open {
-    padding-inline: var(--u);
-  }
-  .meta {
-    flex-wrap: wrap;
-    row-gap: var(--u-half);
-  }
-  .project,
-  .id,
-  .worktree {
-    flex: 1 1 0;
-    min-width: 3ch;
-  }
-}
-/* The chip is a pill, not text: `overflow: hidden` would cut its rounded
-   border rather than ellipsise anything, and shrinking squashes the icon. */
-.pr {
-  flex: none;
-  align-self: center;
-}
-.drift {
-  flex: none;
-  font-size: 0.75em;
+.needs {
   color: var(--seal-text);
+  font-weight: var(--weight-medium);
 }
-
-/* A wash and an amber rule, not the board's glow: a row cannot glow without lighting its neighbours. */
-.row[data-state='needs-attention'] {
-  background: color-mix(in srgb, var(--seal) 8%, var(--panel));
-  border-bottom-color: color-mix(in srgb, var(--seal) 40%, var(--hairline));
-}
-.row[data-state='needs-attention'] .state {
-  color: var(--seal-text);
-  font-weight: 500;
-}
-/* The ask's wash and rule, in Reply Yellow. */
-.row[data-state='unanswered'] {
-  background: color-mix(in srgb, var(--ink) 8%, var(--panel));
-  border-bottom-color: color-mix(in srgb, var(--ink) 40%, var(--hairline));
-}
-.row[data-state='unanswered'] .state {
-  color: var(--ink);
-  font-weight: 500;
-}
-.row[data-state='idle'] {
-  opacity: 0.8;
-}
-/* Parked: the sunken plane, not a fade. */
-.row[data-state='stopped'] {
-  opacity: 0.9;
-  background: var(--ground);
-}
-/* The title alone: `.state` is already muted at rest here, unlike the canvas,
-   where the status row carries `--ink` and steps down with the rest. */
-.row[data-state='stopped'] .title {
-  color: var(--slate);
-}
-.row[data-state='queued'] {
-  opacity: 0.65;
+/* An attention item: a Seal rule on the left, not a wash. */
+.row[data-waits='attention'] {
+  box-shadow: inset 3px 0 0 var(--seal);
 }
 .row[data-state='done'],
 .row[data-state='cancelled'] {
-  opacity: 0.5;
+  opacity: 0.6;
 }
-
-/* Under an operation. A running one hatches the band;
-   one that ended badly takes the danger rule and words. */
+/* Under an operation that ended badly: the danger rule. */
 .row[data-operation='refused'],
 .row[data-operation='failed'] {
   border-color: var(--seal);
-}
-.row[data-operation='refused'] .state,
-.row[data-operation='failed'] .state {
-  color: var(--seal-text);
-}
-
-/* The badge opens the document the agent waits on: a second destination. */
-.badge {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control);
-  align-self: stretch;
-  font-weight: 700;
-  color: var(--seal-text);
-  text-decoration: none;
 }
