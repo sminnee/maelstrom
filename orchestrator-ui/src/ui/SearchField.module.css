@@ -12,8 +12,10 @@
   background: var(--ground);
   color: var(--slate);
 }
+/* The guide's focus ring. The hairline border stays. */
 .field:focus-within {
-  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .field > svg {
   flex: none;
