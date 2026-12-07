@@ -1,4 +1,4 @@
-/* The frame of the desk graph: the scroll container, the small map over it, and the Bulk bar. */
+/* The frame of the desk graph: the scroll container and the Bulk bar. */
 .canvas {
   position: relative;
   width: 100%;

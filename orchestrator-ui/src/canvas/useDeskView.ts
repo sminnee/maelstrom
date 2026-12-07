@@ -3,7 +3,7 @@ import { useDeskViewStore } from './deskViewStore';
 
 /** A move under this many px, across and down together, is a click and not a drag. */
 export const DRAG_THRESHOLD = 4;
-/** The Ctrl+wheel distance of one zoom step. A pinch sends many small wheel events. */
+/** The wheel distance of one zoom step. A pinch or a trackpad sends many small wheel events. */
 const WHEEL_STEP = 40;
 /** "Show this node" puts it this far across and down the frame. */
 export const SHOW_AT = { x: 0.55, y: 0.3 } as const;
@@ -31,7 +31,7 @@ const NO_PAN = 'input, textarea, select, [contenteditable], [data-no-pan], [popo
 export interface DeskView {
   /** The scroll container. Give it to the frame's `ref`. */
   frameRef: (el: HTMLDivElement | null) => void;
-  /** The frame element, after it mounts. The small map follows its scroll. */
+  /** The frame element, after it mounts. */
   frame: HTMLDivElement | null;
   /** Spread on the frame: the drag pan, and the click a drag holds back. */
   frameProps: {
@@ -50,8 +50,9 @@ export interface DeskView {
  *
  * - A drag pans. A move of more than 4 px is a drag, and the click at its end
  *   does nothing.
- * - Ctrl+wheel, and a pinch, step the zoom and keep the point under the pointer.
- *   The wheel alone scrolls.
+ * - The wheel, with or without Ctrl, and a pinch step the zoom and keep the
+ *   point under the pointer. A sideways scroll pans. Over a card or a
+ *   control, the wheel scrolls it.
  * - The zoom tools step the zoom about the centre of the frame.
  * - Fit fits the width of the world, at most 100 %.
  * - `showPoint` scrolls a world point to 55 % across and 30 % down.
@@ -82,7 +83,7 @@ export function useDeskView({ width }: { width: number }): DeskView {
   }, [frame, width, setFitZoom]);
 
   // A zoom change keeps one point of the frame on the same point of the world:
-  // the pointer of a Ctrl+wheel, else the centre.
+  // the pointer of a wheel, else the centre.
   useLayoutEffect(() => {
     const before = seenZoom.current;
     seenZoom.current = zoom;
@@ -110,13 +111,15 @@ export function useDeskView({ width }: { width: number }): DeskView {
     [frame],
   );
 
-  // Ctrl+wheel and a pinch zoom. The listener is not passive, so it can keep
-  // the browser from zooming the page.
+  // The wheel and a pinch zoom. The listener is not passive, so it can keep
+  // the browser from scrolling or zooming the page.
   useEffect(() => {
     if (!frame) return;
     let sum = 0;
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return;
+      // A card or a control scrolls itself, and a sideways scroll pans.
+      if ((e.target as Element).closest?.(NO_PAN)) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
       sum += e.deltaY;
       if (Math.abs(sum) < WHEEL_STEP) return;

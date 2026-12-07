@@ -18,6 +18,7 @@ function Desk({ width = 2340, onNodeClick }: { width?: number; onNodeClick?: () 
           <button type="button" onClick={onNodeClick}>
             node
           </button>
+          <div data-no-pan data-testid="card" />
         </div>
       </div>
     </>
@@ -71,15 +72,23 @@ describe('useDeskView', () => {
     expect(onNodeClick).toHaveBeenCalledOnce();
   });
 
-  it('steps the zoom on Ctrl+wheel, and keeps the point under the pointer', () => {
+  it('steps the zoom on the wheel, with or without Ctrl, and keeps the point under the pointer, but not over a card or sideways', () => {
     render(<Desk />);
     scrolled(200, 100);
 
-    fireEvent.wheel(frame(), { ctrlKey: true, deltaY: -100, clientX: 300, clientY: 150 });
+    fireEvent.wheel(frame(), { deltaY: -100, clientX: 300, clientY: 150 });
 
     expect(useDeskViewStore.getState().zoom).toBe(1.25);
     // The world point under the pointer was (500, 250): at 125 % it is still under it.
     expect([frame().scrollLeft, frame().scrollTop]).toEqual([500 * 1.25 - 300, 250 * 1.25 - 150]);
+
+    fireEvent.wheel(frame(), { ctrlKey: true, deltaY: 100, clientX: 300, clientY: 150 });
+    expect(useDeskViewStore.getState().zoom).toBe(1);
+
+    // Over a card, and sideways, the wheel scrolls and does not zoom.
+    fireEvent.wheel(screen.getByTestId('card'), { deltaY: -100 });
+    fireEvent.wheel(frame(), { deltaX: 100, deltaY: 10 });
+    expect(useDeskViewStore.getState().zoom).toBe(1);
   });
 
   it('scrolls a shown point to 55 % across and 30 % down', () => {
