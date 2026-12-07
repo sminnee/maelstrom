@@ -5,7 +5,7 @@ import type { ListFilters } from './taskList';
 import { OPEN_STATUSES } from './taskList';
 
 /**
- * How many of `view`'s filters are off their default: the narrow Filters
+ * How many of `view`'s filters are off their default: a phone's Filter
  * button's count. Which view has which control mirrors `shell/FilterBar.tsx`;
  * a control added there is counted here too.
  */

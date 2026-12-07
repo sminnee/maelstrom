@@ -170,11 +170,25 @@ tr[data-on-desk='true'] .title {
   font-size: 0.75em;
 }
 
+/* The tools row of a phone, over the rows: Open or All, Filter, the count, and search. */
+.tools {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--u-2);
+  padding: var(--u-half) var(--u) var(--u-half) var(--u-2);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--ground);
+}
+
 /*
- * The narrow layout: a row is a stack, not a line of seven cells. The title
- * and the status lead; the id, the project and the worktree follow in the
- * quiet register; the desk toggle ends the row. The header row has nothing to
- * head. Brand UI 5 owns its look.
+ * The narrow layout: a row is the node, the title, then a line of facts under the title: the id,
+ * the status and the state, and the worktree or the branch with the PR. A tap on the row opens
+ * the task. The checkbox, the project and the desk toggle are the wide layout's: a phone has no
+ * room for them. The header row has nothing to head.
  */
 @media (--narrow) {
   .table,
@@ -185,12 +199,14 @@ tr[data-on-desk='true'] .title {
     display: none;
   }
   .table tbody tr {
+    --node-room: calc(var(--u) * 2.5);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--u);
-    padding: var(--u) var(--u-2);
+    gap: calc(var(--u) / 4) var(--u);
+    padding: calc(var(--u) * 1.25) var(--u-2);
     border-bottom: 1px solid var(--hairline);
+    background: var(--ground);
   }
   .table td {
     display: block;
@@ -198,50 +214,44 @@ tr[data-on-desk='true'] .title {
     min-width: 0;
     padding: 0;
     border: 0;
+    font-size: var(--text-sm);
+    color: var(--slate);
   }
-  .table td:empty {
+  .table td:empty,
+  .table td:nth-child(4),
+  .table td:nth-child(7) {
+    display: none;
+  }
+  /* A tap is not a hover: the node stays, and the checkbox never shows. */
+  .table tbody tr .icon {
+    display: inline-flex;
+  }
+  .table tbody tr .check {
     display: none;
   }
   .table td:nth-child(1) {
     order: 1;
+    display: grid;
+    place-items: center;
+    width: var(--node-room);
   }
   .table td:nth-child(3) {
     order: 2;
-    /* Wide enough that only the status fits beside it. */
-    flex: 1 1 calc(100% - var(--control) - 5.5rem);
+    flex: 1 1 calc(100% - var(--node-room) - var(--u));
     max-width: none;
     font-size: var(--text-ui);
-    font-weight: var(--weight-medium);
+    color: var(--ink);
+  }
+  .table td:nth-child(2) {
+    order: 3;
+    margin-left: calc(var(--node-room) + var(--u));
   }
   .table td:nth-child(6) {
-    order: 3;
-  }
-  .table td:nth-child(2),
-  .table td:nth-child(4),
-  .table td:nth-child(5) {
     order: 4;
   }
-  .table td:nth-child(4) {
-    overflow-wrap: anywhere;
-  }
-  .table td:nth-child(7) {
+  .table td:nth-child(5) {
     order: 5;
-    flex: 1 1 100%;
-    padding-top: var(--u);
-  }
-  /* A touch screen has no hover: the checkbox shows in place of the node. */
-  .icon {
-    display: none;
-  }
-  .check {
-    display: inline-block;
-  }
-  /* The checkbox is small. Its cell is the target the thumb gets. */
-  .table td:nth-child(1) {
-    display: grid;
-    place-items: center;
-    width: var(--control);
-    height: var(--control);
-    margin-left: calc(var(--u) * -1);
+    flex: 0 1 auto;
+    overflow: hidden;
   }
 }

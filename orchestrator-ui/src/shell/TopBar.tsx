@@ -2,7 +2,6 @@ import type { MouseEvent } from 'react';
 import { useHref, useLinkClickHandler } from 'react-router';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useBody, useShowView } from '../layout/useBody';
-import { activeFilterCount } from '../selectors/filterCount';
 import { foremanTab } from '../selectors/tabs';
 import { useAppStore } from '../store/store';
 import type { View } from '../store/uiSlice';
@@ -38,12 +37,7 @@ const PANES: { pane: Pane; label: string }[] = [
 ];
 
 /** The top bar. On the narrow layout it is one row over a view; a pushed screen has its own head. */
-export function TopBar({
-  filters,
-}: {
-  /** The Filters side sheet of a narrow main view. */
-  filters?: { open: boolean; onOpen: () => void };
-}) {
+export function TopBar() {
   const newWork = useNewWork();
   const { view } = useLoc();
   const narrow = useLayoutMode() === 'narrow';
@@ -52,16 +46,11 @@ export function TopBar({
       <header className={styles.bar} data-narrow data-testid="top-bar">
         <div className={styles.row}>
           {/* The lockup on the desk, which opens the About box; the place's name elsewhere. */}
-          {view === 'desk' ? (
-            <Brand word />
-          ) : (
-            <h1 className={styles.place}>{PLACE_NAMES[view]}</h1>
-          )}
+          {view === 'desk' ? <Brand word /> : <h1 className={styles.place}>{PLACE_NAMES[view]}</h1>}
           <div className={styles.spacer} />
           {/* The one reading: its popout holds the rest. */}
           <UsageReading />
           <AttentionChip />
-          {filters && <FiltersButton {...filters} />}
         </div>
       </header>
     );
@@ -105,23 +94,6 @@ function Brand({ word }: { word: boolean }) {
         {word ? 'maelstrom' : <span className="srOnly">maelstrom</span>}
       </button>
     </h1>
-  );
-}
-
-/** The narrow layout's way to the filters, with a count of those in force. */
-function FiltersButton({ open, onOpen }: { open: boolean; onOpen: () => void }) {
-  const { view, filters, listFilters } = useLoc();
-  const count = activeFilterCount(view, filters, listFilters);
-  return (
-    <AppButton
-      variant="quiet"
-      icon={actionIcon('filter')}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onClick={onOpen}
-    >
-      {count ? `Filters · ${count}` : 'Filters'}
-    </AppButton>
   );
 }
 

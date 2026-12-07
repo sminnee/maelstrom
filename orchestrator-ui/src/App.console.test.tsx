@@ -462,7 +462,9 @@ describe('the console on a phone', () => {
     expect(screen.getByTestId('screen-title')).toHaveTextContent('Console');
     // The screen head has Back; the drawer's × is not shown.
     expect(within(consoleRegion()!).queryByRole('button', { name: 'Close console' })).toBeNull();
-    await user.click(within(screen.getByTestId('screen-head')).getByRole('button', { name: 'Back' }));
+    await user.click(
+      within(screen.getByTestId('screen-head')).getByRole('button', { name: 'Back' }),
+    );
     expect(consoleRegion()).toBeNull();
   });
   it("goes to the Worktrees tab of the target's Project dialog, having no card screen", async () => {

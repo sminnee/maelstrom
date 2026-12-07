@@ -1,8 +1,5 @@
-import { activeFilterCount } from '../selectors/filterCount';
-import { useLoc } from '../nav/useNav';
 import { DeskModeSwitch } from '../shell/DeskModeSwitch';
-import { actionIcon } from '../ui/actionIcons';
-import { AppButton } from '../ui/AppButton';
+import { FilterButton } from '../shell/FilterButton';
 import { IconButton } from '../ui/IconButton';
 import styles from './DeskListTools.module.css';
 
@@ -23,20 +20,10 @@ export function DeskListTools({
   onFilters: () => void;
   onSearch: () => void;
 }) {
-  const { view, filters, listFilters } = useLoc();
-  const count = activeFilterCount(view, filters, listFilters);
   return (
     <div className={styles.tools} data-testid="desk-tools">
       <DeskModeSwitch modes={PHONE_MODES} />
-      <AppButton
-        variant="quiet"
-        icon={actionIcon('filter')}
-        aria-haspopup="dialog"
-        aria-expanded={filtersOpen}
-        onClick={onFilters}
-      >
-        {count ? `Filter · ${count}` : 'Filter'}
-      </AppButton>
+      <FilterButton open={filtersOpen} onOpen={onFilters} />
       <span className={styles.spacer} />
       <IconButton label="Search" icon="search" aria-haspopup="dialog" onClick={onSearch} />
     </div>

@@ -700,6 +700,31 @@ describe('the narrow layout', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('switches Tasks between Open and All from its tools row, which counts the rows', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ viewport: 'narrow' });
+    await goToPlace(user, 'Tasks');
+    const tools = within(screen.getByTestId('task-tools'));
+    expect(tools.getByText('12 open tasks')).toBeInTheDocument();
+    await user.click(tools.getByRole('radio', { name: 'All' }));
+    expect(router.state.location.search).toContain('status=all');
+    expect(tools.getByText(/^\d+ tasks$/)).toBeInTheDocument();
+    expect(tools.queryByText('12 open tasks')).toBeNull();
+  });
+
+  it('opens a task from its row, and Back in its head closes it', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ viewport: 'narrow' });
+    await goToPlace(user, 'Tasks');
+    await user.click(screen.getByRole('button', { name: 'Migrate to Postgres 16' }));
+    const task = within(screen.getByTestId('open-task'));
+    expect(task.getByRole('heading', { level: 2, name: 'Migrate to Postgres 16' })).toBeInTheDocument();
+    expect(task.getByRole('button', { name: 'Previous task' })).toBeInTheDocument();
+    await user.click(task.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByTestId('open-task')).toBeNull();
+    expect(router.state.location.pathname).toBe('/tasks');
+  });
+
   it('still starts new work from the foot bar, typing in the field it focused', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
