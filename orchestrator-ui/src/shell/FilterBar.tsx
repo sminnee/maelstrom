@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import type { AgentStatusFilter, Filters } from '../selectors/filters';
 import { AGENT_STATUS_LABELS } from '../selectors/filters';
-import { filterOptions } from '../selectors/filterOptions';
+import { filterOptions, filterView } from '../selectors/filterOptions';
 import { useComms } from '../api/comms';
 import { commLabel } from '../selectors/comms';
 import { useWorld } from '../api/useWorld';
@@ -27,8 +27,7 @@ const AGENT_STATUS_OPTIONS = Object.entries(AGENT_STATUS_LABELS).map(([value, la
 export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
   const { world, status } = useWorld();
   const { filters, listFilters, view } = useLoc();
-  // Needs you lists the desk's nodes, so it holds the Desk filters.
-  const showing: readonly View[] = useMemo(() => [view === 'needs' ? 'desk' : view], [view]);
+  const showing: readonly View[] = useMemo(() => [filterView(view)], [view]);
   const go = useGo();
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
   const views = showing;

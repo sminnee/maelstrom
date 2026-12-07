@@ -1,6 +1,7 @@
 import type { View } from '../store/uiSlice';
 import type { Filters } from './filters';
 import { searching } from './filters';
+import { filterView } from './filterOptions';
 import type { ListFilters } from './taskList';
 import { OPEN_STATUSES } from './taskList';
 
@@ -10,8 +11,7 @@ import { OPEN_STATUSES } from './taskList';
  * a control added there is counted here too.
  */
 export function activeFilterCount(shown: View, filters: Filters, listFilters: ListFilters): number {
-  // Needs you holds the Desk filters.
-  const view = shown === 'needs' ? 'desk' : shown;
+  const view = filterView(shown);
   const work = view === 'desk' || view === 'list';
   return [
     filters.project !== null,

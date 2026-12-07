@@ -14,13 +14,14 @@ describe('activeFilterCount', () => {
 
   // One row per control: the views that draw it count it, the others do not.
   it.each<[string, Partial<Filters>, Partial<ListFilters>, View[]]>([
-    ['project', { project: 'northwind' }, {}, ['desk', 'list', 'comms']],
-    ['branch', { branch: 'northwind/feat/db' }, {}, ['desk', 'list']],
-    ['agent status', { agentStatus: 'planned' }, {}, ['desk']],
-    ['search', { text: 'order' }, {}, ['desk', 'list']],
+    // Needs you holds the Desk filters.
+    ['project', { project: 'northwind' }, {}, ['desk', 'needs', 'list', 'comms']],
+    ['branch', { branch: 'northwind/feat/db' }, {}, ['desk', 'needs', 'list']],
+    ['agent status', { agentStatus: 'planned' }, {}, ['desk', 'needs']],
+    ['search', { text: 'order' }, {}, ['desk', 'needs', 'list']],
     ['status', {}, { statuses: ['merged'] }, ['list']],
   ])('counts %s only where it is drawn', (_, filters, list, counted) => {
-    for (const view of ['desk', 'list', 'comms'] as const)
+    for (const view of ['desk', 'needs', 'list', 'comms'] as const)
       expect(count(view, filters, list)).toBe(counted.includes(view) ? 1 : 0);
   });
 
