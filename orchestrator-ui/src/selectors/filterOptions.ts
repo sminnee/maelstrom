@@ -15,8 +15,12 @@ interface Origin {
   branch: string;
 }
 
+/** The view whose filters `view` holds: Needs you lists the desk's nodes, so it holds the Desk's. */
+export const filterView = (view: View): Exclude<View, 'needs'> =>
+  view === 'needs' ? 'desk' : view;
+
 /** What each view draws, as the projects and branches the filters can match. */
-function originsOf(world: WorldView, view: View): Origin[] {
+function originsOf(world: WorldView, view: Exclude<View, 'needs'>): Origin[] {
   switch (view) {
     case 'desk': {
       // The graph decides what the Desk draws, so the options cannot disagree
@@ -40,9 +44,6 @@ function originsOf(world: WorldView, view: View): Origin[] {
     case 'projects':
       // The view lists every project, filtered or not.
       return [];
-    case 'needs':
-      // Needs you lists the desk's nodes, under the Desk filters.
-      return originsOf(world, 'desk');
   }
 }
 
@@ -61,7 +62,7 @@ export function filterOptions(
   const origins = new Map<View, Origin[]>();
   const of = (view: View) => {
     let held = origins.get(view);
-    if (!held) origins.set(view, (held = originsOf(world, view)));
+    if (!held) origins.set(view, (held = originsOf(world, filterView(view))));
     return held;
   };
   const keyOf = (o: Origin) => (o.branch ? branchKey(o.project, o.branch) : '');

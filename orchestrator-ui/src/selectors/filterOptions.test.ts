@@ -66,6 +66,13 @@ describe('filterOptions', () => {
     });
   });
 
+  it('offers the Desk options on Needs you, which lists the desk work', () => {
+    expect(filterOptions(desk, noFilters(), ['needs'])).toEqual({
+      projects: ['northwind'],
+      branches: [{ key: 'northwind/feat/orders', label: 'northwind/feat/orders' }],
+    });
+  });
+
   it("offers a free agent's worktree branch on the canvas", () => {
     const free = worldWith({
       worktrees: [makeWorktree({ id: 'riverbend-alpha', project: 'riverbend', branch: 'fix/map' })],

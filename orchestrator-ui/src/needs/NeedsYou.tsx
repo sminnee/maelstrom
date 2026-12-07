@@ -21,11 +21,7 @@ import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { useNow } from '../ui/useNow';
 import styles from './NeedsYou.module.css';
 
-/**
- * **Needs you**: what waits on the user, under the Desk filters. The attention items, then the
- * unanswered agents, then the built nodes that need a clean-up and have no live agent. A group
- * with no row does not show.
- */
+/** **Needs you**, under the Desk filters. A group with no row does not show. */
 export function NeedsYou() {
   const { nodes, attention, unanswered } = useWaits();
   const cleanUp = nodes.filter((n) => {
@@ -33,11 +29,13 @@ export function NeedsYou() {
     return look.built && look.cleanUp && !isLive(n.agent);
   });
   const empty = attention.length + unanswered.length + cleanUp.length === 0;
+  // A view has one primary button: the first Review.
+  const lead = attention.find((n) => reviewTab(n))?.id;
   return (
     <section className={styles.needs} aria-label="Needs you" data-testid="needs-you">
       {empty && <p className={styles.empty}>Nothing needs you.</p>}
       <Group name="Attention items" rows={attention}>
-        {(node, i) => <NeedCard key={node.id} node={node} primary={i === 0} />}
+        {(node) => <NeedCard key={node.id} node={node} primary={node.id === lead} />}
       </Group>
       <Group name="Unanswered agents" rows={unanswered}>
         {(node) => <NeedCard key={node.id} node={node} primary={false} />}
@@ -91,7 +89,12 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
   const note = nodeNote(node);
   const { agent } = node;
   return (
-    <article className={styles.card} data-testid="need" data-task-id={node.id} data-waits={look.waits}>
+    <article
+      className={styles.card}
+      data-testid="need"
+      data-task-id={node.id}
+      data-waits={look.waits}
+    >
       <div className={styles.head}>
         <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={20} decorative />
         <div className={styles.headText}>
@@ -117,13 +120,18 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
   );
 }
 
-/** Review opens the document the wait is on, else the session. Session opens the session. */
-function Answer({ node, primary }: { node: GraphNode; primary: boolean }) {
+/** The tab a wait's Review opens: the document the wait is on, else the session. */
+function reviewTab(node: GraphNode) {
   const documentId = node.attention.find((a) => a.documentId)?.documentId;
-  const session = node.agent ? sessionTab(node.agent.id) : null;
-  const review = documentId ? documentTab(documentId) : session;
+  if (documentId) return documentTab(documentId);
+  return node.agent ? sessionTab(node.agent.id) : null;
+}
+
+/** Review, then Session when Review opens a document. Each button but the view's lead is ghost. */
+function Answer({ node, primary }: { node: GraphNode; primary: boolean }) {
+  const review = reviewTab(node);
+  const session = review?.kind === 'document' && node.agent ? sessionTab(node.agent.id) : null;
   return (
-    // A view has one primary button: the first attention item's Review. Each other is ghost.
     <div className={styles.acts} data-lead={primary ? 'primary' : 'ghost'}>
       {review && (
         <PanelLink tab={review} className={styles.review} icon={false}>
