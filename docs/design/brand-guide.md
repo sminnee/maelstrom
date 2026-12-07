@@ -244,6 +244,12 @@ the missing pixels below such a block.
 sits at the centre of the corner's curve. A 32 px control is 8 px (`--edge`) from each edge. A
 28 px control is 10 px (`--edge-small`) from each edge. A control with an icon only is round.
 
+**Concentric corners.** A rounded part near the corner of a rounded box has the box radius less
+its inset, so the two curves share a centre. A field 16 px inside a 24 px box has an 8 px radius,
+the field radius (`--radius-code`). The review dock field is 8 px inside the panel, so it has
+16 px. A box that holds a control keeps the 24 px of the corner rule. A part with no box corner
+near it keeps its own radius.
+
 - The one shadow is `0 6px 18px` of Prussian at 15%. In the dark scheme it is black at 35%,
   because a Prussian shadow does not show on Night.
 - A block that does not float has no shadow. A hairline separates it from the ground.
