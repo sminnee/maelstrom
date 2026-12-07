@@ -46,7 +46,7 @@
   letter-spacing: -0.03em;
 }
 
-/* The narrow layout: one row on a view, and the screen strip on a pushed screen. */
+/* The narrow layout: one row over a view. A pushed screen has the screen head instead. */
 @media (--narrow) {
   .bar {
     align-items: stretch;
@@ -77,38 +77,5 @@
   .brandButton {
     flex: none;
     min-height: var(--control);
-  }
-  /* The screen strip: one row, a control high. */
-  .close {
-    color: var(--ink);
-  }
-  .more {
-    color: var(--slate);
-  }
-  .screenTitle {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: var(--weight-semibold);
-  }
-  .actions {
-    display: flex;
-    align-items: center;
-    flex: none;
-  }
-  .actions:empty {
-    display: none;
-  }
-  /* Bare, as Close and More are: a filled pill each would take the title's room. */
-  .actions > button {
-    min-width: calc(var(--u) * 5);
-    padding: 0 var(--u);
-    background: none;
-  }
-  .row:has(.close) {
-    gap: var(--u-half);
-    padding: 0 var(--u-half);
   }
 }

@@ -37,69 +37,16 @@ const PANES: { pane: Pane; label: string }[] = [
   { pane: 'chat', label: 'Chat' },
 ];
 
-/**
- * The screen strip of a pushed screen of the narrow layout: Close, what the
- * screen is, where its actions go, and the side sheet's button.
- */
-export interface StripState {
-  title: string;
-  /** Goes to the view under the screens. */
-  onClose: () => void;
-  sheetOpen: boolean;
-  onMore: () => void;
-}
-
-/**
- * The top bar. On the narrow layout `strip` replaces it with the screen strip:
- * a pushed screen has one row of chrome.
- */
+/** The top bar. On the narrow layout it is one row over a view; a pushed screen has its own head. */
 export function TopBar({
-  strip,
-  actionsTarget,
   filters,
 }: {
-  strip?: StripState;
-  /** Receives the element the screen's actions portal into. */
-  actionsTarget?: (el: HTMLElement | null) => void;
   /** The Filters side sheet of a narrow main view. */
   filters?: { open: boolean; onOpen: () => void };
 }) {
   const newWork = useNewWork();
   const { view } = useLoc();
-  const mode = useLayoutMode();
-  const narrow = mode === 'narrow';
-  if (narrow && strip) {
-    return (
-      <header className={styles.bar} data-narrow data-testid="top-bar">
-        <h1 className="srOnly">maelstrom</h1>
-        <div className={styles.row}>
-          <button
-            type="button"
-            className={`bareButton ${styles.close}`}
-            aria-label="Close"
-            onClick={strip.onClose}
-          >
-            {actionIcon('close')}
-          </button>
-          <span className={styles.screenTitle} data-testid="screen-title">
-            {strip.title}
-          </span>
-          <span className={styles.actions} ref={actionsTarget} />
-          <AttentionChip />
-          <button
-            type="button"
-            className={`bareButton ${styles.more}`}
-            aria-label="More"
-            aria-haspopup="dialog"
-            aria-expanded={strip.sheetOpen}
-            onClick={strip.onMore}
-          >
-            ⋯
-          </button>
-        </div>
-      </header>
-    );
-  }
+  const narrow = useLayoutMode() === 'narrow';
   if (narrow) {
     return (
       <header className={styles.bar} data-narrow data-testid="top-bar">
@@ -178,28 +125,9 @@ function FiltersButton({ open, onOpen }: { open: boolean; onOpen: () => void }) 
   );
 }
 
-/**
- * The head of the More side sheet: the usage reading and New, which the screen
- * strip has no room for. New closes the sheet, as anything that navigates does.
- */
-export function SheetHead({ onClose }: { onClose: () => void }) {
-  const newWork = useNewWork();
-  return (
-    <>
-      <UsageReading />
-      <div className={styles.spacer} />
-      <AppButton
-        variant="ink"
-        icon={actionIcon('new')}
-        onClick={() => {
-          onClose();
-          newWork.open();
-        }}
-      >
-        New
-      </AppButton>
-    </>
-  );
+/** The head of the More side sheet: the usage reading, which the screen head has no room for. */
+export function SheetHead() {
+  return <UsageReading />;
 }
 
 /** Where a pane link goes: its view, or the **Foreman tab** over the current view. */

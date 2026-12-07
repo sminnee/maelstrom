@@ -1,0 +1,93 @@
+/* The screen head, as `.m-sess-top` and `.m-tabs` in brand/mockups/views.css. */
+.head {
+  flex: none;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--u-half);
+  padding: var(--u) var(--u) 0;
+}
+.tool {
+  flex: none;
+  background: none;
+  color: var(--ink);
+}
+.text {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  flex: 1;
+  min-width: 0;
+  padding-top: var(--u-half);
+}
+.title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.5);
+  color: var(--ink);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--slate);
+  white-space: nowrap;
+}
+.facts > * {
+  flex: none;
+}
+.facts > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* The node tabs: icon, label, the count in 700. The open tab is Ink, on an Ink rule. */
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  padding: 0 var(--u) 0 var(--u-2);
+}
+.tabList {
+  display: flex;
+  flex: 1;
+  gap: calc(var(--u) * 2.25);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  max-width: calc(var(--u) * 20);
+  padding: calc(var(--u) * 1.25) 0 calc(var(--u) * 0.875);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  color: var(--slate);
+  cursor: pointer;
+}
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--ink);
+  font-weight: 700;
+  color: var(--ink);
+}
+.tab b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

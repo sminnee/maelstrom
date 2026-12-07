@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import type { FileDiff } from './protocol/entities';
-import { expanded, openSheet, screenStrip } from './test/appHelpers';
+import { expanded, nodeTab, openSheet } from './test/appHelpers';
 import type { FakeServer } from './fake/fakeServer';
 import { clickNode, renderApp } from './test/renderApp';
 import type * as DiffSign from './ui/diffSign';
@@ -567,31 +567,27 @@ describe('the Changes tab', () => {
     seedChanges(server);
     tweak?.(server.world.changes[DELTA]!);
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    // The narrow node detail holds the Stage tools; the bar under it has none.
-    await user.click(
-      within(screen.getByTestId('node-commands')).getByRole('link', { name: /^Changes/ }),
-    );
+    await user.click(nodeTab(/^Changes/));
     expect(await screen.findByText('new expiry')).toBeInTheDocument();
   }
 
-  it('pushes a screen in the narrow layout that names the rev in the strip and steps through it', async () => {
+  it('names the rev in the rev row of the narrow layout, and steps through it', async () => {
     const user = userEvent.setup();
     await pushChanges(user);
-    const bar = screenStrip();
+    const row = within(screen.getByTestId('rev-row'));
     const tab = screen.getByTestId('changes-tab');
-    expect(bar.getByTestId('screen-title')).toHaveTextContent('feat: rotate on expiry');
-    // The body is the diff: no header, no rev list, no title line.
+    expect(row.getByText('feat: rotate on expiry')).toBeInTheDocument();
+    // The body is the rev row and the diff: no header and no rev list.
     expect(within(tab).queryByRole('button', { name: 'Refresh' })).toBeNull();
     expect(within(tab).queryByRole('navigation', { name: 'Changes to show' })).toBeNull();
-    expect(within(tab).queryByRole('button', { name: 'Next commit' })).toBeNull();
 
-    expect(bar.getByRole('button', { name: 'Previous commit' })).toBeDisabled();
-    await user.click(bar.getByRole('button', { name: 'Next commit' }));
-    expect(bar.getByTestId('screen-title')).toHaveTextContent('fix: keep the old token a minute');
+    expect(row.getByRole('button', { name: 'Previous commit' })).toBeDisabled();
+    await user.click(row.getByRole('button', { name: 'Next commit' }));
+    expect(row.getByText('fix: keep the old token a minute')).toBeInTheDocument();
     expect(await screen.findByText('new grace')).toBeInTheDocument();
-    expect(bar.getByRole('button', { name: 'Next commit' })).toBeDisabled();
-    await user.click(bar.getByRole('button', { name: 'Previous commit' }));
-    expect(bar.getByTestId('screen-title')).toHaveTextContent('feat: rotate on expiry');
+    expect(row.getByRole('button', { name: 'Next commit' })).toBeDisabled();
+    await user.click(row.getByRole('button', { name: 'Previous commit' }));
+    expect(row.getByText('feat: rotate on expiry')).toBeInTheDocument();
   });
 
   it('draws one line number in the narrow layout: the new one, or the old one on a removed line', async () => {
@@ -622,12 +618,12 @@ describe('the Changes tab', () => {
     expect(sheet.getByRole('tree')).toBeInTheDocument();
     const nav = within(sheet.getByRole('navigation', { name: 'Changes to show' }));
     await user.click(nav.getByRole('button', { name: /^Uncommitted/ }));
-    // The strip names what is shown. A rev that is not a commit has no commit
+    // The rev row names what is shown. A rev that is not a commit has no commit
     // to step to.
-    const bar = screenStrip();
+    const row = within(screen.getByTestId('rev-row'));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
-    expect(bar.getByTestId('screen-title')).toHaveTextContent('Uncommitted');
-    expect(bar.queryByRole('button', { name: 'Next commit' })).toBeNull();
+    expect(row.getByText('Uncommitted')).toBeInTheDocument();
+    expect(row.queryByRole('button', { name: 'Next commit' })).toBeNull();
     expect(await screen.findByText('new tokens')).toBeInTheDocument();
   });
 

@@ -60,12 +60,16 @@ export const stripKeys = () =>
     .getAllByRole('tab')
     .map((t) => t.getAttribute('data-tab-key'));
 
-/** The narrow layout's top bar: the screen strip on a pushed screen. */
-export const screenStrip = () => within(screen.getByTestId('top-bar'));
+/** The **Screen head** of a pushed narrow screen. */
+export const screenHead = () => within(screen.getByTestId('screen-head'));
+
+/** The **Node tabs** of a pushed narrow screen. */
+export const nodeTab = (name: string | RegExp) =>
+  within(screen.getByRole('tablist', { name: 'Node tabs' })).getByRole('tab', { name });
 
 /** Open the side sheet of a pushed narrow screen from More, and read inside it. */
 export async function openSheet(user: UserEvent) {
-  await user.click(screenStrip().getByRole('button', { name: 'More' }));
+  await user.click(screenHead().getByRole('button', { name: 'More' }));
   return within(screen.getByRole('dialog', { name: 'More' }));
 }
 

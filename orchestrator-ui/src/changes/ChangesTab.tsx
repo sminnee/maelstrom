@@ -51,7 +51,7 @@ import { ChunkedRows, type RowBreak } from '../ui/ChunkedRows';
 import { DiffBlock, type NameClick } from '../ui/DiffRow';
 import { ReferenceMenu, type ReferenceList } from './ReferenceMenu';
 import { retainedKey } from '../ui/retained';
-import { ScreenSheet, ScreenStrip } from '../shell/ScreenChrome';
+import { ScreenSheet } from '../shell/ScreenChrome';
 import { useScreenChrome } from '../shell/screenChromeContext';
 import { useRetained } from '../ui/useRetained';
 import { useNow } from '../ui/useNow';
@@ -138,7 +138,7 @@ export function ChangesTab({ worktreeId }: { worktreeId: WorktreeId }) {
   const rev = changes.data ? revToShow(changes.data, picked) : null;
   const diff = useWorktreeDiff(worktreeId, rev);
   const worktree = world.worktrees[worktreeId];
-  // The screen strip takes the rev. The side sheet takes the branch, the rev list and the file tree.
+  // The rev row takes the rev. The side sheet takes the branch, the rev list and the file tree.
   const chrome = useScreenChrome();
 
   // The folds live here, not beside the lines they fold: the scroll is keyed
@@ -304,13 +304,15 @@ export function ChangesTab({ worktreeId }: { worktreeId: WorktreeId }) {
     <div className={styles.tab} data-testid="changes-tab">
       {chrome ? (
         <>
-          <ScreenStrip
-            title={commit?.subject ?? (rev === UNCOMMITTED ? 'Uncommitted' : 'All commits')}
-          >
+          {/* The rev row: what the diff shows, and the steps to the commit before and after. */}
+          <div className={styles.revRow} data-testid="rev-row">
+            <span className={`${styles.revTitle} truncate`}>
+              {commit?.subject ?? (rev === UNCOMMITTED ? 'Uncommitted' : 'All commits')}
+            </span>
             {commit && (
               <CommitStep prev={prev} next={next} onPick={setPicked} labels={['‹', '›']} />
             )}
-          </ScreenStrip>
+          </div>
           <ScreenSheet>
             {header}
             {/* A pick in the side sheet closes it, so the diff it picked is in view. */}

@@ -20,3 +20,10 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+/* The lane tick: a short bar of the lane colour, beside a node's facts. */
+.tick {
+  flex: none;
+  width: calc(var(--u) * 1.75);
+  height: var(--lane-width);
+  border-radius: var(--radius-pill);
+}

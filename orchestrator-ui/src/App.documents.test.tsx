@@ -14,7 +14,7 @@ import {
   expanded,
   openSheet,
   pickTab,
-  screenStrip,
+  nodeTab,
   tabBody,
   tabStrip,
   worktreeRow,
@@ -388,12 +388,11 @@ describe('a document an agent tagged in its own message', () => {
     const { server } = await renderApp({ viewport: 'narrow' });
     addTaskSet(server);
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    // The narrow detail has the tab picker of the node's worktree under it.
+    // The tab picker ends the node tabs.
     await pickTab(user, /Execute: mint v1/);
     const tab = await screen.findByTestId('document-tab');
     await waitFor(() => expect(tab).toHaveTextContent('Step 2.'));
-    const bar = screenStrip();
-    expect(bar.getByTestId('screen-title')).toHaveTextContent('Execute: mint');
+    expect(nodeTab(/Execute: mint/)).toHaveAttribute('aria-selected', 'true');
     expect(within(tab).queryByRole('navigation', { name: 'Iteration 3' })).toBeNull();
     expect(within(tab).getByTestId('review-dock')).toBeInTheDocument();
 
@@ -402,7 +401,9 @@ describe('a document an agent tagged in its own message', () => {
     const siblings = sheet.getByRole('navigation', { name: 'Iteration 3' });
     await user.click(within(siblings).getByRole('link', { name: 'Execute: show' }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
-    await waitFor(() => expect(bar.getByTestId('screen-title')).toHaveTextContent('Execute: show'));
+    await waitFor(() =>
+      expect(nodeTab(/Execute: show/)).toHaveAttribute('aria-selected', 'true'),
+    );
   });
 
   it('a superseded member stands alone in its tab', async () => {

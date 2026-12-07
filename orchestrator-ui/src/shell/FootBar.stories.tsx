@@ -3,7 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { FakeApp } from '../fake/FakeApp';
 import { routes } from '../nav/routes';
 
-export default { title: 'Shell / Phone places' };
+export default { title: 'Shell / Phone' };
 
 /** The app at a phone's width, on the mockup scenario, at `path`. */
 const phone = (path: string): Story => {
@@ -40,3 +40,12 @@ export const Graph = phone('/desk/graph');
  * Compare it with the Needs you phone of `/brand/mockups/mobile.html`.
  */
 export const NeedsYou = phone('/needs');
+
+/**
+ * A node's screen: the screen head (Back, the title, the lane tick, the worktree and the branch,
+ * More) and the node tabs. Tap a tab to replace the screen; Back goes to the list.
+ */
+export const NodeScreen = phone('/desk/list/task/maelstrom/dep9');
+
+/** The session of the node: the status row under the node tabs, and Stop in it. */
+export const SessionScreen = phone('/desk/list/task/maelstrom/dep9?panel=session/ag000050');

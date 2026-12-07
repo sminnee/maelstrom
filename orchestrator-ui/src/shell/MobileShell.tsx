@@ -10,13 +10,14 @@ import { ForemanTab } from '../foreman/ForemanTab';
 import { ProjectList } from '../projects/ProjectList';
 import { DocumentTab } from '../documents/DocumentTab';
 import { ExpandedCard } from '../canvas/ExpandedCard';
-import { TabPicker } from '../panel/TabPicker';
-import { TaskBar } from '../panel/TaskBar';
 import { showsProject } from '../selectors/filters';
 import { NewWork } from '../newwork/NewWork';
 import { useDeck } from '../deck/useDeck';
-import { nodeTitle, nodeWorktree } from '../selectors/graph';
-import type { PanelTab } from '../store/uiSlice';
+import { deriveGraph, nodeTitle, nodeWorktree, type GraphNode } from '../selectors/graph';
+import { noFilters } from '../selectors/filters';
+import type { WorldView } from '../selectors/world';
+import type { ScreenTab } from '../panel/nodeTabs';
+import { WorktreeSheetActions } from '../worktrees/WorktreeControls';
 import { CommOverlay } from '../comms/CommOverlay';
 import { TaskEditor } from '../tasklist/TaskEditor';
 import { TaskList } from '../tasklist/TaskList';
@@ -39,16 +40,18 @@ import { GatesOverlay } from './GatesDialog';
 import { UsageOverlay } from './UsageDialog';
 import { ProjectOverlays } from './ProjectOverlays';
 import { type ScreenChrome, ScreenChromeContext } from './screenChromeContext';
+import { ScreenSheet } from './ScreenChrome';
+import { ScreenHead } from './ScreenHead';
 import { SheetHead, TopBar } from './TopBar';
 import styles from './MobileShell.module.css';
 
 /**
  * The narrow layout: one screen at a time.
  *
- * There is no canvas and no panel. The view is the ground; over it the location's card draws
- * as a node's detail, and over that its panel tab as a session, a document or a worktree's
- * changes. Close closes the top screen. From a detail it also drops a dev env tab, which has no
- * screen, so it goes to the view.
+ * There is no canvas and no panel. The view is the ground, with the **Foot bar** under it. Over
+ * it the location's card draws as a node's detail, or its panel tab as a session, a document or
+ * a worktree's changes. Each such screen has the **Screen head**: Back goes to the view, and the
+ * **Node tabs** move between the screens of one node. A dev env tab has no screen.
  *
  * A swipe in from the right edge opens the screen's side sheet: Filters on a view, More on a
  * pushed screen.
@@ -78,14 +81,14 @@ export function MobileShell() {
   useEffect(() => {
     if (kanban) go({ mode: 'list' }, { replace: true });
   }, [kanban, go]);
-  // A panel tab closes to the detail under it, and the detail to the view.
-  const panelOnTop = top !== detail;
-  const onClose = useCallback(() => {
+  // Back goes to the view, from any screen of a node.
+  const onBack = useCallback(() => {
     if (consoleOpen) closeConsole();
-    else go(panelOnTop ? { panel: null } : { card: null, panel: null }, { close: true });
-  }, [go, panelOnTop, consoleOpen, closeConsole]);
-  const title = useScreenTitle(top);
-  const { chrome, setActionsTarget, setSheetTarget } = useChrome(top);
+    else go({ card: null, panel: null }, { close: true });
+  }, [go, consoleOpen, closeConsole]);
+  const node = useScreenNode(top);
+  const title = useScreenTitle(top, node);
+  const { chrome, setSheetTarget } = useChrome(top);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The search tool opens the Filters sheet with its Search field focused.
   const [searchFirst, setSearchFirst] = useState(false);
@@ -108,22 +111,22 @@ export function MobileShell() {
   return (
     <ScreenChromeContext.Provider value={chrome}>
       <div className={styles.shell}>
-        <TopBar
-          actionsTarget={setActionsTarget}
-          filters={
-            view === 'list' ? { open: filtersOpen, onOpen: () => openFilters(false) } : undefined
-          }
-          strip={
-            top && chrome
-              ? {
-                  title: chrome.title ?? title,
-                  onClose,
-                  sheetOpen: chrome.sheetOpen,
-                  onMore: chrome.openSheet,
-                }
-              : undefined
-          }
-        />
+        {top && chrome ? (
+          <ScreenHead
+            node={node}
+            title={title}
+            open={top.kind === 'detail' || top.kind === 'console' ? null : top}
+            onBack={onBack}
+            sheetOpen={chrome.sheetOpen}
+            onMore={chrome.openSheet}
+          />
+        ) : (
+          <TopBar
+            filters={
+              view === 'list' ? { open: filtersOpen, onOpen: () => openFilters(false) } : undefined
+            }
+          />
+        )}
         <ConnectionBanner hasData={status === 'ready'} />
         <HostBanner />
         <NewBuildBanner />
@@ -137,7 +140,7 @@ export function MobileShell() {
             />
           )}
           {top ? (
-            <Screen screen={top} onClose={onClose} />
+            <Screen screen={top} onBack={onBack} />
           ) : view === 'desk' ? (
             <div className={styles.desk}>
               <DeskListTools
@@ -157,14 +160,14 @@ export function MobileShell() {
             <TaskList />
           )}
         </main>
-        {/* Over the view only: a pushed screen has one row of chrome. */}
+        {/* Over the view only: a pushed screen has its head and no foot. */}
         {!top && <ConsoleStrip />}
         {!top && <FootBar />}
         {chrome?.sheetOpen && (
           <SideSheet
             label="More"
             onClose={chrome.closeSheet}
-            head={<SheetHead onClose={chrome.closeSheet} />}
+            head={<SheetHead />}
           >
             <div className={styles.sheetBody} data-sheet ref={setSheetTarget} />
           </SideSheet>
@@ -196,23 +199,20 @@ export function MobileShell() {
 }
 
 /** One screen over the narrow layout's view: a node's detail, or a panel tab it has a screen for. */
-type MobileScreen =
-  { kind: 'detail'; nodeId: string } | { kind: 'console' } | Exclude<PanelTab, { kind: 'devenv' }>;
+type MobileScreen = { kind: 'detail'; nodeId: string } | { kind: 'console' } | ScreenTab;
 
 /** One object, so the side sheet's screen stays the console across renders. */
 const CONSOLE_SCREEN: MobileScreen = { kind: 'console' };
 
 /**
  * The chrome state of the pushed screen `top`, or `null` on the deck, and the
- * callback refs that set its two DOM targets. They stay out of the context
- * value: a screen portals into a target, it never sets one.
+ * callback ref that sets its sheet target. It stays out of the context value:
+ * a screen portals into the target, it never sets it.
  *
- * The sheet is open for one screen, so a screen change, Close included, closes
+ * The sheet is open for one screen, so a screen change, Back included, closes
  * it with no effect to run.
  */
 function useChrome(top: MobileScreen | undefined) {
-  const [title, setTitle] = useState<string | null>(null);
-  const [actions, setActionsTarget] = useState<HTMLElement | null>(null);
   const [sheet, setSheetTarget] = useState<HTMLElement | null>(null);
   const [sheetFor, setSheetFor] = useState<MobileScreen | null>(null);
   const sheetOpen = top !== undefined && sheetFor === top;
@@ -222,28 +222,59 @@ function useChrome(top: MobileScreen | undefined) {
     () =>
       top
         ? ({
-            title,
-            setTitle,
-            actions,
             sheet: sheetOpen ? sheet : null,
             sheetOpen,
             openSheet,
             closeSheet,
           } satisfies ScreenChrome)
         : null,
-    [top, title, actions, sheet, sheetOpen, openSheet, closeSheet],
+    [top, sheet, sheetOpen, openSheet, closeSheet],
   );
-  return { chrome, setActionsTarget, setSheetTarget };
+  return { chrome, setSheetTarget };
 }
 
-/** What a pushed screen is, for the screen strip, when the screen names nothing better. */
-function useScreenTitle(screen: MobileScreen | undefined): string {
+/**
+ * The node a pushed screen is of: the card's, else the one the panel tab belongs to. Every
+ * node, not only those the Desk filters draw: a link may open a tab of any node. The console
+ * and Chat are of no node.
+ */
+function useScreenNode(screen: MobileScreen | undefined): GraphNode | undefined {
   const { world } = useWorld();
-  const node = useDeck().byId.get(screen?.kind === 'detail' ? screen.nodeId : '');
+  const { expandedNodeId } = useCard();
+  const nodes = useMemo(() => deriveGraph(world, { filters: noFilters() }).nodes, [world]);
+  if (!screen || screen.kind === 'console' || screen.kind === 'foreman') return undefined;
+  if (screen.kind === 'detail') return nodes.find((n) => n.id === screen.nodeId);
+  if (expandedNodeId) return nodes.find((n) => n.id === expandedNodeId);
+  return tabNode(world, nodes, screen);
+}
+
+/** The node a panel tab belongs to: its agent's, its document's, or its worktree's task. */
+function tabNode(world: WorldView, nodes: GraphNode[], tab: ScreenTab): GraphNode | undefined {
+  switch (tab.kind) {
+    case 'session': {
+      const agent = world.agents[tab.agentId];
+      return agent && nodes.find((n) => n.id === (agent.taskId || agent.id));
+    }
+    case 'document': {
+      const doc = world.documents[tab.documentId];
+      return doc && nodes.find((n) => n.id === (doc.taskId || doc.agentId));
+    }
+    case 'changes':
+      return (
+        nodes.find((n) => n.task && nodeWorktree(world, n)?.id === tab.worktreeId) ??
+        nodes.find((n) => nodeWorktree(world, n)?.id === tab.worktreeId)
+      );
+    default:
+      return undefined;
+  }
+}
+
+/** What a pushed screen is, for the screen head: its node's title, else the screen's name. */
+function useScreenTitle(screen: MobileScreen | undefined, node: GraphNode | undefined): string {
+  const { world } = useWorld();
   const { idPrefix } = useOwnHost();
+  if (node) return nodeTitle(node, idPrefix);
   switch (screen?.kind) {
-    case 'detail':
-      return node ? nodeTitle(node, idPrefix) : '';
     case 'console':
       return 'Console';
     case 'session':
@@ -259,13 +290,13 @@ function useScreenTitle(screen: MobileScreen | undefined): string {
   }
 }
 
-/** One pushed screen. The top bar carries what it is and Close. */
-function Screen({ screen, onClose }: { screen: MobileScreen; onClose: () => void }) {
+/** One pushed screen. The screen head carries what it is and Back. */
+function Screen({ screen, onBack }: { screen: MobileScreen; onBack: () => void }) {
   return (
     <div className={styles.screen}>
       <div className={styles.screenBody}>
         {screen.kind === 'detail' ? (
-          <Detail nodeId={screen.nodeId} onDone={onClose} />
+          <Detail nodeId={screen.nodeId} onDone={onBack} />
         ) : screen.kind === 'console' ? (
           <Console layout="screen" />
         ) : screen.kind === 'session' ? (
@@ -288,9 +319,9 @@ function Screen({ screen, onClose }: { screen: MobileScreen; onClose: () => void
 }
 
 /**
- * A node's detail, full-screen. It renders the same body the canvas card does,
- * so the two surfaces cannot drift on what a node says, then the **Task bar** and
- * the tab picker of the node's worktree.
+ * A node's detail, full-screen: the Task tab. It renders the same body the canvas card does,
+ * so the two surfaces cannot drift on what a node says. The worktree's actions are in the side
+ * sheet.
  *
  * The node is read from the deck rather than passed in, because a change
  * notice must reach it: the screen holds an id, and the world moves under it.
@@ -306,13 +337,10 @@ function Detail({ nodeId, onDone }: { nodeId: string; onDone: () => void }) {
   return (
     <div className={styles.detail} role="dialog" aria-label={nodeTitle(node, idPrefix)}>
       <ExpandedCard node={node} showProject={showProject} onDone={onDone} />
-      {/* The narrow layout has no panel, so the worktree facts and the tab picker sit under
-          the detail: they reach the node's documents, sessions and changes. The detail holds
-          the tools. */}
-      {where && (
-        <TaskBar worktree={where} tools={false}>
-          <TabPicker worktree={where} openKeys={[]} />
-        </TaskBar>
+      {where && !where.isClosed && (
+        <ScreenSheet>
+          <WorktreeSheetActions worktree={where} />
+        </ScreenSheet>
       )}
     </div>
   );
