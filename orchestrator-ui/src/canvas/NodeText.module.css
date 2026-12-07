@@ -100,3 +100,15 @@
   line-height: inherit;
   cursor: pointer;
 }
+
+/* A phone's text tokens are larger than the canvas's, so each line height follows the text. */
+@media (--narrow) {
+  .cardTitle,
+  .quietTitle {
+    line-height: 1.25;
+  }
+  .facts,
+  .cardNote {
+    line-height: 1.3;
+  }
+}

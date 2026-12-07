@@ -274,6 +274,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     <AppButton
       icon={actionIcon('stop')}
       variant="quiet"
+      inline
       className={styles.stop}
       disabled={!canInterrupt}
       title={interruptTitle}

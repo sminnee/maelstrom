@@ -171,6 +171,16 @@ tr[data-on-desk='true'] .title {
 }
 
 /* The tools row of a phone, over the rows: Open or All, Filter, the count, and search. */
+.tools > :not(.count) {
+  flex: none;
+}
+/* The count gives way first: the controls keep their words. */
+.tools .count {
+  flex: 1 1 auto;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
 .tools {
   position: sticky;
   z-index: 3;
@@ -178,7 +188,8 @@ tr[data-on-desk='true'] .title {
   display: flex;
   align-items: center;
   flex: none;
-  gap: var(--u-2);
+  gap: var(--u);
+  min-width: 0;
   padding: var(--u-half) var(--u) var(--u-half) var(--u-2);
   border-bottom: 1px solid var(--hairline);
   background: var(--ground);
@@ -194,6 +205,8 @@ tr[data-on-desk='true'] .title {
   .table,
   .table tbody {
     display: block;
+    width: 100%;
+    min-width: 0;
   }
   .table thead {
     display: none;
@@ -204,6 +217,8 @@ tr[data-on-desk='true'] .title {
     flex-wrap: wrap;
     align-items: center;
     gap: calc(var(--u) / 4) var(--u);
+    min-width: 0;
+    overflow: hidden;
     padding: calc(var(--u) * 1.25) var(--u-2);
     border-bottom: 1px solid var(--hairline);
     background: var(--ground);
@@ -215,6 +230,7 @@ tr[data-on-desk='true'] .title {
     padding: 0;
     border: 0;
     font-size: var(--text-sm);
+    line-height: 1.3;
     color: var(--slate);
   }
   .table td:empty,

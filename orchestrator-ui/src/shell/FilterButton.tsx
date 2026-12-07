@@ -10,6 +10,7 @@ export function FilterButton({ open, onOpen }: { open: boolean; onOpen: () => vo
   return (
     <AppButton
       variant="quiet"
+      inline
       icon={actionIcon('filter')}
       aria-haspopup="dialog"
       aria-expanded={open}
