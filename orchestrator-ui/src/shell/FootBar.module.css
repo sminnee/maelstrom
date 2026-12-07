@@ -47,6 +47,7 @@
   background: var(--seal);
   font-size: var(--text-label);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: var(--u-2);
   text-align: center;
   color: var(--on-seal);

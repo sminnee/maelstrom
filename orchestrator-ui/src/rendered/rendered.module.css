@@ -528,7 +528,7 @@
   justify-content: center;
   padding: var(--u);
   border-radius: var(--radius-code);
-  background: repeating-conic-gradient(var(--ground) 0% 25%, var(--ground) 0% 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(var(--ground) 0% 25%, var(--panel) 0% 50%) 0 0 / 16px 16px;
 }
 .checkerboard img {
   max-height: 60vh;

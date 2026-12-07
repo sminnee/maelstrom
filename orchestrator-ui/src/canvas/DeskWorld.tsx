@@ -147,7 +147,6 @@ const DeskLines = memo(function DeskLines({
           y={b.y}
           width={b.width}
           height={b.height}
-          rx={8}
         />
       ))}
       {lanes.map((lane) =>

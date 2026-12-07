@@ -46,7 +46,10 @@ export function NodeIcon({
   decorative?: boolean;
 }) {
   const r = size / 2;
-  const sw = size >= 18 ? 4.5 : 3;
+  /* The brand's `--node-stroke` is the stroke at 20px; the icon scales it with its size. The
+     geometry needs the number, so it is here as well as in the token. */
+  const scale = size / 20;
+  const sw = 4.5 * scale;
   const a = r - sw / 2;
   const box = size + 14;
   const done = state === 'done';
@@ -72,7 +75,7 @@ export function NodeIcon({
       data-waits={waits}
       data-tone={!done && (live || built) ? 'ink' : 'slate'}
       data-selected={selected || undefined}
-      style={{ '--sw': `${sw}px` } as React.CSSProperties}
+      style={{ '--sw': `calc(var(--node-stroke) * ${scale})` } as React.CSSProperties}
     >
       {done ? (
         <rect

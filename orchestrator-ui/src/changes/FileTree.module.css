@@ -45,7 +45,7 @@
   padding: var(--u-half) var(--u);
   padding-left: calc(var(--u) + var(--depth) * var(--u-2));
   border: 0;
-  border-radius: calc(var(--u) * 0.75);
+  border-radius: var(--radius-code);
   background: none;
   color: var(--slate);
   font-family: var(--font-ui);

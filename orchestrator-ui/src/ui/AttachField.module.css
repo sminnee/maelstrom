@@ -26,7 +26,7 @@
   width: 32px;
   height: 32px;
   object-fit: cover;
-  border-radius: 2px;
+  border-radius: var(--radius-chip);
 }
 .name {
   max-width: 14ch;

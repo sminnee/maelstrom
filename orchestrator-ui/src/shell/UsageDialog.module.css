@@ -18,8 +18,8 @@
 }
 .curve {
   fill: none;
-  stroke: var(--slate);
-  stroke-width: 2;
+  stroke: var(--ink);
+  stroke-width: 1.5;
   stroke-linejoin: round;
 }
 .guide {

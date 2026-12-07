@@ -73,6 +73,7 @@
   stroke-width: 1.25;
   stroke-dasharray: 4 5;
   opacity: 0.75;
+  rx: var(--radius-code);
 }
 .boxLabel {
   position: absolute;

@@ -18,7 +18,7 @@
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-code);
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-float);
 }
 /* Under `:popover-open`, not on the bare class — the pseudo-class is what wins
