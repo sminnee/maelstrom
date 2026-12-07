@@ -6,7 +6,8 @@
  * Vertical rhythm is a grid of `--prose-row`: the line box is exactly one row.
  * Prose spacing comes from `--prose-gap*`, never
  * `--space-*`, which is the chrome's scale. Two blocks sit off the grid on
- * purpose: a list item takes a half row, and a table row is 32px.
+ * purpose: a list item takes a half row, and a table row is 32px. A code block
+ * is off the grid too.
  */
 .markdown {
   font-size: var(--text-ui);
@@ -104,18 +105,17 @@
 }
 
 /*
- * The padding is half a row less the 1px border, so a block is (lines + 1)
- * rows.
+ * A code block reads on the ground colour with no border. It is read as one
+ * unit, so it sits off the prose grid.
  */
 .markdown pre {
   background: var(--ground);
-  border: 1px solid var(--hairline);
   border-radius: var(--radius-code);
-  padding: calc(var(--prose-row) / 2 - 1px);
+  padding: var(--unit) var(--u-2);
   margin: 0 0 var(--prose-gap);
   overflow-x: auto;
   font-size: var(--text-code);
-  line-height: var(--prose-row);
+  line-height: var(--leading-code);
 }
 /* Tone only: `base.css` gives inline code its face, its relative size and its ground chip. */
 .markdown code {
@@ -144,8 +144,8 @@
 }
 .markdown blockquote {
   margin: 0 0 var(--prose-gap);
-  padding-left: var(--u);
-  border-left: 2px solid var(--hairline);
+  padding-left: calc(var(--u) * 1.75);
+  border-left: 3px solid var(--spray);
   color: var(--slate);
 }
 /*
@@ -190,7 +190,6 @@
  */
 .markdown th,
 .markdown td {
-  border: 1px solid var(--hairline);
   padding: var(--u-half) var(--u);
   text-align: left;
   vertical-align: top;
@@ -198,9 +197,12 @@
      glyph, and auto layout crushes a column down to it. */
   overflow-wrap: break-word;
 }
+.markdown td {
+  border-bottom: 1px solid var(--hairline);
+}
+/* The head is an `eyebrow` (Markdown.tsx) over a 1.5px Ink rule. */
 .markdown th {
-  font-weight: 700;
-  background: var(--ground);
+  border-bottom: 1.5px solid var(--ink);
 }
 
 /* A drawn `svg` fence: a block, spaced as a paragraph is. */
