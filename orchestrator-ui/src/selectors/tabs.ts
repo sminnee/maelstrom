@@ -348,6 +348,19 @@ function agentForTab(world: WorldView, tab: PanelTab): Agent | undefined {
 }
 
 /**
+ * The id of the graph node a session or document tab belongs to: its task, else the top-level
+ * agent that wrote it, as a free agent's node is the agent. A subagent's tab goes to its parent's
+ * node, because a subagent has no node.
+ */
+export function tabNodeId(world: WorldView, tab: PanelTab): string | undefined {
+  const task = taskForTab(world, tab);
+  if (task) return task.id;
+  let agent = agentForTab(world, tab);
+  while (agent?.parent) agent = world.agents[agent.parent];
+  return agent?.id;
+}
+
+/**
  * The worktree a tab belongs to: a changes or dev env tab's own, else the one
  * its agent runs in. `undefined` when the world cannot place it.
  */

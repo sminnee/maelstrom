@@ -10,11 +10,11 @@ import { ForemanTab } from '../foreman/ForemanTab';
 import { ProjectList } from '../projects/ProjectList';
 import { DocumentTab } from '../documents/DocumentTab';
 import { ExpandedCard } from '../canvas/ExpandedCard';
-import { showsProject } from '../selectors/filters';
+import { noFilters, showsProject } from '../selectors/filters';
+import { tabNodeId } from '../selectors/tabs';
 import { NewWork } from '../newwork/NewWork';
 import { useDeck } from '../deck/useDeck';
 import { deriveGraph, nodeTitle, nodeWorktree, type GraphNode } from '../selectors/graph';
-import { noFilters } from '../selectors/filters';
 import type { WorldView } from '../selectors/world';
 import type { ScreenTab } from '../panel/nodeTabs';
 import { WorktreeSheetActions } from '../worktrees/WorktreeControls';
@@ -76,12 +76,10 @@ export function MobileShell() {
   // The console is pushed over whatever screen is up, and closes back to it.
   const top = consoleOpen ? CONSOLE_SCREEN : panel && panel.kind !== 'devenv' ? panel : detail;
   const go = useGo();
-  // A phone has no room for the kanban's columns: its path draws the list.
   const kanban = view === 'desk' && mode === 'kanban';
   useEffect(() => {
     if (kanban) go({ mode: 'list' }, { replace: true });
   }, [kanban, go]);
-  // Back goes to the view, from any screen of a node.
   const onBack = useCallback(() => {
     if (consoleOpen) closeConsole();
     else go({ card: null, panel: null }, { close: true });
@@ -166,11 +164,7 @@ export function MobileShell() {
         {!top && <ConsoleStrip />}
         {!top && <FootBar />}
         {chrome?.sheetOpen && (
-          <SideSheet
-            label="More"
-            onClose={chrome.closeSheet}
-            head={<SheetHead />}
-          >
+          <SideSheet label="More" onClose={chrome.closeSheet} head={<SheetHead />}>
             <div className={styles.sheetBody} data-sheet ref={setSheetTarget} />
           </SideSheet>
         )}
@@ -253,13 +247,10 @@ function useScreenNode(screen: MobileScreen | undefined): GraphNode | undefined 
 /** The node a panel tab belongs to: its agent's, its document's, or its worktree's task. */
 function tabNode(world: WorldView, nodes: GraphNode[], tab: ScreenTab): GraphNode | undefined {
   switch (tab.kind) {
-    case 'session': {
-      const agent = world.agents[tab.agentId];
-      return agent && nodes.find((n) => n.id === (agent.taskId || agent.id));
-    }
+    case 'session':
     case 'document': {
-      const doc = world.documents[tab.documentId];
-      return doc && nodes.find((n) => n.id === (doc.taskId || doc.agentId));
+      const id = tabNodeId(world, tab);
+      return nodes.find((n) => n.id === id);
     }
     case 'changes':
       return (

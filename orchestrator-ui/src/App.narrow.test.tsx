@@ -15,6 +15,7 @@ import {
   touchDrag,
 } from './test/appHelpers';
 import { renderApp, resizeTo } from './test/renderApp';
+import { addPlan, clearWaits } from './fake/moves';
 
 describe('the narrow layout', () => {
   /** The deck list's rows, in the order they are drawn. */
@@ -106,8 +107,9 @@ describe('the narrow layout', () => {
   describe('the mobile graph', () => {
     const lane = (id: string) =>
       document.querySelector<HTMLElement>(`[data-testid="mobile-graph"] [data-lane="${id}"]`)!;
-    const stops = (id: string) =>
-      [...lane(id).querySelectorAll<HTMLElement>('[data-testid="graph-stop"]')];
+    const stops = (id: string) => [
+      ...lane(id).querySelectorAll<HTMLElement>('[data-testid="graph-stop"]'),
+    ];
 
     it('draws each project as a line: its live nodes, three built nodes, then the counts', async () => {
       await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/desk/graph' });
@@ -121,18 +123,28 @@ describe('the narrow layout', () => {
         'mathgame',
         'talkback',
       ]);
-      const looks = stops('askastro').map((s) => s.getAttribute('data-prominence'));
-      // The live nodes as cards, then the quiet built nodes: three at most.
-      const quiet = looks.filter((l) => l !== 'card');
-      expect(quiet).toHaveLength(3);
-      expect(looks.slice(looks.length - 3)).toEqual(quiet);
-      // The unanswered agent leads its lane, as the canvas ranks it.
-      expect(stops('askastro')[0]).toHaveAttribute('data-task-id', 'askastro/6tcg');
-      // A built node with a clean-up flag comes before one with none.
-      const flags = stops('askastro')
-        .slice(-3)
-        .map((s) => s.hasAttribute('data-clean-up'));
-      expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
+      // The live nodes as cards in rank order, the unanswered agent first. Then three quiet built
+      // nodes, a clean-up first.
+      expect(
+        stops('askastro').map(
+          (s) =>
+            `${s.dataset.taskId} ${s.dataset.prominence}${s.hasAttribute('data-clean-up') ? ' clean-up' : ''}`,
+        ),
+      ).toEqual([
+        'askastro/6tcg card',
+        'askastro/bper.2 card clean-up',
+        'askastro/mwyg.3 card',
+        'askastro/uuev.1 card',
+        'askastro/tx69 card',
+        'askastro/hyuq card',
+        'askastro/hyuq.1.9 card',
+        'askastro/hyuq.1.10 card',
+        'askastro/53yd.1 card',
+        'askastro/vh2p.2026-12-02 card',
+        'askastro/uio6 ink clean-up',
+        'askastro/y1sd ink clean-up',
+        'askastro/yo0w ink clean-up',
+      ]);
       expect(within(lane('askastro')).getByTestId('lane-fold')).toHaveTextContent(
         '1 more built · 2 stopped · 8 next · 12 queued · 4 done',
       );
@@ -164,7 +176,10 @@ describe('the narrow layout', () => {
 
   describe('Needs you', () => {
     const view = () => within(screen.getByTestId('needs-you'));
-    const groups = () => view().queryAllByRole('region').map((g) => g.getAttribute('aria-label'));
+    const groups = () =>
+      view()
+        .queryAllByRole('region')
+        .map((g) => g.getAttribute('aria-label'));
     const ids = (group: string) =>
       [...view().getByRole('region', { name: group }).querySelectorAll('[data-task-id]')].map((r) =>
         r.getAttribute('data-task-id'),
@@ -209,9 +224,9 @@ describe('the narrow layout', () => {
       await user.type(field, 'The keys are in the vault.');
       await user.click(within(card('askastro/6tcg')).getByRole('button', { name: 'Send' }));
       await waitFor(() =>
-        expect(server.requests.find((r) => r.path === `/api/agents/${agentId}/say`)?.body).toEqual(
-          { text: 'The keys are in the vault.' },
-        ),
+        expect(server.requests.find((r) => r.path === `/api/agents/${agentId}/say`)?.body).toEqual({
+          text: 'The keys are in the vault.',
+        }),
       );
 
       act(() => {
@@ -333,16 +348,35 @@ describe('the narrow layout', () => {
     expect(nodeTab(/^Changes/)).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('gives a free agent no Task tab', async () => {
+  it('adds a Plan tab for the plan, which opens the plan', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ viewport: 'narrow' });
+    act(() => addPlan(server));
+    await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('tablist', { name: 'Node tabs' }))
+          .getAllByRole('tab')
+          .map((t) => t.textContent),
+      ).toEqual(['Task', 'Session', 'Plan', 'Changes7']),
+    );
+    await user.click(nodeTab('Plan'));
+    expect(screen.getByTestId('document-tab')).toBeInTheDocument();
+    expect(nodeTab('Plan')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('gives a free agent an Agent tab for its detail, in place of Task', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow', url: '/desk/list?panel=session/f2c6a9d4' });
     expect(screen.getByTestId('session-tab')).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('tablist', { name: 'Node tabs' }))
-        .getAllByRole('tab')
-        .map((t) => t.textContent),
-    ).not.toContain('Task');
+    const labels = within(screen.getByRole('tablist', { name: 'Node tabs' }))
+      .getAllByRole('tab')
+      .map((t) => t.textContent);
+    expect(labels.slice(0, 2)).toEqual(['Agent', 'Session']);
     expect(nodeTab('Session')).toHaveAttribute('aria-selected', 'true');
+    await user.click(nodeTab('Agent'));
+    expect(nodeTab('Agent')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('session-tab')).not.toBeInTheDocument();
     await user.click(screenHead().getByRole('button', { name: 'Back' }));
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
@@ -418,12 +452,7 @@ describe('the narrow layout', () => {
     await goToPlace(user, 'Needs you');
     expect(router.state.location.pathname).toBe('/needs');
 
-    act(() => {
-      server.change({ kind: 'attention', ids: Object.keys(server.world.attention) }, (w) => {
-        w.attention = {};
-        for (const agent of Object.values(w.agents)) agent.pendingRequestIds = [];
-      });
-    });
+    act(() => clearWaits(server));
     await waitFor(() => expect(footBar().queryByTestId('needs-count')).toBeNull());
     expect(screen.getByTestId('needs-you')).toHaveTextContent('Nothing needs you.');
   });
@@ -457,12 +486,7 @@ describe('the narrow layout', () => {
     expect(screen.queryByTestId('attention-chip')).toBeNull();
     await user.click(screenHead().getByRole('button', { name: 'Back' }));
     expect(screen.getByTestId('attention-chip')).toBeInTheDocument();
-    act(() => {
-      server.change({ kind: 'attention', ids: Object.keys(server.world.attention) }, (w) => {
-        w.attention = {};
-        for (const agent of Object.values(w.agents)) agent.pendingRequestIds = [];
-      });
-    });
+    act(() => clearWaits(server));
     await waitFor(() => expect(screen.queryByTestId('attention-chip')).toBeNull());
   });
 
@@ -477,12 +501,9 @@ describe('the narrow layout', () => {
 
   it('links each row to its card', async () => {
     await renderApp({ viewport: 'narrow' });
-    // The narrow layout replaces the graph path with the list path after the first render.
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: /Migrate to Postgres 16/ })).toHaveAttribute(
-        'href',
-        '/desk/list/task/NORT-9',
-      ),
+    expect(screen.getByRole('link', { name: /Migrate to Postgres 16/ })).toHaveAttribute(
+      'href',
+      '/desk/list/task/NORT-9',
     );
   });
 
@@ -516,7 +537,9 @@ describe('the narrow layout', () => {
     await user.click(nodeTab('Session'));
     const tab = within(screen.getByTestId('session-tab'));
     expect(await tab.findByTestId('decision')).toBeInTheDocument();
-    expect(within(screen.getByTestId('session-status')).queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(
+      within(screen.getByTestId('session-status')).queryByRole('button', { name: 'Stop' }),
+    ).toBeNull();
 
     // A second wait, after a second message: its Decision shows that message alone.
     const agentId = 'b7d2e4a0';
@@ -708,7 +731,7 @@ describe('the narrow layout', () => {
     expect(tools.getByText('12 open tasks')).toBeInTheDocument();
     await user.click(tools.getByRole('radio', { name: 'All' }));
     expect(router.state.location.search).toContain('status=all');
-    expect(tools.getByText(/^\d+ tasks$/)).toBeInTheDocument();
+    expect(tools.getByText('15 tasks')).toBeInTheDocument();
     expect(tools.queryByText('12 open tasks')).toBeNull();
   });
 
@@ -718,7 +741,9 @@ describe('the narrow layout', () => {
     await goToPlace(user, 'Tasks');
     await user.click(screen.getByRole('button', { name: 'Migrate to Postgres 16' }));
     const task = within(screen.getByTestId('open-task'));
-    expect(task.getByRole('heading', { level: 2, name: 'Migrate to Postgres 16' })).toBeInTheDocument();
+    expect(
+      task.getByRole('heading', { level: 2, name: 'Migrate to Postgres 16' }),
+    ).toBeInTheDocument();
     expect(task.getByRole('button', { name: 'Previous task' })).toBeInTheDocument();
     await user.click(task.getByRole('button', { name: 'Back' }));
     expect(screen.queryByTestId('open-task')).toBeNull();
