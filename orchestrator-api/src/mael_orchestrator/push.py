@@ -12,6 +12,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import requests
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -34,6 +35,8 @@ PUSH_WINDOW_SECS = 2.0
 PUSH_TTL_SECS = 24 * 60 * 60
 #: The folder under the notebook root that holds the VAPID key.
 PUSH_DIR = "push"
+#: The VAPID ``sub`` claim of a server with no public ``https://`` URL.
+FALLBACK_SUBJECT = "https://localhost"
 #: The status a push service gives for a subscription that has gone.
 GONE = (404, 410)
 
@@ -65,6 +68,20 @@ def public_key(vapid: Vapid02) -> str:
     assert key is not None, "a loaded or generated key pair has a public key"
     raw = key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def vapid_subject(own_url: str) -> str:
+    """The VAPID ``sub`` claim for a server at ``own_url``.
+
+    ``https://`` and the host alone: ``py_vapid`` refuses a port or a path.
+    ``FALLBACK_SUBJECT`` when the URL is not ``https://``, or its host is not a
+    dotted name or IPv4 address, which ``py_vapid`` also refuses.
+    """
+    url = urlsplit(own_url)
+    host = url.hostname or ""
+    if url.scheme != "https" or "." not in host or ":" in host:
+        return FALLBACK_SUBJECT
+    return f"https://{url.hostname}"
 
 
 class PushSender(Protocol):

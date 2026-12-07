@@ -2482,9 +2482,11 @@ updates the badge and closes old notifications. See `docs/dev/orchestrator-ui.md
 
 `cli.py` makes the key pair at the first start and keeps it at `<notebook root>/push/vapid.pem`,
 mode 0600. Delete the file to rotate the key. A device then gets no push until its app opens
-again: the app subscribes with the new key. The
-`sub` claim is the server's `orchestrator_url` when it is `https://`, else `https://localhost`.
-So no personal address goes to a push service.
+again: the app subscribes with the new key. `vapid_subject` in `push.py` gives the `sub` claim:
+`https://` and the host of the server's `orchestrator_url`, with no port and no
+path, because `py_vapid` refuses a push with either. It is `https://localhost` when the URL is
+not `https://`, or when its host is not a dotted name or an IPv4 address, which `py_vapid` also
+refuses. So no personal address goes to a push service.
 
 ### The routes
 
