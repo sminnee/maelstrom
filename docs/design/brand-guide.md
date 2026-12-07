@@ -464,9 +464,9 @@ chip use the same colours:
 | Danger button | A Seal outline with Seal text. An action that removes or denies                                           |
 | Quiet action  | An icon and a word in Slate, Ink on hover                                                                 |
 | Icon button   | A 28 px circle with a Slate icon; at 32 px, an Ink outline and an Ink icon                                |
-| Field, select | The ground colour inside a panel, a hairline border, a mono label above                                   |
+| Field, select | The ground colour inside a panel, a hairline border, an 8 px radius (`--radius-code`), a mono label above |
 | Search field  | A field in a pill, with the search icon first                                                             |
-| Text area     | A field with a 16 px radius that grows with its text, up to 38 % of the screen height                     |
+| Text area     | A field that grows with its text, up to 38 % of the screen height                                         |
 | Checkbox      | The Ink colour when it is on                                                                              |
 | Tag           | Mono 11 px in a pill with a hairline border                                                               |
 | Toggle        | A 34 × 18 pill with an Ink outline and a 12 px knob; on, an Ink fill                                      |
