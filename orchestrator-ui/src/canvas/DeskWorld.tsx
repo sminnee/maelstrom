@@ -8,10 +8,10 @@ import { attentionNodes } from '../selectors/attention';
 import { boxWords, endedBadly } from '../selectors/operations';
 import { usedByParent, worktreeName } from '../selectors/worktrees';
 import { PrRef } from '../ui/meta/PrRef';
-import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import { LaneHead } from './LaneHead';
-import { type Box, type Closable, type Packed, type PackedLane } from './lanes';
+import { CloseChip } from './CloseChip';
+import { type Box, type Packed, type PackedLane } from './lanes';
 import { EXPANDED_REACH } from './NodeCard';
 import { TaskNode } from './TaskNode';
 import { ZoneHeads } from './ZoneHeads';
@@ -186,39 +186,17 @@ function LaneLabels({
         >
           <span className={styles.closeLead}>Can close</span>
           {lane.closable.map((c) => (
-            <CloseChip key={c.worktree.id} closable={c} onOpen={onOpen} />
+            <CloseChip
+              key={c.worktree.id}
+              worktree={c.worktree}
+              reason={c.reason}
+              box
+              onOpen={onOpen}
+            />
           ))}
         </div>
       )}
     </>
-  );
-}
-
-/** One worktree of the "Can close" row: its chip and why it can close. It opens the Worktree card. */
-function CloseChip({
-  closable: { worktree, reason },
-  onOpen,
-}: {
-  closable: Closable;
-  onOpen: (worktree: Worktree) => void;
-}) {
-  const { idPrefix } = useOwnHost();
-  return (
-    <button
-      type="button"
-      className={`bareButton ${styles.closeItem}`}
-      data-testid="worktree-box"
-      data-worktree-id={worktree.id}
-      data-empty="true"
-      title={worktree.branch || undefined}
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen(worktree);
-      }}
-    >
-      <WorktreeChip name={worktreeName(worktree, idPrefix)} />
-      {reason}
-    </button>
   );
 }
 
