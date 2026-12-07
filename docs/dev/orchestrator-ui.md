@@ -227,7 +227,8 @@ lane that did not change keeps its object. `TaskNode`, `BoxLabel`, `LaneLabels` 
 are memoised, so an agent change re-renders the node of that agent only. These leaves do not read
 the world: `Canvas` computes each node's first tool and each box's **Parent server** in one pass,
 and passes them in as props. A memoised component that calls `useWorld()` still re-renders on
-each world change. `replaceEqualDeep` shares plain objects and arrays only: a `Map`, a `Set` or a
+each world change. So each `NodeAction` still re-renders on each agent change: its tool hooks
+read the agents. `replaceEqualDeep` shares plain objects and arrays only: a `Map`, a `Set` or a
 class instance in `Stop` or `GraphNode` gets a new object on each change.
 
 The `desk` is its own resource: one entry per task and per free agent on it, carrying the entry's
@@ -699,7 +700,8 @@ primary button.
 `nodeToolFacts` reads the `ToolFacts` of a node from the world and the client alone, with no
 hook. `canvas/useToolActions.ts` holds the hooks that the tools act through: launch, resume, the
 end of work, the worktree's menu parts and the task dialog. A view mounts it only where a tool
-draws, because 80 nodes on the desk would otherwise each run them all.
+draws, because 80 nodes on the desk would otherwise each run them all. `NodeAction` does not
+use it: it has one component per first tool, and each runs only the hook of its tool.
 
 **On a collapsed node.** `KanbanCard` asks `useWaitingTool` for the first tool, and `Canvas` asks
 `waitingTool` for each `TaskNode`. The first tool is null unless `waitsOnUser` is true. `canvas/NodeAction.tsx` draws that tool below the

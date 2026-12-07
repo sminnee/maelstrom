@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { Worktree } from '../protocol/entities';
 import { useClient } from '../api/client';
 import { useSetStatus } from '../api/tasks';
 import { useWorld } from '../api/useWorld';
@@ -55,6 +56,58 @@ export type FirstAction =
       confirm?: { question: string; confirm: ReactNode };
     };
 
+/** The default option of a split list: the one marked default, else the first. */
+export const defaultOf = (options: SplitOption[]) => options.find((o) => o.isDefault) ?? options[0];
+
+/** A split option as a first action. */
+export const ofOption = (
+  icon: IconName,
+  o: SplitOption | undefined,
+  label?: string,
+): FirstAction | null =>
+  o
+    ? {
+        icon,
+        label: label ?? o.buttonLabel ?? o.label,
+        run: o.run,
+        confirm: o.confirm && {
+          question: o.confirm.question,
+          confirm: String(o.confirm.confirm),
+        },
+      }
+    : null;
+
+/** A menu item as a first action. */
+export const ofItem = (item: MenuItem | undefined): FirstAction | null =>
+  item?.onSelect && !item.disabled
+    ? {
+        icon: item.icon ?? 'merge',
+        // "Merge PR #9" is the menu's word. The PR chip beside it names the number.
+        label: item.label.startsWith('Merge') ? 'Merge' : item.label,
+        run: async () => item.onSelect?.(),
+        processing: item.processing,
+        confirm: item.confirm,
+      }
+    : null;
+
+/** The task a node's Start launches: only an **Actionable** one. */
+export const launchTarget = ({ task }: GraphNode) => (task?.actionable ? task : undefined);
+
+/** The agent a node's Resume resumes: only one that is not live. */
+export const resumeTarget = ({ agent }: GraphNode) => (agent && !isLive(agent) ? agent : undefined);
+
+/** The panel tab a tool of a node opens, when it opens one. `open` is the node's open worktree. */
+export function toolTab(node: GraphNode, open: Worktree | undefined, tool: ToolId): LinkTab | null {
+  const session = node.agent ? sessionTab(node.agent.id) : null;
+  if (tool === 'open-session' || tool === 'answer') return session;
+  if (tool === 'changes') return open ? changesTab(open.id) : null;
+  if (tool === 'review' || tool === 'review-plan') {
+    const documentId = node.attention.find((a) => a.documentId)?.documentId;
+    return documentId ? documentTab(documentId) : session;
+  }
+  return null;
+}
+
 /**
  * The hooks that the **Stage tools** of a node act through: launch, resume, the end of work,
  * the worktree's menu parts, the documents and the task dialog. A view mounts it only where a
@@ -71,22 +124,15 @@ export function useToolActions(node: GraphNode, onDone?: () => void) {
   const setStatus = useSetStatus();
   const { open: editor } = useEditor();
   const openTab = useOpenPanelTab();
-  const launch = useLaunchOptions(task?.actionable ? task : undefined, { words: START });
-  const resume = useResumeOptions(agent && !isLive(agent) ? agent : undefined);
+  const launch = useLaunchOptions(launchTarget(node), { words: START });
+  const resume = useResumeOptions(resumeTarget(node));
   const endOfWork = useEndOfWork({ agent, taskId: task?.id, where, onTakenOffDesk: onDone });
   const parts = useWorktreeMenuParts(where);
   const facts: ToolFacts = nodeToolFacts(world, client, node);
 
   const session = agent ? sessionTab(agent.id) : null;
-  const documentId = node.attention.find((a) => a.documentId)?.documentId;
-  const reviewTab: LinkTab | null = documentId ? documentTab(documentId) : session;
   /** The tab a tool opens, when it opens one. */
-  const tabOf = (tool: ToolId): LinkTab | null => {
-    if (tool === 'open-session' || tool === 'answer') return session;
-    if (tool === 'changes') return open ? changesTab(open.id) : null;
-    if (tool === 'review' || tool === 'review-plan') return reviewTab;
-    return null;
-  };
+  const tabOf = (tool: ToolId): LinkTab | null => toolTab(node, open, tool);
   /** The running service the Dev env link opens. */
   const service = (open?.env?.services ?? []).find((s) => s.running && s.url);
   /** The key of each tab that a tool opens, the dev env's too. */
@@ -101,56 +147,6 @@ export function useToolActions(node: GraphNode, onDone?: () => void) {
   };
   const status = (to: Parameters<typeof setStatus.mutateAsync>[0]['status']) =>
     task ? setStatus.mutateAsync({ taskId: task.id, status: to }) : Promise.resolve();
-
-  const defaultOf = (options: SplitOption[]) => options.find((o) => o.isDefault) ?? options[0];
-  const ofOption = (
-    icon: IconName,
-    o: SplitOption | undefined,
-    label?: string,
-  ): FirstAction | null =>
-    o
-      ? {
-          icon,
-          label: label ?? o.buttonLabel ?? o.label,
-          run: o.run,
-          confirm: o.confirm && {
-            question: o.confirm.question,
-            confirm: String(o.confirm.confirm),
-          },
-        }
-      : null;
-  const ofItem = (item: MenuItem | undefined): FirstAction | null =>
-    item?.onSelect && !item.disabled
-      ? {
-          icon: item.icon ?? 'merge',
-          // "Merge PR #9" is the menu's word. The PR chip beside it names the number.
-          label: item.label.startsWith('Merge') ? 'Merge' : item.label,
-          run: async () => item.onSelect?.(),
-          processing: item.processing,
-          confirm: item.confirm,
-        }
-      : null;
-
-  /** The default action of a first tool: what a collapsed node's action runs. */
-  const firstAction = (tool: ToolId): FirstAction | null => {
-    const words = TOOL_WORDS[tool];
-    const tab = tool === 'reply' ? session : tabOf(tool);
-    if (tab && words) return { icon: words.icon, label: words.label, tab };
-    switch (tool) {
-      case 'start':
-        return ofOption('play', defaultOf(launch));
-      case 'resume':
-        return ofOption('play', defaultOf(resume));
-      case 'merge':
-        return ofItem(parts.merge[0]);
-      case 'dismiss':
-        return ofOption('close', defaultOf(endOfWork), 'Dismiss');
-      case 'edit':
-        return task ? { icon: 'edit', label: 'Edit', run: async () => editTask() } : null;
-      default:
-        return null;
-    }
-  };
 
   return {
     task,
@@ -171,6 +167,5 @@ export function useToolActions(node: GraphNode, onDone?: () => void) {
     editTask,
     status,
     openTab,
-    firstAction,
   };
 }

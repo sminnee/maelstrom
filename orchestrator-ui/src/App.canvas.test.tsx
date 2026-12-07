@@ -707,6 +707,30 @@ describe('the node action', () => {
     await waitFor(() => expect(nodeEl('NORT-9.1')).not.toBeInTheDocument());
     expect(commandsSince(server, before)).toEqual(['DELETE /api/desk/task:NORT-9.1']);
   });
+  it('launches a ready node from its Start', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    const start = within(action('NORT-20')!).getByRole('button');
+    expect(start).toHaveTextContent('Start');
+    const before = server.requests.length;
+    await user.click(start);
+    await waitFor(() =>
+      expect(commandsSince(server, before)).toEqual(['POST /api/tasks/NORT-20/launch']),
+    );
+  });
+
+  it('resumes the agent that exited by itself from its Resume', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ scenario: 'every-state' });
+    // NORT-31's agent exited by itself.
+    const resume = within(action('NORT-31')!).getByRole('button');
+    expect(resume).toHaveTextContent('Resume');
+    const before = server.requests.length;
+    await user.click(resume);
+    await waitFor(() =>
+      expect(commandsSince(server, before)).toEqual(['POST /api/agents/agent-11/resume']),
+    );
+  });
 });
 
 describe('change notices', () => {
