@@ -137,6 +137,11 @@ task's session list is the index, so no table records the logs. See
 The `wiki_pages` table is canonical too. A row is one **Wiki** page: its page id and its whole
 markdown body. Only `mael wiki` reads it, so a write to it is not news for a client.
 
+The `push_device` table is canonical too. A row is one **Push device**: the id the UI made, the
+push subscription, and the attention kinds it pushes. Only the
+browser holds the subscription, so no source can rebuild it. No client draws the table, so a write
+to it is not news.
+
 The `task_steps` table is canonical too. It holds each **Landing** step a task reached, and when
 the server recorded it. GitHub could rebuild the steps, but not the record times that
 `mael comms landings --since` reads.

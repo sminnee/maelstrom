@@ -29,6 +29,7 @@ from .migrations.landings import LANDINGS
 from .migrations.merge_requests import MERGE_REQUESTS
 from .migrations.operations import OPERATIONS
 from .migrations.pr_events import PR_EVENTS
+from .migrations.push import PUSH
 from .migrations.spine import SPINE
 from .migrations.task_attachments import TASK_ATTACHMENTS
 from .migrations.task_export import TASK_EXPORT
@@ -51,6 +52,7 @@ LADDERS: dict[str, tuple[Rung, ...]] = {
     "wiki": WIKI,
     "merge_requests": MERGE_REQUESTS,
     "auth": AUTH,
+    "push": PUSH,
     # Reads `tasks` and `task_attachments`, so it climbs after both.
     "attachments_move": ATTACHMENTS_MOVE,
 }
@@ -98,6 +100,9 @@ TABLES: dict[str, TableSpec] = {
     "auth_passkeys": TableSpec("auth_passkeys", notifies=False),
     "auth_api_keys": TableSpec("auth_api_keys", notifies=False),
     "auth_sign_ins": TableSpec("auth_sign_ins", notifies=False),
+    # Each browser's push subscription. Canonical. No client draws it, so a
+    # write is not news.
+    "push_device": TableSpec("push_device", notifies=False),
 }
 
 
