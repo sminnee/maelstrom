@@ -16,10 +16,10 @@ const WEB_TAB = 'devenv:northwind-delta:web';
 const DELTA_SESSION = 'session:e5b1d8c3';
 const DELTA_CHANGES = 'changes:northwind-delta';
 
-/** Pick an item of the worktree bar's menu. */
+/** Pick an item of the Task bar's menu. */
 async function fromBarMenu(user: UserEvent, name: string) {
   await user.click(
-    within(screen.getByTestId('worktree-bar')).getByRole('button', { name: 'Worktree actions' }),
+    within(screen.getByTestId('task-bar')).getByRole('button', { name: 'More actions' }),
   );
   await user.click(screen.getByRole('menuitem', { name }));
 }
@@ -34,7 +34,7 @@ async function openWeb(user: UserEvent) {
   );
 }
 
-/** Open NORT-12's card, then its session and, from the worktree bar, delta's `web`: web is active. */
+/** Open NORT-12's card, then its session and, from the Task bar, delta's `web`: web is active. */
 async function openSessionAndWeb(user: UserEvent) {
   await openSession(user, 'NORT-12');
   await fromBarMenu(user, 'Open the dev env');
@@ -101,7 +101,7 @@ describe('a dev env tab', () => {
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
     await user.click(
-      within(screen.getByTestId('worktree-bar')).getByRole('button', { name: 'Worktree actions' }),
+      within(screen.getByTestId('node-commands')).getByRole('button', { name: 'More actions' }),
     );
     const link = screen.getByRole('menuitem', { name: 'Open the dev env' });
     expect(link).toHaveAttribute('href', 'http://localhost:4210');
@@ -144,7 +144,7 @@ describe('a split tab', () => {
     await renderApp();
     await openSessionAndWeb(user);
     await user.click(
-      within(screen.getByTestId('worktree-bar')).getByRole('link', { name: /^Changes/ }),
+      within(screen.getByTestId('task-bar')).getByRole('link', { name: /^Changes/ }),
     );
     await user.click(tab(WEB_TAB));
 

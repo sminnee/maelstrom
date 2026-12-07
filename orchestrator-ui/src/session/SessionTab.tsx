@@ -9,6 +9,7 @@ import {
   useSay,
   useSetMode,
 } from '../api/agents';
+import { useClient } from '../api/client';
 import { useHost, useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { AgentStreamsContext, useAgentStream } from '../live/useAgentStream';
@@ -32,9 +33,10 @@ import { DecisionCard } from '../decisions/DecisionCard';
 import { LaterRow } from '../decisions/LaterRow';
 import { waitWords } from '../decisions/waitWords';
 import { nodeLook } from '../canvas/nodeLook';
+import { nodeToolFacts, stageTools } from '../canvas/stageTools';
+import { useDeskNode } from '../canvas/useDeskNode';
 import { stateWords as nodeStateWords } from '../canvas/NodeText';
-import { deriveGraph, isLive, nodeTitle } from '../selectors/graph';
-import { noFilters } from '../selectors/filters';
+import { isLive, nodeTitle } from '../selectors/graph';
 import { useAppStore } from '../store/store';
 import { Menu, type MenuGroup } from '../ui/Menu';
 import { NodeIcon } from '../ui/NodeIcon';
@@ -87,9 +89,11 @@ function atBottom(el: HTMLElement): boolean {
  * A subagent opens in the same tab, read-only, and a parent lists its
  * subagents in a strip beneath the transcript. See `docs/dev/orchestrator-ui.md`.
  *
- * With `controls`, the head also carries Resume and the end-of-work control.
- * The panel passes it; the narrow layout does not, and keeps those controls on
- * the node alone. Off desk and Dismiss close the node's tabs, this one too.
+ * With `controls`, the head also carries Resume, unless the panel's **Task bar**
+ * names it as the first tool of the session's node. It carries the end-of-work
+ * control when the session has no desk node: the Task bar has it otherwise. The panel passes it; the narrow layout does not, and keeps
+ * those controls on the node alone. Off desk and Dismiss close the node's
+ * tabs, this one too.
  */
 export function SessionTab({ agentId, controls }: { agentId: string; controls?: boolean }) {
   const approve = useApprove();
@@ -163,15 +167,17 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     agent,
     where: agent ? world.worktrees[agent.worktreeId] : undefined,
   });
-  const node = useMemo(
-    () =>
-      agent
-        ? deriveGraph(world, { filters: noFilters() }).nodes.find(
-            (n) => n.id === (agent.taskId || agent.id),
-          )
-        : undefined,
-    [world, agent],
-  );
+  const desk = useDeskNode(agent ? agent.taskId || agent.id : null);
+  const node = desk?.node;
+  const { data: client } = useClient();
+  // The Task bar has Resume only as the first tool of its stage, and only for the node's own
+  // agent. Each other exited session keeps Resume in its head.
+  const barResumes =
+    !!desk &&
+    desk.node.agent?.id === agentId &&
+    stageTools(desk.node, desk.look, nodeToolFacts(world, client, desk.node)).first === 'resume';
+  const ownResume = !!controls && !barResumes;
+  const ownEndOfWork = !!controls && !node;
 
   // A partial message grows without adding an item, so its length is the
   // second thing the follow watches. It is not always the last item: a message
@@ -289,7 +295,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     });
   };
   // Stop is the one action the head names. The rest are in its "more" menu.
-  const [resumeFirst, ...resumeRest] = controls ? resume : [];
+  const [resumeFirst, ...resumeRest] = ownResume ? resume : [];
   const mode = agent.permissionMode;
   const groups: MenuGroup[] = [
     {
@@ -315,7 +321,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     ...(resumeRest.length > 0
       ? [{ heading: 'Resume', items: resumeRest.map((o) => menuItemOf(o)) }]
       : []),
-    ...(controls && endOfWork.length > 0
+    ...(ownEndOfWork && endOfWork.length > 0
       ? [{ heading: 'End the work', items: endOfWorkItems(endOfWork) }]
       : []),
   ];

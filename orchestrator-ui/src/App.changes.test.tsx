@@ -132,7 +132,7 @@ async function openChanges(
 
 /**
  * Open delta's Changes tab as a user does: NORT-12 needs attention, so its card
- * has no Changes. Its session opens delta's group, whose worktree bar has it.
+ * has no Changes. Its session opens delta's group, whose Task bar has it.
  */
 async function openDeltaChanges() {
   clickNode('NORT-12');
@@ -144,9 +144,9 @@ async function openDeltaChanges() {
   }
 }
 
-/** The Changes link of the worktree bar. */
+/** The Changes link of the Task bar. */
 const barChanges = () =>
-  within(screen.getByTestId('worktree-bar')).getByRole('link', { name: /^Changes/ });
+  within(screen.getByTestId('task-bar')).getByRole('link', { name: /^Changes/ });
 
 /** Open the tab and leave it on the rev it opens on. */
 const openAsOpened = (tweak?: (changes: Changes) => void) => openChanges(tweak, null);
@@ -186,7 +186,7 @@ describe('the Changes tab', () => {
     scrolled.mockReset();
   });
 
-  it('opens from the worktree bar, named by its worktree id', async () => {
+  it('opens from the Task bar, named by its worktree id', async () => {
     const { panel } = await openChanges();
     expect(screen.getByRole('tab', { name: 'northwind-delta changes' })).toHaveAttribute(
       'aria-selected',
@@ -567,7 +567,10 @@ describe('the Changes tab', () => {
     seedChanges(server);
     tweak?.(server.world.changes[DELTA]!);
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    await user.click(barChanges());
+    // The narrow node detail holds the Stage tools; the bar under it has none.
+    await user.click(
+      within(screen.getByTestId('node-commands')).getByRole('link', { name: /^Changes/ }),
+    );
     expect(await screen.findByText('new expiry')).toBeInTheDocument();
   }
 
@@ -1777,7 +1780,7 @@ describe('change comments', () => {
     expect(within(panel).getByRole('textbox')).toHaveValue('half a thought');
     await userEvent.click(line(panel, 'Line 4'));
 
-    // The node stays expanded behind the panel, so its session, then the worktree bar,
+    // The node stays expanded behind the panel, so its session, then the Task bar,
     // open the tab again.
     await userEvent.click(screen.getByRole('button', { name: /^Close northwind delta/ }));
     expect(screen.queryByTestId('changes-tab')).toBeNull();

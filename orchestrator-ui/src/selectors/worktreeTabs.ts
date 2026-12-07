@@ -5,6 +5,7 @@ import { sessionMeta } from './agents';
 import { documentLabel, nodeDocuments, type CardDocument } from './documents';
 import { agentsOfTask, worktreeHolders } from './graph';
 import { changesTab, documentTab, sessionTab, worktreeForTab, type TabOf } from './tabs';
+import type { PanelTab } from '../store/uiSlice';
 import type { WorldView } from './world';
 
 /** One tab the **Tab picker** offers. */
@@ -118,4 +119,35 @@ export function worktreeTabOffers(
     sessions,
     documents,
   };
+}
+
+/**
+ * The id of the desk node a tab belongs to, whose tools the **Task bar** shows. `null` when the
+ * tab has no one node. The table is in `docs/dev/orchestrator-ui.md`.
+ */
+export function tabDeskId(
+  world: WorldView,
+  tab: PanelTab | null,
+  worktree: Worktree | null | undefined,
+): string | null {
+  const nodeOfAgent = (agent: Agent | undefined): string | null => {
+    const root = agent?.parent ? (world.agents[agent.parent] ?? agent) : agent;
+    return root ? root.taskId || root.id : null;
+  };
+  switch (tab?.kind) {
+    case 'session':
+      return nodeOfAgent(world.agents[tab.agentId]);
+    case 'document': {
+      const doc = world.documents[tab.documentId];
+      return doc ? doc.taskId || nodeOfAgent(world.agents[doc.agentId]) : null;
+    }
+    case 'changes':
+    case 'devenv': {
+      const work = worktree ? worktreeWork(world, worktree) : [];
+      const only = work.length === 1 ? work[0]! : undefined;
+      return only ? (only.task?.id ?? only.owner) : null;
+    }
+    default:
+      return null;
+  }
 }

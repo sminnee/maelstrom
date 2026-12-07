@@ -73,7 +73,7 @@ describe('the open tabs across a refresh', () => {
 });
 
 describe('the tab picker and the task link', () => {
-  const bar = () => within(screen.getByTestId('worktree-bar'));
+  const bar = () => within(screen.getByTestId('task-bar'));
   /** NORT-7's session, in northwind alpha. */
   const ALPHA = '/desk/graph?panel=session/a1f3c9e2';
 
@@ -126,9 +126,11 @@ describe('the tab picker and the task link', () => {
     expect(router.state.location.search).toContain('edit=NORT-12');
   });
 
-  it('opens the chosen task from the menu of several', async () => {
+  it('opens the chosen task from the menu of several, on a changes tab of a worktree with two tasks', async () => {
     const user = userEvent.setup();
-    const { router } = await renderApp({ url: ALPHA });
+    // A changes tab of a worktree with two tasks has no one node: the bar is the worktree's.
+    const { router } = await renderApp({ url: '/desk/graph?panel=changes/northwind-alpha' });
+    expect(bar().getByRole('button', { name: 'Worktree actions' })).toBeInTheDocument();
     await user.click(bar().getByRole('button', { name: '2 tasks' }));
     const menu = within(screen.getByRole('menu', { name: '2 tasks' }));
     await user.click(menu.getByRole('menuitem', { name: /Build the order export/ }));
