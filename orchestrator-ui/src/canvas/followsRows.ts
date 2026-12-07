@@ -1,10 +1,8 @@
-/** One node of one lane as the packer sees it. */
+/** One node of one **Train line** as the packer sees it. */
 export interface RowInput {
   id: string;
   /** The column on the desk, over all zones. A higher column is further right. */
   column: number;
-  /** The last column of the node's zone. A row turns back to the lane line after it. */
-  zoneEnd: number;
   /** Ids this node follows. An id not in the input is ignored. */
   follows: readonly string[];
 }
@@ -17,7 +15,7 @@ export interface FollowsRow {
   /** The columns the row reserves, from its leftmost node. */
   from: number;
   to: number;
-  /** The id of the node that the head joins by a branch, or null when the row turns back. */
+  /** The id of the node that the head joins by a branch, or null for a main row. */
   joins: string | null;
 }
 
@@ -32,7 +30,7 @@ export interface FollowsRows {
   links: RowlessLink[];
 }
 
-/** The follows links of one lane, as rows show them. */
+/** The follows links of one train line, as rows show them. */
 interface Chains {
   /** The node that continues each node's row, to its left. */
   next: Map<string, string>;
@@ -53,7 +51,7 @@ interface Chains {
  * follower can share no row with it, so that link is a `RowlessLink`, as is
  * each second followed node.
  */
-function chainFollows(nodes: readonly Pick<RowInput, 'id' | 'column' | 'follows'>[]): Chains {
+function chainFollows(nodes: readonly RowInput[]): Chains {
   const columnOf = new Map(nodes.map((n) => [n.id, n.column]));
   const column = (id: string) => columnOf.get(id)!;
   const next = new Map<string, string>();
@@ -78,27 +76,15 @@ function chainFollows(nodes: readonly Pick<RowInput, 'id' | 'column' | 'follows'
 }
 
 /**
- * The nodes that a Follows row or a branch holds. Each other node is a Loose
- * node. `column` needs only the right order: see `chainFollows`.
- */
-export function rowNodes(
-  nodes: readonly Pick<RowInput, 'id' | 'column' | 'follows'>[],
-): Set<string> {
-  const { next, joins } = chainFollows(nodes);
-  return new Set([...next.keys(), ...next.values(), ...joins.keys()]);
-}
-
-/**
- * Packs the nodes of one lane that a follows link joins into Follows rows.
- * Pure and deterministic. `chainFollows` says which nodes share a row.
+ * Packs the nodes of one **Train line** into Follows rows. Pure and
+ * deterministic. `chainFollows` says which nodes share a row.
  *
- * A row reserves each column from its leftmost node to the end of its head's
- * zone, where it turns back. A branch row reserves up to the column before
- * the node it joins. Rows pack first-fit, by the zone of the head, leftmost
- * first, then in input order. A row that turns back goes below each row that
- * turns back in a zone it starts in or passes through, so the riser of a
- * Follows row crosses no such row. A branch row packs straight after the row
- * it joins, on the first free row below that row.
+ * A main row reserves each column from its leftmost node to its head. A node
+ * that continues no row and starts no branch is a main row of one node. A
+ * branch row reserves up to the column before the node it joins. Main rows
+ * pack first-fit: the longest first, then the one whose head is furthest
+ * right, then in input order. A branch row packs straight after the row it
+ * joins, on the first free row below that row.
  */
 export function packFollowsRows(nodes: readonly RowInput[]): FollowsRows {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -114,10 +100,10 @@ export function packFollowsRows(nodes: readonly RowInput[]): FollowsRows {
       return { ids, head, tail: byId.get(ids.at(-1)!)! };
     });
   const branches = tracks.filter((t) => joins.has(t.head.id));
-  // The sort is stable, so input order decides in one head zone.
+  // The sort is stable, so input order decides a tie.
   const mains = tracks
-    .filter((t) => !joins.has(t.head.id) && t.ids.length > 1)
-    .sort((a, b) => a.head.zoneEnd - b.head.zoneEnd);
+    .filter((t) => !joins.has(t.head.id))
+    .sort((a, b) => b.ids.length - a.ids.length || b.head.column - a.head.column);
 
   const taken = new Map<number, Set<number>>();
   const isFree = (from: number, to: number, row: number) => {
@@ -126,12 +112,10 @@ export function packFollowsRows(nodes: readonly RowInput[]): FollowsRows {
   };
   const rowOf = new Map<string, number>();
   const rows: FollowsRow[] = [];
-  /** The lowest row that turns back in each zone, by the zone's last column. */
-  const turned = new Map<number, number>();
 
   const place = (track: (typeof tracks)[number], floor: number) => {
     const parent = joins.get(track.head.id) ?? null;
-    const to = parent === null ? track.head.zoneEnd : column(parent) - 1;
+    const to = parent === null ? track.head.column : column(parent) - 1;
     let row = floor;
     while (!isFree(track.tail.column, to, row)) row += 1;
     for (let c = track.tail.column; c <= to; c += 1) {
@@ -139,22 +123,11 @@ export function packFollowsRows(nodes: readonly RowInput[]): FollowsRows {
     }
     for (const id of track.ids) rowOf.set(id, row);
     rows.push({ ids: track.ids, row, from: track.tail.column, to, joins: parent });
-    if (parent === null) {
-      turned.set(track.head.zoneEnd, Math.max(turned.get(track.head.zoneEnd) ?? -1, row));
-    }
     for (const branch of branches) {
       const joined = joins.get(branch.head.id)!;
       if (track.ids.includes(joined)) place(branch, rowOf.get(joined)! + 1);
     }
   };
-  for (const track of mains) {
-    let floor = 0;
-    for (const [zoneEnd, row] of turned) {
-      if (zoneEnd >= track.tail.zoneEnd && zoneEnd < track.head.zoneEnd) {
-        floor = Math.max(floor, row + 1);
-      }
-    }
-    place(track, floor);
-  }
+  for (const track of mains) place(track, 0);
   return { rows, links };
 }

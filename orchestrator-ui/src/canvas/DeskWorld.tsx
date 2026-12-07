@@ -19,9 +19,10 @@ import styles from './DeskWorld.module.css';
 
 /**
  * The world of the desk graph, as `packLanes` places it. One SVG holds the
- * zone rules, the worktree boxes, the lane lines with their rows, and the thin
- * follows links. A row passes over a riser with a gap. Placed elements over it hold the nodes, the lane
- * heads, the box labels and the "Can close" rows. `children` is the expanded
+ * zone rules, the worktree boxes, the train lines, the trunks with their Loose
+ * rows, and the thin follows links. A row passes over a branch with a gap. Placed
+ * elements over it hold the nodes, the lane heads, the box labels and the
+ * "Can close" rows. `children` is the expanded
  * card, in plane px, so it pans and zooms with the world.
  */
 export function DeskWorld({
@@ -72,27 +73,42 @@ export function DeskWorld({
               rx={8}
             />
           ))}
-          {packed.lanes.map((lane) => (
-            <path
-              key={lane.id}
-              className={styles.lane}
-              data-dashed={lane.dashed || undefined}
-              style={{ stroke: lane.colour }}
-              d={lane.path}
-            />
-          ))}
           {packed.lanes.map((lane) =>
-            lane.gaps ? (
-              <g key={lane.id}>
-                <path className={styles.gap} d={lane.gaps} />
-                <path
-                  className={styles.over}
-                  data-dashed={lane.dashed || undefined}
-                  style={{ stroke: lane.colour }}
-                  d={lane.gaps}
-                />
-              </g>
+            lane.trunk ? (
+              <path
+                key={lane.id}
+                className={styles.lane}
+                data-dashed={lane.dashed || undefined}
+                style={{ stroke: lane.colour }}
+                d={lane.trunk.path}
+              />
             ) : null,
+          )}
+          {packed.lanes.flatMap((lane) =>
+            lane.lines.map((line) => (
+              <g key={line.id} data-testid="train-line">
+                {line.segments.map((s) => (
+                  <path
+                    key={`${s.colour}:${s.dashed}`}
+                    className={styles.lane}
+                    data-dashed={s.dashed || undefined}
+                    style={{ stroke: s.colour }}
+                    d={s.d}
+                  />
+                ))}
+                {line.gaps.map((s) => (
+                  <g key={`${s.colour}:${s.dashed}`}>
+                    <path className={styles.gap} d={s.d} />
+                    <path
+                      className={styles.over}
+                      data-dashed={s.dashed || undefined}
+                      style={{ stroke: s.colour }}
+                      d={s.d}
+                    />
+                  </g>
+                ))}
+              </g>
+            )),
           )}
           {packed.links.map((link) => (
             <path
@@ -126,6 +142,7 @@ export function DeskWorld({
             selected={selection.has(stop.node.id)}
             focused={stop.node.id === focused}
             primary={stop.node.id === firstAttention}
+            foreign={stop.foreign}
           />
         ))}
         {children}
@@ -137,7 +154,7 @@ export function DeskWorld({
 const inBox = (b: Box, x: number, y: number) =>
   x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
 
-/** The head of a lane, 62 px above its line, and the "Can close" row below it. */
+/** The head of a lane, above its train lines and its trunk, and the "Can close" row below it. */
 function LaneLabels({
   lane,
   width,
@@ -151,7 +168,7 @@ function LaneLabels({
     <>
       <div
         className={styles.laneHead}
-        style={{ left: 40, top: lane.y - 62 }}
+        style={{ left: 40, top: lane.y }}
         role="group"
         aria-label={lane.label}
         data-testid="lane"

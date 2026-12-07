@@ -4,17 +4,24 @@ import { noFilters, type Filters } from '../selectors/filters';
 import {
   makeAgent,
   makeAttention,
+  makeProject,
   makeTask,
   makeWorktree,
   onDesk,
   worldWith,
 } from '../fake/fixtures';
 import type { Attention } from '../protocol/attention';
-import type { Agent, Task, Worktree } from '../protocol/entities';
+import type { Agent, Project, Task, Worktree } from '../protocol/entities';
 import { GEOMETRY, packLanes } from './lanes';
 
 function packed(
-  parts: { tasks?: Task[]; agents?: Agent[]; worktrees?: Worktree[]; attention?: Attention[] },
+  parts: {
+    tasks?: Task[];
+    agents?: Agent[];
+    worktrees?: Worktree[];
+    attention?: Attention[];
+    projects?: Project[];
+  },
   { order = ['p1', 'p2'], filters = noFilters() }: { order?: string[]; filters?: Filters } = {},
 ) {
   const tasks = parts.tasks ?? [];
@@ -36,30 +43,36 @@ const running = (id: string) => ({
 });
 const stopOf = (p: ReturnType<typeof packLanes>, id: string) =>
   p.stops.find((s) => s.node.id === id)!;
+/** All the segments of the `index`th train line of the first lane. */
+const lineOf = (p: ReturnType<typeof packLanes>, index: number) =>
+  p.lanes[0]!.lines[index]!.segments.map((s) => s.d).join('');
 const zoneOf = (p: ReturnType<typeof packLanes>, zone: string) =>
   p.zones.find((z) => z.zone === zone)!;
 
 describe('packLanes', () => {
-  it('draws one lane line per project, across every zone, with no node on it', () => {
+  it('puts linked tasks on a train line below the head, and gives a lane a trunk only for loose tasks', () => {
     const p = packed({ tasks: [queued('a', 'p1'), after('b', 'a'), queued('c', 'p2')] });
-    expect(p.lanes.map((l) => l.id)).toEqual(['p1', 'p2']);
-    const first = p.zones[0]!;
-    const last = p.zones.at(-1)!;
-    for (const lane of p.lanes) {
-      // The trunk: the first move is a level line at the lane's y.
-      const [, from, y, to] = /^M(\d+) (\d+)H(\d+)/.exec(lane.path)!.map(Number);
-      expect(y).toBe(lane.y);
-      expect(from).toBeLessThan(first.x + first.width);
-      expect(to).toBeGreaterThan(last.x);
-      expect(to).toBeLessThanOrEqual(p.width);
+    const [one, two] = p.lanes;
+    expect([one!.id, two!.id]).toEqual(['p1', 'p2']);
+    expect(one!.lines).toHaveLength(1);
+    expect(one!.trunk).toBeNull();
+    expect(two!.lines).toEqual([]);
+    // The trunk spans every zone, and its Loose node hangs below it.
+    const [, from, y, to] = /^M(\d+) (\d+)H(\d+)/.exec(two!.trunk!.path)!.map(Number);
+    expect(y).toBe(two!.trunk!.y);
+    expect(from).toBeLessThan(p.zones[0]!.x + p.zones[0]!.width);
+    expect(to).toBeGreaterThan(p.zones.at(-1)!.x);
+    expect(stopOf(p, 'c').y).toBeGreaterThan(two!.trunk!.y);
+    for (const id of ['a', 'b']) {
+      expect(stopOf(p, id).y).toBeGreaterThan(one!.y);
+      expect(stopOf(p, id).y).toBeLessThan(two!.y);
     }
-    expect(p.lanes[1]!.y).toBeGreaterThan(p.lanes[0]!.y);
-    // A linked task and a task with no link are both below the line of their lane.
-    for (const id of ['a', 'b']) expect(stopOf(p, id).y).toBeGreaterThan(p.lanes[0]!.y);
-    expect(stopOf(p, 'c').y).toBeGreaterThan(p.lanes[1]!.y);
+    // A loose task of the same project: the trunk comes after the line.
+    const both = packed({ tasks: [queued('a'), after('b', 'a'), queued('c')] });
+    expect(both.lanes[0]!.trunk!.y).toBeGreaterThan(stopOf(both, 'a').y);
   });
 
-  it('puts a follower on the row of the task it follows, left of it, in one zone and across zones', () => {
+  it('puts a follower left of the task it follows, on one level line from the leftmost stop to the rightmost', () => {
     const head = running('a');
     const p = packed({
       tasks: [head.task, after('b', 'a'), after('c', 'b')],
@@ -70,11 +83,10 @@ describe('packLanes', () => {
     expect([b!.y, c!.y]).toEqual([a!.y, a!.y]);
     expect(c!.x).toBeLessThan(b!.x);
     expect(b!.x).toBeLessThan(a!.x);
-    // One line joins the three: it comes down from a turn right of `a`, at the
-    // end of Running, and runs back to `c`.
-    const row = new RegExp(`L(\\d+) ${a!.y}H${c!.x}(?!\\d)`).exec(p.lanes[0]!.path);
-    expect(Number(row?.[1])).toBeGreaterThan(a!.x);
-    expect(Number(row?.[1])).toBeLessThan(zoneOf(p, 'built').x);
+    // The line stops at its head.
+    expect(lineOf(p, 0).replace(/M/g, '|M')).toBe(
+      `|M${c!.x} ${a!.y}H${b!.x}|M${b!.x} ${a!.y}H${a!.x}`,
+    );
     expect(p.links).toEqual([]);
   });
 
@@ -85,58 +97,68 @@ describe('packLanes', () => {
     expect(c!.y).toBeGreaterThan(a!.y);
     expect(c!.x).toBeLessThan(a!.x);
     // The branch starts at `c` and ends at `a`.
-    expect(p.lanes[0]!.path).toMatch(new RegExp(`M${c!.x} ${c!.y}H[^M]*L${a!.x} ${a!.y}(?!\\d)`));
+    expect(lineOf(p, 0)).toMatch(new RegExp(`M${c!.x} ${c!.y}H[^M]*L${a!.x} ${a!.y}(?!\\d)`));
   });
 
-  it('packs rows first-fit, and puts a row below each row that turns back in a zone it passes', () => {
-    const r1 = running('r1');
-    const r2 = running('r2');
-    const tasks = [
-      // Row 0: turns back in Queued.
-      queued('q1'),
-      after('q2', 'q1'),
-      // It shares Queued with the row above, so it is row 1. It turns back in Next.
-      next('t1'),
-      after('q3', 't1'),
-      // It starts in Next, where row 0 is free, and it turns back in Running.
-      r1.task,
-      next('t2', 'r1'),
-      r2.task,
-      next('t3', 'r2'),
-    ];
-    const p = packed({ tasks, agents: [r1.agent, r2.agent] });
-    const y = (id: string) => stopOf(p, id).y;
-    expect(['t1', 't2', 't3'].map((id) => stopOf(p, id).look.zone)).toEqual([
-      'todo',
-      'todo',
-      'todo',
-    ]);
-    expect(y('q3')).toBeGreaterThan(y('q1'));
-    // Both rows go below the row that turns back in Next, so its riser crosses no row.
-    expect(y('t2')).toBeGreaterThan(y('t1'));
-    expect(y('t3')).toBeGreaterThan(y('t2'));
-    expect(p.lanes[0]!.gaps).toBe('');
-    // With no row that turns back in Next, the same row is the first row.
-    const alone = packed({
-      tasks: [queued('q1'), after('q2', 'q1'), r1.task, next('t2', 'r1')],
-      agents: [r1.agent],
-    });
-    expect(stopOf(alone, 't2').y).toBe(stopOf(alone, 'q1').y);
-  });
-
-  it('gives a row a gap where it passes over the riser of a Loose row', () => {
+  it('stacks the train lines of one lane, most advanced first', () => {
     const r = running('r');
-    const p = packed({ tasks: [r.task, after('a', 'r'), queued('loose')], agents: [r.agent] });
-    const [a, head, loose] = ['a', 'r', 'loose'].map((id) => stopOf(p, id));
-    expect(loose!.y).toBeGreaterThan(a!.y);
-    // One gap, on the row, between its two nodes: at the riser of Queued.
-    const [, from, y, to] = /^M(\d+) (\d+)H(\d+)$/.exec(p.lanes[0]!.gaps)!.map(Number);
-    expect(y).toBe(a!.y);
-    expect(from).toBeGreaterThan(a!.x);
-    expect(to).toBeLessThan(head!.x);
+    const p = packed({
+      tasks: [queued('a'), after('b', 'a'), r.task, after('c', 'r')],
+      agents: [r.agent],
+    });
+    expect(p.lanes[0]!.lines.map((l) => l.id)).toEqual(['c', 'a']);
+    expect(stopOf(p, 'r').y).toBeLessThan(stopOf(p, 'a').y);
+    // Two lines that end in one column: the least id first, in number order.
+    const tie = packed({
+      tasks: [queued('x10'), after('y', 'x10'), queued('x7'), after('z', 'x7')],
+    });
+    expect(tie.lanes[0]!.lines.map((l) => l.id)).toEqual(['x7', 'x10']);
   });
 
-  it('draws a thin link, and no row, to a task in an earlier zone or in another project', () => {
+  it('gives the longest run of a line its top row', () => {
+    const r = running('r');
+    // t1 follows a, which is left of it: a thin link joins two runs in one line.
+    // The run of r and a reaches further right, and the run of t1, t2, t3 is longer.
+    const p = packed({
+      tasks: [after('a', 'r'), next('t1', 'a'), next('t2', 't1'), next('t3', 't2'), r.task],
+      agents: [r.agent],
+    });
+    expect(p.lanes[0]!.lines).toHaveLength(1);
+    expect(['t2', 't3'].map((id) => stopOf(p, id).y)).toEqual([
+      stopOf(p, 't1').y,
+      stopOf(p, 't1').y,
+    ]);
+    expect(stopOf(p, 'r').y).toBeGreaterThan(stopOf(p, 't1').y);
+  });
+
+  it('gives a row a gap where it passes over a branch of its line', () => {
+    const r = running('r');
+    const built = makeTask({ id: 'B', project: 'p1', branch: 'b-B', status: 'built' });
+    // Row 0: a, r, B. Row 1: x branches to B. Row 2: y branches to r, up across row 1.
+    const p = packed({
+      tasks: [
+        built,
+        { ...r.task, follows: ['B'] },
+        after('a', 'r'),
+        after('x', 'B'),
+        after('y', 'r'),
+      ],
+      agents: [r.agent],
+    });
+    const [rr, b, x, y] = ['r', 'B', 'x', 'y'].map((id) => stopOf(p, id));
+    expect(y!.y).toBeGreaterThan(x!.y);
+    // One gap, on row 1, between x and B, left of r: where the branch of y rises.
+    const gaps = p.lanes[0]!.lines[0]!.gaps;
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]!.colour).toBe(p.lanes[0]!.colour);
+    const [, from, gy, to] = /^M(\d+) (\d+)H(\d+)$/.exec(gaps[0]!.d)!.map(Number);
+    expect(gy).toBe(x!.y);
+    expect(from).toBeGreaterThan(x!.x);
+    expect(to).toBeLessThan(rr!.x);
+    expect(to).toBeLessThan(b!.x);
+  });
+
+  it('draws a thin link, and no row, to a task in an earlier zone', () => {
     // The zone wins: a running task that follows a queued task stays right of it.
     const r = running('r');
     const back = packed({
@@ -148,11 +170,58 @@ describe('packLanes', () => {
     expect(back.links.map((l) => l.path)).toEqual([
       expect.stringMatching(new RegExp(`^M${follower!.x} ${follower!.y}.*L${q!.x} ${q!.y}$`)),
     ]);
-    // Neither is on a row: each hangs below a Loose row.
-    expect(back.lanes[0]!.path).not.toMatch(new RegExp(` ${q!.y}H`));
+    // Both are stops of one train line, which no segment draws.
+    expect(back.lanes[0]!.lines).toEqual([{ id: 'q', segments: [], gaps: [] }]);
+    expect(back.lanes[0]!.trunk).toBeNull();
+  });
 
-    const across = packed({ tasks: [queued('a', 'p1'), queued('b', 'p2', 'b-b', ['a'])] });
-    expect(across.links.map((l) => l.colour)).toEqual([across.lanes[1]!.colour]);
+  it('puts the tasks of two projects on one train line, in the lane of the first, with a segment in each colour', () => {
+    const across = packed({
+      tasks: [
+        queued('a', 'p2'),
+        queued('b', 'p1', 'b-b', ['a']),
+        queued('c', 'p2', 'b-c', ['b']),
+        queued('d', 'p2'),
+      ],
+    });
+    const [p1, p2] = across.lanes;
+    expect(p1!.lines).toHaveLength(1);
+    expect(p2!.lines).toEqual([]);
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => stopOf(across, id));
+    expect([b!.y, c!.y]).toEqual([a!.y, a!.y]);
+    expect(d!.y).toBeGreaterThan(p2!.trunk!.y);
+    // Each segment has the colour of its follower, the stop at its left end.
+    expect(p1!.lines[0]!.segments).toEqual([
+      { d: `M${c!.x} ${c!.y}H${b!.x}`, colour: p2!.colour, dashed: false },
+      { d: `M${b!.x} ${b!.y}H${a!.x}`, colour: p1!.colour, dashed: false },
+    ]);
+    expect(['a', 'b', 'c', 'd'].map((id) => stopOf(across, id).foreign)).toEqual([
+      'p2',
+      null,
+      'p2',
+      null,
+    ]);
+    expect(across.links).toEqual([]);
+  });
+
+  it('puts a project whose tasks all sit on the line of another lane in no lane, unless it has other content', () => {
+    const tasks = [queued('a', 'p1'), queued('b', 'p2', 'b-b', ['a'])];
+    expect(packed({ tasks }).lanes.map((l) => l.id)).toEqual(['p1']);
+    // A closable worktree, or a Project warning, keeps the head.
+    const idle = makeWorktree({ id: 'p2-golf', project: 'p2', nato: 'golf', branch: 'x' });
+    const withTree = packed({ tasks, worktrees: [idle] }).lanes[1]!;
+    expect(withTree).toMatchObject({ id: 'p2', lines: [], trunk: null });
+    expect(withTree.closeRowY).not.toBeNull();
+    const warned = makeProject({ id: 'p2', name: 'p2', warnings: ['main is behind'] });
+    expect(packed({ tasks, projects: [warned] }).lanes.map((l) => l.id)).toEqual(['p1', 'p2']);
+  });
+
+  it('gives a lane with only a free agent a trunk, with the agent below it', () => {
+    const agent = makeAgent({ id: 'free', taskId: '', project: 'p1', state: 'processing' });
+    const p = packed({ agents: [agent] });
+    const trunk = p.lanes[0]!.trunk!;
+    expect(stopOf(p, 'free')).toMatchObject({ free: true });
+    expect(stopOf(p, 'free').y).toBeGreaterThan(trunk.y);
   });
 
   it('ignores a link to a task that is not drawn', () => {
@@ -168,6 +237,9 @@ describe('packLanes', () => {
     const p = packed({ tasks: [done, after('q', 'd')], worktrees: [merged] });
     expect(p.stops.map((s) => s.node.id)).toEqual(['q']);
     expect(p.links).toEqual([]);
+    // Its only link is to a task that is not drawn: it is a Loose node.
+    expect(p.lanes[0]!.lines).toEqual([]);
+    expect(stopOf(p, 'q').y).toBeGreaterThan(p.lanes[0]!.trunk!.y);
   });
 
   it('draws a thin link to a second followed task, and nothing for a link that a path implies', () => {
@@ -187,7 +259,7 @@ describe('packLanes', () => {
     expect(stopOf(implied, 'c').y).toBe(stopOf(implied, 'a').y);
   });
 
-  it('hangs a task with no follows link on a stub below a Loose row, below the Follows rows', () => {
+  it('hangs a task with no follows link on a stub below a Loose row, below the train lines', () => {
     const tasks = [queued('a'), after('b', 'a'), ...['c', 'd', 'e', 'f'].map((id) => queued(id))];
     const p = packed({ tasks });
     const [a, c, d, e, f] = ['a', 'c', 'd', 'e', 'f'].map((id) => stopOf(p, id));
@@ -198,7 +270,7 @@ describe('packLanes', () => {
     expect(Math.abs(d!.x - c!.x)).toBe(GEOMETRY.col);
     // The line of the row runs above the nodes, and each node hangs on a stub.
     const line = c!.y - GEOMETRY.looseDrop;
-    const path = p.lanes[0]!.path;
+    const path = p.lanes[0]!.trunk!.path;
     for (const stop of [c!, d!, e!]) expect(path).toContain(`M${stop.x} ${line}V${stop.y}`);
     expect(path).toMatch(new RegExp(` ${line}H${Math.min(c!.x, d!.x, e!.x)}(?!\\d)`));
     expect(path).not.toMatch(new RegExp(` ${c!.y}H`));
