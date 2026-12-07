@@ -16,6 +16,7 @@ from mael_domain.push.store import InMemoryPushDeviceStore, PushDevice
 from mael_orchestrator.push import (
     PushNotifier,
     PushSender,
+    WebPushSender,
     ensure_vapid_key,
     notification,
     public_key,
@@ -259,3 +260,8 @@ def test_the_vapid_subject_is_one_py_vapid_signs(tmp_path, own_url, subject):
     assert vapid_subject(own_url) == subject
     vapid.sign({"sub": vapid_subject(own_url), "aud": "https://push.test"})
 
+
+async def test_a_claim_that_does_not_sign_is_a_failed_push(tmp_path):
+    sender = WebPushSender(ensure_vapid_key(tmp_path), "https://host.example.net:2772")
+
+    assert await sender.send(device(), {"title": "t"}, "topic") == 0
