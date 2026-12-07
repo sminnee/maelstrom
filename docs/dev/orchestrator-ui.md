@@ -2052,7 +2052,7 @@ as every file outside `/assets/`.
 | `unsupported` | No service worker, push manager or `Notification` | This browser cannot get notifications |
 | `denied` | The user refused the ask | Blocked in settings |
 | `off` | The server has no device for this browser | Enable notifications |
-| `on` | The server has the device | A switch per kind, Send a test, Turn off |
+| `on` | The server has the device | A switch per kind, the lock switch, Send a test, Turn off |
 
 Enable calls `Notification.requestPermission()` first in the tap: iOS refuses the ask after an
 await. It then subscribes with the server's VAPID key and PUTs the subscription with every kind
@@ -2061,6 +2061,11 @@ and counts a tablet as `mobile`.
 A kind switch PUTs at once. Turn off unsubscribes and DELETEs the device. Send a test shows the
 push service's answer. When Enable, Send a test or Turn off fails, the button shows the error
 message until the next tap: a phone cannot show the `title` that holds it by default.
+
+The lock switch, "Count this computer as away when its screen locks", shows on a desktop with
+`IdleDetector` (Chromium). Turning it on calls `IdleDetector.requestPermission()` first in the tap.
+A refusal leaves it off and says so. The switch is the local storage flag `mael.idleLock`, per
+browser, in `push/idleLock.ts`.
 
 The device id is made once and kept in local storage as `mael.pushDevice`. Plain HTTP has no
 `crypto.randomUUID`, so the id falls back to random bytes. `push/subscribe.ts` holds the browser

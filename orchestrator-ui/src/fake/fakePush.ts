@@ -1,8 +1,33 @@
 import type { PushForm } from '../api/push';
+import type { IdleLockEnv } from '../push/idleLock';
 import type { PushEnv } from '../push/subscribe';
+
+/** A browser's lock switch, for a test and a story. */
+export interface FakeIdleLock extends IdleLockEnv {
+  /** How many times the page asked for the Idle Detection permission. */
+  asks: number;
+}
+
+/** A lock switch whose permission ask gives `answer`. */
+export function fakeIdleLock(answer: 'granted' | 'denied' = 'granted'): FakeIdleLock {
+  let on = false;
+  const lock: FakeIdleLock = {
+    asks: 0,
+    on: () => on,
+    requestPermission: async () => {
+      lock.asks += 1;
+      return answer;
+    },
+    setOn: (next) => {
+      on = next;
+    },
+  };
+  return lock;
+}
 
 /** A browser's push support, for a test and a story. */
 export interface FakePushEnv extends PushEnv {
+  idleLock: FakeIdleLock | null;
   /** The subscription the push manager holds; `null` for none. */
   subscription: { endpoint: string; unsubscribed: boolean } | null;
   /** How many times the page asked for permission. */
@@ -11,7 +36,8 @@ export interface FakePushEnv extends PushEnv {
 
 /**
  * A browser that can push. `ios` and `standalone` draw the iPhone states; `permission` is the
- * answer so far, and `answer` what the next ask gives. `form` defaults to a desktop.
+ * answer so far, and `answer` what the next ask gives. `form` defaults to a desktop; `idleLock`
+ * gives it Idle Detection.
  */
 export function fakePushEnv(
   opts: {
@@ -21,6 +47,7 @@ export function fakePushEnv(
     permission?: NotificationPermission;
     answer?: NotificationPermission;
     form?: PushForm;
+    idleLock?: FakeIdleLock;
   } = {},
 ): FakePushEnv {
   let permission = opts.permission ?? 'default';
@@ -29,6 +56,7 @@ export function fakePushEnv(
     ios: opts.ios ?? false,
     standalone: opts.standalone ?? false,
     form: opts.form ?? 'desktop',
+    idleLock: opts.idleLock ?? null,
     subscription: null,
     asks: 0,
     permission: () => permission,

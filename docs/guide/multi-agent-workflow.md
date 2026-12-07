@@ -212,6 +212,10 @@ Maelstrom notifies only the device you are at:
 Only input in maelstrom counts. When you work in another app for 10 minutes, your phone gets the
 notifications.
 
+In Chrome or Edge on a desktop, the About box also offers "Count this computer as away when its
+screen locks". Turn it on, and allow the browser's ask: a locked screen then sends notifications
+to your phone at once, not after 10 minutes.
+
 ### How many at once?
 
 The limit is your attention, not the machine. Each agent needs review when it finishes.

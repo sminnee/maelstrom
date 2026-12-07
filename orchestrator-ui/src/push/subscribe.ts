@@ -1,5 +1,6 @@
 import { readDevice, saveDevice, type PushForm, type SubscriptionBody } from '../api/push';
 import type { ApiClient } from '../api/http';
+import { browserIdleLock, type IdleLockEnv } from './idleLock';
 
 /** Where the browser keeps its **Push device** id. */
 const DEVICE_KEY = 'mael.pushDevice';
@@ -17,6 +18,8 @@ export interface PushEnv {
   standalone: boolean;
   /** The **Device form** of this browser. */
   form: PushForm;
+  /** The lock switch, or `null` when the browser has no Idle Detection. */
+  idleLock: IdleLockEnv | null;
   permission(): NotificationPermission;
   /** Ask for permission. Call it first in a tap: iOS refuses the ask outside one. */
   requestPermission(): Promise<NotificationPermission>;
@@ -44,6 +47,7 @@ export function browserPushEnv(): PushEnv {
     standalone:
       nav.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches,
     form: deviceForm(navigator),
+    idleLock: browserIdleLock(),
     permission: () => (supported ? Notification.permission : 'denied'),
     requestPermission: () => Notification.requestPermission(),
     pushManager: async () => (await navigator.serviceWorker.ready).pushManager,

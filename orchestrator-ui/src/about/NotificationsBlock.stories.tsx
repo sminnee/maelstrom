@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiProvider } from '../api/ApiProvider';
 import { PUSH_KINDS } from '../api/push';
-import { fakePushEnv } from '../fake/fakePush';
+import { fakeIdleLock, fakePushEnv } from '../fake/fakePush';
 import { createFakeServer } from '../fake/fakeServer';
 import { NotificationsBlock } from './NotificationsBlock';
 
@@ -37,6 +37,11 @@ export const Off: Story = () => <Block env={fakePushEnv()} />;
 
 /** On, with every kind but agents that exited. */
 export const On: Story = () => <Block env={fakePushEnv({ permission: 'granted' })} on />;
+
+/** On, in a desktop Chromium: the lock switch shows. Its ask is refused. */
+export const OnWithLockSwitch: Story = () => (
+  <Block env={fakePushEnv({ permission: 'granted', idleLock: fakeIdleLock('denied') })} on />
+);
 
 /** An iPhone, in Safari rather than the Home Screen app. */
 export const NeedsHomeScreen: Story = () => (
