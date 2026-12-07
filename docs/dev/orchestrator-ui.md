@@ -1548,7 +1548,9 @@ text. **Edit** is disabled while another box holds text. A post leaves the open 
 `placeOf` in `selection.ts` puts a held comment on the diff in view. `FileBlock` passes it only
 the comments of the rev and the file in view. It needs the same line numbers, and rows that read
 as the quoted lines do. A comment with no place is not drawn. It stays in the dock's count and it is posted, and its quoted lines keep it
-readable. Line numbers alone would draw a comment on whatever now has that number.
+readable. Line numbers alone would draw a comment on whatever now has that number. The rows of
+each placed comment pass to `HighlightedRows` as `commented`, which draws them as a selection is
+drawn, but with the gutter button not pressed.
 
 The dock shows only while comments are held. It names the agents that the post reaches, which
 `trackedAgents` selects by the same rule as the server. With no agent in the worktree, the

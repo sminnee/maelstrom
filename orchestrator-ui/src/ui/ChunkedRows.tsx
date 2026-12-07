@@ -28,8 +28,8 @@ interface Chunk {
  * as an empty box of its rows' height, so a long file mounts only what is
  * near the view. Rows never wrap, so the height is exact. A chunk that holds a
  * row of `hold` stays mounted: an open comment box keeps its text. A break
- * starts a new run of rows, which highlight apart. `selected`, `handlers` and
- * `after` count in all `rows`, as `HighlightedRows` does.
+ * starts a new run of rows, which highlight apart. `selected`, `commented`,
+ * `handlers` and `after` count in all `rows`, as `HighlightedRows` does.
  */
 export function ChunkedRows({
   rows,
@@ -37,6 +37,7 @@ export function ChunkedRows({
   path,
   shebang,
   selected,
+  commented,
   handlers,
   after,
   hold,
@@ -47,6 +48,8 @@ export function ChunkedRows({
   path: string;
   shebang: string | null;
   selected: [number, number] | null;
+  /** The first and last row of each held comment. */
+  commented: [number, number][];
   handlers: RowHandlers;
   after: (index: number) => ReactNode;
   /** The rows whose chunks stay mounted out of view. */
@@ -75,6 +78,7 @@ export function ChunkedRows({
       path={path}
       shebang={shebang}
       selected={selected}
+      commented={commented}
       handlers={handlers}
       after={after}
       held={hold.some((n) => n >= chunk.start && n < chunk.end)}
@@ -90,6 +94,7 @@ function ChunkRows({
   path,
   shebang,
   selected,
+  commented,
   handlers,
   after,
   held,
@@ -101,6 +106,7 @@ function ChunkRows({
   path: string;
   shebang: string | null;
   selected: [number, number] | null;
+  commented: [number, number][];
   handlers: RowHandlers;
   after: (index: number) => ReactNode;
   held: boolean;
@@ -147,6 +153,7 @@ function ChunkRows({
                 rows={run.rows}
                 first={run.from}
                 selected={selected}
+                commented={commented}
                 handlers={handlers}
                 after={after}
                 highlight={inView}

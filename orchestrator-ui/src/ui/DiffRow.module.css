@@ -82,13 +82,13 @@
 .gutter:focus-visible .number {
   color: var(--ink);
 }
-/* A picked row: the Highlight ground with a 2 px Lamp rule under it, as the guide's
-   selected text. */
-.row[data-selected] {
+/* A picked row, or a held comment's row: the Highlight ground with a 2 px Lamp rule under
+   it, as the guide's selected text. */
+.row:is([data-selected], [data-commented]) {
   background: var(--highlight);
   box-shadow: inset 0 -2px 0 var(--lamp);
 }
-.row[data-selected] .number {
+.row:is([data-selected], [data-commented]) .number {
   color: var(--ink);
 }
 

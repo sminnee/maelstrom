@@ -96,7 +96,8 @@ function rowText(
  * ground. An Edit card draws it bare; the Changes tab passes the old and new
  * line numbers, which draw as a gutter. With `tokens`, a context row draws in
  * syntax colour. With `handlers`, the numbers are a button and the row can draw
- * as selected. With `oneColumn`,
+ * as selected. A `commented` row is a held comment's line: it takes the
+ * selected look, but its button is not pressed. With `oneColumn`,
  * the gutter is one number: the new one, or the old one on a removed row. The
  * sign tells the two apart, and the narrow layout gives the room to the code.
  *
@@ -109,6 +110,7 @@ const DiffRow = memo(function DiffRow({
   tokens,
   index,
   selected,
+  commented = false,
   handlers,
   oneColumn = false,
   onName,
@@ -119,6 +121,8 @@ const DiffRow = memo(function DiffRow({
   /** The row's place in its file, which `handlers` gets. */
   index: number;
   selected: boolean;
+  /** The row is a line of a held comment. */
+  commented?: boolean;
   handlers?: RowHandlers;
   oneColumn?: boolean;
 }) {
@@ -142,6 +146,7 @@ const DiffRow = memo(function DiffRow({
       data-new-line={newLine ?? undefined}
       data-highlighted={tokens ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
+      data-commented={commented ? 'true' : undefined}
       data-testid="diff-row"
       onPointerOver={handlers && (() => handlers.onPointerOver(index))}
     >
@@ -187,7 +192,7 @@ function followName(e: React.MouseEvent, line: number, onName: (click: NameClick
 /**
  * Diff rows of one file, in syntax colour once its language's tokens are ready.
  * `rows` can be one hunk of the file: `first` is where it begins in the file's
- * rows, and `selected`, `handlers` and `after` count in the file's rows.
+ * rows, and `selected`, `commented`, `handlers` and `after` count in the file's rows.
  * `handlers` makes each row's numbers a button, and `after` draws a node below
  * a row. An Edit card passes none of them. The narrow layout draws one
  * line-number column.
@@ -197,6 +202,7 @@ export function HighlightedRows({
   path,
   first = 0,
   selected = null,
+  commented = [],
   handlers,
   after,
   highlight = true,
@@ -213,6 +219,8 @@ export function HighlightedRows({
   first?: number;
   /** The first and last selected row. */
   selected?: [number, number] | null;
+  /** The first and last row of each held comment. */
+  commented?: [number, number][];
   handlers?: RowHandlers;
   after?: (index: number) => ReactNode;
 }) {
@@ -229,6 +237,7 @@ export function HighlightedRows({
           tokens={tokens?.[i]}
           index={index}
           selected={selected !== null && index >= selected[0] && index <= selected[1]}
+          commented={commented.some(([a, b]) => index >= a && index <= b)}
           handlers={handlers}
           oneColumn={oneColumn}
           onName={onName}
