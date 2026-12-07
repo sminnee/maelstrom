@@ -21,6 +21,10 @@
   flex: 0 1 calc(var(--u) * 30);
   min-width: 0;
 }
+/* The field fills its slot, so its focus ring clears the switch beside it. */
+.search > * {
+  width: 100%;
+}
 .count {
   margin-left: auto;
   font-family: var(--font-ui);
