@@ -2628,7 +2628,8 @@ and `stop`. That report counts a memo bailout as a render, so its counts are an 
 
 **The icons are static files in `public/`.** Vite serves them at `/` and copies them into the
 build. `brand/mark.svg` is the one source. `orchestrator-ui/bin/render-icons` makes `logo.svg`, the
-PNG files and `favicon.ico` from it, on the light tile, and they are committed. It needs
+PNG files and `favicon.ico` from it, on the light tile, and they are committed. `logo.svg` is the
+favicon, so it is the `#mark-16` cut: a browser tab shows it at 16px. It needs
 `rsvg-convert` only. Run it after `mark.svg` changes; CI does not. The top bar does not read
 `logo.svg`: `ui/Mark.tsx` draws the mark from `brand/mark.svg` itself.
 

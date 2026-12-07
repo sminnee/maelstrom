@@ -82,8 +82,10 @@ still mark.
 
 ## Colour
 
-Use the token, not the hex value. No file outside a token file names a hex colour. The one
-exception is the Seal fallback in `mark.svg`, for a page that does not load the tokens.
+Use the token, not the hex value. No file outside a token file names a hex colour. There are two
+exceptions. The Seal fallback in `mark.svg` is for a page that does not load the tokens.
+`orchestrator-ui/public/logo.svg`, the favicon, names Prussian and Enamel, because a browser
+tab does not load the tokens. `orchestrator-ui/bin/render-icons` writes it.
 
 Light is the default scheme. The dark scheme follows the operating system. The primary user sees
 both on the same day, so each rule holds in both.
