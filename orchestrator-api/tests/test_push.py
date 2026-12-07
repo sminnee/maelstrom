@@ -20,6 +20,7 @@ from mael_orchestrator.push import (
     notification,
     public_key,
     topic,
+    vapid_subject,
 )
 
 STARTED = datetime(2026, 9, 4, 9, 0, tzinfo=timezone.utc)
@@ -238,3 +239,23 @@ def test_the_vapid_key_is_made_once_and_kept_private(tmp_path):
     assert len(first) == 87
     pem = tmp_path / "push" / "vapid.pem"
     assert stat.S_IMODE(pem.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize(
+    "own_url, subject",
+    [
+        ("https://host.example.net:2772", "https://host.example.net"),
+        ("https://host.example.net/", "https://host.example.net"),
+        ("https://10.0.0.5:2772", "https://10.0.0.5"),
+        ("https://monolith:2772", "https://localhost"),
+        ("https://[::1]:2772", "https://localhost"),
+        ("http://host.example.net:2772", "https://localhost"),
+        ("", "https://localhost"),
+    ],
+)
+def test_the_vapid_subject_is_one_py_vapid_signs(tmp_path, own_url, subject):
+    vapid = ensure_vapid_key(tmp_path)
+
+    assert vapid_subject(own_url) == subject
+    vapid.sign({"sub": vapid_subject(own_url), "aud": "https://push.test"})
+

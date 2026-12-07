@@ -92,7 +92,13 @@ from .codex_daemon import CodexDaemonClient
 from .daemon_bridge import DaemonRouter
 from .gate_source import watch_gates
 from .language_servers import LanguageServers
-from .push import PushNotifier, WebPushSender, ensure_vapid_key, public_key
+from .push import (
+    PushNotifier,
+    WebPushSender,
+    ensure_vapid_key,
+    public_key,
+    vapid_subject,
+)
 from .remote_hosts import RemoteHost
 from .routes import Bind, build_app, serve_app
 from .server import WORKTREE_POLL_SECS, Orchestrator
@@ -519,9 +525,6 @@ LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
 DEFAULT_LOG_LEVEL = "INFO"
 
-#: The VAPID ``sub`` claim of a server with no public ``https://`` URL.
-PUSH_SUBJECT = "https://localhost"
-
 
 def setup_logging(level: str = DEFAULT_LOG_LEVEL) -> None:
     """Send timestamped logs to stderr, which ``mael env`` captures to a file.
@@ -557,10 +560,9 @@ def build_push(orch: Orchestrator, devices: PushDeviceStore) -> PushNotifier:
     "The VAPID key".
     """
     vapid = ensure_vapid_key(notebook_root())
-    subject = orch.own_url if orch.own_url.startswith("https://") else PUSH_SUBJECT
     return PushNotifier(
         devices,
-        WebPushSender(vapid, subject),
+        WebPushSender(vapid, vapid_subject(orch.own_url)),
         lambda: orch.world,
         key=public_key(vapid),
     )

@@ -542,6 +542,7 @@ def test_serve_sets_up_logging_with_timestamps_before_it_serves():
     with (
         patch("mael_orchestrator.cli.serve_app"),
         patch("mael_orchestrator.cli.build_orchestrator"),
+        patch("mael_orchestrator.cli.build_push"),
     ):
         run_server([(DEFAULT_HOST, None)], DEFAULT_PORT, log_level="INFO")
     root = logging.getLogger()
@@ -568,6 +569,7 @@ def test_an_exception_that_escapes_a_task_is_logged(capsys):
 
     with (
         patch("mael_orchestrator.cli.build_orchestrator"),
+        patch("mael_orchestrator.cli.build_push"),
         patch("mael_orchestrator.cli.build_app"),
         patch("mael_orchestrator.cli.serve_app", new=scenario),
     ):
@@ -609,6 +611,7 @@ def test_a_sigterm_shuts_the_server_down_cleanly():
 
     with (
         patch("mael_orchestrator.cli.build_orchestrator"),
+        patch("mael_orchestrator.cli.build_push"),
         patch("mael_orchestrator.cli.build_app"),
         patch("mael_orchestrator.cli.serve_app", new=scenario),
     ):
