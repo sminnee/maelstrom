@@ -27,7 +27,8 @@ const AGENT_STATUS_OPTIONS = Object.entries(AGENT_STATUS_LABELS).map(([value, la
 export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
   const { world, status } = useWorld();
   const { filters, listFilters, view } = useLoc();
-  const showing: readonly View[] = useMemo(() => [view], [view]);
+  // Needs you lists the desk's nodes, so it holds the Desk filters.
+  const showing: readonly View[] = useMemo(() => [view === 'needs' ? 'desk' : view], [view]);
   const go = useGo();
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
   const views = showing;

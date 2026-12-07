@@ -1,14 +1,13 @@
-import { useMemo } from 'react';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useShowView } from '../layout/useBody';
 import { zoneForState } from '../protocol/progress';
-import { attentionNodes, nextAttentionNode, unansweredNodes } from '../selectors/attention';
-import { deriveGraph } from '../selectors/graph';
+import { nextAttentionNode } from '../selectors/attention';
 import { focusedTaskId } from '../selectors/tabs';
 import { useWorld } from '../api/useWorld';
 import { useAppStore } from '../store/store';
 import { cardOf, useCard } from '../nav/useCard';
 import { useGo, useLoc } from '../nav/useNav';
+import { useWaits } from './useWaits';
 import { Tag } from '../ui/Tag';
 import styles from './AttentionChip.module.css';
 
@@ -19,16 +18,13 @@ import styles from './AttentionChip.module.css';
  */
 export function AttentionChip() {
   const { world } = useWorld();
-  const { filters, panel } = useLoc();
+  const { panel } = useLoc();
   const tabs = useAppStore((s) => s.ui.tabs);
   const { expandedNodeId, open } = useCard();
   const narrow = useLayoutMode() === 'narrow';
   const showView = useShowView();
   const go = useGo();
-  // Grouping moves a node between lanes and changes neither its state nor
-  // whether it draws, so the tag does not follow it.
-  const nodes = useMemo(() => deriveGraph(world, { filters }).nodes, [world, filters]);
-  const count = attentionNodes(nodes).length + unansweredNodes(nodes).length;
+  const { nodes, count } = useWaits();
   if (count === 0) return null;
 
   const onClick = () => {

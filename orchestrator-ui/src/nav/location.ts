@@ -7,6 +7,7 @@ import { OPEN_STATUSES, noListFilters, type ListFilters } from '../selectors/tas
 import { noWorktreeFilters, type WorktreeFilters } from '../selectors/worktrees';
 import { changesTab, devEnvTab, documentTab, foremanTab, sessionTab } from '../selectors/tabs';
 import type { PanelTab, View } from '../store/uiSlice';
+import { NARROW_QUERY } from '../layout/useLayoutMode';
 
 /**
  * The card the desk has open: a task's, a free agent's, or a worktree's. The narrow layout
@@ -67,6 +68,18 @@ export type DeskMode = 'graph' | 'kanban' | 'list';
 export const DESK_MODES: readonly DeskMode[] = ['graph', 'kanban', 'list'];
 export const DEFAULT_DESK_MODE: DeskMode = 'graph';
 
+/**
+ * The **Desk mode** a path with no screen redirects to: the list on a phone, else the default.
+ * A loader runs before the first render, so it reads the viewport, not `useLayoutMode`.
+ */
+export function defaultDeskMode(): DeskMode {
+  const phone =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(NARROW_QUERY).matches;
+  return phone ? 'list' : DEFAULT_DESK_MODE;
+}
+
 const DEFAULT_ZONE: Zone = 'running';
 /** The `status` value for every status: an empty selection. */
 const EVERY_STATUS = 'all';
@@ -97,6 +110,7 @@ export const SCREENS: readonly Screen[] = [
   { path: '/tasks', view: 'list', mode: null, card: null },
   { path: '/comms', view: 'comms', mode: null, card: null },
   { path: '/projects', view: 'projects', mode: null, card: null },
+  { path: '/needs', view: 'needs', mode: null, card: null },
 ];
 
 /** The old path of the **Foreman tab**. It redirects to the desk with the tab open. */

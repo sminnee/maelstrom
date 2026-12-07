@@ -54,6 +54,7 @@ export function Menu({
   triggerClassName,
   text,
   columns = false,
+  chevron = true,
 }: {
   /** The trigger's name. With `text`, the trigger's words name it instead. */
   label: string;
@@ -64,6 +65,8 @@ export function Menu({
   text?: ReactNode;
   /** Draw the groups in columns, with a hairline between two groups of a column. */
   columns?: boolean;
+  /** Whether a text trigger ends with the down glyph. */
+  chevron?: boolean;
 }) {
   const menu = usePopoverMenu();
   const { anchorStyle } = useAnchorName();
@@ -222,7 +225,7 @@ export function Menu({
           }}
         >
           {text}
-          <Icon name="down" size={12} />
+          {chevron && <Icon name="down" size={12} />}
         </button>
       )}
       <div

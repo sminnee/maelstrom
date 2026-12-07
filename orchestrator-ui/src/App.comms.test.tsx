@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import userEvent from '@testing-library/user-event';
-import { paneItem } from './test/appHelpers';
+import { goToPlace } from './test/appHelpers';
 import { renderApp } from './test/renderApp';
 
 describe('the comms view', () => {
   const goToComms = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(paneItem('Comms'));
+    await goToPlace(user, 'Comms');
     return screen.getByTestId('comm-list');
   };
   const row = (id: string) =>

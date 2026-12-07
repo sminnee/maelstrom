@@ -27,7 +27,9 @@ import { Console } from '../console/Console';
 import { ConsoleStrip } from '../console/ConsoleStrip';
 import { useConsoleKey } from '../console/useConsole';
 import { useAppStore } from '../store/store';
+import { NeedsYou } from '../needs/NeedsYou';
 import { ConnectionBanner } from './ConnectionBanner';
+import { FootBar } from './FootBar';
 import { FilterBar } from './FilterBar';
 import { HostBanner } from './HostBanner';
 import { NewBuildBanner } from './NewBuildBanner';
@@ -121,12 +123,15 @@ export function MobileShell() {
             <CommList place="centre" />
           ) : view === 'projects' ? (
             <ProjectList />
+          ) : view === 'needs' ? (
+            <NeedsYou />
           ) : (
             <TaskList />
           )}
         </main>
         {/* Over the view only: a pushed screen has one row of chrome. */}
         {!top && <ConsoleStrip />}
+        {!top && <FootBar />}
         {chrome?.sheetOpen && (
           <SideSheet
             label="More"
