@@ -3,12 +3,12 @@
   top: 0;
   z-index: 3;
   display: flex;
-  height: calc(var(--u) * 4);
   border-bottom: 1px solid var(--hairline);
   background: var(--panel);
 }
 .col {
   flex: none;
+  width: calc(var(--zone-width) * var(--desk-zoom, 1));
 }
 /* The head of a zone stays in view while a part of the zone is in view. */
 .head {
