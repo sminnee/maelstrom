@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 import requests
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from py_vapid import Vapid02
+from py_vapid import Vapid02, VapidException
 from pywebpush import WebPushException, webpush
 
 from mael_domain.auth.keys import write_private
@@ -119,8 +119,9 @@ class WebPushSender(PushSender):
             )
         except WebPushException as exc:
             return exc.response.status_code if exc.response is not None else 0
-        except (requests.RequestException, ValueError) as exc:
-            # A ValueError is a subscription key that does not decode.
+        except (requests.RequestException, ValueError, VapidException) as exc:
+            # A ValueError is a subscription key that does not decode. A
+            # VapidException is a claim that does not sign.
             log.warning("push to device %s failed: %s", device.id, exc)
             return 0
         return response.status_code if isinstance(response, requests.Response) else 0
