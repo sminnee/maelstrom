@@ -221,6 +221,15 @@ a refetch that changed nothing re-renders nothing.
 `WeakMap` keyed by the list. Every reader of that response gets the same table. About 40
 components read the world, and an agent change would otherwise rebuild the agents table in each.
 
+**The desk keeps its packed objects.** `canvas/useDeskLayout.ts` lays out the desk graph, then
+runs TanStack's `replaceEqualDeep` over the new `Packed` against the last one. Each stop, box and
+lane that did not change keeps its object. `TaskNode`, `BoxLabel`, `LaneLabels` and `DeskLines`
+are memoised, so an agent change re-renders the node of that agent only. These leaves do not read
+the world: `Canvas` computes each node's first tool and each box's **Parent server** in one pass,
+and passes them in as props. A memoised component that calls `useWorld()` still re-renders on
+each world change. `replaceEqualDeep` shares plain objects and arrays only: a `Map`, a `Set` or a
+class instance in `Stop` or `GraphNode` gets a new object on each change.
+
 The `desk` is its own resource: one entry per task and per free agent on it, carrying the entry's
 id and when it arrived. An id names its kind — see `CONTEXT.md`, "Desk" — and
 `protocol/deskId.ts` builds and splits one. The server adds an entry for every agent it sees
@@ -692,8 +701,8 @@ hook. `canvas/useToolActions.ts` holds the hooks that the tools act through: lau
 end of work, the worktree's menu parts and the task dialog. A view mounts it only where a tool
 draws, because 80 nodes on the desk would otherwise each run them all.
 
-**On a collapsed node.** `TaskNode` and `KanbanCard` ask `useWaitingTool` for the first tool,
-which is null unless `waitsOnUser` is true. `canvas/NodeAction.tsx` draws that tool below the
+**On a collapsed node.** `KanbanCard` asks `useWaitingTool` for the first tool, and `Canvas` asks
+`waitingTool` for each `TaskNode`. The first tool is null unless `waitsOnUser` is true. `canvas/NodeAction.tsx` draws that tool below the
 title, as a 12 px icon and a word. A tab tool opens its tab, and Reply opens the session.
 Start, Resume, Merge and Dismiss run their default option; Merge asks first. Edit opens the task
 dialog. The action is Slate on a small node and Ink on a card. On the first node of
