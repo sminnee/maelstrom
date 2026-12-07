@@ -17,11 +17,13 @@ import styles from './WorktreeCard.module.css';
 /** A card grows from the label that opens it. */
 const FROM = { width: 120, height: 24 };
 
+/** The accessible name of a Worktree card. */
+export const worktreeCardLabel = (worktree: Worktree, name: string) =>
+  `Worktree ${worktree.project} ${name}`;
+
 /**
- * The **Worktree card**: a worktree's controls on the canvas, for a worktree
- * with a node and for one with none. It is the node card's worktree area
- * under a header, plus the one thing a node card has no need of: starting a
- * free agent here.
+ * The **Worktree card** on the canvas: a worktree's controls, for a worktree
+ * with a node and for one with none.
  */
 export function WorktreeCard({
   worktree,
@@ -34,18 +36,32 @@ export function WorktreeCard({
   open: boolean;
   onClosed: () => void;
 }) {
-  const newWork = useNewWork();
-  const op = useCardOperation({ worktreeId: worktree.id }, open);
   const name = worktreeName(worktree, useOwnHost().idPrefix);
   return (
     <CanvasCard
-      label={`Worktree ${worktree.project} ${name}`}
+      label={worktreeCardLabel(worktree, name)}
       className={styles.card}
       position={position}
       from={FROM}
       open={open}
       onClosed={onClosed}
     >
+      <WorktreeCardBody worktree={worktree} open={open} />
+    </CanvasCard>
+  );
+}
+
+/**
+ * What a Worktree card holds, in any frame: the node card's worktree area
+ * under a header, plus the one thing a node card has no need of: starting a
+ * free agent here. `open` is false while the frame animates shut.
+ */
+export function WorktreeCardBody({ worktree, open }: { worktree: Worktree; open: boolean }) {
+  const newWork = useNewWork();
+  const op = useCardOperation({ worktreeId: worktree.id }, open);
+  const name = worktreeName(worktree, useOwnHost().idPrefix);
+  return (
+    <>
       <header className={styles.header}>
         <div className={styles.titleBlock}>
           <h2 className={styles.title}>{name}</h2>
@@ -84,6 +100,6 @@ export function WorktreeCard({
           </div>
         )}
       </CommandSet>
-    </CanvasCard>
+    </>
   );
 }
