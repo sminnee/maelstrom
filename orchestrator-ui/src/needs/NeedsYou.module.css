@@ -1,0 +1,147 @@
+/* Needs you: a group of cards for each kind of wait, as `.m-need` in brand/mockups/views.css. */
+.needs {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--u-2);
+  background: var(--ground);
+}
+.empty {
+  margin: 0;
+  padding: var(--u-3) var(--u-2);
+  color: var(--slate);
+  text-align: center;
+}
+.group {
+  display: grid;
+  gap: calc(var(--u) * 1.25);
+}
+.eyebrow {
+  margin: 0;
+  padding: var(--u-2) var(--u-2) 0;
+}
+/* A wait: a card on the ground. */
+.card {
+  display: grid;
+  gap: var(--u);
+  margin: 0 var(--u-2);
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 1.75) calc(var(--u) * 1.75);
+  border-radius: var(--radius-code);
+  background: var(--panel);
+}
+.card[data-waits='attention'] {
+  box-shadow: inset 3px 0 0 var(--seal);
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--u);
+}
+.headText {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  line-height: calc(var(--u) * 2.5);
+  color: var(--ink);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--slate);
+  white-space: nowrap;
+}
+.facts > * {
+  flex: none;
+}
+.facts > :global(.truncate) {
+  flex: 0 1 auto;
+}
+.words {
+  color: var(--seal-text);
+  font-weight: var(--weight-medium);
+}
+/* The lane tick: a short bar of the lane colour. */
+.tick {
+  width: calc(var(--u) * 1.75);
+  height: var(--lane-width);
+  border-radius: var(--radius-pill);
+}
+.said {
+  margin: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: var(--text-sm);
+  line-height: var(--u-2);
+  color: var(--ink);
+}
+.acts {
+  display: flex;
+  align-items: center;
+  gap: var(--u-2);
+}
+.review,
+.session {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  min-height: var(--control);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* Review: the Seal button on the first attention item, else the ghost button. */
+.review {
+  padding: 0 calc(var(--u) * 1.75);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+}
+.acts[data-lead='primary'] .review {
+  border-color: var(--seal);
+  background: var(--seal);
+  color: var(--on-seal);
+}
+.session {
+  font-weight: var(--weight-medium);
+  color: var(--slate);
+}
+.session:hover {
+  color: var(--ink);
+}
+/* A clean-up row: a quiet row on a hairline, its first tool at the end. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  margin: 0 var(--u-2);
+  padding: var(--u) 0;
+  border-top: 1px solid var(--hairline);
+}
+.rowText {
+  display: grid;
+  gap: calc(var(--u) / 4);
+  flex: 1;
+  min-width: 0;
+}
+.rowTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-ui);
+  color: var(--ink);
+}

@@ -160,6 +160,76 @@ describe('the narrow layout', () => {
     });
   });
 
+  describe('Needs you', () => {
+    const view = () => within(screen.getByTestId('needs-you'));
+    const groups = () => view().queryAllByRole('region').map((g) => g.getAttribute('aria-label'));
+    const ids = (group: string) =>
+      [...view().getByRole('region', { name: group }).querySelectorAll('[data-task-id]')].map((r) =>
+        r.getAttribute('data-task-id'),
+      );
+    const card = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="needs-you"] [data-task-id="${id}"]`)!;
+
+    it('lists the attention items, the unanswered agents, then the clean-up', async () => {
+      await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/needs' });
+      expect(groups()).toEqual(['Attention items', 'Unanswered agents', 'Clean-up']);
+      expect(ids('Attention items')).toEqual(['maelstrom/dep9']);
+      expect(ids('Unanswered agents')).toEqual(['askastro/6tcg', 'aws-infra/z6xe.2']);
+      // Built, a clean-up flag, and no live agent.
+      expect(ids('Clean-up')).toEqual(['askastro/uio6', 'askastro/y1sd', 'askastro/yo0w']);
+    });
+
+    it('makes the first Review the one primary button, and opens the document the wait is on', async () => {
+      const user = userEvent.setup();
+      const { router } = await renderApp({ viewport: 'narrow', scenario: 'asks', url: '/needs' });
+      expect(groups()).toEqual(['Attention items']);
+      expect(ids('Attention items')).toEqual(['NORT-7', 'NORT-9', 'MAEL-52']);
+      const lead = (id: string) =>
+        within(card(id)).getByRole('link', { name: 'Review' }).parentElement!.dataset.lead;
+      expect(['NORT-7', 'NORT-9', 'MAEL-52'].map(lead)).toEqual(['primary', 'ghost', 'ghost']);
+
+      // A wait with no document reviews in the session.
+      expect(within(card('MAEL-52')).getByRole('link', { name: 'Review' })).toHaveAttribute(
+        'href',
+        '/needs?panel=session/b7d2e4a0',
+      );
+      await user.click(within(card('NORT-9')).getByRole('link', { name: 'Review' }));
+      expect(router.state.location.search).toBe('?panel=document/doc-ask-plan');
+    });
+
+    it('sends a reply to the agent, and the card leaves when the agent works', async () => {
+      const user = userEvent.setup();
+      const { server } = await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/needs' });
+      const agentId = Object.values(server.world.agents).find(
+        (a) => a.taskId === 'askastro/6tcg' && a.state === 'idle',
+      )!.id;
+      const field = within(card('askastro/6tcg')).getByRole('textbox', { name: 'Reply to agent' });
+      await user.type(field, 'The keys are in the vault.');
+      await user.click(within(card('askastro/6tcg')).getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(server.requests.find((r) => r.path === `/api/agents/${agentId}/say`)?.body).toEqual(
+          { text: 'The keys are in the vault.' },
+        ),
+      );
+
+      act(() => {
+        server.change({ kind: 'agent', ids: [agentId] }, (w) => {
+          w.agents[agentId] = { ...w.agents[agentId]!, state: 'processing' };
+        });
+      });
+      await waitFor(() => expect(ids('Unanswered agents')).toEqual(['aws-infra/z6xe.2']));
+    });
+
+    it("gives a clean-up row its node's first stage tool", async () => {
+      const user = userEvent.setup();
+      const { router } = await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/needs' });
+      const row = card('askastro/y1sd');
+      expect(row).toHaveTextContent('CI failed');
+      await user.click(within(row).getByRole('link', { name: 'Open the session' }));
+      expect(router.state.location.search).toMatch(/^\?panel=session\//);
+    });
+  });
+
   // Five tabs fit a phone only with short names; a screen reader still hears the full ones.
   it('shortens two tab names, and keeps each full name as its accessible name', async () => {
     await renderApp({ viewport: 'narrow', url: '/desk' });
@@ -311,6 +381,7 @@ describe('the narrow layout', () => {
       });
     });
     await waitFor(() => expect(footBar().queryByTestId('needs-count')).toBeNull());
+    expect(screen.getByTestId('needs-you')).toHaveTextContent('Nothing needs you.');
   });
 
   it('opens on the list: a path with no screen lands on the desk in list mode', async () => {

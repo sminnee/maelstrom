@@ -34,3 +34,9 @@ export const Tasks = phone('/tasks');
  * of `/brand/mockups/mobile.html`. Tap a fold line to show every node of its lane.
  */
 export const Graph = phone('/desk/graph');
+
+/**
+ * Needs you: the attention items, the unanswered agents with a reply field, then the clean-up.
+ * Compare it with the Needs you phone of `/brand/mockups/mobile.html`.
+ */
+export const NeedsYou = phone('/needs');
