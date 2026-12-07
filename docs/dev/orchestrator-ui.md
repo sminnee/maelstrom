@@ -214,8 +214,12 @@ desk icons and the GitHub mark stay hand-drawn.
 data, so the canvas never draws nodes without lanes: it shows "Loading the world…" and the task
 list "Loading…", never "No task matches". A required table that fails makes it `error`, and
 both views show the message with a Retry. Once every table has data, a refetch that fails keeps
-the data on screen. TanStack's structural sharing keeps an unchanged table the same object, so
+the data on screen. TanStack's structural sharing keeps an unchanged list the same object, so
 a refetch that changed nothing re-renders nothing.
+
+**One table per response.** `useWorld` builds the table of a list once per server response, in a
+`WeakMap` keyed by the list. Every reader of that response gets the same table. About 40
+components read the world, and an agent change would otherwise rebuild the agents table in each.
 
 The `desk` is its own resource: one entry per task and per free agent on it, carrying the entry's
 id and when it arrived. An id names its kind — see `CONTEXT.md`, "Desk" — and

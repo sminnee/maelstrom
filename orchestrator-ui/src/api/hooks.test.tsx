@@ -111,6 +111,16 @@ describe('useWorld', () => {
     expect(result.current.world).toBe(before);
   });
 
+  it('two readers share one table per response', async () => {
+    const { wrapper } = harness();
+    const { result } = renderHook(() => [useWorld(), useWorld()] as const, { wrapper });
+    await waitFor(() => expect(result.current[0].status).toBe('ready'));
+    const [first, second] = result.current;
+    for (const table of Object.keys(first.world) as (keyof typeof first.world)[]) {
+      expect(second.world[table]).toBe(first.world[table]);
+    }
+  });
+
   it('reports an error with its message when a required table fails', async () => {
     const { server, wrapper } = harness();
     server.refuse(/GET \/api\/agents$/, { status: 502, code: 'invalid', message: 'bad gateway' });
