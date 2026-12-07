@@ -5,7 +5,7 @@ import { useDeleteTask, useSetStatus, useTask, useUpdateTask } from '../api/task
 import type { TaskEdit } from '../api/types';
 import { useWorld } from '../api/useWorld';
 import { deskIdForTask } from '../protocol/deskId';
-import type { Task } from '../protocol/entities';
+import { TASK_STATUSES, type Task } from '../protocol/entities';
 import type { TaskId as TaskIdValue } from '../protocol/ids';
 import { agentsByTask, isLive } from '../selectors/graph';
 import { listTasks } from '../selectors/taskList';
@@ -256,7 +256,25 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
             <div className={styles.facts}>
               <TaskId id={task.notebookId} />
               <span>{task.project}</span>
-              <Tag>{task.status}</Tag>
+              {editing ? (
+                <Tag>{task.status}</Tag>
+              ) : (
+                // Plain in edit mode: a Save would overwrite a menu pick with the form's older status.
+                <Menu
+                  label="Set status"
+                  text={<Tag>{task.status}</Tag>}
+                  groups={[
+                    {
+                      heading: 'Move to',
+                      items: TASK_STATUSES.map((status) => ({
+                        label: status,
+                        disabled: status === task.status,
+                        onSelect: () => setStatus.mutateAsync({ taskId: task.id, status }),
+                      })),
+                    },
+                  ]}
+                />
+              )}
               {pager}
               {more}
             </div>
@@ -318,7 +336,13 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
         </DialogFooter>
       ) : (
         <DialogFooter aside={<DeskToggle taskId={task.id} onDesk={onDesk} />}>
-          <AppButton variant="quiet" icon={actionIcon('edit')} onClick={startEditing}>
+          <AppButton
+            variant="quiet"
+            icon={actionIcon('edit')}
+            // A status write in flight keeps the tag's menu, which shows it if it fails.
+            disabled={setStatus.isPending}
+            onClick={startEditing}
+          >
             Edit
           </AppButton>
           {start.length > 0 && (
