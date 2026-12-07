@@ -472,7 +472,8 @@
 }
 
 .review-field:focus-within {
-  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .review-field textarea {
@@ -709,14 +710,13 @@
 
 .read-cols {
   display: grid;
-  grid-template-columns: 220px minmax(0, 860px) 320px;
+  grid-template-columns: 220px minmax(0, 860px) 220px;
   justify-content: center;
   flex: 1;
   min-height: 0;
 }
 
 .outline,
-.margin,
 .chg-rail {
   display: flex;
   flex-direction: column;
@@ -822,13 +822,6 @@
   font: 400 0.82em var(--font-mono);
 }
 
-.doc mark {
-  padding: 1px 0;
-  border-bottom: 2px solid var(--lamp);
-  background: var(--highlight);
-  color: inherit;
-}
-
 .doc-table {
   width: 100%;
   border-collapse: collapse;
@@ -863,13 +856,7 @@
   overflow: visible;
 }
 
-.margin {
-  gap: 14px;
-  padding: 40px 20px 24px 8px;
-}
-
-/* A comment: a block with a Lamp rule on its left. */
-.comment,
+/* A held comment: a block with a Lamp rule on its left. */
 .held {
   display: grid;
   gap: 6px;
@@ -879,22 +866,11 @@
   line-height: 18px;
 }
 
-.comment.resolved {
-  border-left-color: var(--spray);
-  color: var(--slate);
-}
-
 .quoted {
   display: flex;
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--slate);
-}
-
-.hint {
-  font-size: 12px;
-  line-height: 18px;
   color: var(--slate);
 }
 
@@ -1066,6 +1042,12 @@
 
 .diff .row.d {
   background: var(--diff-removed);
+}
+
+/* A changed line is Ink only. A comment stays italic. */
+.diff .row:is(.a, .d) .src :is(.k, .s, .n, .c) {
+  color: var(--ink);
+  font-weight: inherit;
 }
 
 .diff .row.picked {
@@ -1364,4 +1346,27 @@
 
 .bar-panel .transcript {
   padding-block: 12px;
+}
+
+/* ---- The Changes tab's file list and its steps ---- */
+
+/* The file list: one row a file, before the file cards. */
+.file-list {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0 4px;
+  font: 400 12.5px/18px var(--font-mono);
+}
+
+.list-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The chevron of Prev points left. */
+.flip {
+  display: inline-flex;
+  transform: scaleX(-1);
 }

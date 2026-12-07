@@ -91,9 +91,8 @@ function itemOf(entry: MockEntry, id: string, ts: string): TranscriptItem {
   }
 }
 
-/** The plan's blocks as Markdown. A `{…}` marks the commented text: the app has no comments. */
+/** The plan's blocks as Markdown. */
 function markdownOf(blocks: MockBlock[]): string {
-  const text = (s: string) => s.replace(/[{}]/g, '');
   return blocks
     .map((block) => {
       switch (block[0]) {
@@ -102,11 +101,11 @@ function markdownOf(blocks: MockBlock[]): string {
         case 'h3':
           return `### ${block[1]}`;
         case 'p':
-          return text(block[1]);
+          return block[1];
         case 'quote':
           return `> ${block[1]}`;
         case 'ul':
-          return block[1].map((item) => `- ${text(item)}`).join('\n');
+          return block[1].map((item) => `- ${item}`).join('\n');
         case 'table': {
           const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
           return [row(block[1]), row(block[1].map(() => '---')), ...block[2].map(row)].join('\n');

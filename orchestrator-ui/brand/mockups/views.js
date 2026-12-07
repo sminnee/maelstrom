@@ -38,11 +38,8 @@ const laneOf = (project) => model.lanes.find((lane) => lane.id === project);
 const laneRef = (project) =>
   `<span class="lane-ref"><span class="lane-tick" style="background:${laneOf(project).colour}"></span>${esc(project)}</span>`;
 
-/** Inline text of a document: `code`, and {a span that a comment is on}. */
-const inline = (text) =>
-  esc(text)
-    .replace(/`(.+?)`/g, '<code>$1</code>')
-    .replace(/\{(.+?)\}/g, '<mark>$1</mark>');
+/** Inline text of a document: `code`. */
+const inline = (text) => esc(text).replace(/`(.+?)`/g, '<code>$1</code>');
 
 /** The tool that opens a tab, by the tab's label. The Task bar leaves it out. */
 const OPENS = { Session: 'open-session', Changes: 'changes', Plan: 'review-plan' };
@@ -224,34 +221,37 @@ function docBlock([kind, a, b]) {
   if (kind === 'code') {
     return `<pre class="code"><span class="f">${esc(a)}</span>${b.map(esc).join('\n')}</pre>`;
   }
-  const marked = plan.comments.find((c) => c.resolved)?.on;
   return (
     `<table class="doc-table"><thead><tr>${a.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>` +
-    b
-      .map(
-        (row) =>
-          `<tr>${row.map((cell) => `<td>${cell === marked ? `<span class="was-marked">${esc(cell)}</span>` : inline(cell)}</td>`).join('')}</tr>`,
-      )
-      .join('') +
+    b.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join('')}</tr>`).join('') +
     `</tbody></table>`
   );
 }
 
+/** The review dock: the field and the verdict, or folded to one row by Answer later. */
+function reviewDock(fb) {
+  if (fb === 'later') {
+    return (
+      `<div class="dock"><span class="dock-note"><span class="eyebrow needs">Plan review</span>` +
+      `Version ${plan.version} waits for your answer.</span><span class="spacer"></span>` +
+      `<span class="act">${glyph('doc', 14)}Review</span></div>`
+    );
+  }
+  const written = fb === 'written';
+  return (
+    `<div class="dock review-dock"><label class="review-field"><span class="dock-note"><span class="eyebrow needs">Plan review</span>` +
+    `Version ${plan.version} · ${plan.status.toLowerCase()}</span>` +
+    `<textarea id="feedback" rows="1" placeholder="A change or a question. Leave this empty to approve the plan.">${written ? esc(plan.feedback) : ''}</textarea></label>` +
+    `<span class="act">${glyph('close')}Answer later</span>` +
+    `<span class="btn" id="verdict">${written ? 'Ask for changes' : 'Approve'}</span></div>`
+  );
+}
+
 function drawDoc(state) {
-  const written = state.fb === 'written';
   const outline = plan.outline
     .map(
       ([name, depth, on]) =>
         `<span class="ol-item d${depth}${on ? ' on' : ''}">${esc(name)}</span>`,
-    )
-    .join('');
-  const comments = plan.comments
-    .map(
-      (c) =>
-        `<div class="comment${c.resolved ? ' resolved' : ''}"><span class="quoted clip">${esc(c.on)}</span>` +
-        `<p>${esc(c.text)}</p><div class="facts"><span>${esc(c.by)}</span><span class="spacer"></span>` +
-        (c.resolved ? '' : `<span class="act">${glyph('check', 14)}Resolve</span>`) +
-        `</div></div>`,
     )
     .join('');
   const refs = plan.referencedBy.map(([id, title]) => taskRefCard(id, title)).join('');
@@ -259,16 +259,10 @@ function drawDoc(state) {
     `<main class="full"><section class="slot reader">${panelHead('Plan')}` +
     `<div class="read-cols"><nav class="outline"><span class="eyebrow">In this plan</span>${outline}</nav>` +
     `<article class="doc" id="doc"><h2 class="title">${esc(plan.title)}</h2>` +
-    `<div class="meta">${plan.kind} · ${taskId(plan.task)} · <span class="picker" title="${esc(plan.versions.join('\n'))}">version ${plan.version}${glyph('down', 12)}</span> · ${esc(plan.read)}</div>` +
+    `<div class="meta">${plan.kind} · ${taskId(plan.task)} · <span class="picker" title="${esc(plan.versions.join('\n'))}">version ${plan.version}${glyph('down', 12)}</span> · ${esc(plan.status.toLowerCase())} · ${esc(plan.read)}</div>` +
     plan.blocks.map(docBlock).join('') +
-    `<h3>Referenced by</h3><div class="refs">${refs}</div></article>` +
-    `<aside class="margin"><span class="eyebrow">Comments</span>${comments}` +
-    `<p class="hint">Select text to comment on it.</p></aside></div>` +
-    `<div class="dock review-dock"><label class="review-field"><span class="dock-note"><span class="eyebrow needs">Plan review</span>` +
-    `Version ${plan.version} · ${plan.status.toLowerCase()} · 1 open comment</span>` +
-    `<textarea id="feedback" rows="1" placeholder="A change or a question. Leave this empty to approve the plan.">${written ? esc(plan.feedback) : ''}</textarea></label>` +
-    `<span class="act" title="Answer later">${glyph('close')}Dismiss</span>` +
-    `<span class="btn" id="verdict">${written ? 'Ask for changes' : 'Approve'}</span></div></section></main>`
+    `<h3>Referenced by</h3><div class="refs">${refs}</div></article></div>` +
+    `${reviewDock(state.fb)}</section></main>`
   );
 }
 
@@ -280,7 +274,7 @@ function diffRow([kind, a, b, text, flag]) {
   const sign = kind === 'a' ? '+' : kind === 'd' ? '−' : '';
   return (
     `<div class="row ${kind}${flag ? ' picked' : ''}"><span class="ln">${a}</span><span class="ln">${b}</span>` +
-    `<span class="sign">${sign}</span><span class="src">${kind === 'd' || !text ? esc(text) : codeLine(text)}</span></div>`
+    `<span class="sign">${sign}</span><span class="src">${codeLine(text ?? '')}</span></div>`
   );
 }
 
@@ -331,6 +325,15 @@ function drawChanges() {
           .join(''),
     )
     .join('');
+  // The file list: each changed file, in its group's order, before the file cards.
+  const fileList = changes.groups
+    .flatMap((group) => group.files)
+    .map(
+      ([status, path, plus, minus]) =>
+        `<div class="list-file"><span class="letter s-${status}">${status}</span><span class="clip">${esc(path)}</span>` +
+        `<span class="plus">+${plus}</span>${minus ? `<span class="minus">−${minus}</span>` : ''}</div>`,
+    )
+    .join('');
   const [first, second, pin] = changes.cards;
   return (
     `<main class="full"><section class="slot reader">${panelHead('Changes')}` +
@@ -342,7 +345,10 @@ function drawChanges() {
     `<div class="chg-main"><div class="chg-head"><div class="heading">All commits</div>` +
     `<div class="facts">${branchRef(changes)}<span>${changes.commits.length} commits ahead of main</span>` +
     `<span><b>${files}</b> files</span><span class="plus">+${added}</span><span class="minus">−${removed}</span>` +
-    `<span class="spacer"></span><span class="act">${glyph('sync', 14)}Refresh</span></div></div>` +
+    `<span class="spacer"></span><span class="act"><span class="flip">${glyph('chevron', 14)}</span>Prev</span>` +
+    `<span class="act">Next${glyph('chevron', 14)}</span>` +
+    `<span class="act">${glyph('sync', 14)}Refresh</span></div></div>` +
+    `<div class="file-list">${fileList}</div>` +
     `<div class="group-head">${glyph('down', 14)}<b>Brand</b><span class="soft-count">2 files</span><span class="plus">+6</span><span class="minus">−3</span></div>${fileCard(first)}` +
     `<div class="group-head">${glyph('down', 14)}<b>Mockups</b><span class="soft-count">4 files</span><span class="plus">+3271</span></div>${fileCard(second)}` +
     `<div class="group-head">${glyph('down', 14)}<b>Pinned</b><span class="soft-count">1 file</span></div>${fileCard(pin)}</div></div>` +
