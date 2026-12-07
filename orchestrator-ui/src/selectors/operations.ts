@@ -49,9 +49,17 @@ export const stepsDone = (op: Operation) => op.steps.filter((s) => s.state === '
  */
 export function operationLine(op: Operation): string {
   if (!endedBadly(op)) return op.words;
-  const reason = currentStep(op)?.words || op.words;
-  return `${KIND_NAMES[op.kind]} ${op.state} · ${reason}`;
+  return `${KIND_NAMES[op.kind]} ${op.state} · ${endReason(op)}`;
 }
+
+/** Why an operation ended badly, bare: `Worktree has uncommitted changes`. */
+export const endReason = (op: Operation): string => currentStep(op)?.words || op.words;
+
+/** The worktree's latest close, when it ended badly. `ops` is newest first, as the list reads. */
+export const refusedClose = (ops: Operation[], worktreeId: string): Operation | undefined => {
+  const last = ops.find((op) => op.kind === 'close' && op.worktreeId === worktreeId);
+  return last && endedBadly(last) ? last : undefined;
+};
 
 /**
  * What an operation acts on: its worktree, else its task, else its agent. A
