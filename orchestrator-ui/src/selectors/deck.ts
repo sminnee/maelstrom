@@ -4,6 +4,8 @@ import { ZONES, progressOf, zoneForState, zoneRecord, type Zone } from '../proto
 import type { WorldView } from './world';
 import type { Filters } from './filters';
 import { deriveGraph, nodeZone, type GraphGroup, type GraphNode } from './graph';
+import { laneColour, type LaneColour } from '../canvas/lanes';
+import { projectOrder } from '../canvas/projectOrder';
 
 export interface DeckOptions {
   filters: Filters;
@@ -21,8 +23,8 @@ export interface Deck {
   lanes: DeckLane[];
 }
 
-/** One project's share of the deck: its nodes, bucketed by zone. */
-export interface DeckLane {
+/** One project's share of the deck: its nodes, bucketed by zone, in its lane colour. */
+export interface DeckLane extends LaneColour {
   /** The project id: the nodes' `groupId`. */
   id: string;
   label: string;
@@ -60,19 +62,25 @@ export function deriveDeck(world: WorldView, opts: DeckOptions): Deck {
   }
   return {
     zones,
-    lanes: deriveLanes(graph.groups, zones),
+    lanes: deriveLanes(graph.groups, zones, projectOrder(world)),
     counts: zoneRecord((zone) => zones[zone].length),
   };
 }
 
 /** The deck's lanes: each zone split by project, a stable split of the sorted zone lists. */
-function deriveLanes(groups: GraphGroup[], zones: Record<Zone, GraphNode[]>): DeckLane[] {
+function deriveLanes(
+  groups: GraphGroup[],
+  zones: Record<Zone, GraphNode[]>,
+  order: readonly string[],
+): DeckLane[] {
   const lanes = groups
     .filter((g) => g.nodeIds.length > 0)
     .map((g): DeckLane => ({
       id: g.id,
       label: g.label,
       warnings: g.warnings,
+      // As on the canvas: the project's place among every project gives its colour.
+      ...laneColour(order.includes(g.id) ? order.indexOf(g.id) : order.length),
       zones: zoneRecord(() => []),
       count: g.nodeIds.length,
     }));

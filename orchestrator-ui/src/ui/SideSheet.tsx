@@ -11,6 +11,7 @@ export function SideSheet({
   label,
   onClose,
   head,
+  initialFocus,
   children,
 }: {
   /** The sheet's accessible name. */
@@ -18,6 +19,8 @@ export function SideSheet({
   onClose: () => void;
   /** The head row's content, after the ×. Without it the head shows `label`. */
   head?: React.ReactNode;
+  /** The element focused on open, in place of the box. */
+  initialFocus?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }) {
   const drag = useSheetDrag(onClose);
@@ -26,6 +29,7 @@ export function SideSheet({
       label={label}
       placement="side"
       onClose={onClose}
+      initialFocus={initialFocus}
       boxProps={{
         ...drag.handlers,
         style: drag.style,

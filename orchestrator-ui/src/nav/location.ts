@@ -237,12 +237,16 @@ function screenPath(screen: Screen, id: string | undefined): string {
 
 /**
  * `/desk` and the card paths from before the desk had modes, each with the path of the same
- * card in the default **Desk mode**.
+ * card in the **Desk mode** a path with no screen gets: `defaultDeskMode()`.
  */
 export const oldDeskRoutes = () =>
-  deskScreens(DEFAULT_DESK_MODE).map((screen) => ({
+  deskScreens(DEFAULT_DESK_MODE).map((screen, i) => ({
     path: screen.path.replace(`/${DEFAULT_DESK_MODE}`, ''),
-    to: (params: Params) => screenPath(screen, screen.card === 'task' ? params['*'] : params.id),
+    to: (params: Params) =>
+      screenPath(
+        deskScreens(defaultDeskMode())[i]!,
+        screen.card === 'task' ? params['*'] : params.id,
+      ),
   }));
 
 /** The routes of the screens, each with its screen as its handle. */

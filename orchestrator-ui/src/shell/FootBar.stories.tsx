@@ -28,3 +28,9 @@ export const Desk = phone('/desk/list');
 
 /** Tasks: the top bar names the place, and the foot bar marks it. */
 export const Tasks = phone('/tasks');
+
+/**
+ * The mobile graph: each project is one line down the screen. Compare it with the second phone
+ * of `/brand/mockups/mobile.html`. Tap a fold line to show every node of its lane.
+ */
+export const Graph = phone('/desk/graph');

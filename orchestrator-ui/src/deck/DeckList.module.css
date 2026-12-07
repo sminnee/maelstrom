@@ -77,13 +77,18 @@
   z-index: 1;
   top: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--u);
   margin: 0;
-  padding: var(--u-half) var(--u-2);
-  border-bottom: 1px solid var(--hairline);
-  background: var(--panel);
+  padding: var(--u-2) var(--u-2) var(--u-half);
+  background: var(--ground);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink);
+}
+/* The lane's count ends the head. */
+.laneHead > .count {
+  margin-left: auto;
+  font-family: var(--font-ui);
+  font-weight: 400;
 }

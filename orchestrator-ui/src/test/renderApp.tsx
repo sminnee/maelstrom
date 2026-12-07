@@ -60,7 +60,7 @@ export async function renderApp(
     scenario?: ScenarioName;
     /** In place of the seeded transcripts. `{}` gives every agent an empty one. */
     transcripts?: FakeServerOptions['transcripts'];
-    /** The URL to open on: a path and a search. The desk when left out. */
+    /** The URL to open on: a path and a search. The desk in its default mode when left out. */
     url?: string;
     /** Routes the server refuses from the first request, as `server.refuse` sets them. */
     refuse?: { route: RegExp; error: Refusal }[];
@@ -94,7 +94,9 @@ export async function renderApp(
   if (opts.ready === false) server.hold();
   for (const { route, error } of opts.refuse ?? []) server.refuse(route, error);
   // A memory router, so a test reads `router.state.location` and moves with `router.navigate`.
-  const router = createMemoryRouter(routes, { initialEntries: [opts.url ?? '/desk/graph'] });
+  // The desk a layout opens on: the list on a phone, the graph elsewhere.
+  const desk = opts.viewport === 'narrow' ? '/desk/list' : '/desk/graph';
+  const router = createMemoryRouter(routes, { initialEntries: [opts.url ?? desk] });
   deps.router = router;
   const tree = opts.strict ? (
     <StrictMode>

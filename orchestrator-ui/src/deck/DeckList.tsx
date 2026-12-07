@@ -10,6 +10,7 @@ import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import type { GraphNode } from '../selectors/graph';
+import { LaneHead } from '../canvas/LaneHead';
 import { DeckRow } from './DeckRow';
 import styles from './DeckList.module.css';
 
@@ -17,8 +18,8 @@ import styles from './DeckList.module.css';
 const DECK_PANEL_ID = 'deck-rows';
 
 /**
- * The narrow layout's main view: the desk as a list, tabbed by zone. With the
- * deck's lanes, a subheading names each project above its rows.
+ * The desk as a list, tabbed by zone: the list **Desk mode**, and the narrow layout's desk.
+ * With the deck's lanes, a lane head in the lane colour names each project above its rows.
  */
 export function DeckList() {
   const { status, errors, retry } = useWorld();
@@ -89,7 +90,7 @@ export function DeckList() {
             return (
               <section key={lane.id} aria-label={lane.label} data-lane={lane.id}>
                 <h3 className={styles.laneHead}>
-                  <span className="nowrap">{lane.label}</span>
+                  <LaneHead lane={lane} />
                   <ProjectWarningMark warnings={lane.warnings} />
                   <span className={styles.count}>{laneRows.length}</span>
                 </h3>

@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWorld } from '../api/useWorld';
 import { useOwnHost } from '../api/host';
 import { DeckList } from '../deck/DeckList';
+import { DeskListTools } from '../deck/DeskListTools';
+import { MobileGraph } from '../deck/MobileGraph';
 import { ChangesTab } from '../changes/ChangesTab';
 import { CommList } from '../comms/CommList';
 import { ForemanTab } from '../foreman/ForemanTab';
@@ -48,12 +50,12 @@ import styles from './MobileShell.module.css';
  * changes. Close closes the top screen. From a detail it also drops a dev env tab, which has no
  * screen, so it goes to the view.
  *
- * A swipe in from the right edge opens the screen's side sheet: Filters on the
- * deck list, More on a pushed screen.
+ * A swipe in from the right edge opens the screen's side sheet: Filters on a view, More on a
+ * pushed screen.
  *
- * The desk is the deck list in every **Desk mode**, so a graph or kanban path is replaced with
- * the same location in list mode. The viewport is only known at render, so a route cannot do
- * it.
+ * The desk is the deck list in list mode and the **Mobile graph** in graph mode. A phone has no
+ * kanban, so a kanban path is replaced with the same location in list mode. The viewport is
+ * only known at render, so a route cannot do it.
  */
 export function MobileShell() {
   const { view, mode, panel, edit: editingTaskId, newWork: newWorkOpen } = useLoc();
@@ -71,10 +73,11 @@ export function MobileShell() {
   // The console is pushed over whatever screen is up, and closes back to it.
   const top = consoleOpen ? CONSOLE_SCREEN : panel && panel.kind !== 'devenv' ? panel : detail;
   const go = useGo();
-  const notList = view === 'desk' && mode !== 'list';
+  // A phone has no room for the kanban's columns: its path draws the list.
+  const kanban = view === 'desk' && mode === 'kanban';
   useEffect(() => {
-    if (notList) go({ mode: 'list' }, { replace: true });
-  }, [notList, go]);
+    if (kanban) go({ mode: 'list' }, { replace: true });
+  }, [kanban, go]);
   // A panel tab closes to the detail under it, and the detail to the view.
   const panelOnTop = top !== detail;
   const onClose = useCallback(() => {
@@ -84,14 +87,32 @@ export function MobileShell() {
   const title = useScreenTitle(top);
   const { chrome, setActionsTarget, setSheetTarget } = useChrome(top);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const edgeSwipe = useEdgeSwipe(() => (chrome ? chrome.openSheet() : setFiltersOpen(true)));
+  // The search tool opens the Filters sheet with its Search field focused.
+  const [searchFirst, setSearchFirst] = useState(false);
+  const filterBody = useRef<HTMLDivElement>(null);
+  // The bar's Search field, read when the sheet opens: the bar draws it deep inside.
+  const searchField = useMemo(
+    () => ({
+      get current() {
+        return filterBody.current?.querySelector<HTMLElement>('input[type="search"]') ?? null;
+      },
+    }),
+    [],
+  );
+  const openFilters = (search: boolean) => {
+    setSearchFirst(search);
+    setFiltersOpen(true);
+  };
+  const edgeSwipe = useEdgeSwipe(() => (chrome ? chrome.openSheet() : openFilters(false)));
   const sheetOpen = chrome ? chrome.sheetOpen : filtersOpen;
   return (
     <ScreenChromeContext.Provider value={chrome}>
       <div className={styles.shell}>
         <TopBar
           actionsTarget={setActionsTarget}
-          filters={{ open: filtersOpen, onOpen: () => setFiltersOpen(true) }}
+          filters={
+            view === 'list' ? { open: filtersOpen, onOpen: () => openFilters(false) } : undefined
+          }
           strip={
             top && chrome
               ? {
@@ -118,7 +139,14 @@ export function MobileShell() {
           {top ? (
             <Screen screen={top} onClose={onClose} />
           ) : view === 'desk' ? (
-            <DeckList />
+            <div className={styles.desk}>
+              <DeskListTools
+                filtersOpen={filtersOpen}
+                onFilters={() => openFilters(false)}
+                onSearch={() => openFilters(true)}
+              />
+              {mode === 'graph' ? <MobileGraph /> : <DeckList />}
+            </div>
           ) : view === 'comms' ? (
             <CommList place="centre" />
           ) : view === 'projects' ? (
@@ -142,8 +170,14 @@ export function MobileShell() {
           </SideSheet>
         )}
         {filtersOpen && !top && (
-          <SideSheet label="Filters" onClose={() => setFiltersOpen(false)}>
-            <FilterBar layout="stack" />
+          <SideSheet
+            label="Filters"
+            onClose={() => setFiltersOpen(false)}
+            initialFocus={searchFirst ? searchField : undefined}
+          >
+            <div ref={filterBody}>
+              <FilterBar layout="stack" />
+            </div>
           </SideSheet>
         )}
         {/* Before the editor and New work: a modal mounted later sits on top, and both open over
