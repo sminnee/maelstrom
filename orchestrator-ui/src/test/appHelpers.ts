@@ -15,6 +15,12 @@ import { clickNode } from './renderApp';
 export const paneItem = (name: string) =>
   within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name });
 
+/** Open the Filter popout of the view on screen. It builds its options only while open. */
+export async function openFilter(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: 'Filter' }));
+  return within(screen.getByRole('dialog', { name: 'Filter' }));
+}
+
 /** The foot bar of the narrow layout. */
 export const footBar = () => within(screen.getByRole('navigation', { name: 'Places' }));
 

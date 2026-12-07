@@ -6,7 +6,7 @@ import type { Agent } from './protocol/entities';
 import type { FakeServer } from './fake/fakeServer';
 import { makeMergeRequest } from './fake/fixtures';
 import { addLinkedAndArchived, askQuestion, endTurn } from './fake/moves';
-import { chipCount, expanded, nodeState, tabBody, tabStrip } from './test/appHelpers';
+import { chipCount, expanded, nodeState, openFilter, tabBody, tabStrip } from './test/appHelpers';
 import { clickNode, pressKey, renderApp } from './test/renderApp';
 
 /** One headed group of the open menu of the expanded node. */
@@ -82,8 +82,7 @@ describe('the expanded node', () => {
   it('replaces the location of a card whose node a filter hides', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/desk/task/NORT-7' });
-    await user.click(screen.getByRole('button', { name: 'Filter' }));
-    const filter = within(screen.getByRole('dialog', { name: 'Filter' }));
+    const filter = await openFilter(user);
     await user.selectOptions(filter.getByLabelText('Project'), 'maelstrom');
     await waitFor(() => expect(router.state.location.pathname).toBe('/desk/graph'));
     expect(router.state.historyAction).toBe('REPLACE');

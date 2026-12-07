@@ -16,6 +16,7 @@ import {
   paneItem,
   putAway,
 } from './test/appHelpers';
+import { openFilter } from './test/appHelpers';
 import { clickNode, renderApp } from './test/renderApp';
 import { seedWorld } from './fake/seedWorld';
 import type { FakeServer } from './fake/fakeServer';
@@ -774,11 +775,6 @@ describe('change notices', () => {
 });
 
 describe('grouping and filters', () => {
-  /** Open the Filter popout of the view on screen. */
-  const openFilter = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole('button', { name: 'Filter' }));
-    return within(screen.getByRole('dialog', { name: 'Filter' }));
-  };
   /** The words of each filter chip, in order. */
   const chips = () => screen.queryAllByTestId('filter-chip').map((chip) => chip.textContent);
   const deskIds = () =>
@@ -1248,8 +1244,9 @@ describe('selection', () => {
     await renderApp();
     shiftClick('NORT-7');
     shiftClick('NORT-9.1');
-    await user.selectOptions(screen.getByLabelText('Branch'), 'northwind/feat/orders');
-    await user.selectOptions(screen.getByLabelText('Branch'), '');
+    const filter = await openFilter(user);
+    await user.selectOptions(filter.getByLabelText('Branch'), 'northwind/feat/orders');
+    await user.selectOptions(filter.getByLabelText('Branch'), '');
     await waitFor(() => expect(nodeEl('NORT-9.1')).toBeInTheDocument());
     expect(selected()).toEqual(['NORT-7']);
   });
