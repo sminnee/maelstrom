@@ -82,9 +82,9 @@
 }
 
 /* On the narrow layout the icon sits over a caption. The width is only the
-   caption's, so five actions fit one row at 390px. */
+   caption's, so five actions fit one row at 390px. An inline button keeps one line. */
 @media (--narrow) {
-  .button[data-icon] {
+  .button[data-icon]:not([data-inline]) {
     flex-direction: column;
     gap: 0;
     min-width: var(--control);
@@ -92,7 +92,7 @@
     font-size: var(--text-caption);
     line-height: var(--leading-tight);
   }
-  .button[data-icon] > :global(.truncate) {
+  .button[data-icon]:not([data-inline]) > :global(.truncate) {
     max-width: 100%;
   }
 }

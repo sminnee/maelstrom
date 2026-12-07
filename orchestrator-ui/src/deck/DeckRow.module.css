@@ -107,7 +107,8 @@
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
   font-size: var(--text-ui);
-  line-height: var(--u-2);
+  /* The phone's text token is larger than a fixed line: the line follows the text. */
+  line-height: 1.25;
   color: var(--ink);
 }
 .row[data-live] .title {

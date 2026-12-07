@@ -24,9 +24,11 @@ export interface AppButtonProps extends Omit<
   size?: 'default' | 'small';
   /**
    * Drawn before the text — one of `actionIcons.ts`. Decorative; the text
-   * stays the name. On the narrow layout the text is a caption under it.
+   * stays the name. On the narrow layout the text is a caption under it, unless `inline`.
    */
   icon?: ReactNode;
+  /** Keeps the icon beside the text on the narrow layout: a tools row or a status row has room. */
+  inline?: boolean;
   /** Shown beside the spinner while the handler is pending. Defaults to `children`. */
   processingChildren?: ReactNode;
   /** Shown after the handler rejects. Defaults to "Failed"; the message goes in `title`. */
@@ -57,6 +59,7 @@ export function AppButton({
   disabled,
   title,
   type = 'button',
+  inline,
   ...rest
 }: AppButtonProps) {
   const { state, run } = useClickLifecycle({ errorResetMs, onError });
@@ -82,6 +85,7 @@ export function AppButton({
       data-variant={variant}
       data-size={size}
       data-icon={icon === undefined ? undefined : ''}
+      data-inline={inline ? '' : undefined}
       title={state.kind === 'error' ? state.message : (title ?? textOf(children))}
       onClick={handleClick}
     >
