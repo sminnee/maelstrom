@@ -43,7 +43,8 @@ const KIND_LABEL: Record<AttentionKind, string> = {
 
 /**
  * The About box's **Push notifications** block: turn them on for this device, pick the
- * attention kinds that push, and send a test. `env` and `device` stand in for the browser in
+ * attention kinds that push, send a test, and, on a desktop with Idle Detection, count the
+ * computer as away when its screen locks. `env` and `device` stand in for the browser in
  * a test and a story.
  */
 export function NotificationsBlock({
@@ -61,6 +62,8 @@ export function NotificationsBlock({
   const saved = usePushDevice(device);
   const [support, setSupport] = useState(() => pushSupport(env));
   const [testWords, setTestWords] = useState('');
+  const [lockOn, setLockOn] = useState(() => env.idleLock?.on() ?? false);
+  const [lockWords, setLockWords] = useState('');
   const kinds = saved.data ?? null;
 
   const setKinds = (next: AttentionKind[] | null) =>
@@ -81,6 +84,18 @@ export function NotificationsBlock({
     const next = PUSH_KINDS.filter((k) => (k === kind ? on : kinds?.includes(k)));
     const { key: serverKey } = key.data!;
     setKinds(await saveDevice(api, device, await subscribe(env, serverKey), next, env.form));
+  };
+
+  const toggleLock = async (on: boolean) => {
+    const lock = env.idleLock!;
+    // First, in the tap: the browser refuses the ask outside one.
+    if (on && (await lock.requestPermission()) !== 'granted') {
+      setLockWords('The browser refused Idle Detection.');
+      return;
+    }
+    lock.setOn(on);
+    setLockOn(on);
+    setLockWords('');
   };
 
   const turnOff = async () => {
@@ -141,6 +156,20 @@ export function NotificationsBlock({
               />
             ))}
           </div>
+          {env.idleLock && env.form === 'desktop' && (
+            <div className={styles.pushActions}>
+              <Toggle
+                label="Count this computer as away when its screen locks"
+                on={lockOn}
+                onChange={toggleLock}
+              />
+              {lockWords && (
+                <span className={styles.faint} role="status">
+                  {lockWords}
+                </span>
+              )}
+            </div>
+          )}
           <div className={styles.pushActions}>
             <AppButton variant="ghost" onClick={sendTest} {...SHOW_FAILURE}>
               Send a test

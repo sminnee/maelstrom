@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ApiProvider } from '../api/ApiProvider';
 import { PUSH_KINDS } from '../api/push';
-import { fakePushEnv } from '../fake/fakePush';
+import { fakeIdleLock, fakePushEnv } from '../fake/fakePush';
 import { createFakeServer } from '../fake/fakeServer';
 import { NotificationsBlock } from './NotificationsBlock';
 
@@ -132,4 +132,45 @@ describe('the Notifications block', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('The push service answered 400.');
   });
+
+  it('asks for Idle Detection in the tap of the lock switch, and turns it on', async () => {
+    const idleLock = fakeIdleLock('granted');
+    const { user } = renderBlock(fakePushEnv({ permission: 'granted', idleLock }), {
+      [DEVICE]: ['question'],
+    });
+
+    await user.click(await screen.findByRole('switch', { name: LOCK }));
+
+    expect(idleLock.asks).toBe(1);
+    expect(idleLock.on()).toBe(true);
+    expect(screen.getByRole('switch', { name: LOCK })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('leaves the lock switch off when the browser refuses Idle Detection', async () => {
+    const idleLock = fakeIdleLock('denied');
+    const { user } = renderBlock(fakePushEnv({ permission: 'granted', idleLock }), {
+      [DEVICE]: ['question'],
+    });
+
+    await user.click(await screen.findByRole('switch', { name: LOCK }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('refused Idle Detection');
+    expect(idleLock.on()).toBe(false);
+    expect(screen.getByRole('switch', { name: LOCK })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it.each([
+    ['without Idle Detection', fakePushEnv({ permission: 'granted' })],
+    [
+      'on a phone',
+      fakePushEnv({ permission: 'granted', form: 'mobile', idleLock: fakeIdleLock() }),
+    ],
+  ])('has no lock switch %s', async (_, env) => {
+    renderBlock(env, { [DEVICE]: ['question'] });
+
+    await screen.findByRole('switch', { name: 'Questions' });
+    expect(screen.queryByRole('switch', { name: LOCK })).toBeNull();
+  });
 });
+
+const LOCK = 'Count this computer as away when its screen locks';
