@@ -189,6 +189,11 @@ const MarkdownContent = memo(function MarkdownContent({
           return <ImageLightbox src={src} alt={alt ?? ''} />;
         },
         pre,
+        th: ({ children, style }) => (
+          <th className="eyebrow" style={style}>
+            {children}
+          </th>
+        ),
         // `node` has no parent, so Markdown.module.css keeps a nested table in
         // its column.
         table: ({ children }) => (

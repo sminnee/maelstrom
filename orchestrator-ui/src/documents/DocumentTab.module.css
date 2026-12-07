@@ -195,9 +195,9 @@
   margin: 0;
   font-family: var(--font-ui);
   font-size: var(--text-title);
-  font-weight: 700;
+  font-weight: 800;
   line-height: var(--leading-title);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 /* One mono line: the kind, the task, the version menu, the status and the reading time. */
@@ -224,18 +224,19 @@
   font-family: var(--font-ui);
   letter-spacing: normal;
 }
-/* The reading face, for the document only. Its headings stay in the UI face. */
+/* The reading face, for the document only. Its headings stay in the UI face; table cells
+   take the reading face, and the head is mono from the shared styles. */
 .prose {
   --table-breakout: 100cqi;
   font-family: var(--font-reading);
   font-size: var(--text-reading);
   line-height: var(--line);
-  /* The mockup's measure: list items run on as one block, and a heading has one row and a
-     half over it, not two. */
+  /* The guide's rhythm. List items run on as one block. */
+  --prose-gap: var(--unit);
   --prose-gap-tight: 0;
-  --prose-gap-loose: calc(var(--prose-row) * 1.5);
+  --prose-gap-loose: var(--line);
 }
-.prose :is(h1, h2, h3, h4, h5, h6, table, pre, code) {
+.prose :is(h1, h2, h3, h4, h5, h6, pre, code) {
   font-family: var(--font-ui);
 }
 .prose :is(pre, code) {
