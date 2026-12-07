@@ -27,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
         keepTabs
         hold={params.has('hold')}
         refuse={params.get('refuse') ?? undefined}
+        churn={Number(params.get('churn')) || undefined}
       />
     ) : (
       <ScenarioIndex />
