@@ -14,7 +14,7 @@ import { DeskWorld } from './DeskWorld';
 import { GEOMETRY, packLanes, type Stop } from './lanes';
 import { MiniMap } from './MiniMap';
 import { EXPANDED_REACH, NodeCard, shapeRect, type Rect } from './NodeCard';
-import { projectOrder } from './projectOrder';
+import { projectOrder } from '../selectors/laneColour';
 import { SelectionBar } from './SelectionBar';
 import { SHOW_AT, scrollFrame, useDeskView } from './useDeskView';
 import { WorktreeCard } from './WorktreeCard';

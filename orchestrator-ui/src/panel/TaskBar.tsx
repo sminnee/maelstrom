@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { useUnitOperation } from '../console/useConsole';
-import { laneColour } from '../canvas/lanes';
-import { projectOrder } from '../canvas/projectOrder';
+import { projectLaneColour, projectOrder } from '../selectors/laneColour';
 import { StageToolRow } from '../canvas/StageToolRow';
 import { useDeskNode } from '../canvas/useDeskNode';
 import { useEditor } from '../nav/useOverlays';
@@ -51,7 +50,7 @@ export function TaskBar({
   // While an operation runs on the worktree, nothing else may act on it.
   const op = useUnitOperation({ worktreeId: worktree?.id ?? '' });
   if (!worktree && !desk) return null;
-  const lane = worktree && laneColour(Math.max(0, projectOrder(world).indexOf(worktree.project)));
+  const lane = worktree && projectLaneColour(projectOrder(world), worktree.project);
   const pr = worktreePr(worktree ?? undefined);
   return (
     <div className={styles.bar} data-testid="task-bar">
