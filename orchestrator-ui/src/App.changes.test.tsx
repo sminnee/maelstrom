@@ -1678,6 +1678,11 @@ describe('change comments', () => {
       .getAllByTestId('diff-row')
       .filter((row) => row.hasAttribute('data-selected'))
       .map((row) => row.textContent);
+  const commented = (panel: HTMLElement, path?: string) =>
+    within(region(panel, path))
+      .getAllByTestId('diff-row')
+      .filter((row) => row.hasAttribute('data-commented'))
+      .map((row) => row.textContent);
   const dock = () => screen.getByRole('region', { name: 'Change comments' });
 
   /** Select `name`'s line and add a comment that says `body`. */
@@ -1745,6 +1750,12 @@ describe('change comments', () => {
     expect(within(panel).queryByRole('textbox')).toBeNull();
     expect(within(region(panel)).getByText('rotate the old one too')).toBeVisible();
     expect(dock()).toHaveTextContent('1 comment to Rotate auth tokens');
+    // The line keeps its highlight, but its button is not pressed: no selection is open.
+    expect(commented(panel)).toEqual(['5+new tokens']);
+    expect(line(panel, 'Line 5')).toHaveAttribute('aria-pressed', 'false');
+    const note = within(region(panel)).getByRole('note', { name: 'Comment on line 5' });
+    expect(note).toHaveTextContent('Comment on line 5');
+    expect(note).toHaveTextContent('You · held');
 
     // Edit opens the box on the same lines, with the text.
     await userEvent.click(within(region(panel)).getByRole('button', { name: 'Edit' }));
@@ -1757,6 +1768,7 @@ describe('change comments', () => {
 
     await userEvent.click(within(region(panel)).getByRole('button', { name: 'Delete' }));
     expect(screen.queryByRole('region', { name: 'Change comments' })).toBeNull();
+    expect(commented(panel)).toEqual([]);
   });
 
   it('draws a comment under edit once, when its box moves to another file', async () => {

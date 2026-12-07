@@ -1,15 +1,35 @@
-/* A comment below its lines. The block scrolls sideways, so the box holds to
-   the block's left edge and takes the block's width, not the longest line's. */
+/* A comment below its lines, on the block's ground. The block scrolls sideways, so the box
+   holds to the block's left edge and takes the block's width, not the longest line's. */
 .box {
   position: sticky;
   left: 0;
   box-sizing: border-box;
   width: 100cqi;
   padding: var(--u) var(--u-2);
-  border-block: 1px solid var(--hairline);
-  background: var(--panel);
   font-family: var(--font-ui);
+  line-height: normal;
   white-space: normal;
+}
+/* A held comment. */
+.held {
+  display: grid;
+  gap: calc(var(--u) * 0.75);
+  max-width: var(--measure-prose);
+  padding: calc(var(--u) / 4) 0 calc(var(--u) / 4) calc(var(--u) * 1.5);
+  border-left: 3px solid var(--lamp);
+}
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-half);
+  font-size: var(--text-small);
+  color: var(--slate);
+}
+/* "You · held", with Edit and Delete at the row's end. */
+.who {
+  margin-right: auto;
+  font-size: var(--text-small);
+  color: var(--slate);
 }
 .box textarea {
   display: block;
@@ -23,15 +43,14 @@
 }
 .body {
   margin: 0;
-  max-width: var(--measure-prose);
   color: var(--ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .actions {
   display: flex;
+  align-items: center;
   gap: var(--u);
-  margin-top: var(--u-half);
 }
 .composing {
   margin-top: var(--u-half);

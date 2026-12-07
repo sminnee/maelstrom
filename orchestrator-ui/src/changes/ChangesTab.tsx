@@ -1131,15 +1131,17 @@ const FileBlock = memo(function FileBlock({
     () =>
       comments.flatMap((c) => {
         const at = placeOf(rows, c);
-        return at ? [{ comment: c, last: at[1] }] : [];
+        return at ? [{ comment: c, at }] : [];
       }),
     [comments, rows],
   );
+  // A held comment's rows keep the highlight they had while it was written.
+  const commented = useMemo(() => added.map((a) => a.at), [added]);
   // The rows whose chunks stay mounted out of view: a comment's, the open box's, the drag's.
   // And the row a followed name scrolls to, so it is drawn to land on.
   const hold = useMemo(
     () => [
-      ...added.map((a) => a.last),
+      ...added.map((a) => a.at[1]),
       ...(openAt ?? []),
       ...(dragged ?? []),
       ...(goalIndex >= 0 ? [goalIndex] : []),
@@ -1149,7 +1151,7 @@ const FileBlock = memo(function FileBlock({
   const after = (i: number) => (
     <>
       {added
-        .filter((a) => a.last === i)
+        .filter((a) => a.at[1] === i)
         .map(({ comment }) => (
           <ChangeCommentBox
             key={comment.id}
@@ -1232,6 +1234,7 @@ const FileBlock = memo(function FileBlock({
                 path={path}
                 shebang={file?.shebang ?? null}
                 selected={dragged ?? openAt}
+                commented={commented}
                 handlers={handlers}
                 after={after}
                 hold={hold}
