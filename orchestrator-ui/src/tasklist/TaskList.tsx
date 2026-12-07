@@ -158,7 +158,7 @@ export function TaskList({
         />
       )}
       <table className={styles.table} data-ticking={selected.length > 0 || undefined}>
-        <thead>
+        <thead className={styles.columns}>
           <tr>
             <th className={styles.node}>
               <input

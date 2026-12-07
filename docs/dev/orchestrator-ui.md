@@ -1901,7 +1901,8 @@ as `--fg-muted`, at a brand token. Each colour is a `light-dark()` pair: light i
 dark follows the OS. No file but the two token files names a colour literal, and
 `styles/colours.test.ts` fails on one. A test or a story may: its literals draw a fixture picture.
 `styles/text.css` holds the text utilities `nowrap`, `wrap` and `truncate`, and its head comment
-says which to use where.
+says which to use where. Its `.eyebrow` is the one label: each label class composes it
+(`composes: eyebrow from global`), and a table head sets it on the `thead` row.
 
 **Faces.** `styles/fonts.ts` imports the three variable fontsource files, so the app serves the
 faces from its own origin. `colours.test.ts` also fails on a Google font host in `src/`,

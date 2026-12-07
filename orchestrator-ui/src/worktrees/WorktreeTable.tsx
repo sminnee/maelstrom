@@ -80,7 +80,7 @@ export function WorktreeTable({ project }: { project: ProjectId }) {
       {terminal}
       {rows.length > 0 && (
         <table className={styles.table}>
-          <thead>
+          <thead className={styles.columns}>
             <tr>
               <th>Worktree</th>
               <th>Branch</th>

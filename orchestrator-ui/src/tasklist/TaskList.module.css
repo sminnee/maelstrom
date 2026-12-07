@@ -42,14 +42,13 @@
   padding: var(--u) calc(var(--u) * 1.75) calc(var(--u) * 0.75) 0;
   border-bottom: 1px solid var(--hairline);
   background: var(--panel);
-  font-family: var(--font-ui);
-  font-size: var(--text-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: inherit;
   text-align: left;
   white-space: nowrap;
-  color: var(--slate);
+}
+/* The head row is a label: `th` takes its type from it. */
+.columns {
+  composes: eyebrow from global;
 }
 .table td {
   height: calc(var(--u) * 5);

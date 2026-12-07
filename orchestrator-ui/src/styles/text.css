@@ -15,13 +15,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* `eyebrow`: the small capitals over a group, in Slate. `data-needs` puts it in Seal text: a
-   wait that needs the user. */
+/* `eyebrow`: the one label, mono capitals over a group, in Slate. Each label class composes it.
+   `data-needs` puts it in Seal text: a wait that needs the user. */
 .eyebrow {
-  font-family: var(--font-ui);
+  font-family: var(--font-mono);
   font-size: var(--text-label);
-  font-weight: 700;
-  line-height: calc(var(--u) * 2.25);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
   letter-spacing: var(--tracking-micro);
   text-transform: uppercase;
   color: var(--slate);

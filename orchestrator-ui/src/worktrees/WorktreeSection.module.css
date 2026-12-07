@@ -9,10 +9,7 @@
 }
 /* The same head the card's document kinds use. */
 .head {
-  color: var(--slate);
-  font-size: var(--text-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  composes: eyebrow from global;
 }
 /* The branch gives way: a long one wraps rather than pushing the card wider. */
 .name {

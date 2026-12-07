@@ -70,16 +70,10 @@
   margin: calc(var(--u) * 0.75) var(--u) 0;
 }
 .noteHead {
+  composes: eyebrow from global;
   display: flex;
   align-items: baseline;
   gap: var(--u);
-  font-family: var(--font-ui);
-  font-size: var(--text-label);
-  font-weight: 700;
-  line-height: calc(var(--u) * 2.25);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--slate);
 }
 .noteHead > time {
   font-weight: 400;

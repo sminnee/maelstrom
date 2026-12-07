@@ -84,7 +84,7 @@ export function CommList({ place }: { place: 'slot' | 'centre' }) {
         </div>
       </div>
       <table className={styles.table}>
-        <thead>
+        <thead className={styles.columns}>
           <tr>
             <th>Title</th>
             <th>Recipients</th>

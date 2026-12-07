@@ -103,12 +103,7 @@
 
 /* The project of a node on a train line in the lane of another project. */
 .project {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--slate);
+  composes: eyebrow from global;
 }
 
 /* A phone's text tokens are larger than the canvas's, so each line height follows the text. */

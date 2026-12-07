@@ -19,6 +19,10 @@
   color: var(--ink);
   max-width: 24rem;
 }
+/* The head row is a label: `th` takes its type from it. */
+.columns {
+  composes: eyebrow from global;
+}
 .row {
   cursor: pointer;
 }
