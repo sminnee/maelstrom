@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { useOwnHost } from '../api/host';
-import { useWorld } from '../api/useWorld';
-import { laneColour } from '../canvas/lanes';
+import { LaneTick } from '../canvas/LaneTick';
 import { nodeLook, type NodeLook } from '../canvas/nodeLook';
 import { nodeNote, stateWords } from '../canvas/NodeText';
-import { projectOrder } from '../canvas/projectOrder';
-import { StageToolRow } from '../canvas/StageToolRow';
+import { NodeAction } from '../canvas/NodeAction';
+import { useWaitingTool } from '../canvas/useWaitingTool';
 import { cardPr } from '../selectors/cardPr';
 import { isLive, nodeTitle, type GraphNode } from '../selectors/graph';
 import { documentTab, sessionTab } from '../selectors/tabs';
@@ -70,16 +69,10 @@ function Group({
 
 /** The lane tick and the project, then the worktree. */
 function Where({ node }: { node: GraphNode }) {
-  const { world } = useWorld();
   const { idPrefix } = useOwnHost();
-  const index = projectOrder(world).indexOf(node.groupId);
   return (
     <>
-      <span
-        className={styles.tick}
-        style={{ background: laneColour(Math.max(index, 0)).colour }}
-        aria-hidden="true"
-      />
+      <LaneTick project={node.groupId} />
       <span className="truncate">{node.groupId}</span>
       {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
     </>
@@ -153,6 +146,7 @@ function CleanUpRow({ node }: { node: GraphNode }) {
   const { idPrefix } = useOwnHost();
   const look: NodeLook = nodeLook(node);
   const pr = cardPr(node);
+  const first = useWaitingTool(node, look);
   return (
     <div className={styles.row} data-testid="clean-up" data-task-id={node.id}>
       <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={14} decorative />
@@ -164,7 +158,7 @@ function CleanUpRow({ node }: { node: GraphNode }) {
           {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
         </span>
       </div>
-      <StageToolRow node={node} look={look} show="first" firstVariant="ink" onDone={() => {}} />
+      {first && <NodeAction node={node} look={look} first={first} primary={false} />}
     </div>
   );
 }

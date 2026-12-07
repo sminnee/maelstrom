@@ -1,0 +1,14 @@
+/* The status row, as `.m-status` in brand/mockups/views.css. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  flex: none;
+  min-height: var(--control);
+  padding: 0 var(--u) 0 var(--u-2);
+  border-bottom: 1px solid var(--hairline);
+}
+.facts {
+  flex: 1;
+  min-width: 0;
+}

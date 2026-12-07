@@ -71,12 +71,6 @@
   color: var(--seal-text);
   font-weight: var(--weight-medium);
 }
-/* The lane tick: a short bar of the lane colour. */
-.tick {
-  width: calc(var(--u) * 1.75);
-  height: var(--lane-width);
-  border-radius: var(--radius-pill);
-}
 .said {
   margin: 0;
   display: -webkit-box;

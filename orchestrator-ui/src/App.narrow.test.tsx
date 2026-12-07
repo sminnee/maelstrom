@@ -7,8 +7,10 @@ import {
   footBar,
   goToPlace,
   nodeState,
+  nodeTab,
   openSheet,
-  screenStrip,
+  pickTab,
+  screenHead,
   putAway,
   touchDrag,
 } from './test/appHelpers';
@@ -81,7 +83,7 @@ describe('the narrow layout', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/desk/list/task/NORT-12'));
     expect(router.state.location.search).toBe('?zone=done');
     expect(router.state.historyAction).toBe('REPLACE');
-    await user.click(screen.getByRole('button', { name: /close/i }));
+    await user.click(screenHead().getByRole('button', { name: 'Back' }));
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('data-zone'))).toEqual([
       'queued',
       'todo',
@@ -276,39 +278,81 @@ describe('the narrow layout', () => {
     await waitFor(() => expect(screen.getByTestId('deck-empty')).toHaveTextContent(/waiting/i));
   });
 
-  it('opens a node full-screen from its row, and the screen strip replaces the top bar until it returns', async () => {
+  it('opens a node full-screen from its row, with the screen head and the node tabs, and Back returns', async () => {
+    const user = userEvent.setup();
     const { router } = await renderApp({ viewport: 'narrow' });
-    const bar = () => within(screen.getByTestId('top-bar'));
-    expect(footBar().getByRole('link', { name: 'Desk' })).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
+    await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Migrate to Postgres 16');
     expect(screen.queryByTestId('deck-list')).not.toBeInTheDocument();
-    // One strip: Close, what the screen is, and More. The readings and
-    // New move into the side sheet.
+    // The head replaces the top bar, and the screen has no foot bar.
+    expect(screen.queryByTestId('top-bar')).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Places' })).toBeNull();
-    expect(bar().getByTestId('screen-title')).toHaveTextContent('Migrate to Postgres 16');
-    expect(bar().queryByRole('button', { name: 'New' })).toBeNull();
-    expect(bar().queryByRole('button', { name: 'About maelstrom' })).toBeNull();
+    expect(screenHead().getByTestId('screen-title')).toHaveTextContent('Migrate to Postgres 16');
+    expect(screenHead().getByText('bravo')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('tablist', { name: 'Node tabs' }))
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Task', 'Session', 'Changes7']);
+    expect(nodeTab('Task')).toHaveAttribute('aria-selected', 'true');
+    // The dirty files of the worktree, on Changes.
+    expect(nodeTab('Changes, 7 files')).toBeInTheDocument();
 
-    await userEvent.click(bar().getByRole('button', { name: 'Close' }));
+    await user.click(screenHead().getByRole('button', { name: 'Back' }));
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
-    // The detail was pushed from the deck, so Close is the browser's Back: a later Back does not
+    // The detail was pushed from the deck, so Back is the browser's Back: a later Back does not
     // reopen it.
     expect(router.state.historyAction).toBe('POP');
     expect(footBar().getByRole('link', { name: 'Desk' })).toBeInTheDocument();
-    expect(bar().queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
-  it('draws the Stage tools once on a node detail, and the tab picker in the bar under it', async () => {
+  it('replaces the screen from a node tab, and Back goes to the view', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ viewport: 'narrow' });
+    await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
+    await user.click(nodeTab('Session'));
+    expect(screen.getByTestId('session-tab')).toBeInTheDocument();
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(nodeTab('Session')).toHaveAttribute('aria-selected', 'true');
+    await user.click(nodeTab(/^Changes/));
+    expect(screen.getByTestId('changes-tab')).toBeInTheDocument();
+    await user.click(nodeTab('Task'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Migrate to Postgres 16');
+
+    await user.click(screenHead().getByRole('button', { name: 'Back' }));
+    expect(await screen.findByTestId('deck-list')).toBeInTheDocument();
+    expect(router.state.historyAction).toBe('POP');
+  });
+
+  it('opens a tab from the tab picker at the end of the node tabs', async () => {
+    const user = userEvent.setup();
+    await renderApp({ viewport: 'narrow' });
+    await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
+    await pickTab(user, /^Changes/);
+    expect(screen.getByTestId('changes-tab')).toBeInTheDocument();
+    expect(nodeTab(/^Changes/)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('gives a free agent no Task tab', async () => {
+    const user = userEvent.setup();
+    await renderApp({ viewport: 'narrow', url: '/desk/list?panel=session/f2c6a9d4' });
+    expect(screen.getByTestId('session-tab')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('tablist', { name: 'Node tabs' }))
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).not.toContain('Task');
+    expect(nodeTab('Session')).toHaveAttribute('aria-selected', 'true');
+    await user.click(screenHead().getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('deck-list')).toBeInTheDocument();
+  });
+
+  it('draws the Stage tools once on a node detail, with no Task bar under it', async () => {
     await renderApp({ viewport: 'narrow' });
     await userEvent.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
     expect(screen.getAllByTestId('node-commands')).toHaveLength(1);
-    const bar = within(screen.getByTestId('task-bar'));
-    expect(bar.queryByTestId('node-commands')).toBeNull();
-    expect(bar.queryByRole('button', { name: 'Worktree actions' })).toBeNull();
-    expect(bar.getByText('delta')).toBeInTheDocument();
-    expect(bar.getByRole('button', { name: 'Open a tab' })).toBeInTheDocument();
+    // The node tabs and the side sheet hold what the Task bar holds on the panel.
+    expect(screen.queryByTestId('task-bar')).toBeNull();
   });
 
   it('opens the About box from the lockup on the desk, and from More', async () => {
@@ -390,41 +434,42 @@ describe('the narrow layout', () => {
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
 
-  it('opens the side sheet from More, with New in it, which closes it', async () => {
+  it("opens the side sheet from More, with the worktree's actions", async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    const more = screenStrip().getByRole('button', { name: 'More' });
+    const more = screenHead().getByRole('button', { name: 'More' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    const sheet = screen.getByRole('dialog', { name: 'More' });
-    await user.click(within(sheet).getByRole('button', { name: 'New' }));
-    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'New work' })).toBeInTheDocument();
+    const sheet = within(screen.getByRole('dialog', { name: 'More' }));
+    expect(sheet.getByRole('button', { name: 'Sync' })).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Worktree actions' })).toBeInTheDocument();
+    // New is in the foot bar of each view, not on a pushed screen.
+    expect(sheet.queryByRole('button', { name: 'New' })).toBeNull();
   });
 
-  it('draws the attention tag on a pushed screen and on the deck only while something waits', async () => {
+  it('draws the attention tag over a view only while something waits, and none on a pushed screen', async () => {
+    const user = userEvent.setup();
     const { server } = await renderApp({ viewport: 'narrow' });
-    await userEvent.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    const bar = screenStrip();
-    expect(bar.getByTestId('attention-chip')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
+    expect(screen.queryByTestId('attention-chip')).toBeNull();
+    await user.click(screenHead().getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('attention-chip')).toBeInTheDocument();
     act(() => {
       server.change({ kind: 'attention', ids: Object.keys(server.world.attention) }, (w) => {
         w.attention = {};
         for (const agent of Object.values(w.agents)) agent.pendingRequestIds = [];
       });
     });
-    await waitFor(() => expect(bar.queryByTestId('attention-chip')).toBeNull());
-    await userEvent.click(bar.getByRole('button', { name: 'Close' }));
-    expect(screenStrip().queryByTestId('attention-chip')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('attention-chip')).toBeNull());
   });
 
-  it('opens on the detail the URL names, and Close with nothing behind it goes to the deck', async () => {
+  it('opens on the detail the URL names, and Back with nothing behind it goes to the deck', async () => {
     const { router } = await renderApp({ viewport: 'narrow', url: '/desk/task/NORT-9' });
     expect(screen.getByRole('dialog')).toHaveTextContent('Migrate to Postgres 16');
-    await userEvent.click(screenStrip().getByRole('button', { name: 'Close' }));
+    await userEvent.click(screenHead().getByRole('button', { name: 'Back' }));
     expect(router.state.location.pathname).toBe('/desk/list');
     expect(router.state.historyAction).toBe('REPLACE');
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
@@ -441,59 +486,65 @@ describe('the narrow layout', () => {
     );
   });
 
-  it('pushes the session over the detail, and Close closes one screen at a time', async () => {
-    const { router } = await renderApp({ viewport: 'narrow' });
-    await userEvent.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    await userEvent.click(screen.getByRole('link', { name: 'Open the session' }));
-    expect(screen.getByTestId('session-tab')).toBeInTheDocument();
-    // No tab strip in the narrow layout: one thing owns the screen.
-    expect(screen.queryAllByRole('tab', { name: /session/i })).toHaveLength(0);
-
-    // The session closes to the detail it was opened from.
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Migrate to Postgres 16');
-    expect(router.state.historyAction).toBe('POP');
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByTestId('deck-list')).toBeInTheDocument();
-    expect(router.state.historyAction).toBe('POP');
-  });
-
-  it('closes to the deck after the chip went through two nodes, and keeps the history', async () => {
-    const user = userEvent.setup();
-    const { router } = await renderApp({ viewport: 'narrow' });
-    // NORT-7 holds the oldest ask in the seed, and NORT-12 the next.
-    await user.click(screen.getByTestId('attention-chip'));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Plan the order export');
-    await user.click(screen.getByTestId('attention-chip'));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Rotate auth tokens');
-
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByTestId('deck-list')).toBeInTheDocument();
-    // The browser's Back still goes back through the nodes the chip opened.
-    await act(() => router.navigate(-1));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Plan the order export');
-  });
-
-  it('puts Stop in the session strip, and the head in the side sheet', async () => {
+  it('puts Stop and the facts in the status row, and the menus in the side sheet', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
-    await user.click(screen.getByRole('link', { name: 'Open the session' }));
+    await user.click(nodeTab('Session'));
     const tab = await screen.findByTestId('session-tab');
-    const bar = screenStrip();
-    expect(bar.getByTestId('screen-title')).toHaveTextContent('d9a4c7f1');
-    expect(bar.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
-    // The body is the transcript and the input.
+    const status = within(screen.getByTestId('session-status'));
+    expect(status.getByText('NORT-9')).toBeInTheDocument();
+    expect(status.getByTestId('session-state')).toBeInTheDocument();
+    expect(status.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
     expect(within(tab).queryByTestId('session-head')).toBeNull();
-    expect(within(tab).queryByRole('button', { name: 'Compact' })).toBeNull();
     expect(within(tab).getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
 
     const sheet = await openSheet(user);
+    expect(sheet.getByRole('button', { name: 'Sync' })).toBeInTheDocument();
     await user.click(sheet.getByRole('button', { name: 'More session actions' }));
     expect(sheet.getByRole('menuitem', { name: 'Compact' })).toBeInTheDocument();
     expect(sheet.getByRole('menuitem', { name: /^Permission mode/ })).toBeInTheDocument();
-    // The node detail under it carries the end-of-work control, so the session does not.
+    // The node detail carries the end-of-work control, so the session does not.
     expect(sheet.queryByRole('menuitem', { name: 'Dismiss' })).toBeNull();
+  });
+
+  it('hides Stop while a Decision shows, and the Decision shows the last message alone', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ viewport: 'narrow' });
+    // MAEL-52 waits on a question in the seed.
+    await user.click(screen.getByRole('link', { name: /Shape the orchestrator UI/ }));
+    await user.click(nodeTab('Session'));
+    const tab = within(screen.getByTestId('session-tab'));
+    expect(await tab.findByTestId('decision')).toBeInTheDocument();
+    expect(within(screen.getByTestId('session-status')).queryByRole('button', { name: 'Stop' })).toBeNull();
+
+    // A second wait, after a second message: its Decision shows that message alone.
+    const agentId = 'b7d2e4a0';
+    act(() => {
+      server.append(agentId, {
+        id: 'b7d2e4a0-more',
+        ts: '',
+        type: 'message',
+        role: 'assistant',
+        markdown: 'Branch first reads well for a solo user.',
+      });
+      server.append(agentId, {
+        id: 'b7d2e4a0-perm',
+        ts: '',
+        type: 'permission_request',
+        requestId: 'req-new',
+        tool: 'Bash',
+        input: { command: 'npm test' },
+        description: 'Run the tests',
+      });
+      server.change({ kind: 'agent', ids: [agentId] }, (w) => {
+        const a = w.agents[agentId]!;
+        w.agents[agentId] = { ...a, pendingRequestIds: [...a.pendingRequestIds, 'req-new'] };
+      });
+    });
+    const second = () => tab.getAllByTestId('decision')[1]!;
+    await waitFor(() => expect(second()).toHaveTextContent('Branch first reads well'));
+    expect(second()).not.toHaveTextContent('Two grouping defaults are plausible');
   });
 
   it('answers a waiting agent from the deck, so a checkpoint is clearable on a phone', async () => {
@@ -548,8 +599,8 @@ describe('the narrow layout', () => {
     await user.click(screen.getByRole('tab', { name: /^Done/ }));
     await user.click(screen.getByTestId('attention-chip'));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Plan the order export');
-    // Close lands on a list that holds it, rather than the zone it was on.
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    // Back lands on a list that holds it, rather than the zone it was on.
+    await user.click(screenHead().getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('tab', { name: /^Running/ })).toHaveAttribute('aria-selected', 'true');
   });
 

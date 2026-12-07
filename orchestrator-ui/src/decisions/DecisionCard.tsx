@@ -35,11 +35,14 @@ export function DecisionCard({
   agent,
   variant = 'block',
   inDocumentId,
+  said = 3,
 }: {
   agent: Agent;
   variant?: Variant;
   /** The document this is drawn in, so a link back to it can be dropped. */
   inDocumentId?: string;
+  /** How many of the agent's last messages show before the wait. A phone shows one. */
+  said?: number;
 }) {
   const transcript = useAgentStream(agent.id);
   const detail = useAgent(agent.id);
@@ -60,6 +63,7 @@ export function DecisionCard({
           items={transcript.items}
           variant={variant}
           inDocumentId={inDocumentId}
+          said={said}
         />
       ))}
     </>
@@ -72,12 +76,14 @@ function OneDecision({
   items,
   variant,
   inDocumentId,
+  said,
 }: {
   agent: Agent;
   wait: PendingRequest;
   items: TranscriptItem[];
   variant: Variant;
   inDocumentId?: string;
+  said: number;
 }) {
   const approve = useApprove();
   const deny = useDeny();
@@ -86,7 +92,7 @@ function OneDecision({
   const openPanelTab = useOpenPanelTab();
   const answerLater = useAppStore((s) => s.answerLater);
   const requestId = wait.requestId;
-  const before = recentMessages(items, { before: requestId });
+  const before = recentMessages(items, { before: requestId, count: said });
   const decide = async (decision: Decision, reason: string) => {
     const call = decisionCall(decision, reason);
     if (call.act === 'approve')

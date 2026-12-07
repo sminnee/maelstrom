@@ -1,4 +1,7 @@
 import { useWorld } from '../api/useWorld';
+import styles from './WorktreeControls.module.css';
+import { useUnitOperation } from '../console/useConsole';
+import { CommandSet } from '../ui/CommandSet';
 import { useSyncWorktree } from '../api/worktrees';
 import type { Worktree } from '../protocol/entities';
 import { worktreePr, type PrReading } from '../selectors/cardPr';
@@ -131,5 +134,21 @@ export function WorktreeActions({
         Sync
       </AppButton>
     </>
+  );
+}
+
+/**
+ * The worktree's actions in a narrow screen's side sheet: Changes, Sync and the worktree menu.
+ * While an operation runs on the worktree, nothing else may act on it.
+ */
+export function WorktreeSheetActions({ worktree }: { worktree: Worktree }) {
+  const op = useUnitOperation({ worktreeId: worktree.id });
+  return (
+    <div className={styles.sheetActions} data-testid="worktree-actions">
+      <CommandSet disabled={op?.state === 'running'}>
+        <WorktreeActions worktree={worktree} />
+        <WorktreeMenu worktree={worktree} />
+      </CommandSet>
+    </div>
   );
 }

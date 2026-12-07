@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import {
   openSession,
+  openSheet,
   stripKeys,
   tabBody,
   tabStrip,
@@ -100,9 +101,8 @@ describe('a dev env tab', () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
-    await user.click(
-      within(screen.getByTestId('node-commands')).getByRole('button', { name: 'More actions' }),
-    );
+    const sheet = await openSheet(user);
+    await user.click(sheet.getByRole('button', { name: 'Worktree actions' }));
     const link = screen.getByRole('menuitem', { name: 'Open the dev env' });
     expect(link).toHaveAttribute('href', 'http://localhost:4210');
     expect(link).toHaveAttribute('target', '_blank');

@@ -450,7 +450,7 @@ describe('the console in motion', () => {
 });
 
 describe('the console on a phone', () => {
-  it('shows one entry and a count in the strip, and opens as a pushed screen', async () => {
+  it('shows one entry and a count in the strip, and opens as a pushed screen with a head', async () => {
     const user = userEvent.setup();
     await renderApp({ scenario: 'operations-live', viewport: 'narrow' });
     await waitFor(() => expect(stripEntries()).toHaveLength(1));
@@ -460,9 +460,9 @@ describe('the console on a phone', () => {
     await user.click(entries[0]!);
     expect(consoleRegion()).not.toBeNull();
     expect(screen.getByTestId('screen-title')).toHaveTextContent('Console');
-    // The screen strip has the Close; the drawer's × is not shown.
+    // The screen head has Back; the drawer's × is not shown.
     expect(within(consoleRegion()!).queryByRole('button', { name: 'Close console' })).toBeNull();
-    await user.click(within(screen.getByTestId('top-bar')).getByRole('button', { name: 'Close' }));
+    await user.click(within(screen.getByTestId('screen-head')).getByRole('button', { name: 'Back' }));
     expect(consoleRegion()).toBeNull();
   });
   it("goes to the Worktrees tab of the target's Project dialog, having no card screen", async () => {

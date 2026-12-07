@@ -19,6 +19,23 @@
   font-size: var(--text-ui);
   color: var(--slate);
 }
+/* The rev row of a phone, under the node tabs: the commit subject, then its steps. */
+.revRow {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  flex-shrink: 0;
+  min-height: var(--control);
+  padding: 0 var(--u) 0 var(--u-2);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-ui);
+  color: var(--ink);
+}
+.revTitle {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+}
 .where {
   display: flex;
   align-items: center;

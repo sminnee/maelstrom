@@ -23,7 +23,9 @@ import { progressOf } from '../protocol/progress';
 import { sessionTab } from '../selectors/tabs';
 import { answeredOnCanvas } from '../selectors/transcript';
 import { PanelLink } from '../shell/PanelLink';
-import { ScreenSheet, ScreenStrip } from '../shell/ScreenChrome';
+import { ScreenSheet } from '../shell/ScreenChrome';
+import { WorktreeSheetActions } from '../worktrees/WorktreeControls';
+import { SessionStatus } from './SessionStatus';
 import { useScreenChrome } from '../shell/screenChromeContext';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useCard } from '../nav/useCard';
@@ -143,7 +145,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   // The narrow layout draws no card under a session, so nothing there answers for it.
   const card = useCard().expandedNodeId;
   const expandedNodeId = useLayoutMode() === 'narrow' ? null : card;
-  // Stop is the one urgent control, so it takes the strip.
+  // On a phone, Stop and the facts take the status row; the rest takes the side sheet.
   const chrome = useScreenChrome();
   // A free agent draws under its own id, a task node under its task's.
   const deferred =
@@ -163,10 +165,10 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   const { idPrefix } = useOwnHost();
   const clock = useNow();
   const resume = useResumeOptions(agent && !isLive(agent) ? agent : undefined);
-  const endOfWork = useEndOfWork({
-    agent,
-    where: agent ? world.worktrees[agent.worktreeId] : undefined,
-  });
+  const agentWorktree = agent ? world.worktrees[agent.worktreeId] : undefined;
+  const endOfWork = useEndOfWork({ agent, where: agentWorktree });
+  // The side sheet holds the worktree's actions: a phone has no Task bar.
+  const sheetWorktree = agentWorktree && !agentWorktree.isClosed ? agentWorktree : undefined;
   const desk = useDeskNode(agent ? agent.taskId || agent.id : null);
   const node = desk?.node;
   const { data: client } = useClient();
@@ -369,12 +371,17 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     <div className={styles.session} data-testid="session-tab">
       {chrome ? (
         <>
-          <ScreenStrip title={label}>{!isChild && stop}</ScreenStrip>
+          {/* A Decision is the act while it shows, so Stop waits for it. */}
+          <SessionStatus
+            node={isChild ? undefined : node}
+            facts={facts}
+            stop={!isChild && !asks && stop}
+          />
           <ScreenSheet>
             <div className={styles.sheet}>
-              {facts}
               {!isChild && <span className={styles.standing}>{more}</span>}
               {strips}
+              {!isChild && sheetWorktree && <WorktreeSheetActions worktree={sheetWorktree} />}
             </div>
           </ScreenSheet>
         </>
@@ -440,7 +447,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
       {!chrome && strips}
       {!isChild &&
         (asks ? (
-          <DecisionCard agent={agent} variant="session" />
+          <DecisionCard agent={agent} variant="session" said={chrome ? 1 : 3} />
         ) : (
           <>
             {putAside.length > 0 && !deferred && <WaitsRow agent={agent} requestIds={putAside} />}
