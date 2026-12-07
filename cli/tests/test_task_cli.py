@@ -1607,10 +1607,17 @@ class TestAddScheduled:
         pytest.param(["task", "edit", "T-1"], id="task edit"),
         pytest.param(["task", "reconcile"], id="task reconcile"),
         pytest.param(["task", "update", "T-1", "a title"], id="task update"),
-        pytest.param(["task", "run", "T-1", "--cli"], id="task run --cli"),
-        pytest.param(["task", "add", "a title", "--edit"], id="task add --edit"),
+        # These three resolve the project first. `-p` names it, so the test
+        # does not need a project folder as its working directory.
         pytest.param(
-            ["task", "add", "a title", "--run", "--cli"], id="task add --run --cli"
+            ["task", "run", "T-1", "--cli", "--project", "p"], id="task run --cli"
+        ),
+        pytest.param(
+            ["task", "add", "a title", "--edit", "-p", "p"], id="task add --edit"
+        ),
+        pytest.param(
+            ["task", "add", "a title", "--run", "--cli", "-p", "p"],
+            id="task add --run --cli",
         ),
         pytest.param(["comms", "new", "a title"], id="comms new"),
         pytest.param(["comms", "list"], id="comms list"),
