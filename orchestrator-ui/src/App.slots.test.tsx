@@ -233,6 +233,11 @@ describe('the view in the URL', () => {
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
   });
 
+  it('draws Needs you at /needs on the wide layout', async () => {
+    await renderApp({ url: '/needs' });
+    expect(screen.getByTestId('needs-you')).toHaveTextContent('Plan the order export');
+  });
+
   it('moves a path with no screen to the desk', async () => {
     const { router } = await renderApp({ url: '/?panel=session/d9a4c7f1' });
     expect(router.state.location.pathname).toBe('/desk/graph');

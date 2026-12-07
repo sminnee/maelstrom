@@ -17,9 +17,8 @@ import { documentTab } from '../selectors/tabs';
 import { recentMessages } from '../selectors/transcript';
 import { worktreeName } from '../selectors/worktrees';
 import { documentLabel, nodeDocuments } from '../selectors/documents';
-import { MessageInput } from '../session/MessageInput';
+import { ReplyField } from '../session/ReplyField';
 import { RecentMessages } from '../session/RecentMessages';
-import { useSendMessage } from '../session/useSendMessage';
 import { toolCallTitle } from '../session/toolCards';
 import { PanelLink } from '../shell/PanelLink';
 import { useAppStore } from '../store/store';
@@ -339,7 +338,6 @@ function UnansweredBox({
   items: TranscriptItem[];
   clock: number;
 }) {
-  const send = useSendMessage(agent.id);
   const recent = recentMessages(items);
   const age = ago(agent.lastMessageAt, clock);
   // Until the transcript arrives the agent's `lastMessage` stands in. It is
@@ -373,13 +371,7 @@ function UnansweredBox({
       <div className={styles.recent} data-testid="recent-messages">
         <RecentMessages items={said} />
       </div>
-      <MessageInput
-        inline
-        project={agent.project}
-        bucket={`agent-${agent.id}`}
-        agentId={agent.id}
-        {...send}
-      />
+      <ReplyField agent={agent} />
     </section>
   );
 }

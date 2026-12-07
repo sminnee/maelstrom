@@ -1,7 +1,170 @@
+import type { ReactNode } from 'react';
+import { useOwnHost } from '../api/host';
+import { useWorld } from '../api/useWorld';
+import { laneColour } from '../canvas/lanes';
+import { nodeLook, type NodeLook } from '../canvas/nodeLook';
+import { nodeNote, stateWords } from '../canvas/NodeText';
+import { projectOrder } from '../canvas/projectOrder';
+import { StageToolRow } from '../canvas/StageToolRow';
+import { cardPr } from '../selectors/cardPr';
+import { isLive, nodeTitle, type GraphNode } from '../selectors/graph';
+import { documentTab, sessionTab } from '../selectors/tabs';
+import { worktreeName } from '../selectors/worktrees';
+import { ReplyField } from '../session/ReplyField';
+import { PanelLink } from '../shell/PanelLink';
 import { useWaits } from '../shell/useWaits';
+import { Icon } from '../ui/Icon';
+import { NodeIcon } from '../ui/NodeIcon';
+import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
+import { PrRef } from '../ui/meta/PrRef';
+import { TaskId } from '../ui/meta/TaskId';
+import { WorktreeChip } from '../ui/meta/WorktreeChip';
+import { useNow } from '../ui/useNow';
+import styles from './NeedsYou.module.css';
 
-/** **Needs you**: what waits on the user, under the Desk filters. */
+/**
+ * **Needs you**: what waits on the user, under the Desk filters. The attention items, then the
+ * unanswered agents, then the built nodes that need a clean-up and have no live agent. A group
+ * with no row does not show.
+ */
 export function NeedsYou() {
-  const { count } = useWaits();
-  return <section aria-label="Needs you">{count === 0 && <p>Nothing needs you.</p>}</section>;
+  const { nodes, attention, unanswered } = useWaits();
+  const cleanUp = nodes.filter((n) => {
+    const look = nodeLook(n);
+    return look.built && look.cleanUp && !isLive(n.agent);
+  });
+  const empty = attention.length + unanswered.length + cleanUp.length === 0;
+  return (
+    <section className={styles.needs} aria-label="Needs you" data-testid="needs-you">
+      {empty && <p className={styles.empty}>Nothing needs you.</p>}
+      <Group name="Attention items" rows={attention}>
+        {(node, i) => <NeedCard key={node.id} node={node} primary={i === 0} />}
+      </Group>
+      <Group name="Unanswered agents" rows={unanswered}>
+        {(node) => <NeedCard key={node.id} node={node} primary={false} />}
+      </Group>
+      <Group name="Clean-up" rows={cleanUp}>
+        {(node) => <CleanUpRow key={node.id} node={node} />}
+      </Group>
+    </section>
+  );
+}
+
+function Group({
+  name,
+  rows,
+  children,
+}: {
+  name: string;
+  rows: GraphNode[];
+  children: (node: GraphNode, index: number) => ReactNode;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <section className={styles.group} aria-label={name}>
+      <h2 className={`eyebrow ${styles.eyebrow}`}>{name}</h2>
+      {rows.map(children)}
+    </section>
+  );
+}
+
+/** The lane tick and the project, then the worktree. */
+function Where({ node }: { node: GraphNode }) {
+  const { world } = useWorld();
+  const { idPrefix } = useOwnHost();
+  const index = projectOrder(world).indexOf(node.groupId);
+  return (
+    <>
+      <span
+        className={styles.tick}
+        style={{ background: laneColour(Math.max(index, 0)).colour }}
+        aria-hidden="true"
+      />
+      <span className="truncate">{node.groupId}</span>
+      {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
+    </>
+  );
+}
+
+/**
+ * One wait: the node, the title and where it is, the wait words and the id, what the agent last
+ * said, then the answer. An attention item has Review and Session; an unanswered agent has a
+ * reply field.
+ */
+function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
+  const { idPrefix } = useOwnHost();
+  const now = useNow();
+  const look = nodeLook(node);
+  const note = nodeNote(node);
+  const { agent } = node;
+  return (
+    <article className={styles.card} data-testid="need" data-task-id={node.id} data-waits={look.waits}>
+      <div className={styles.head}>
+        <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={20} decorative />
+        <div className={styles.headText}>
+          <h3 className={styles.title}>{nodeTitle(node, idPrefix)}</h3>
+          <div className={styles.facts}>
+            <Where node={node} />
+          </div>
+        </div>
+      </div>
+      <div className={styles.facts}>
+        <span className={look.waits === 'attention' ? styles.words : undefined}>
+          {stateWords(node, look, now)}
+        </span>
+        {node.task && <TaskId id={node.task.id} />}
+      </div>
+      {note && <p className={`${styles.said} wrap`}>{note}</p>}
+      {look.waits === 'attention' ? (
+        <Answer node={node} primary={primary} />
+      ) : (
+        agent && <ReplyField agent={agent} />
+      )}
+    </article>
+  );
+}
+
+/** Review opens the document the wait is on, else the session. Session opens the session. */
+function Answer({ node, primary }: { node: GraphNode; primary: boolean }) {
+  const documentId = node.attention.find((a) => a.documentId)?.documentId;
+  const session = node.agent ? sessionTab(node.agent.id) : null;
+  const review = documentId ? documentTab(documentId) : session;
+  return (
+    // A view has one primary button: the first attention item's Review. Each other is ghost.
+    <div className={styles.acts} data-lead={primary ? 'primary' : 'ghost'}>
+      {review && (
+        <PanelLink tab={review} className={styles.review} icon={false}>
+          <Icon name="doc" />
+          Review
+        </PanelLink>
+      )}
+      {session && (
+        <PanelLink tab={session} className={styles.session} icon={false}>
+          <Icon name="session" />
+          Session
+        </PanelLink>
+      )}
+    </div>
+  );
+}
+
+/** A built node that needs a clean-up: its facts, then its first stage tool. */
+function CleanUpRow({ node }: { node: GraphNode }) {
+  const { idPrefix } = useOwnHost();
+  const look: NodeLook = nodeLook(node);
+  const pr = cardPr(node);
+  return (
+    <div className={styles.row} data-testid="clean-up" data-task-id={node.id}>
+      <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={14} decorative />
+      <div className={styles.rowText}>
+        <span className={styles.rowTitle}>{nodeTitle(node, idPrefix)}</span>
+        <span className={styles.facts}>
+          {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
+          {pr && <PrRef pr={pr} />}
+          {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
+        </span>
+      </div>
+      <StageToolRow node={node} look={look} show="first" firstVariant="ink" onDone={() => {}} />
+    </div>
+  );
 }
