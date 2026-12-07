@@ -38,6 +38,7 @@ const IDENTIFIER = /[\p{L}_][\p{L}\p{N}_]*/gu;
 const NAME_PART = /[\p{L}\p{N}_]/u;
 /** Token colours that hold no name to follow. */
 const NOT_A_NAME = /keyword|comment|string/;
+const isComment = (color?: string) => color?.includes('comment') ?? false;
 
 /**
  * A run of a line's text, with each identifier in it a `name` span that holds
@@ -64,17 +65,26 @@ function named(content: string, start: number, color?: string): ReactNode {
 }
 
 /**
- * The row's text, in syntax colour with `tokens`, with its names marked when `names` is set.
- * Without tokens no keyword is known, so the text has no names.
+ * The row's text, with its names marked when `names` is set. With `tokens`, a context row
+ * draws in syntax colour; a changed row stays Ink, as the guide says. A comment is italic
+ * on every row. Without tokens no keyword is known, so the text has no names.
  */
-function rowText(text: string, tokens: Token[] | undefined, names: boolean): ReactNode {
+function rowText(
+  text: string,
+  kind: DiffRowKind,
+  tokens: Token[] | undefined,
+  names: boolean,
+): ReactNode {
   if (!tokens) return text;
   let at = 0;
   return tokens.map((t, i) => {
     const start = at;
     at += t.content.length;
+    const style: CSSProperties = {};
+    if (kind === 'context') style.color = t.color;
+    if (isComment(t.color)) style.fontStyle = 'italic';
     return (
-      <span key={i} style={{ color: t.color }}>
+      <span key={i} style={style}>
         {names ? named(t.content, start, t.color) : t.content}
       </span>
     );
@@ -84,9 +94,9 @@ function rowText(text: string, tokens: Token[] | undefined, names: boolean): Rea
 /**
  * One line of a diff: its sign and its text, on the add, remove or context
  * ground. An Edit card draws it bare; the Changes tab passes the old and new
- * line numbers, which draw as a gutter. With `tokens`, the text draws in
- * syntax colour and only the sign keeps the add or remove hue. With `handlers`,
- * the numbers are a button and the row can draw as selected. With `oneColumn`,
+ * line numbers, which draw as a gutter. With `tokens`, a context row draws in
+ * syntax colour. With `handlers`, the numbers are a button and the row can draw
+ * as selected. With `oneColumn`,
  * the gutter is one number: the new one, or the old one on a removed row. The
  * sign tells the two apart, and the narrow layout gives the room to the code.
  *
@@ -159,7 +169,7 @@ const DiffRow = memo(function DiffRow({
       )}
       {/* On the text, never the gutter: a line selection starts only from the gutter. */}
       <span onClick={names ? (e) => followName(e, newLine, onName) : undefined}>
-        {rowText(text, tokens, names)}
+        {rowText(text, kind, tokens, names)}
       </span>
     </div>
   );
@@ -258,10 +268,13 @@ export function DiffBlock({
   );
 }
 
-/** The digits in the widest line number of `rows`. */
+/**
+ * The digits in the widest line number of `rows`, and never fewer than three, so the old and
+ * new columns do not run together.
+ */
 function gutterDigits(rows: DiffRowData[]): number {
   let max = 0;
   for (const { lineNumbers } of rows)
     max = Math.max(max, lineNumbers?.old ?? 0, lineNumbers?.new ?? 0);
-  return String(max).length;
+  return Math.max(3, String(max).length);
 }
