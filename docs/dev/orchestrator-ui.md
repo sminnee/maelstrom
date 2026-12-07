@@ -1630,10 +1630,16 @@ page `brand/mockups/desk.html` keeps an older packing:
 segment, the trunks and the worktree boxes, and placed `div`s hold the nodes, the lane heads, the box labels and the Can close
 rows. `canvas/ZoneHeads.tsx` keeps the zone heads at the top of the desk while the canvas pans.
 
-`canvas/useDeskView.ts` is the view: the world in a scroll container, with CSS `zoom` on it. Its
-docstring gives the pan, zoom and Fit rules. `canvas/deskViewStore.ts` holds the zoom apart from
-the app store, so a zoom step draws only the graph. A node that expands where its card does not
-fit scrolls into view, and the world leaves room right of its last node for a card.
+`canvas/useDeskView.ts` is the view: the world in a scroll container. Its docstring gives the pan,
+zoom and Fit rules. `canvas/deskViewStore.ts` holds the zoom apart from the app store. No graph
+component reads it: a store subscription in `useDeskView` writes it on the frame as `--desk-zoom`,
+and fixes the scroll in the same call, before the browser draws. The world draws with `transform:
+scale(var(--desk-zoom))`, and a sizer round it takes the scaled size for the scroll range. So a zoom
+step lays out only the sizer and the heads row, and re-renders only the zoom tools. Do not use CSS
+`zoom` here: it lays out the whole world on each step. The zone heads sit in the sizer, above the
+scaled world: `position: sticky` sticks at the wrong offset under a transform, and their text stays
+at 100 %. A node that expands where its card does not fit scrolls into view, and the world leaves
+room right of its last node for a card.
 
 An agent's wait and the document's own review route share one place: the dock under the document.
 `documents/DocumentTab.tsx` renders one `.dock` wrapper and gives it to whichever is waiting.
@@ -2637,7 +2643,8 @@ Colours, light mode, glow, the grow animation, pan and zoom, pixel positions and
 fidelity are not tested.
 
 The canvas view is tested at `canvas/useDeskView.ts`, with a frame of a fixed size: the drag
-threshold, the zoom steps about the pointer, Fit and `showPoint`. The geometry of a Follows row, a
+threshold, the zoom steps about the pointer, Fit, `showPoint`, and that a zoom step renders no
+child of the frame. The geometry of a Follows row, a
 Loose row, a branch, a thin link and a box is tested at `packLanes`. `assignColumns` and
 `reduceEdges` are pure engines with tests of their own. How the world looks at a zoom is checked
 in a browser on the `mockup` fake scenario.

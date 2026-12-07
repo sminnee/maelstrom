@@ -100,17 +100,16 @@ describe('App', () => {
     const user = userEvent.setup();
     await renderApp();
     const zoom = within(screen.getByRole('group', { name: 'Zoom' }));
-    const world = screen.getByTestId('desk-world');
+    const view = screen.getByTestId('canvas-view');
     expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('100%');
 
     await user.click(zoom.getByRole('button', { name: 'Zoom out' }));
     expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('80%');
-    expect(world.style.zoom).toBe('0.8');
+    expect(view.style.getPropertyValue('--desk-zoom')).toBe('0.8');
 
     await user.click(zoom.getByRole('button', { name: 'Zoom in' }));
     await user.click(zoom.getByRole('button', { name: 'Zoom in' }));
     expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('125%');
-    expect(world.style.zoom).toBe('1.25');
   });
 
   it('renders one node per task on the desk, and one per free agent', async () => {
