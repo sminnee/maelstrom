@@ -493,7 +493,7 @@
   background: color-mix(in srgb, var(--seal) 8%, transparent);
 }
 .markdownBlock[data-kind='remove'] > * {
-  opacity: 0.75;
+  color: var(--slate);
 }
 
 /* -- Image ---------------------------------------------------------------- */

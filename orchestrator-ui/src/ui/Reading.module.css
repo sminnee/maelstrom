@@ -34,7 +34,6 @@
 }
 .value[data-tone='quiet'] {
   color: var(--slate);
-  opacity: 0.6;
 }
 .popout {
   min-width: calc(var(--u) * 30);
