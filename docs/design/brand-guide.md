@@ -234,7 +234,7 @@ the missing pixels below such a block.
 | Code block | A radius of 8 px (`--radius-code`), in the ground colour                         |
 | Pill       | Buttons, tags and the toggle (`--radius-pill`)                                   |
 | Node       | 20 px across, with a 4.5 px outline (`--node-stroke`) and a panel-colour fill    |
-| Lane line  | 9 px (`--lane-width`), with round ends and 45° turns                             |
+| Train line | 9 px (`--lane-width`), with round ends and 45° turns; the Trunk too              |
 | Thin link  | 3 px, in the lane colour of the follower, with round ends and 45° turns          |
 | Box        | A radius of 24 px (`--radius-box`) for a box that holds a control                |
 | Shadow     | One: `--shadow-float`, for a block that floats above the canvas                  |
@@ -285,13 +285,13 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   built node is a small Ink title. A queued, stopped or done node is a small Slate title.
 - **A conflict or a CI failure is a clean-up flag in the text, not a shape.** Many kinds of
   clean-up exist. The shape says only whether an agent works.
-- **A project is one line, and the line holds no node.** Each row of tasks is a branch of it,
-  from a riser at the end of a zone.
+- **The Trunk holds no node.** Each Loose row is a branch of it, from a riser at the end of a
+  zone.
 - **A line between two nodes means follows.** On a Follows row, the left task follows the right
   task. The row can cross zones. A second follower sits on a row below, and a 45° branch joins it.
 - **A task that no row holds hangs below a line.** It is on a short stub below a Loose row. On
   the line means an order. Below the line means no order.
-- **A row passes over a riser with a gap.** A crossing must not read as a join.
+- **A row passes over a branch with a gap.** A crossing must not read as a join.
 - A Follows link that no row shows is a thin line in the lane colour of the follower. It is below
   the nodes, and it can cross a line.
 - A worktree box is a dashed Slate outline with a label. A worktree that can close (a merged PR,
@@ -318,8 +318,10 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   state of a PR: each PR number has the colour of its state.
 - **A built task whose PR is ready to merge, and not a draft, is a card.** Its state words are
   "Ready to merge".
-- The wheel pans the canvas, and a drag pans it. A pinch, or Ctrl and the wheel, zooms it. The
-  desk tools have −, the zoom, + and Fit. A small map in the corner shows where the view is.
+- The wheel zooms the canvas about the pointer, as does a pinch. A drag pans it. The desk tools
+  have −, the zoom, + and Fit.
+- **A train line is one level line**, coloured by segment as `CONTEXT.md` gives it. The project
+  name of a foreign stop is in the mono label face.
 
 ### Decision
 

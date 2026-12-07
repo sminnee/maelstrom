@@ -1603,35 +1603,37 @@ page `brand/mockups/desk.html` keeps an older packing:
 - `deskLanes` gives each lane its nodes, each with its look, its **Can close row**, and its lane
   colour. The colour comes from the project's place among all the projects, which
   `projectOrder` in `selectors/laneColour.ts` reads from the world, so a filter does not change it.
-- `packLanes` gives each node, lane line, **Worktree box** and Can close row its place. It also
-  gives each thin **Follows link** its path, and each lane the gaps where a row passes over a
-  riser. It reads the follows links from `graph.edges`, after `reduceEdges`, and ignores a link
-  to a node that is not drawn.
-  - **Columns.** `assignColumns` in `canvas/columns.ts` gives each task its depth along the
-    follows links of its zone. A follower sits left of the task it follows. The zone wins over
-    follows: a link to a task in an earlier zone gives no row, and draws as a thin link.
-  - **Follows rows.** `packFollowsRows` in `canvas/followsRows.ts` packs the linked tasks of one
-    lane in rows that the zones share. Its docstring gives the order of the rows.
-  - **Loose rows.** The **Loose nodes** of a zone pack in rows below the Follows rows of that
-    zone, from the right. A row wraps at the zone's columns. The nodes of one worktree stay in
-    one row when they fit. Running sorts by attention, then unanswered, then working. The riser
-    of a Loose row can cross a Follows row: the row passes over it with a gap.
+- `packLanes` gives each node, **Train line**, **Trunk**, **Worktree box** and Can close row its
+  place. It also gives each thin **Follows link** its path. It reads the follows links from
+  `graph.edges`, after `reduceEdges`, and ignores a link to a node that is not drawn.
+  - **Train lines.** A union-find over the drawn follows links finds each **Train line**. The
+    lines of a lane sort by their rightmost column, right first, then by their least task id, in
+    number order. A line starts 40 px below the bottom of the line above it, on the 40 px grid.
+    A project whose tasks all sit on the line of another lane keeps its head only for a Loose
+    node, a free agent, a closable worktree or a Project warning.
+  - **Columns.** `assignColumns` in `canvas/columns.ts` gives each task of a line its depth along
+    the follows links of its zone. A follower sits left of the task it follows. The zone wins
+    over follows: a link to a task in an earlier zone gives no row, and draws as a thin link.
+  - **Follows rows.** `packFollowsRows` in `canvas/followsRows.ts` packs the tasks of one line in
+    rows. A main row runs from its leftmost stop to its rightmost stop. Its docstring gives the
+    order of the rows. A row passes over a branch of its line with a gap.
+  - **Loose rows.** The **Loose nodes** of a zone pack in rows below the trunk, from the right. A
+    row wraps at the zone's columns. The nodes of one worktree stay in one row when they fit.
+    Running sorts by attention, then unanswered, then working.
   - **Zone width.** Columns are 160 px apart. A zone has the largest of three numbers: its least
-    columns (Queued 3, the others 2), its longest run of linked tasks in any lane, and the step
+    columns (Queued 3, the others 2), its longest run of linked tasks in any line, and the step
     for the Loose nodes of its fullest lane (3 columns above 12 nodes, 4 above 30).
-  - **Row height.** A row is 120 px high, or 160 px when it holds a card. The first row is 80 px
-    below the lane line. A free agent sits below the rows of its zone, on no line.
+  - **Row height.** A row is 120 px high, or 160 px when it holds a card. The first Loose row is
+    80 px below the trunk. A free agent sits below the Loose rows of its zone, on no line.
 
-`canvas/DeskWorld.tsx` draws the world: one SVG holds the zone rules, the lane lines and the
-worktree boxes, and placed `div`s hold the nodes, the lane heads, the box labels and the Can close
+`canvas/DeskWorld.tsx` draws the world: one SVG holds the zone rules, the train lines by
+segment, the trunks and the worktree boxes, and placed `div`s hold the nodes, the lane heads, the box labels and the Can close
 rows. `canvas/ZoneHeads.tsx` keeps the zone heads at the top of the desk while the canvas pans.
 
 `canvas/useDeskView.ts` is the view: the world in a scroll container, with CSS `zoom` on it. Its
 docstring gives the pan, zoom and Fit rules. `canvas/deskViewStore.ts` holds the zoom apart from
 the app store, so a zoom step draws only the graph. A node that expands where its card does not
 fit scrolls into view, and the world leaves room right of its last node for a card.
-`canvas/MiniMap.tsx` draws the lane lines, a dot for each live node, Seal for
-attention, and the frame of the view; a click on it moves the view there.
 
 An agent's wait and the document's own review route share one place: the dock under the document.
 `documents/DocumentTab.tsx` renders one `.dock` wrapper and gives it to whichever is waiting.
