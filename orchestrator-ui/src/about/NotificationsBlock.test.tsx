@@ -44,6 +44,29 @@ describe('the Notifications block', () => {
     ]);
   });
 
+  it('shows the error of a tap that fails, and clears it on the next tap', async () => {
+    const { server, user } = renderBlock(fakePushEnv({ permission: 'granted' }), {
+      [DEVICE]: ['question'],
+    });
+    server.refuse(/POST \/api\/push\/devices\/[^/]+\/test/, {
+      status: 500,
+      code: 'internal',
+      message: 'The server could not send the push',
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Send a test' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The server could not send the push',
+    );
+
+    server.allow();
+    await user.click(screen.getByRole('button', { name: 'The server could not send the push' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Sent.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('says notifications are blocked when the ask is refused', async () => {
     const { writes, user } = renderBlock(fakePushEnv({ answer: 'denied' }));
 

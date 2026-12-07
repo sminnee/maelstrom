@@ -23,6 +23,15 @@ import { AppButton } from '../ui/AppButton';
 import { Toggle } from '../ui/Toggle';
 import styles from './AboutBox.module.css';
 
+/**
+ * A failed tap shows its message on the button, until the next tap: a phone cannot show the
+ * `title` that holds it by default.
+ */
+const SHOW_FAILURE = {
+  errorChildren: (err: unknown) => (err instanceof Error ? err.message : 'Failed'),
+  errorResetMs: 0,
+};
+
 const KIND_LABEL: Record<AttentionKind, string> = {
   question: 'Questions',
   plan_review: 'Plan reviews',
@@ -115,7 +124,7 @@ export function NotificationsBlock({
         <>
           <p className={styles.faint}>Get a notification when an item needs you.</p>
           <div>
-            <AppButton variant="ghost" onClick={enable}>
+            <AppButton variant="ghost" onClick={enable} {...SHOW_FAILURE}>
               Enable notifications
             </AppButton>
           </div>
@@ -133,10 +142,10 @@ export function NotificationsBlock({
             ))}
           </div>
           <div className={styles.pushActions}>
-            <AppButton variant="ghost" onClick={sendTest}>
+            <AppButton variant="ghost" onClick={sendTest} {...SHOW_FAILURE}>
               Send a test
             </AppButton>
-            <AppButton variant="quiet" onClick={turnOff}>
+            <AppButton variant="quiet" onClick={turnOff} {...SHOW_FAILURE}>
               Turn off
             </AppButton>
             {testWords && (
