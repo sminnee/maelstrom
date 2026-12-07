@@ -1392,7 +1392,7 @@ _Avoid_: Worktree frame, sub-lane
 
 **Worktree card**:
 The card a **Worktree box** label or a **Can close row** chip opens on the canvas. It holds the worktree's controls, as
-the worktree bar does, and it starts a free agent in the worktree. The canvas shows
+the **Task bar** does, and it starts a free agent in the worktree. The canvas shows
 one card at a time, a node's or a worktree's.
 _Avoid_: Worktree popover, box card, worktree panel
 
@@ -1455,7 +1455,9 @@ _Avoid_: Trouble, error badge
 **Stage tools**:
 The tools of a node at its stage: one first tool, at most two tools beside it, and a menu. The
 tools beside the first tool are a ranked list, and a view names the first two that apply to the
-node. The menu holds each other tool that applies, in headed groups.
+node. The menu holds each other tool that applies, in headed groups. Three views show them: the
+Expanded node and the **Task bar** show the whole row. A collapsed node that waits on the user
+shows its first tool alone, as a quiet action below its title.
 `src/canvas/stageTools.ts` holds the table.
 _Avoid_: Card actions, node commands
 
@@ -1493,6 +1495,13 @@ is hidden when it holds no tab, or when the user hides it with the button at the
 strip. A panel link shows it again. The narrow layout has no panel.
 _Avoid_: Sidebar (for the panel as a whole), drawer, detail pane, slot
 
+**Task bar**:
+The bar above the panel's tabs: the worktree, its branch and its PR, then the task of the tab in
+view and its **Stage tools**. The tool that opens the tab in view is left out. A tab with no one
+node, such as the changes of a worktree with two tasks, keeps the worktree's own controls. The
+narrow layout draws it under a node's detail, with the worktree and the **Tab picker** only.
+_Avoid_: Worktree bar
+
 **Medium layout**:
 The layout from 840px to 1599px, except a short touch screen, such as a phone in landscape,
 which is narrow. A main view and the panel do not both fit, so the body draws the main view, or
@@ -1522,7 +1531,7 @@ The `+` at the end of the panel's tab strip, and its menu of each tab the worktr
 show, in three groups: Documents, Sessions, and Worktree (the **Changes tab** and the dev env). A tab already open stays in the menu, marked as open.
 Documents also lists the documents that open in no worktree, and each document a task here
 links, at the heading the link names. The narrow layout has no panel, so the picker is at the
-end of the worktree bar under a node's detail.
+end of the **Task bar** under a node's detail.
 _Avoid_: Tab menu, add-tab button
 
 **Changes tab**:
