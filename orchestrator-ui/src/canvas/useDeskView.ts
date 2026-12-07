@@ -38,15 +38,14 @@ export interface DeskView {
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
     onClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
   };
-  /** The CSS zoom of the world. */
-  zoom: number;
-  /** Scroll so the world point sits 55 % across the frame and 30 % down. */
+  /** Scroll so the plane point sits 55 % across the frame and 30 % down. */
   showPoint: (x: number, y: number, smooth?: boolean) => void;
 }
 
 /**
- * The view of the desk graph: a scroll container round the world, with CSS
- * `zoom` on the world.
+ * The view of the desk graph: a scroll container round the world. This hook
+ * writes the zoom store's zoom on the frame as `--desk-zoom`, and the world
+ * scales by it, so a zoom step re-renders no graph component.
  *
  * - A drag pans. A move of more than 4 px is a drag, and the click at its end
  *   does nothing.
@@ -55,18 +54,37 @@ export interface DeskView {
  *   control, the wheel scrolls it.
  * - The zoom tools step the zoom about the centre of the frame.
  * - Fit fits the width of the world, at most 100 %.
- * - `showPoint` scrolls a world point to 55 % across and 30 % down.
+ * - `showPoint` scrolls a plane point to 55 % across and 30 % down.
  *
- * `width` is the width of the world at 100 %.
+ * `width` is the width of the world at 100 %. `top` is the height of the row
+ * above the plane that does not scale: the zone heads.
  */
-export function useDeskView({ width }: { width: number }): DeskView {
+export function useDeskView({ width, top }: { width: number; top: number }): DeskView {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const zoom = useDeskViewStore((s) => s.zoom);
   const setFitZoom = useDeskViewStore((s) => s.setFitZoom);
   const step = useDeskViewStore((s) => s.step);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const dragged = useRef(false);
-  const seenZoom = useRef(zoom);
+
+  // The frame takes the zoom from the store, not from a render. It reads the
+  // zoom as it subscribes, before the fit below can change it, and before the
+  // first paint. A zoom change keeps one point of the frame on the same point
+  // of the plane: the pointer of a wheel, else the centre. The scroll is set
+  // with the new scale, so the browser draws both in one frame.
+  useLayoutEffect(() => {
+    if (!frame) return;
+    frame.style.setProperty('--desk-zoom', String(useDeskViewStore.getState().zoom));
+    return useDeskViewStore.subscribe((state, prev) => {
+      const before = prev.zoom;
+      const zoom = state.zoom;
+      if (before === zoom) return;
+      frame.style.setProperty('--desk-zoom', String(zoom));
+      const anchor = state.anchor ?? { x: frame.clientWidth / 2, y: frame.clientHeight / 2 };
+      const x = (frame.scrollLeft + anchor.x) / before;
+      const y = (frame.scrollTop + anchor.y - top) / before;
+      scrollFrame(frame, x * zoom - anchor.x, top + y * zoom - anchor.y, false);
+    });
+  }, [frame, top]);
 
   // The zoom that fits the width, as the frame and the world change size.
   useEffect(() => {
@@ -82,21 +100,6 @@ export function useDeskView({ width }: { width: number }): DeskView {
     return () => observer.disconnect();
   }, [frame, width, setFitZoom]);
 
-  // A zoom change keeps one point of the frame on the same point of the world:
-  // the pointer of a wheel, else the centre.
-  useLayoutEffect(() => {
-    const before = seenZoom.current;
-    seenZoom.current = zoom;
-    if (!frame || before === zoom) return;
-    const anchor = useDeskViewStore.getState().anchor ?? {
-      x: frame.clientWidth / 2,
-      y: frame.clientHeight / 2,
-    };
-    const x = (frame.scrollLeft + anchor.x) / before;
-    const y = (frame.scrollTop + anchor.y) / before;
-    scrollFrame(frame, x * zoom - anchor.x, y * zoom - anchor.y, false);
-  }, [frame, zoom]);
-
   const showPoint = useCallback(
     (x: number, y: number, smooth = true) => {
       if (!frame) return;
@@ -104,11 +107,11 @@ export function useDeskView({ width }: { width: number }): DeskView {
       scrollFrame(
         frame,
         x * z - frame.clientWidth * SHOW_AT.x,
-        y * z - frame.clientHeight * SHOW_AT.y,
+        top + y * z - frame.clientHeight * SHOW_AT.y,
         smooth,
       );
     },
-    [frame],
+    [frame, top],
   );
 
   // The wheel and a pinch zoom. The listener is not passive, so it can keep
@@ -167,7 +170,6 @@ export function useDeskView({ width }: { width: number }): DeskView {
     frameRef: setFrame,
     frame,
     frameProps: { onPointerDown, onClickCapture },
-    zoom,
     showPoint,
   };
 }

@@ -10,8 +10,9 @@ export interface FramePoint {
 }
 
 /**
- * The zoom of the desk graph. It is apart from the app store, so a zoom
- * change draws only the graph.
+ * The zoom of the desk graph. It is apart from the app store, and no graph
+ * component reads it: `useDeskView` writes it to the frame as a CSS variable,
+ * so a zoom change re-renders only the zoom tools.
  */
 export interface DeskViewStore {
   zoom: number;

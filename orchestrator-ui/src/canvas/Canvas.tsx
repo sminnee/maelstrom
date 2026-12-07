@@ -15,6 +15,7 @@ import { GEOMETRY, packLanes, type Stop } from './lanes';
 import { EXPANDED_REACH, NodeCard, shapeRect, type Rect } from './NodeCard';
 import { projectOrder } from '../selectors/laneColour';
 import { SelectionBar } from './SelectionBar';
+import { useDeskViewStore } from './deskViewStore';
 import { SHOW_AT, scrollFrame, useDeskView } from './useDeskView';
 import { WorktreeCard } from './WorktreeCard';
 import styles from './Canvas.module.css';
@@ -92,14 +93,10 @@ export function Canvas() {
     return { packed, byId, worktreeAt };
   }, [world, filters]);
 
-  const locate = useCallback(
-    (id: string) => {
-      const stop = byId.get(id);
-      return stop ? { x: stop.x, y: stop.y + GEOMETRY.headHeight } : null;
-    },
-    [byId],
-  );
-  const { frameRef, frameProps, frame, zoom, showPoint } = useDeskView({ width: packed.width });
+  const { frameRef, frameProps, frame, showPoint } = useDeskView({
+    width: packed.width,
+    top: GEOMETRY.headHeight,
+  });
 
   // A hidden node leaves the Selection, so it does not come back selected
   // when the filter shows it again.
@@ -135,10 +132,11 @@ export function Canvas() {
   // whose card fits moves nothing.
   useEffect(() => {
     if (!expandedNodeId || !frame) return;
-    const at = locate(expandedNodeId);
+    const at = byId.get(expandedNodeId);
     if (!at) return;
+    const { zoom } = useDeskViewStore.getState();
     const x = at.x * zoom - frame.scrollLeft;
-    const y = at.y * zoom - frame.scrollTop;
+    const y = GEOMETRY.headHeight + at.y * zoom - frame.scrollTop;
     const right = x + EXPANDED_REACH * zoom;
     if (x >= 0 && y >= 0 && right <= frame.clientWidth && y <= frame.clientHeight) return;
     // At 55 % across, a narrow frame clips the card: then the card's right edge meets the frame's.
@@ -262,7 +260,6 @@ export function Canvas() {
       >
         <DeskWorld
           packed={packed}
-          zoom={zoom}
           expandedNodeId={expandedNodeId}
           expandedWorktreeId={expandedWorktreeId}
           selection={selection}

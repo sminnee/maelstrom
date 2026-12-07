@@ -5,21 +5,32 @@ import { useDeskView } from './useDeskView';
 
 /** jsdom has no layout: the frame is this size. */
 let frameSize = { width: 1000, height: 600 };
+/** The height of the row above the plane that does not scale, as the zone heads. */
+const TOP = 32;
+/** Called on each render of the world, the frame's child. */
+const worldRendered = vi.fn();
+
+function World({ onNodeClick }: { onNodeClick?: () => void }) {
+  worldRendered();
+  return (
+    <div style={{ transform: 'scale(var(--desk-zoom))' }}>
+      <button type="button" onClick={onNodeClick}>
+        node
+      </button>
+      <div data-no-pan data-testid="card" />
+    </div>
+  );
+}
 
 function Desk({ width = 2340, onNodeClick }: { width?: number; onNodeClick?: () => void }) {
-  const { frameRef, frameProps, zoom, showPoint } = useDeskView({ width });
+  const { frameRef, frameProps, showPoint } = useDeskView({ width, top: TOP });
   return (
     <>
       <button type="button" data-no-pan onClick={() => showPoint(2000, 1000, false)}>
         show
       </button>
       <div ref={frameRef} data-testid="frame" {...frameProps}>
-        <div style={{ zoom }}>
-          <button type="button" onClick={onNodeClick}>
-            node
-          </button>
-          <div data-no-pan data-testid="card" />
-        </div>
+        <World onNodeClick={onNodeClick} />
       </div>
     </>
   );
@@ -37,6 +48,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => frameSize.width);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => frameSize.height);
   useDeskViewStore.getState().reset();
+  worldRendered.mockClear();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -79,8 +91,12 @@ describe('useDeskView', () => {
     fireEvent.wheel(frame(), { deltaY: -100, clientX: 300, clientY: 150 });
 
     expect(useDeskViewStore.getState().zoom).toBe(1.25);
-    // The world point under the pointer was (500, 250): at 125 % it is still under it.
-    expect([frame().scrollLeft, frame().scrollTop]).toEqual([500 * 1.25 - 300, 250 * 1.25 - 150]);
+    expect(frame().style.getPropertyValue('--desk-zoom')).toBe('1.25');
+    // The plane point under the pointer was (500, 250 - TOP): at 125 % it is still under it.
+    expect([frame().scrollLeft, frame().scrollTop]).toEqual([
+      500 * 1.25 - 300,
+      TOP + (250 - TOP) * 1.25 - 150,
+    ]);
 
     fireEvent.wheel(frame(), { ctrlKey: true, deltaY: 100, clientX: 300, clientY: 150 });
     expect(useDeskViewStore.getState().zoom).toBe(1);
@@ -94,7 +110,27 @@ describe('useDeskView', () => {
   it('scrolls a shown point to 55 % across and 30 % down', () => {
     render(<Desk />);
     fireEvent.click(screen.getByRole('button', { name: 'show' }));
-    expect([frame().scrollLeft, frame().scrollTop]).toEqual([2000 - 550, 1000 - 180]);
+    expect([frame().scrollLeft, frame().scrollTop]).toEqual([2000 - 550, TOP + 1000 - 180]);
+  });
+
+  it('renders no child of the frame on a zoom step', () => {
+    render(<Desk />);
+    expect(frame().style.getPropertyValue('--desk-zoom')).toBe('1');
+    const renders = worldRendered.mock.calls.length;
+
+    act(() => useDeskViewStore.getState().step(-1));
+    act(() => useDeskViewStore.getState().step(-1));
+    act(() => useDeskViewStore.getState().step(1));
+
+    expect(frame().style.getPropertyValue('--desk-zoom')).toBe('0.8');
+    expect(worldRendered).toHaveBeenCalledTimes(renders);
+  });
+
+  it('writes the zoom of the store on a frame that mounts after Fit, at the new fit', () => {
+    frameSize = { width: 1002, height: 600 };
+    act(() => useDeskViewStore.getState().fit());
+    render(<Desk width={2340} />);
+    expect(frame().style.getPropertyValue('--desk-zoom')).toBe(String(1000 / 2340));
   });
 
   it('fits the width at most 100 %, and a second Fit goes back to 100 %', () => {
