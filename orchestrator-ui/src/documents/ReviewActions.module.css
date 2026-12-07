@@ -19,7 +19,8 @@
   min-width: 0;
   padding: calc(var(--u) * 0.75) var(--u-2) calc(var(--u) * 0.875);
   border: 1px solid var(--hairline);
-  border-radius: var(--u-2);
+  /* 8 px inside the panel's corner, so concentric with it. */
+  border-radius: calc(var(--radius-box) - var(--edge));
   background: var(--ground);
 }
 .field:focus-within {

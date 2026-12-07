@@ -2,7 +2,8 @@
  * The composer of `desk.html`: a box on the ground with the edges of the
  * Decision that can take its place, the field, then the attach button, the
  * mic and the round Send. It holds a 32 px control, so it takes the corner
- * rule: a 24 px radius and `--edge` from the bottom.
+ * rule: a 24 px radius and `--edge` from the bottom. The field is 16 px from
+ * the left edge, so its 8 px field radius is close to concentric with the box.
  */
 .form {
   display: flex;
