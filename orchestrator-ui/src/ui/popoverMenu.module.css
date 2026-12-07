@@ -41,7 +41,8 @@
   text-align: left;
   background: none;
   border: none;
-  border-radius: calc(var(--u) * 0.75);
+  /* Concentric with the menu: its radius less its padding. */
+  border-radius: calc(var(--radius-panel) - var(--u));
   font-weight: inherit;
 }
 .item:hover,

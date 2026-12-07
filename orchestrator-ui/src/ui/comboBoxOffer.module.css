@@ -16,7 +16,7 @@
   overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-code);
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-float);
   line-height: var(--leading-small);
 }
