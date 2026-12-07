@@ -61,10 +61,7 @@ function foldLane(lane: Pick<DeskLane, 'nodes'>): {
 }
 
 /**
- * The **Mobile graph**: the desk's graph mode on a phone. Each project is one line down the
- * screen in its lane colour, under its lane head. On it: the live nodes as cards in rank order,
- * then up to three built nodes, clean-up first, then one fold line of counts. A tap on the fold
- * shows every node of the lane; a second tap folds it. A tap on a node opens its card.
+ * The **Mobile graph**. A second tap on the fold folds it again. A tap on a node opens its card.
  */
 export function MobileGraph() {
   const { world } = useWorld();

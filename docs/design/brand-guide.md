@@ -335,7 +335,7 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **The user can put a Decision aside with Answer later.** The composer comes back below one
   row: the wait kind as an eyebrow in Seal text, its words, then a quiet Review. The node stays
   an attention item. A plan review's dock folds the same way.
-- On a phone, the Decision shows one line of what the agent said, not three.
+- On a phone, the Decision shows the last message of the agent, not the last three.
 
 ### Panel and reading
 
@@ -458,11 +458,18 @@ chip use the same colours:
 - The list has one tab for each zone. An attention item has a Seal rule on its left.
 - The mobile graph is a second mode of the list. A project is one line down the screen, with the
   nodes of its tasks on it: what lives, then three built tasks, then counts.
-- A bar at the foot has the four places and the New button. The count on "Needs you" is the
-  attention items and the unanswered agents.
+- A bar at the foot has Desk, Needs you, Tasks and More, then the New button. More is a menu of
+  Comms, Projects, Chat, the console and About. The count on "Needs you" is the attention items
+  and the unanswered agents.
 - "Needs you" has three groups: attention items, unanswered agents, then the PRs that need
-  clean-up. The user can reply to an unanswered agent from its card.
-- In a session, the worktree actions are in one menu. Changes is a tab with its count.
+  clean-up. Only the first card's Review is the Seal button. The user can reply to an unanswered
+  agent from its card. Its path works on every layout; only the phone links it.
+- Each screen of a node has one head (Back, the title, the lane tick, the worktree, the branch,
+  More) and one tab row: Task, Session, Plan, Changes with its count, then `+`. Back goes to the
+  view.
+- A session has a status row under the tabs: the node, the id, the state, the model and the
+  context, then Stop. Stop hides while a Decision shows.
+- In a session, the worktree actions are in the More sheet, in one menu.
 
 ### Controls
 

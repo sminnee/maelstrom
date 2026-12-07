@@ -3,7 +3,7 @@ import { FilterButton } from '../shell/FilterButton';
 import { IconButton } from '../ui/IconButton';
 import styles from './DeskListTools.module.css';
 
-/** The two **Desk modes** of a phone: a phone has no room for the kanban's columns. */
+/** The **Desk modes** of a phone. */
 const PHONE_MODES = ['list', 'graph'] as const;
 
 /**

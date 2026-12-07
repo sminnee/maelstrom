@@ -372,7 +372,6 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     <div className={styles.session} data-testid="session-tab">
       {chrome ? (
         <>
-          {/* A Decision is the act while it shows, so Stop waits for it. */}
           <SessionStatus
             node={isChild ? undefined : node}
             facts={facts}

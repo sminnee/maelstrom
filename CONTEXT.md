@@ -1415,12 +1415,13 @@ The desk in its list **Desk mode**: one row per node, tabbed by zone and opening
 draws what the canvas draws — a node per task and per free agent — laid out down the screen
 instead of across it. When the drawn nodes come from two or more projects, a subheading names
 each project above its rows in the open tab. The narrow layout has no room for a board, so it
-draws the desk only as the deck list.
+draws the desk as the deck list or the **Mobile graph**. A phone opens on the list.
 _Avoid_: Mobile canvas, card list, feed
 
 **Desk mode**:
 How the desk draws its nodes: graph (the **Canvas**), kanban, or list (the **Deck list**). Each
-mode has its own path, such as `/desk/kanban`, and all three use the same zones. Kanban draws
+mode has its own path, such as `/desk/kanban`, and all three use the same zones. A phone has
+list and graph only. Kanban draws
 one column of cards per zone, with no boxes or follows wires. When the drawn nodes come from two
 or more projects, one lane per project crosses the five columns. A drag of a card to another
 column sets the task status that puts the card in that column: Next sets `todo`, Built sets `built`, Done moves
@@ -1476,9 +1477,10 @@ shows its first tool alone, as a quiet action below its title.
 _Avoid_: Card actions, node commands
 
 **Pushed screen**:
-What the narrow layout puts over the deck list: a node's detail, a session, or a document. One
-screen shows at a time and back pops one level, because a phone has no room for the panel's
-tabs. The wide layout pushes nothing — it expands a node and opens tabs.
+What the narrow layout puts over a view: a node's detail, a session, a document, a worktree's
+changes, the console or Chat. One screen shows at a time, because a phone has no room for the
+panel's tabs. Each has the **Screen head**, and no **Foot bar**. Back goes to the view, not one
+level down. The wide layout pushes nothing: it expands a node and opens tabs.
 _Avoid_: Route, page, modal, drill-down
 
 **Decision**:
@@ -1513,7 +1515,8 @@ _Avoid_: Sidebar (for the panel as a whole), drawer, detail pane, slot
 The bar above the panel's tabs: the worktree, its branch and its PR, then the task of the tab in
 view and its **Stage tools**. The tool that opens the tab in view is left out. A tab with no one
 node, such as the changes of a worktree with two tasks, keeps the worktree's own controls. The
-narrow layout draws it under a node's detail, with the worktree and the **Tab picker** only.
+narrow layout has no Task bar: the **Screen head**, the **Node tabs** and the **Side sheet** hold
+its parts.
 _Avoid_: Worktree bar
 
 **Medium layout**:
@@ -1523,15 +1526,43 @@ the panel over it with "Show the desk", which goes back. Above it is the wide la
 main view and the panel side by side; below it is the narrow layout.
 _Avoid_: Tablet layout, laptop layout
 
-**Screen strip**:
-The one row of chrome on a pushed screen of the narrow layout: Back, the screen's title, the
-screen's actions, and More, which opens the **Side sheet**.
-_Avoid_: Header, title bar, back row
+**Screen head**:
+The head of a pushed screen of the narrow layout: Back, the screen's title, the lane tick, the
+worktree and the branch, and More, which opens the **Side sheet**. A node's screen has the
+**Node tabs** under it. The console and Chat are of no node, so they have no tabs.
+_Avoid_: Screen strip, header, title bar, back row
+
+**Node tabs**:
+The tab row under the **Screen head** of a node's screen: Task (the node's detail; Agent for a
+free agent), Session, Plan, Changes with the count of **Dirty files**, the open tab when it is
+none of these, and the **Tab picker**. A tab shows only when the node has its target. A tap
+replaces the screen in history, so Back still goes to the view.
+_Avoid_: Screen tabs, tab strip (that is the panel's)
+
+**Foot bar**:
+The row under each view of the narrow layout: Desk, **Needs you** with its count, Tasks, More,
+and New. More is a menu of Comms, Projects, Chat, Console and About. The place in front is
+marked. A pushed screen has no foot bar.
+_Avoid_: Tab bar, bottom nav, pane links
+
+**Needs you**:
+The place that lists what waits on the user, under the Desk filters: the attention items, the
+unanswered agents with a reply field, then the built nodes that need a clean-up and have no live
+agent. Its path is `/needs` on every layout; only the **Foot bar** links it. The attention tag
+counts the same waits.
+_Avoid_: Inbox, queue, notifications
+
+**Mobile graph**:
+The desk's graph mode on a phone. Each project is one line down the screen in its lane colour:
+the live nodes in rank order, up to three built nodes with clean-up first, then one fold line of
+counts. A tap on the fold shows every node of the lane.
+_Avoid_: Phone canvas, mini graph
 
 **Side sheet**:
-The narrow layout's overlay from the right edge. More opens it on a pushed screen, for that
-screen's secondary content. Filters opens it on a main view, for that view's filters. Its head
-row starts with a bare × that closes it.
+The narrow layout's overlay from the right edge. The **Screen head**'s More opens it on a pushed
+screen, for that screen's secondary content and the worktree's actions. Filter and search in a
+view's tools row open it for that view's filters. A swipe in from the right edge opens either.
+Its head row starts with a bare × that closes it.
 _Avoid_: Drawer, panel
 
 **Worktree group**:
@@ -1544,8 +1575,8 @@ their project.
 The `+` at the end of the panel's tab strip, and its menu of each tab the worktree in view can
 show, in three groups: Documents, Sessions, and Worktree (the **Changes tab** and the dev env). A tab already open stays in the menu, marked as open.
 Documents also lists the documents that open in no worktree, and each document a task here
-links, at the heading the link names. The narrow layout has no panel, so the picker is at the
-end of the **Task bar** under a node's detail.
+links, at the heading the link names. The narrow layout has no panel, so the picker ends the
+**Node tabs**.
 _Avoid_: Tab menu, add-tab button
 
 **Changes tab**:
