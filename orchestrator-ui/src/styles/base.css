@@ -48,7 +48,7 @@ body {
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: var(--text-ui);
-  line-height: 1.4;
+  line-height: var(--leading-ui);
   scrollbar-color: var(--hairline) transparent;
   accent-color: var(--ink);
   /* No double-tap zoom, so a tap is not delayed. Pinch zoom stays. */
@@ -89,6 +89,7 @@ button {
   /* The chrome's face, even in a mono line such as the session head. */
   font-family: var(--font-ui);
   font-size: var(--text-control);
+  line-height: var(--leading-small);
   color: inherit;
   /* Filled, not outlined: an outline marks a chip. The border stays, in the
      fill's own colour, so a variant can colour it without a size change. */
@@ -135,7 +136,7 @@ button:disabled {
   input,
   select,
   textarea {
-    font-size: var(--text-sm) !important;
+    font-size: var(--text-small) !important;
   }
 }
 /* A read-only field. A module that styles its fields must leave this one alone: a
@@ -152,7 +153,17 @@ a {
 code,
 pre {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+}
+pre {
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+}
+/* Inline code: a ground chip at its parent's size. `:where`, so a module's code rule wins. */
+:where(:not(pre) > code) {
+  padding: 0 0.3em;
+  border-radius: var(--radius-chip);
+  background: var(--ground);
+  font-size: var(--text-code-inline);
 }
 /*
  * Every disclosure in the app hides the native marker and draws its own

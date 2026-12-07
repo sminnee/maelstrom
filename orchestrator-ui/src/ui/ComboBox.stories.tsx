@@ -35,7 +35,7 @@ function Field({
           />
         )}
       </LabelledField>
-      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--slate)' }}>
+      <p style={{ fontSize: 'var(--text-small)', color: 'var(--slate)' }}>
         Value: <code>{value || '(empty)'}</code>
       </p>
     </div>
@@ -95,7 +95,7 @@ export const InAScrollingBox: Story = () => (
     }}
   >
     <Field label="Branch" options={BRANCHES} />
-    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--slate)', padding: '0 20px 20px' }}>
+    <p style={{ fontSize: 'var(--text-small)', color: 'var(--slate)', padding: '0 20px 20px' }}>
       The dashed edge is the scroll box. The offer draws past it.
     </p>
   </div>

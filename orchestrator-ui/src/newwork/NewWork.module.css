@@ -22,7 +22,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .unlink {
@@ -31,7 +31,7 @@
 /* The look comes from `base.css`'s button rule. Only the size is this row's. */
 .error {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--seal-text);
 }
 

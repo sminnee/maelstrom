@@ -11,9 +11,9 @@
 }
 .title {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
+  font-size: var(--text-heading);
+  font-weight: 700;
+  line-height: var(--leading-heading);
 }
 .log[data-state='refused'] .title,
 .log[data-state='failed'] .title {
@@ -24,13 +24,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u) var(--u-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   font-variant-numeric: tabular-nums;
 }
 .retryError {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--seal-text);
 }
 .target {
@@ -65,7 +65,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   text-align: left;
   cursor: pointer;
 }
@@ -112,6 +112,6 @@
   background: var(--ground);
   color: var(--slate);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--leading-ui);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
 }

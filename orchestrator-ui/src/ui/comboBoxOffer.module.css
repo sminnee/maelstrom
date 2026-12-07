@@ -18,13 +18,14 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-code);
   box-shadow: var(--shadow-float);
+  line-height: var(--leading-small);
 }
 .list li {
   display: flex;
   align-items: baseline;
   gap: var(--u);
   padding: var(--u-half) var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--ink);
   cursor: pointer;
 }
@@ -38,5 +39,5 @@
 /* The label explains the value, so it gives way first when the row is tight. */
 .label {
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }

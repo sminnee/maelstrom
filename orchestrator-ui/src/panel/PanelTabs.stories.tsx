@@ -99,7 +99,7 @@ function Strip({
                 borderBottom: '1px solid var(--hairline)',
                 color: 'var(--slate)',
                 fontFamily: 'var(--font-mono)',
-                fontSize: 'var(--text-sm)',
+                fontSize: 'var(--text-small)',
               }}
             >
               <span>The status row. The tab in view opens onto it.</span>
@@ -109,7 +109,7 @@ function Strip({
               style={{
                 padding: 'var(--u-3)',
                 color: 'var(--slate)',
-                fontSize: 'var(--text-sm)',
+                fontSize: 'var(--text-small)',
               }}
             >
               The conversation body.

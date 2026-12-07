@@ -52,7 +52,7 @@
   align-items: center;
   gap: var(--u);
   padding: 0 var(--u-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: 500;
   color: var(--slate);
   background: var(--ground);
@@ -106,7 +106,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   /* The phone's text token is larger than a fixed line: the line follows the text. */
   line-height: 1.25;
   color: var(--ink);
@@ -120,7 +120,7 @@
   gap: var(--u);
   min-width: 0;
   overflow: hidden;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   white-space: nowrap;
 }

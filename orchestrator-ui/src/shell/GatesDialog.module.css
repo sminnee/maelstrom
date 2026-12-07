@@ -5,13 +5,13 @@
 }
 .heading {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: var(--text-small);
+  font-weight: 700;
   color: var(--slate);
 }
 .none {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .list {
@@ -46,13 +46,13 @@
 }
 .head {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 /* The age or the queue place, at the row's far end. */
 .meta {
   margin-left: auto;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   white-space: nowrap;
 }
@@ -61,7 +61,7 @@
   flex-wrap: wrap;
   gap: var(--u-half) var(--u-2);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* A running gate throbs: see `[data-throb]` in base.css. */
 .gate[data-state='passed'] {

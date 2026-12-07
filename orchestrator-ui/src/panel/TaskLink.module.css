@@ -9,7 +9,7 @@
   border: none;
   background: none;
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   cursor: pointer;
 }
 .link:hover {

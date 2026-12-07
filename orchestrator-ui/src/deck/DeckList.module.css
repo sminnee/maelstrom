@@ -23,7 +23,7 @@
   gap: var(--u);
   padding: 0 var(--u);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: 500;
   color: var(--slate);
   background: none;
@@ -38,7 +38,7 @@
 }
 .count {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .tab[aria-selected='true'] .count {
@@ -57,7 +57,7 @@
   margin: 0;
   padding: var(--u-3) var(--u-2);
   color: var(--slate);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   text-align: center;
 }
 .frame {
@@ -82,8 +82,8 @@
   margin: 0;
   padding: var(--u-2) var(--u-2) var(--u-half);
   background: var(--ground);
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: var(--text-small);
+  font-weight: 700;
   color: var(--ink);
 }
 /* The lane's count ends the head. */

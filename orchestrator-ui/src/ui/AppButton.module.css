@@ -13,6 +13,9 @@
   /* A pill never grows past its row: its label truncates instead. */
   max-width: 100%;
   min-width: 0;
+  /* A button is Small UI at 700. Here, not on `button` in `base.css`: a row drawn as a
+     `<button>` keeps the row's weight. */
+  font-weight: 700;
 }
 /* A label that wraps in a narrow column must not squeeze its icon. */
 .button > svg {
@@ -90,7 +93,7 @@
     min-width: var(--control);
     padding: 0 var(--u);
     font-size: var(--text-caption);
-    line-height: var(--leading-tight);
+    line-height: 1.3;
   }
   .button[data-icon]:not([data-inline]) > :global(.truncate) {
     max-width: 100%;

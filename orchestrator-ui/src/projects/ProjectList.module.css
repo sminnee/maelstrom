@@ -65,7 +65,7 @@
   }
   .table td:nth-child(1) {
     flex: 1 1 100%;
-    font-size: var(--text-ui);
+    font-size: var(--text-small);
     font-weight: var(--weight-medium);
     color: var(--ink);
   }

@@ -10,7 +10,7 @@ export const Cuts: Story = () => (
     <Mark size={32} />
     <Mark size={64} />
     <Mark size={128} />
-    <span style={{ fontSize: 'var(--text-xl)' }}>
+    <span style={{ fontSize: 'var(--text-title)' }}>
       <Mark size={32} lockup />
     </span>
   </div>

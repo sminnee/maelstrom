@@ -68,7 +68,7 @@
   flex-basis: 100%;
   margin: var(--u) 0 0;
   color: var(--seal-text);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* The toggle reads on while voice is on. */
 .voice[aria-pressed='true'] {

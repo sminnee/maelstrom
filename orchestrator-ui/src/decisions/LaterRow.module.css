@@ -11,7 +11,7 @@
   padding: calc(var(--u) / 4) var(--u-half) calc(var(--u) / 4) var(--u-2);
   border: 1px solid var(--seal);
   border-radius: var(--radius-pill);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }

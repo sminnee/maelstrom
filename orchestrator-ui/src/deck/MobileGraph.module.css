@@ -93,7 +93,7 @@
   gap: var(--u-half);
   min-height: var(--control);
   padding-left: calc(var(--u) * 3.75);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   text-align: left;
 }

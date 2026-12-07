@@ -25,13 +25,13 @@
 .words {
   max-width: calc(var(--u) * 50);
   margin: 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }
 .error {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--seal-text);
 }
 .session {

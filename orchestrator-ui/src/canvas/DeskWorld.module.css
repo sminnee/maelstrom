@@ -117,7 +117,7 @@
   align-items: center;
   gap: var(--u-half) var(--u-2);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }

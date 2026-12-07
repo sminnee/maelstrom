@@ -5,7 +5,7 @@
 .value {
   width: calc(var(--u) * 5);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
   line-height: calc(var(--u) * 2.25);
   font-variant-numeric: tabular-nums;

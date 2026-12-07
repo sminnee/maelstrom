@@ -20,7 +20,7 @@
 }
 .count {
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   color: var(--slate);
   white-space: nowrap;
@@ -28,7 +28,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
 .table th {
@@ -135,7 +135,7 @@
   .table td:nth-child(1) {
     order: 1;
     flex: 1 1 calc(100% - 6rem);
-    font-size: var(--text-ui);
+    font-size: var(--text-small);
     font-weight: var(--weight-medium);
   }
   .table td:nth-child(4) {

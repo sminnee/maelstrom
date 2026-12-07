@@ -31,7 +31,7 @@
   align-items: center;
   gap: calc(var(--u) * 0.75);
   min-width: 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }

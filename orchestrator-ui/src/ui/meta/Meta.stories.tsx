@@ -14,7 +14,7 @@ const row = {
   alignItems: 'center',
   gap: 'calc(var(--u) * 1.25)',
   color: 'var(--slate)',
-  fontSize: 'var(--text-sm)',
+  fontSize: 'var(--text-small)',
 } as const;
 
 /** Each kind of fact, then the facts row of a live node. */

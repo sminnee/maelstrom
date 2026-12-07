@@ -45,6 +45,14 @@ const RETIRED = [
   'radius-lg',
   'clamp-fade',
   'touch',
+  'text-sm',
+  'text-md',
+  'text-lg',
+  'text-xl',
+  'text-body',
+  'weight-semibold',
+  'leading-tight',
+  'leading-prose',
 ];
 
 /** A retired name, or an old spacing step, not followed by a character that continues a name. */

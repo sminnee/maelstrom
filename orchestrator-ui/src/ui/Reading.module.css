@@ -6,7 +6,7 @@
   align-items: center;
   gap: calc(var(--u) * 0.625);
   min-height: var(--control-small);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   font-weight: 500;
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
@@ -44,7 +44,7 @@
   justify-content: space-between;
   gap: var(--unit);
   padding: var(--u-half) calc(var(--u) * 1.25);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.5);
 }
 .actions {

@@ -10,7 +10,7 @@
   border-bottom: 1px solid var(--hairline);
   background: var(--panel);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: 700;
   color: var(--ink);
 }

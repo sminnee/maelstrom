@@ -21,7 +21,7 @@
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 0.75);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--ink);
   cursor: pointer;
 }
@@ -34,7 +34,7 @@
   gap: calc(var(--u) * 1.5);
 }
 .advanced summary {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   cursor: pointer;
 }

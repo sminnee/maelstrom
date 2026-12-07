@@ -15,7 +15,7 @@
  * document off a phone screen.
  */
 .siblings {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .siblingsBody {
@@ -37,16 +37,16 @@
 }
 .siblingsMore {
   margin-top: var(--u-half);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* An earlier version, or a fragment this version lacks: said once, quietly. */
 .note {
   margin: var(--u-half) 0 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .sessionLink {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* "Referenced by": the tasks that link the document, below the prose. */
 .referencedBy {
@@ -55,11 +55,11 @@
   gap: var(--u);
   margin-top: calc(var(--u) * 4.5);
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
 }
 .referencedHeading {
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--text-heading);
   font-weight: 700;
   line-height: var(--line);
   color: var(--ink);
@@ -117,7 +117,7 @@
   padding: var(--u) var(--u-2);
   border-top: 1px solid var(--hairline);
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 
 /* Once the panel is narrow, the sibling list clamps to the counter and two
@@ -194,9 +194,9 @@
   max-width: 24ch;
   margin: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-xl);
+  font-size: var(--text-title);
   font-weight: 700;
-  line-height: var(--line);
+  line-height: var(--leading-title);
   letter-spacing: -0.01em;
   color: var(--ink);
 }
@@ -228,7 +228,7 @@
 .prose {
   --table-breakout: 100cqi;
   font-family: var(--font-reading);
-  font-size: var(--text-md);
+  font-size: var(--text-reading);
   line-height: var(--line);
   /* The mockup's measure: list items run on as one block, and a heading has one row and a
      half over it, not two. */
@@ -268,7 +268,7 @@
   border-radius: 0;
   background: none;
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.5);
   text-align: left;
   color: var(--slate);

@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 0.3em;
-  font-size: var(--text-lg);
+  font-size: var(--text-heading);
   font-weight: 800;
   line-height: 1;
   margin: 0;
@@ -41,7 +41,7 @@
 /* A place's name, where the desk has the lockup. */
 .place {
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--text-heading);
   font-weight: 800;
   letter-spacing: -0.03em;
 }

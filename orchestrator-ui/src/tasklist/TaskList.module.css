@@ -24,7 +24,7 @@
 .count {
   margin-left: auto;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   color: var(--slate);
   white-space: nowrap;
@@ -32,7 +32,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
 .table th {
@@ -229,7 +229,7 @@ tr[data-on-desk='true'] .title {
     min-width: 0;
     padding: 0;
     border: 0;
-    font-size: var(--text-sm);
+    font-size: var(--text-small);
     line-height: 1.3;
     color: var(--slate);
   }
@@ -255,7 +255,7 @@ tr[data-on-desk='true'] .title {
     order: 2;
     flex: 1 1 calc(100% - var(--node-room) - var(--u));
     max-width: none;
-    font-size: var(--text-ui);
+    font-size: var(--text-small);
     color: var(--ink);
   }
   .table td:nth-child(2) {

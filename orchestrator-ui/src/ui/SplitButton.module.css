@@ -34,7 +34,7 @@
   border-bottom-left-radius: 0;
   /* Drawn from the label colour, so it shows on each variant's fill. */
   border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* Above the main segment, so its hover border is not hidden under the overlap. */
 .chevron:hover {
@@ -57,7 +57,7 @@
 }
 /* The item the main segment runs. */
 .item[data-default] .label {
-  font-weight: var(--weight-semibold);
+  font-weight: 700;
 }
 /* An icon sits before the label, spaced as on `AppButton`. */
 .label {
@@ -71,7 +71,7 @@
   height: var(--icon);
 }
 .detail {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 

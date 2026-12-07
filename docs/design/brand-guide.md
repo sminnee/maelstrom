@@ -198,19 +198,22 @@ does not call a third party for a style sheet.
 | ------- | ---------------- | ----------------- | ------------------ | ----------------------------- |
 | UI      | `--font-ui`      | Schibsted Grotesk | 400, 500, 700, 800 | All UI text, and each heading |
 | Mono    | `--font-mono`    | Martian Mono      | 400, 500, 700      | Labels and code               |
-| Reading | `--font-reading` | Source Serif 4    | 400, 600, 700      | Plans and documents only      |
+| Reading | `--font-reading` | Source Serif 4    | 400, 700           | Plans and documents only      |
 
-| Size            | Face and weight | Size / line        | Notes                                             |
-| --------------- | --------------- | ------------------ | ------------------------------------------------- |
-| Display         | UI 800          | 46/48              | -0.03em tracking                                  |
-| Title           | UI 800          | 28/36              | -0.03em tracking                                  |
-| Section heading | UI 700          | 18/24              |                                                   |
-| UI text         | UI 400          | 15/24              | Bold is 700                                       |
-| Small UI text   | UI 400          | 13/18              | Rows, buttons at 700, the low rank of agent prose |
-| Reading         | Reading 400     | 16.5/24            | A measure of 78ch, spaced paragraphs              |
-| Block code      | Mono 400        | 12.5/18            |                                                   |
-| Inline code     | Mono 400        | 0.86em             | On a ground-colour chip                           |
-| Label           | Mono 500        | 10.5 to 12 px / 18 | Upper case, 0.08 to 0.12em tracking, Slate        |
+| Size            | Token                | Face and weight | Size / line        | Notes                                             |
+| --------------- | -------------------- | --------------- | ------------------ | ------------------------------------------------- |
+| Display         | none                 | UI 800          | 46/48              | -0.03em tracking                                  |
+| Title           | `--text-title`       | UI 800          | 28/36              | -0.03em tracking                                  |
+| Section heading | `--text-heading`     | UI 700          | 18/24              |                                                   |
+| UI text         | `--text-ui`          | UI 400          | 15/24              | Bold is 700                                       |
+| Small UI text   | `--text-small`       | UI 400          | 13/18              | Rows, buttons at 700, the low rank of agent prose |
+| Reading         | `--text-reading`     | Reading 400     | 16.5/24            | A measure of 78ch, spaced paragraphs              |
+| Block code      | `--text-code`        | Mono 400        | 12.5/18            |                                                   |
+| Inline code     | `--text-code-inline` | Mono 400        | 0.86em             | On a ground-colour chip                           |
+| Label           | `--text-label`       | Mono 500        | 10.5 to 12 px / 18 | Upper case, 0.08 to 0.12em tracking, Slate        |
+
+The app adds `--text-meta`, 12 px, for the facts of the Metadata table. A button takes
+`--text-control`: Small UI text on the wide layout, larger on the phone.
 
 - A heading in a plan or a document is in the UI face, not the reading face.
 - A label is never a sentence. It names the thing beside it.

@@ -3,7 +3,7 @@
 .message {
   padding: 0 0;
   max-width: var(--measure-panel);
-  line-height: var(--leading-prose);
+  line-height: var(--prose-row);
 }
 /*
  * What the operator said. Once the neutral box goes this wash is the only thing
@@ -54,7 +54,7 @@
   align-items: center;
   padding: calc(var(--u) / 4) 0;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: 400;
   line-height: calc(var(--u) * 2.25);
   color: var(--ink);
@@ -70,7 +70,7 @@
   flex: 0 1 auto;
   max-width: 40%;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
   line-height: calc(var(--u) * 2.25);
   color: var(--seal-text);
@@ -96,10 +96,10 @@
   gap: var(--u);
   align-items: baseline;
   padding: 0 var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
-  color: color-mix(in srgb, var(--ink) 80%, var(--ink));
+  color: var(--ink);
 }
 /* The command sits on the field ground, so it reads as the literal typed. */
 .shell .command {
@@ -140,7 +140,7 @@
 /* Why the picture is missing or differs: the transcript's note register. */
 .imageNote {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-family: var(--font-mono);
   color: var(--slate);
 }
@@ -163,7 +163,7 @@
   background: var(--panel);
 }
 .qhead {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
   color: var(--seal-text);
@@ -178,7 +178,7 @@
  * question is a caption; the answer is on its own line at the reading rank.
  */
 .settledQuestion {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .settledAnswer {
@@ -207,7 +207,7 @@
   color: var(--slate);
 }
 .result {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   text-align: right;
   font-family: var(--font-mono);
@@ -248,7 +248,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u-half);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 .stepChip {
   display: inline-flex;
@@ -271,7 +271,7 @@
   opacity: 0.5;
 }
 .stepHeader {
-  font-weight: var(--weight-semibold);
+  font-weight: 700;
 }
 .stepAnswer {
   color: var(--ink);
@@ -316,7 +316,7 @@
 }
 .optionKey {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .optionBody {
@@ -330,7 +330,7 @@
 }
 .optionDesc {
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 .otherInput {
   margin-top: 0;

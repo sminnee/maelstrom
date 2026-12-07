@@ -24,7 +24,7 @@ export const IconSet: Story = () => (
       gridTemplateColumns: 'repeat(6, 1fr)',
       gap: 'var(--u-2)',
       padding: 'var(--u-3)',
-      fontSize: 'var(--text-sm)',
+      fontSize: 'var(--text-small)',
     }}
   >
     {(Object.keys(ICONS) as IconName[]).map((name) => (

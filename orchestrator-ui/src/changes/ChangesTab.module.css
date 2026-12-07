@@ -16,7 +16,7 @@
   padding: calc(var(--u) * 1.5) var(--u-2);
   border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 /* The rev row of a phone, under the node tabs: the commit subject, then its steps. */
@@ -28,13 +28,13 @@
   min-height: var(--control);
   padding: 0 var(--u) 0 var(--u-2);
   border-bottom: 1px solid var(--hairline);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--ink);
 }
 .revTitle {
   flex: 1;
   min-width: 0;
-  font-weight: var(--weight-semibold);
+  font-weight: 700;
 }
 .where {
   display: flex;
@@ -47,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--code-string);
   white-space: nowrap;
 }
@@ -57,7 +57,7 @@
 .prMatch button {
   min-height: 0;
   padding-block: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 .body {
   display: flex;
@@ -74,7 +74,7 @@
   scrollbar-width: none;
   padding: var(--u-2) var(--u) var(--u-2) calc(var(--u) * 1.5);
   border-right: 1px solid var(--hairline);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
 }
 .railTitle {
   display: block;
@@ -102,7 +102,7 @@
   background: none;
   color: var(--slate);
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   text-align: left;
   cursor: pointer;
@@ -191,7 +191,7 @@
   /* The counts sit in the list's count column, left of the eyes. */
   padding-inline: var(--u-2)
     calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-width));
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .fold {
@@ -217,7 +217,7 @@
   content: '▾';
 }
 .subject {
-  font-weight: var(--weight-semibold);
+  font-weight: 700;
 }
 
 /* `flat`: see `Files` in ChangesTab.tsx. */
@@ -234,7 +234,7 @@
   padding: var(--u) var(--u-2) 0;
 }
 .messageSubject {
-  font-weight: var(--weight-semibold);
+  font-weight: 700;
 }
 
 /* -- the commit message -- */
@@ -248,16 +248,16 @@
   margin: 0 0 var(--u);
   max-width: var(--measure-prose);
   color: var(--ink);
-  font-size: var(--text-sm);
-  line-height: var(--leading-prose);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 
-  --prose-gap: var(--text-sm);
-  --prose-gap-tight: calc(var(--text-sm) / 2);
-  --prose-gap-loose: calc(var(--text-sm) * 2);
+  --prose-gap: var(--text-small);
+  --prose-gap-tight: calc(var(--text-small) / 2);
+  --prose-gap-loose: calc(var(--text-small) * 2);
 }
 .byline {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 
@@ -292,7 +292,7 @@
   background: none;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   text-align: left;
   cursor: pointer;
 }
@@ -304,7 +304,7 @@
   color: var(--ink);
 }
 
-/* The file list's group names: a plain sub-heading, in the status column. */
+/* The file list's group names: a label, in the status column. */
 .listGroup {
   display: block;
   padding: var(--u-half) var(--head-inset) 0;
@@ -332,7 +332,7 @@
     calc(var(--head-inset) + var(--u) + var(--view-gap) + var(--view-width));
   background: var(--ground);
   border-bottom: 1px solid var(--hairline);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .groupName {
@@ -372,7 +372,7 @@
   background: var(--ground);
   border-bottom: 1px solid var(--hairline);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
 }
 /* A small circle that hangs over the line, so it sets no row's height. A
@@ -407,7 +407,7 @@
   margin-left: auto;
   flex-shrink: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-medium);
 }
@@ -438,7 +438,7 @@
   background: none;
   color: var(--slate);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   text-align: left;
   cursor: pointer;
 }
@@ -476,7 +476,7 @@
   flex-shrink: 0;
   color: var(--slate);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 .unpinCard {
   flex-shrink: 0;
@@ -514,7 +514,7 @@
   margin: 0;
   padding: var(--u) var(--u-2);
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 
 /* In the side sheet, the rev list is the sheet's content, not a strip beside

@@ -42,7 +42,7 @@
 }
 .caption {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .faint {

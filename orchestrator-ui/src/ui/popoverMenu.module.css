@@ -13,7 +13,8 @@
   max-width: calc(100vw - 2 * var(--u));
   max-height: calc(100vh - 2 * var(--u));
   overflow-y: auto;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--hairline);
