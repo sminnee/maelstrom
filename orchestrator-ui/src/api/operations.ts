@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { Operation } from '../protocol/entities';
 import type { OperationId } from '../protocol/ids';
 import { useApi } from './ApiProvider';
@@ -97,4 +98,41 @@ export function useStartOperation<V>(
       void queryClient.invalidateQueries({ queryKey: keys.operations.list() });
     },
   });
+}
+
+/**
+ * Wait for an operation to end, as the operation list reads it. Change notices
+ * refresh the list (see `useOperations`), so this needs no poll. It rejects when
+ * `signal` aborts.
+ */
+export function useOperationEnd() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (operationId: OperationId, signal: AbortSignal) =>
+      new Promise<Operation>((resolve, reject) => {
+        const ended = () =>
+          queryClient
+            .getQueryData<OperationsBody>(keys.operations.list())
+            ?.operations.find((op) => op.id === operationId && op.state !== 'running');
+        const now = ended();
+        if (now) return resolve(now);
+        if (signal.aborted) return reject(signal.reason);
+        const stop = queryClient.getQueryCache().subscribe(() => {
+          const op = ended();
+          if (!op) return;
+          finish();
+          resolve(op);
+        });
+        const onAbort = () => {
+          finish();
+          reject(signal.reason);
+        };
+        const finish = () => {
+          stop();
+          signal.removeEventListener('abort', onAbort);
+        };
+        signal.addEventListener('abort', onAbort);
+      }),
+    [queryClient],
+  );
 }

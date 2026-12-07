@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
+import type { FakeServer } from './fake/fakeServer';
+import type { Worktree } from './protocol/entities';
+import { makeWorktree } from './fake/fixtures';
 import { commandsSince } from './test/appHelpers';
 import { renderApp } from './test/renderApp';
 
@@ -22,6 +25,32 @@ const cardIds = (cellEl: HTMLElement) =>
   within(cellEl)
     .queryAllByTestId('kanban-card')
     .map((c) => c.getAttribute('data-task-id'));
+
+/**
+ * Two open northwind worktrees with no node, so both can close: charlie, with the
+ * `charlie` fields over its own, and foxtrot.
+ */
+function twoClosable(server: FakeServer, charlie: Partial<Worktree> = {}) {
+  server.change({ kind: 'worktree', ids: ['northwind-charlie', 'northwind-foxtrot'] }, (w) => {
+    w.worktrees['northwind-charlie'] = {
+      ...w.worktrees['northwind-charlie']!,
+      isClosed: false,
+      branch: 'feat/idle',
+      ...charlie,
+    };
+    w.worktrees['northwind-foxtrot'] = makeWorktree({
+      id: 'northwind-foxtrot',
+      nato: 'foxtrot',
+      branch: 'feat/old',
+    });
+  });
+}
+
+/** The close operation of a worktree, as the fake server ran it. */
+const closeOp = (server: FakeServer, worktreeId: string) =>
+  Object.values(server.world.operations).find(
+    (op) => op.kind === 'close' && op.worktreeId === worktreeId,
+  )!;
 
 /** jsdom has no drag: a stub carries the data the way a browser would. */
 function dataTransfer() {
@@ -125,8 +154,61 @@ describe('the desk modes', () => {
     expect(within(card('NORT-20')).getByLabelText('PR #130')).toBeInTheDocument();
     const done = cell('northwind', 'Done');
     expect(cardIds(done)).toHaveLength(3);
-    expect(done).toHaveTextContent('1 more done');
     expect(done).toHaveTextContent('1 can close');
+
+    // "1 more done" unfolds the fourth done row, and folds it again.
+    const user = userEvent.setup();
+    await user.click(within(done).getByRole('button', { name: '1 more done' }));
+    expect(cardIds(done)).toHaveLength(4);
+    const fold = within(done).getByRole('button', { name: 'Fold 1 done' });
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await user.click(fold);
+    expect(cardIds(done)).toHaveLength(3);
+  });
+
+  it('closes every worktree of the can-close line, each close ended before the next starts', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: ONE_PROJECT });
+    twoClosable(server);
+    const done = cell('northwind', 'Done');
+    await waitFor(() => expect(done).toHaveTextContent('2 can close'));
+
+    await user.click(within(done).getByRole('button', { name: 'Close all' }));
+    await waitFor(() => expect(done).not.toHaveTextContent('can close'));
+    const charlie = closeOp(server, 'northwind-charlie');
+    const foxtrot = closeOp(server, 'northwind-foxtrot');
+    expect([charlie.state, foxtrot.state]).toEqual(['done', 'done']);
+    expect(charlie.endedAt! <= foxtrot.startedAt).toBe(true);
+  });
+
+  it('goes on past a refused close, and shows it as a row that opens the Worktree card', async () => {
+    const user = userEvent.setup();
+    const { server, router } = await renderApp({ url: ONE_PROJECT });
+    twoClosable(server, { dirtyFiles: 2 });
+    const done = cell('northwind', 'Done');
+    await waitFor(() => expect(done).toHaveTextContent('2 can close'));
+
+    await user.click(within(done).getByRole('button', { name: 'Close all' }));
+    const refused = await within(done).findByRole('group', { name: 'Not closed, northwind' });
+    expect(refused).toHaveTextContent('Worktree has uncommitted changes');
+    await waitFor(() => expect(server.world.worktrees['northwind-foxtrot']!.isClosed).toBe(true));
+    // The refused worktree leaves the count for its row.
+    await waitFor(() => expect(done).not.toHaveTextContent('can close'));
+
+    await user.click(within(refused).getByRole('button', { name: /charlie/ }));
+    expect(router.state.location.pathname).toBe('/desk/kanban/worktree/northwind-charlie');
+    const slot = screen.getByRole('dialog', { name: 'Worktree northwind charlie' });
+    expect(within(slot).getByRole('button', { name: 'More close actions' })).toBeInTheDocument();
+
+    // A worktree that is no longer open has no card: the slot collapses, and the row goes.
+    act(() =>
+      server.change({ kind: 'worktree', ids: ['northwind-charlie'] }, (w) => {
+        w.worktrees['northwind-charlie']!.isClosed = true;
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/desk/kanban'));
+    expect(screen.queryByTestId('slot-card')).not.toBeInTheDocument();
+    expect(within(done).queryByRole('group', { name: 'Not closed, northwind' })).toBeNull();
   });
 
   it('marks a lane head whose project has a Project warning, in the board and the list', async () => {

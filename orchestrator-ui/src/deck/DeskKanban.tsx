@@ -1,11 +1,17 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useOperationEnd } from '../api/operations';
 import { useSetStatus } from '../api/tasks';
 import { useWorld } from '../api/useWorld';
-import { deskLanes, rank, type DeskLane } from '../canvas/lanes';
+import { useCloseWorktree } from '../api/worktrees';
+import { CloseChip } from '../canvas/CloseChip';
+import { deskLanes, rank, type Closable, type DeskLane } from '../canvas/lanes';
 import { LaneHead } from '../canvas/LaneHead';
 import { projectOrder } from '../selectors/laneColour';
 import { ZONES, type Zone } from '../protocol/progress';
 import { attentionNodes } from '../selectors/attention';
+import { endReason, refusedClose } from '../selectors/operations';
+import { useOperationList } from '../console/useConsole';
+import type { Worktree } from '../protocol/entities';
 import { dropStatus, zoneLabel } from '../selectors/deck';
 import { deriveGraph, type GraphNode } from '../selectors/graph';
 import { cardOf, useCard } from '../nav/useCard';
@@ -14,6 +20,7 @@ import { useLoc } from '../nav/useNav';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
+import { useBulkRun } from '../ui/useBulkRun';
 import { KanbanCard } from './KanbanCard';
 import listStyles from './DeckList.module.css';
 import styles from './DeskKanban.module.css';
@@ -29,8 +36,21 @@ const DONE_SHOWN = 3;
 export function DeskKanban() {
   const { world, status, errors, retry } = useWorld();
   const loc = useLoc();
-  const { expandedNodeId } = useCard();
+  const { expandedNodeId, open } = useCard();
   const setStatus = useSetStatus();
+  const closeWorktree = useCloseWorktree();
+  const operationEnd = useOperationEnd();
+  const bulk = useBulkRun();
+  const ops = useOperationList();
+  // Close all stops when the board leaves.
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    abort.current = controller;
+    return () => controller.abort();
+  }, []);
+  // The lanes whose Done cell shows every done node.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const lanes = useMemo(
     () => deskLanes(deriveGraph(world, { filters: loc.filters }), projectOrder(world)),
     [world, loc.filters],
@@ -102,6 +122,38 @@ export function DeskKanban() {
     };
   };
 
+  /** A lane's closable worktrees, split by whether their latest close ended badly. */
+  const closeState = (lane: DeskLane) => {
+    const refused: { worktree: Worktree; reason: string }[] = [];
+    const closable: Closable[] = [];
+    for (const c of lane.closable) {
+      const op = refusedClose(ops, c.worktree.id);
+      if (op) refused.push({ worktree: c.worktree, reason: endReason(op) });
+      else closable.push(c);
+    }
+    return { refused, closable };
+  };
+
+  /**
+   * Close the lane's closable worktrees in turn. Each close ends before the next starts:
+   * the server locks per worktree, not per repository. A refused close loses no work, so
+   * there is no confirm. A refused start says so over the board.
+   */
+  const closeAll = async (targets: Closable[]) => {
+    const signal = abort.current!.signal;
+    const { failure } = await bulk.run(targets, async ({ worktree }: Closable) => {
+      const { operationId } = await closeWorktree.mutateAsync({ worktreeId: worktree.id });
+      await operationEnd(operationId, signal);
+    });
+    if (failure && !signal.aborted) setDropError(failure);
+  };
+  const toggleFold = (laneId: string) =>
+    setUnfolded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(laneId)) next.add(laneId);
+      return next;
+    });
+
   const count = (zone: Zone) =>
     lanes.reduce((n, lane) => n + lane.nodes.filter(({ look }) => look.zone === zone).length, 0);
 
@@ -109,10 +161,13 @@ export function DeskKanban() {
     const list = lane.nodes
       .filter(({ look }) => look.zone === zone)
       .sort((a, b) => rank(a) - rank(b));
-    // The Done zone folds to three rows and a count.
-    const shown = zone === 'done' ? list.slice(0, DONE_SHOWN) : list;
-    const more = list.length - shown.length;
-    const close = zone === 'done' ? lane.closable.length : 0;
+    // The Done zone folds to three rows and a count, which unfolds.
+    const unfold = unfolded.has(lane.id);
+    const shown = zone === 'done' && !unfold ? list.slice(0, DONE_SHOWN) : list;
+    const more = zone === 'done' ? list.length - DONE_SHOWN : 0;
+    // A worktree whose close was refused leaves the count for a row of its own.
+    const { refused, closable } =
+      zone === 'done' ? closeState(lane) : { refused: [], closable: [] };
     return (
       <section
         key={zone}
@@ -132,8 +187,43 @@ export function DeskKanban() {
             onDragEnd={endDrag}
           />
         ))}
-        {more > 0 && <div className={styles.more}>{more} more done</div>}
-        {close > 0 && <div className={styles.more}>{close} can close</div>}
+        {more > 0 && (
+          <button
+            type="button"
+            className={`bareButton ${styles.more} ${styles.fold}`}
+            aria-expanded={unfold}
+            onClick={() => toggleFold(lane.id)}
+          >
+            {unfold ? `Fold ${more} done` : `${more} more done`}
+          </button>
+        )}
+        {closable.length > 0 && (
+          <div className={styles.more}>
+            {closable.length} can close
+            <AppButton
+              variant="quiet"
+              className={styles.act}
+              icon={actionIcon('closeWorktree')}
+              disabled={bulk.busy}
+              processingChildren="Closing…"
+              onClick={() => closeAll(closable)}
+            >
+              Close all
+            </AppButton>
+          </div>
+        )}
+        {refused.length > 0 && (
+          <div className={styles.refused} role="group" aria-label={`Not closed, ${lane.label}`}>
+            {refused.map(({ worktree, reason }) => (
+              <CloseChip
+                key={worktree.id}
+                worktree={worktree}
+                reason={reason}
+                onOpen={(w) => open({ kind: 'worktree', id: w.id }, false)}
+              />
+            ))}
+          </div>
+        )}
       </section>
     );
   };

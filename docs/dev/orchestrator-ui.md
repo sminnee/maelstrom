@@ -2147,13 +2147,19 @@ project subheading above each lane's rows in the open tab.
 no library. Each lane has its lane head and a 9 px lane bar in its lane colour, from `deskLanes`.
 `deck/KanbanCard.tsx` draws a node that works or waits as a card with its note, and each other
 node as one quiet row. A built quiet row shows its clean-up flag as an icon, then its PR. Done
-shows three rows, then "N more done" and "N can close". `dataTransfer` cannot be read during a drag over, so the
+shows three rows, then "N more done" and "N can close". "N more done" is a toggle that unfolds
+the rest of the done rows. "N can close" has Close all: it runs the lane's closable worktrees
+through `useBulkRun`, and waits on `useOperationEnd` before the next close starts. The server
+locks per worktree, not per repository, so parallel closes could race on the shared repository.
+A worktree whose latest close ended badly (`refusedClose`) leaves the count. It shows below
+"N can close" as a `CloseChip` with the refusal, and opens the Worktree card. `dataTransfer` cannot be read during a drag over, so the
 component holds the dragged node itself. `dropStatus` in `selectors/deck.ts` decides each drop.
 With lanes, the board is one grid: the zone heads in a sticky row, then per lane a header and
 five cells. Each cell is a drop target, and it takes only a card of its own lane. The laned board
 scrolls as a whole, so a frame round it holds the drop error in view.
 `shell/Desk.tsx` draws the desk tools, then the mode. In kanban and list, `deck/SlotCard.tsx`
-draws the open card at the view's right edge, round `ExpandedCard`.
+draws the open card at the view's right edge: `ExpandedCard` for a node, `WorktreeCardBody` for a
+worktree. A card whose node no longer draws, or whose worktree is no longer open, collapses.
 
 **One screen at a time.** The location gives the screen: the panel tab, else the card's detail,
 over the view. A row links to a node's card, and the detail's links add a session or a document

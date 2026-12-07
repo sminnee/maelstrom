@@ -1395,6 +1395,7 @@ _Avoid_: Wire, edge
 The row of chips below a **Lane** that lists each open worktree that holds no node, or only done
 nodes. Each chip names the worktree and why it can close: "#N merged", "detached" or "no task".
 The done nodes of such a worktree are not drawn. A chip opens the **Worktree card**.
+The kanban shows the row as a count in the Done cell, with Close all.
 _Avoid_: Empty boxes, idle worktrees
 
 **Zone**:
@@ -1417,7 +1418,8 @@ a control: it opens the **Worktree card**.
 _Avoid_: Worktree frame, sub-lane
 
 **Worktree card**:
-The card a **Worktree box** label or a **Can close row** chip opens on the canvas. It holds the worktree's controls, as
+The card a **Worktree box** label or a **Can close row** chip opens, on the canvas or at the
+right edge of the kanban. It holds the worktree's controls, as
 the **Task bar** does, and it starts a free agent in the worktree. The canvas shows
 one card at a time, a node's or a worktree's.
 _Avoid_: Worktree popover, box card, worktree panel
