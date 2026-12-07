@@ -1350,33 +1350,45 @@ the desk, or it has a live agent, so running work is always visible.
 _Avoid_: board
 
 **Lane**:
-One project's line on the **Canvas**, across every zone, in the project's lane colour. The line
-holds no node. Each **Follows row** and each **Loose row** of the project is a branch of the
-line. `canvas/lanes.ts` gives the geometry.
+One project's part of the **Canvas**: its head, its **Train lines**, then its **Trunk**. The lane
+has the project's lane colour. A project whose tasks all sit on the train line of another lane
+has a lane only for its other content or its **Project warnings**. `canvas/lanes.ts` gives the geometry.
 _Avoid_: Swimlane, track, band
 
+**Train line**:
+A set of tasks that drawn follows links join, directly or through other tasks, on one level line.
+Each task is a stop, in the column of its zone. The line runs from its leftmost stop to its
+rightmost stop. It sits in the **Lane** of the first project, in lane order, that has a task on
+it. Each segment has the lane colour of the follower at its left end, so a change of colour shows
+a step to another project. A stop of another project names its project before its title.
+_Avoid_: Chain, track, metro line
+
 **Follows row**:
-A row of nodes of one **Lane** that the lane line joins: each node follows the node to its right.
-The row can cross zones. It turns back to the lane line at the end of the zone of its rightmost
-node. A second follower of one node sits on a row below, and a 45° branch joins it to that node.
+A row of one **Train line**: each node follows the node to its right. The row can cross zones,
+and it stops at its rightmost node. A second follower of one node sits on a row below, and a 45°
+branch joins it to that node.
 _Avoid_: Track, chain row
 
+**Trunk**:
+The line of a **Lane**, across every zone, below its **Train lines**. Its **Loose rows** branch
+off it, and its free agents sit below them. A lane with no **Loose node** and no free agent has
+no trunk.
+_Avoid_: Lane line
+
 **Loose node**:
-A task node that no **Follows row** holds. It follows no drawn node of its **Lane** in its zone
-or a later zone, and no drawn node of the lane in its zone or an earlier zone follows it. It
-hangs on a short stub below the line of a **Loose row**. On the line means an order. Below the
-line means no order.
+A task node with no drawn follows link: it follows no drawn task, and no drawn task follows it. It
+hangs on a short stub below the line of a **Loose row**. On a line means an order. Below a line
+means no order.
 _Avoid_: Unlinked node, orphan
 
 **Loose row**:
-A branch of the lane line in one zone, with the **Loose nodes** of that zone below it. The Loose
-rows of a zone sit below its Follows rows.
+A branch of the **Trunk** in one zone, with the **Loose nodes** of that zone below it.
 
 **Follows link**:
-A thin line on the **Canvas** from a node to a node that it follows, for a link that no
-**Follows row** and no branch shows: a second followed task, a task of another project, or a
-followed task that is left of its follower. A link that a path through unfinished tasks implies
-draws nothing.
+A thin line on the **Canvas** from a node to a node that it follows, inside one **Train line**,
+for a link that no **Follows row** and no branch shows: a second followed task, or a followed
+task that is left of its follower. A link that a path through unfinished tasks implies draws
+nothing.
 _Avoid_: Wire, edge
 
 **Can close row**:
