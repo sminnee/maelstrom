@@ -74,13 +74,13 @@ export function NotificationsBlock({
       return;
     }
     const { key: serverKey } = key.data ?? (await key.refetch()).data!;
-    setKinds(await saveDevice(api, device, await subscribe(env, serverKey), PUSH_KINDS));
+    setKinds(await saveDevice(api, device, await subscribe(env, serverKey), PUSH_KINDS, env.form));
   };
 
   const toggleKind = async (kind: AttentionKind, on: boolean) => {
     const next = PUSH_KINDS.filter((k) => (k === kind ? on : kinds?.includes(k)));
     const { key: serverKey } = key.data!;
-    setKinds(await saveDevice(api, device, await subscribe(env, serverKey), next));
+    setKinds(await saveDevice(api, device, await subscribe(env, serverKey), next, env.form));
   };
 
   const turnOff = async () => {

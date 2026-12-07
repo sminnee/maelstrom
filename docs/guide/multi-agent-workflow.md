@@ -202,6 +202,16 @@ opens the task, the session or the document. To turn it on with an iPhone on the
 The About box also picks the kinds that notify. Each device has its own choice. A desktop
 browser turns them on the same way, with no Home Screen step.
 
+Maelstrom notifies only the device you are at:
+
+- While you use the app, and it is in front, no notification goes out.
+- When you used maelstrom in a desktop browser with notifications on in the last 10 minutes, only
+  that desktop gets it.
+- Else every device gets it, your phone too.
+
+Only input in maelstrom counts. When you work in another app for 10 minutes, your phone gets the
+notifications.
+
 ### How many at once?
 
 The limit is your attention, not the machine. Each agent needs review when it finishes.

@@ -14,6 +14,9 @@ export const PUSH_KINDS: readonly AttentionKind[] = [
   'ci_failed',
 ];
 
+/** A **Device form**: whether a **Push device** is a desktop or a mobile (a phone or a tablet). */
+export type PushForm = 'desktop' | 'mobile';
+
 /** A browser's push subscription, as `PushSubscription.toJSON()` gives it. */
 export interface SubscriptionBody {
   endpoint: string;
@@ -46,14 +49,16 @@ export function usePushDevice(id: string) {
   return useQuery({ queryKey: keys.push.device(id), queryFn: () => readDevice(api, id) });
 }
 
-/** Replace the device's subscription and kinds. */
+/** Replace the device's subscription, kinds and form. */
 export async function saveDevice(
   api: ApiClient,
   id: string,
   subscription: SubscriptionBody,
   kinds: readonly AttentionKind[],
+  form: PushForm,
 ): Promise<AttentionKind[]> {
-  return (await api.put<{ kinds: AttentionKind[] }>(devicePath(id), { subscription, kinds })).kinds;
+  const body = { subscription, kinds, form };
+  return (await api.put<{ kinds: AttentionKind[] }>(devicePath(id), body)).kinds;
 }
 
 export function deleteDevice(api: ApiClient, id: string): Promise<unknown> {
@@ -63,6 +68,23 @@ export function deleteDevice(api: ApiClient, id: string): Promise<unknown> {
 /** Push a test notification to the device alone. The push service's HTTP status. */
 export async function testDevice(api: ApiClient, id: string): Promise<number> {
   return (await api.post<{ status: number }>(`${devicePath(id)}/test`)).status;
+}
+
+/** A **Presence report**: what one open app says about the user. */
+export interface PresenceReport {
+  /** The browser's **Push device** id. */
+  device: string;
+  /** The app is in front and has the focus. */
+  focused: boolean;
+  /** The seconds since the last input. */
+  idleSecs: number;
+  /** The screen is locked, by the Idle Detection API. */
+  locked: boolean;
+}
+
+/** Send the **Presence report** of the open app `app`: one browser tab. */
+export function reportPresence(api: ApiClient, app: string, report: PresenceReport) {
+  return api.put<object>(`/api/push/presence/${encodeURIComponent(app)}`, report);
 }
 
 function devicePath(id: string): string {
