@@ -17,9 +17,9 @@
 .title {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-md);
+  font-size: var(--text-heading);
   font-weight: 700;
-  line-height: calc(var(--u) * 2.5);
+  line-height: var(--leading-heading);
 }
 .project {
   font-family: var(--font-mono);
@@ -36,7 +36,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .operation[data-ended] {

@@ -56,7 +56,7 @@
   text-align: right;
 }
 .time {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   white-space: nowrap;
 }
@@ -92,7 +92,7 @@
 }
 .note,
 .system {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   font-family: var(--font-mono);
 }
@@ -103,7 +103,7 @@
   display: flex;
   align-items: center;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   font-family: var(--font-mono);
 }
@@ -118,7 +118,7 @@
   display: flex;
   align-items: center;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   font-family: var(--font-mono);
 }
@@ -156,7 +156,7 @@
 }
 .decision {
   margin-left: auto;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .error {
@@ -165,7 +165,7 @@
 .reason {
   flex-basis: 100%;
   white-space: pre-wrap;
-  line-height: var(--leading-prose);
+  line-height: var(--prose-row);
 }
 .deferred {
   display: flex;
@@ -182,7 +182,7 @@
   color: var(--slate);
 }
 .deferredWhere {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--seal-text);
 }
 /* The same ledger row a tool call draws: both are collapsed disclosures of
@@ -215,8 +215,8 @@
   gap: var(--u);
   align-items: baseline;
   padding: 0 var(--u);
-  font-size: var(--text-sm);
-  line-height: var(--leading-ui);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .skillLabel {
   font-family: var(--font-mono);
@@ -224,13 +224,13 @@
 }
 .skillName {
   font-family: var(--font-mono);
-  font-weight: var(--weight-semibold);
+  font-weight: 700;
 }
 .rawEventHead {
   padding: 0 var(--u);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--leading-ui);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .rawJson {
   overflow-x: auto;
@@ -238,7 +238,7 @@
   padding: var(--u);
   border-top: 1px solid var(--hairline);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--leading-ui);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
   white-space: pre;
 }

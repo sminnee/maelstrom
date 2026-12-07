@@ -4,7 +4,7 @@ import { SCENARIOS, screenOf, type ScenarioName } from './scenarios';
 export function ScenarioIndex() {
   return (
     <main style={{ height: '100%', overflow: 'auto', padding: 'var(--u-2)', maxWidth: '40rem' }}>
-      <h1 style={{ fontSize: 'var(--text-lg)' }}>Scenarios</h1>
+      <h1 style={{ fontSize: 'var(--text-heading)' }}>Scenarios</h1>
       <ul style={{ padding: 0, listStyle: 'none' }}>
         {Object.entries(SCENARIOS).map(([name, { about }]) => (
           <li key={name} style={{ marginBottom: 'var(--u-2)' }}>

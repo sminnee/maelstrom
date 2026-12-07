@@ -25,7 +25,7 @@
   align-items: center;
   gap: var(--u-half);
   padding: var(--u-half) var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--ink);
   background: var(--bg-hover);
   border: 1px solid var(--hairline);

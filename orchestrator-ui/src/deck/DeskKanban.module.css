@@ -84,7 +84,7 @@
 .more {
   padding-left: calc(var(--u) * 2.75);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.5);
   color: var(--slate);
 }
@@ -112,7 +112,7 @@ div.more {
   border: 0;
   background: none;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
   line-height: calc(var(--u) * 2);
   color: var(--slate);
@@ -130,7 +130,7 @@ div.more {
   gap: calc(var(--u) / 4);
   padding-left: calc(var(--u) * 2.75);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
 /* A cell is narrow, so a refusal wraps under its chip. */
@@ -154,5 +154,5 @@ div.more {
   border-radius: var(--radius-code);
   background: var(--panel);
   color: var(--seal-text);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }

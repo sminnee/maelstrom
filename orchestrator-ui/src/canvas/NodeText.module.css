@@ -22,7 +22,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   font-weight: 700;
   line-height: var(--u-2);
   color: var(--ink);
@@ -34,7 +34,7 @@
   min-width: 0;
   overflow: hidden;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
   white-space: nowrap;
@@ -53,7 +53,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: 15px;
   color: var(--slate);
 }
@@ -64,7 +64,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: var(--u-2);
   color: var(--slate);
 }

@@ -30,7 +30,7 @@
 }
 .quietTitle {
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.5);
   color: var(--slate);
 }

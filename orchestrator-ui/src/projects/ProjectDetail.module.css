@@ -17,7 +17,7 @@
   gap: calc(var(--u) * 0.75) calc(var(--u) * 2.5);
   margin: 0;
   padding: calc(var(--u) * 2) 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
 .facts dt {
@@ -55,7 +55,7 @@
   background: none;
   font: inherit;
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   font-weight: 500;
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);

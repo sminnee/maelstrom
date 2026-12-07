@@ -14,7 +14,7 @@
   min-height: calc(var(--control) + var(--u));
   border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 .service {
   font-family: var(--font-mono);

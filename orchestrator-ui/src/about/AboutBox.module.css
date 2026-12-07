@@ -40,7 +40,7 @@ dialog.box[open] {
 }
 .lede {
   margin: calc(var(--u) * 0.5) 0 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }
@@ -86,14 +86,14 @@ dialog.box[open] {
 .release {
   flex: none;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   white-space: nowrap;
   color: var(--slate);
 }
 .state {
   margin-left: auto;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .last {
@@ -102,7 +102,7 @@ dialog.box[open] {
   align-items: center;
   gap: var(--u);
   flex-basis: 100%;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }
@@ -128,12 +128,12 @@ dialog.box[open] {
   display: grid;
   flex: 1;
   min-width: 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--ink);
 }
 .hostName span {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .spark {
@@ -147,7 +147,7 @@ dialog.box[open] {
 .figure {
   flex: none;
   width: calc(var(--u) * 7.25);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -155,7 +155,7 @@ dialog.box[open] {
 }
 .browser {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 
@@ -167,7 +167,7 @@ dialog.box[open] {
   margin: 0;
   padding: calc(var(--u) * 2) calc(var(--u) * 3.5);
   border-top: 1px solid var(--hairline);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
 .facts dt {
@@ -182,7 +182,7 @@ dialog.box[open] {
 /* Mono Means Literal: a path and a skill name are names on disk. */
 .mono {
   font-family: var(--font-mono);
-  font-size: 0.92em;
+  font-size: var(--text-code-inline);
 }
 .faint {
   color: var(--slate);
@@ -232,5 +232,5 @@ dialog.box[open] {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }

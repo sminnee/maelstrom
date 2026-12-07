@@ -12,7 +12,7 @@
 .context {
   border-left: 2px solid var(--hairline);
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* The heading is the fold's control, so it takes the whole row and a pointer. */
 .contextHead {
@@ -20,7 +20,7 @@
   gap: var(--u);
   align-items: center;
   padding: var(--u) var(--u-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
   color: var(--slate);
@@ -56,7 +56,7 @@
   align-self: flex-start;
   margin-left: var(--u-2);
   margin-bottom: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* The dock register: one band, laid out across rather than down. */
 .decision[data-variant='dock'][data-binary] {
@@ -134,7 +134,7 @@
   background: var(--panel);
   box-shadow: var(--shadow-float);
   color: var(--slate);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 
 /*
@@ -170,7 +170,7 @@
 .said {
   padding-left: calc(var(--u) * 1.25);
   border-left: 3px solid var(--spray);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 
@@ -189,7 +189,7 @@
 }
 .decision[data-variant='session'] [data-role='prompt-text'] {
   font-family: var(--font-ui);
-  font-size: var(--text-md);
+  font-size: var(--text-ui);
   font-weight: 700;
   line-height: var(--line);
 }

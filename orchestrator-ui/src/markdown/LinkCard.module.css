@@ -8,7 +8,7 @@
   margin-block: var(--u);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-panel);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   max-width: 100%;
   --card-rule: var(--hairline);
   --card-mark: var(--ink);
@@ -54,7 +54,7 @@
 .detail {
   flex: none;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 
@@ -63,7 +63,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 

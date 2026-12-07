@@ -52,7 +52,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   text-align: left;
   cursor: pointer;
 }
@@ -88,7 +88,7 @@
 .step {
   flex: none;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 .target {
   color: var(--slate);
@@ -104,7 +104,7 @@
   background: transparent;
   color: var(--slate);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   cursor: pointer;
 }
 .more:hover {

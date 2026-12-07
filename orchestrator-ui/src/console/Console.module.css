@@ -113,7 +113,7 @@
   min-height: calc(var(--u) * 5);
   padding: 0 var(--u-2) 0 var(--edge);
   border-bottom: 1px solid var(--hairline);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   cursor: pointer;
 }
 .option:hover {
@@ -133,11 +133,11 @@
 .target {
   max-width: calc(var(--u) * 20);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .when {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   font-variant-numeric: tabular-nums;
 }

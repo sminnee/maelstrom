@@ -9,18 +9,18 @@ import { lineOffences, SRC, sourceFiles } from '../test/sourceGate';
  * not follow the narrow layout's scale.
  */
 const TOKENS = [
-  'sm',
-  'ui',
-  'control',
-  'md',
-  'lg',
-  'xl',
-  'caption',
-  'label',
-  'body',
   'title',
+  'heading',
+  'ui',
+  'small',
+  'meta',
+  'reading',
+  'control',
   'code',
   'code-gutter',
+  'code-inline',
+  'label',
+  'caption',
 ];
 
 const ALLOWED = new RegExp(
@@ -49,8 +49,7 @@ describe('the font-size gate', () => {
       '  font-size: var(--text-xs);',
       '  font-size: 1rem;',
       '  /* font-size: 9px; */',
-      '  font-size: var(--text-sm);',
-      '  font-size: var(--text-md) !important;',
+      '  font-size: var(--text-small) !important;',
       '  font-size: 0.92em;',
       '  font-size: inherit;',
       '  font: 11px/1.4 sans-serif;',
@@ -60,7 +59,7 @@ describe('the font-size gate', () => {
       '2: font-size: 11px;',
       '3: font-size: var(--text-xs);',
       '4: font-size: 1rem;',
-      '10: font: 11px/1.4 sans-serif;',
+      '9: font: 11px/1.4 sans-serif;',
     ]);
   });
 
@@ -68,7 +67,7 @@ describe('the font-size gate', () => {
     const tsx = [
       "<p style={{ fontSize: 12, color: 'red' }} />",
       "<p style={{ fontSize: 'var(--text-2xs)' }} />",
-      "<p style={{ fontSize: 'var(--text-sm)', color: 'red' }} />",
+      "<p style={{ fontSize: 'var(--text-small)', color: 'red' }} />",
     ].join('\n');
     expect(lineOffences(tsx, offends)).toEqual([
       "1: <p style={{ fontSize: 12, color: 'red' }} />",

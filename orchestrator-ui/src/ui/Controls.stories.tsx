@@ -41,7 +41,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     <div style={{ display: 'grid', gap: 'var(--u)' }}>
       <span
         style={{
-          fontSize: 'var(--text-sm)',
+          fontSize: 'var(--text-small)',
           letterSpacing: 'var(--tracking-micro)',
           textTransform: 'uppercase',
           color: 'var(--slate)',
@@ -93,7 +93,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
         } as CSSProperties
       }
     >
-      <h2 style={{ margin: 0, fontSize: 'var(--text-ui)' }}>{heading}</h2>
+      <h2 style={{ margin: 0, fontSize: 'var(--text-small)' }}>{heading}</h2>
       <Row label="AppButton — the four variants">
         <AppButton>Stop</AppButton>
         <AppButton variant="ink" onClick={later} processingChildren="Launching">

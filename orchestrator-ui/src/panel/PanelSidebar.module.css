@@ -9,7 +9,7 @@
 .project + .project {
   margin-top: var(--unit);
 }
-/* A mono heading, as a popover's group has. */
+/* A label, as a popover's group has. */
 .heading {
   padding: var(--u-half) calc(var(--u) * 1.5);
   font-family: var(--font-mono);
@@ -52,13 +52,13 @@
   min-width: 0;
 }
 .none {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-style: italic;
   white-space: nowrap;
 }
 .count {
   flex: none;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 .close {

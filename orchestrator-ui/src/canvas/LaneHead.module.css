@@ -5,12 +5,13 @@
   height: calc(var(--u) * 2.25);
   border-radius: var(--radius-chip);
 }
+/* A lane's own name keeps the lane colour over the label's Slate. */
 .named {
   width: auto;
   padding: 0 var(--u);
+  white-space: nowrap;
   color: var(--prussian);
 }
-.named,
 .laneName {
   font-family: var(--font-mono);
   font-size: var(--text-label);

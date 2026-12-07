@@ -1,10 +1,9 @@
-/* This list reads at `--text-sm`, where a full prose row is two lines. The gaps
-   scale with the size. */
+/* Quiet prose at `--text-small`: its gaps follow the size, not `--prose-row`. */
 .said {
-  font-size: var(--text-sm);
-  line-height: var(--leading-prose);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 
-  --prose-gap: var(--text-sm);
-  --prose-gap-tight: calc(var(--text-sm) / 2);
-  --prose-gap-loose: calc(var(--text-sm) * 2);
+  --prose-gap: var(--text-small);
+  --prose-gap-tight: calc(var(--text-small) / 2);
+  --prose-gap-loose: calc(var(--text-small) * 2);
 }

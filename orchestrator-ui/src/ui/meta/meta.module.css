@@ -49,7 +49,7 @@
   gap: calc(var(--u) / 4);
   flex: none;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   line-height: calc(var(--u) * 2.25);
   white-space: nowrap;
@@ -93,7 +93,7 @@ a.pr[data-tone='bad']:hover {
   gap: calc(var(--u) / 2) var(--u);
   min-width: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-meta);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }

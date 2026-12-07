@@ -17,7 +17,7 @@
 /* The branch gives way: a long one wraps rather than pushing the card wider. */
 .name {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: 1.4;
   color: var(--slate);
 }
@@ -31,7 +31,7 @@
   flex-wrap: wrap;
   gap: var(--u-half) var(--u);
   align-items: center;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 /* An empty row would still take a gap. */
 .links:empty,

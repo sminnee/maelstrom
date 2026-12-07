@@ -51,7 +51,7 @@ function Label({ children }: { children: ReactNode }) {
   return (
     <span
       style={{
-        fontSize: 'var(--text-sm)',
+        fontSize: 'var(--text-small)',
         letterSpacing: 'var(--tracking-micro)',
         textTransform: 'uppercase',
         color: 'var(--slate)',

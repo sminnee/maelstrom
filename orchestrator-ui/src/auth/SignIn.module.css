@@ -20,13 +20,13 @@
 }
 .title {
   margin: 0 0 var(--u);
-  font-size: var(--text-xl);
+  font-size: var(--text-title);
 }
 .rule {
   display: flex;
   align-items: center;
   gap: var(--u);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .rule::before,
@@ -52,12 +52,12 @@
 .command code {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--ink);
   user-select: all;
 }
 .faint {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }

@@ -36,7 +36,7 @@
   align-items: center;
   gap: calc(var(--u) * 0.625);
   min-height: 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   font-weight: 500;
   color: var(--slate);
   white-space: nowrap;
@@ -57,6 +57,6 @@
 }
 .title {
   min-width: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }

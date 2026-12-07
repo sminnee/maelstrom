@@ -51,7 +51,7 @@
 .heading {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-lg);
+  font-size: var(--text-heading);
   font-weight: 700;
   line-height: 24px;
   color: var(--ink);
@@ -95,7 +95,7 @@
 }
 .aside {
   min-width: 0;
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .main {

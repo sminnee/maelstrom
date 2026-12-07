@@ -265,7 +265,7 @@ transformed. Inline literals like \`--measure-prose\` sit inside prose.
 
 \`\`\`css
 .markdown {
-  font-size: var(--text-md);
+  font-size: var(--text-ui);
 }
 \`\`\`
 
@@ -277,7 +277,7 @@ Working detail reads at the smaller rank. It holds \`--text-ui\` and a
 
 | Token | Value |
 | --- | --- |
-| \`--text-md\` | 16px |
+| \`--text-ui\` | 15px |
 | \`--measure-prose\` | 80ch |
 `;
 

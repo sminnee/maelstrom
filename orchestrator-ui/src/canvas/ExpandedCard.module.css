@@ -12,9 +12,9 @@
   margin: 0;
   padding-top: var(--u-half);
   font-family: var(--font-ui);
-  font-size: var(--text-md);
+  font-size: var(--text-heading);
   font-weight: 700;
-  line-height: calc(var(--u) * 2.5);
+  line-height: var(--leading-heading);
   color: var(--ink);
 }
 .facts {
@@ -25,7 +25,7 @@
   margin: 0 var(--u);
   overflow: hidden;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
   white-space: nowrap;
@@ -37,7 +37,7 @@
   min-width: 0;
   margin: 0 var(--u);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
 }
 .document {
@@ -95,7 +95,7 @@
   padding-left: calc(var(--u) * 1.25);
   border-left: 3px solid var(--spray);
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-small);
   line-height: calc(var(--u) * 2.25);
   color: var(--slate);
 }

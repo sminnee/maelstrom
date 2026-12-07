@@ -34,7 +34,7 @@
   gap: var(--u);
 }
 .detail {
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 /* The confirm question, in the menu's place. */

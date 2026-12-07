@@ -5,7 +5,7 @@
   gap: calc(var(--u) * 1.25);
   min-width: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
   white-space: nowrap;
 }
@@ -17,15 +17,15 @@
   min-width: 0;
   margin-left: calc(var(--u) * -1.5);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--slate);
 }
 .title {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: var(--text-lg);
+  font-size: var(--text-heading);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: var(--leading-heading);
   color: var(--ink);
 }
 .pager {
@@ -60,7 +60,7 @@
   margin: 0;
   padding: var(--u) calc(var(--u) * 2.5);
   border-top: 1px solid var(--hairline);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   color: var(--seal-text);
 }
 /* Keep editing is quiet, but still a thumb target on the narrow layout. */

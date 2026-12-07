@@ -13,7 +13,7 @@
   border: 0;
   background: none;
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
   line-height: calc(var(--u) * 2);
   color: var(--slate);

@@ -21,32 +21,41 @@
   /* Over the main view, the panel and an open card. */
   --z-console: 20;
 
-  /* Nine sizes, each with one job, and the code sizes. The narrow layout re-points all of
-     them below. */
-  --text-sm: 12px;
-  --text-ui: 13px;
-  --text-control: 14px;
-  --text-md: 16px;
-  --text-lg: 18px;
-  --text-xl: 21px;
+  /* The rows of the guide's size table (`docs/design/brand-guide.md`, Type), and the Metadata
+     table's 12px facts. The narrow layout re-points each of them below. */
+  /* Title: a name or a figure that heads a box, at 800. */
+  --text-title: 28px;
+  /* Section heading: a heading in a box, a dialog title, a section head. */
+  --text-heading: 18px;
+  /* UI text: body text, a field's value, a dialog's or a card's text. */
+  --text-ui: 15px;
+  /* Small UI: a row in a list, table or menu; a button; a chip's text; quiet prose. */
+  --text-small: 13px;
+  /* A fact in a facts row, a PR, a Comm, the clean-up flag: the Metadata table. */
+  --text-meta: 12px;
+  /* Reading: the body of a plan or a document. */
+  --text-reading: 16.5px;
+  /* Block code, such as a diff, and its line numbers. The narrow layout makes them an
+     exception to the Phone Type Rule. */
+  --text-code: 12.5px;
+  --text-code-gutter: 12.5px;
+  /* Inline code: of its parent's size, on a ground chip (`base.css`). */
+  --text-code-inline: 0.86em;
+  /* Label: a tag and a mono label (`.eyebrow`). */
+  --text-label: 11px;
   /* The caption under a narrow button's icon. */
   --text-caption: 11px;
-  /* A tag and a mono label. */
-  --text-label: 11px;
-  /* Body text in the brand's controls and panels. */
-  --text-body: 15px;
-  /* The guide's Title: a name or a figure that heads a box, at 800. */
-  --text-title: 28px;
-  /* Code, such as a diff, and its line numbers. The same as `--text-sm` here; the narrow
-     layout makes them an exception to the Phone Type Rule. */
-  --text-code: var(--text-sm);
-  --text-code-gutter: var(--text-sm);
+  /* A button: Small UI here, larger on the phone. */
+  --text-control: var(--text-small);
 
-  /* Leading by job: a dense control, an interface line, a paragraph read. */
-  --leading-tight: 1.3;
-  --leading-ui: 1.4;
-  /* `--prose-row` / `--text-md`, so the line box is exactly one row. */
-  --leading-prose: 1.5;
+  /* Leading: the line of each row of the size table, as a ratio of its size. The narrow
+     layout re-points the UI and Small UI lines. */
+  --leading-title: calc(36 / 28);
+  --leading-heading: calc(24 / 18);
+  --leading-ui: 1.6;
+  --leading-small: calc(18 / 13);
+  --leading-code: calc(18 / 12.5);
+  --leading-label: calc(18 / 11);
   /* Uppercase needs the extra space to stop reading as one word. */
   --tracking-micro: 0.08em;
 
@@ -60,15 +69,14 @@
   /* A half row, between list items. */
   --prose-gap-tight: calc(var(--prose-row) / 2);
   --prose-gap-loose: calc(var(--prose-row) * 2);
-  /* The row of quiet prose, at `--text-ui`: the transcript's second rank. */
-  --quiet-row: 20px;
+  /* The row of quiet prose, at `--text-small`: the transcript's second rank. */
+  --quiet-row: 18px;
 
   /* One measure for both reading surfaces. 72ch, not 80: at 80ch the sweep back to the next line is too long. */
   --measure-prose: 72ch;
   --measure-panel: 72ch;
 
   --weight-medium: 500;
-  --weight-semibold: 600;
 
   /*
    * The chrome's scale: one unit, three steps from it, and one control height.
@@ -96,7 +104,7 @@
   --icon: var(--u-2);
   /*
    * The height of a chip: two units, not a control. The narrow layout
-   * re-points it with `--text-sm`, so the larger label still fits.
+   * re-points it with `--text-small`, so the larger label still fits.
    */
   --chip: var(--u-2);
 
@@ -131,15 +139,17 @@
     --chip: var(--u-3);
 
     /* The Phone Type Rule: a phone is held far from the eye, so each size but the caption and code is 16px or more. */
-    --text-sm: 16px;
+    --text-title: 28px;
+    --text-heading: 24px;
     --text-ui: 20px;
+    --text-small: 16px;
+    --text-meta: 16px;
+    --text-reading: 20px;
     --text-control: 22px;
-    --text-md: 20px;
-    --text-lg: 24px;
-    --text-xl: 28px;
+    --text-label: var(--text-small);
     --text-caption: 8px;
-    --text-label: var(--text-sm);
-    --text-body: var(--text-md);
+    --leading-ui: 1.4;
+    --leading-small: 1.4;
     /* An exception to the Phone Type Rule: code is scanned, so its width is worth more than its size. */
     --text-code: 13px;
     --text-code-gutter: 10px;
