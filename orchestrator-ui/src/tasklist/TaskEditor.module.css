@@ -9,6 +9,25 @@
   color: var(--slate);
   white-space: nowrap;
 }
+/* A phone's head: Back, the id, the pager and More, in one row, then the title. */
+.screenHead {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  min-width: 0;
+  margin-left: calc(var(--u) * -1.5);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
 .pager {
   display: inline-flex;
   align-items: center;

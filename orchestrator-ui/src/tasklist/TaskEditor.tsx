@@ -197,49 +197,71 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
     editor.closeIf(task.id);
   };
 
+  const pager = (
+    <span className={styles.pager}>
+      <IconButton
+        label="Previous task"
+        icon="back"
+        disabled={prevId === undefined}
+        onClick={() => go(prevId)}
+      />
+      {index >= 0 && (
+        <span>
+          {index + 1} of {count}
+        </span>
+      )}
+      <IconButton
+        label="Next task"
+        icon="chevron"
+        disabled={nextId === undefined}
+        onClick={() => go(nextId)}
+      />
+    </span>
+  );
+  const more = (
+    <Menu
+      label="More task actions"
+      groups={[
+        {
+          items: [
+            {
+              label: 'Delete',
+              confirm: { question: 'Delete this task?', confirm: 'Delete it' },
+              processing: 'Deleting',
+              onSelect: destroy,
+            },
+          ],
+        },
+      ]}
+    />
+  );
+
   return (
     <OpenItem place={place} label={task.title} onClose={leave} testId="open-task">
       <OpenItemHead>
-        <DialogHeader title={task.title} onClose={leave} />
-        <div className={styles.facts}>
-          <TaskId id={task.notebookId} />
-          <span>{task.project}</span>
-          <Tag>{task.status}</Tag>
-          <span className={styles.pager}>
-            <IconButton
-              label="Previous task"
-              icon="back"
-              disabled={prevId === undefined}
-              onClick={() => go(prevId)}
-            />
-            {index >= 0 && (
-              <span>
-                {index + 1} of {count}
-              </span>
-            )}
-            <IconButton
-              label="Next task"
-              icon="chevron"
-              disabled={nextId === undefined}
-              onClick={() => go(nextId)}
-            />
-          </span>
-          <Menu
-            label="More task actions"
-            groups={[
-              {
-                items: [
-                  {
-                    label: 'Delete',
-                    confirm: { question: 'Delete this task?', confirm: 'Delete it' },
-                    processing: 'Deleting',
-                    onSelect: destroy,
-                  },
-                ],
-              },
-            ]}
-          />
-        </div>
+        {/* A phone's head is the screen head's: Back first, then the id, the pager and More. */}
+        {place === 'centre' ? (
+          <>
+            <div className={styles.screenHead}>
+              <IconButton icon="back" label="Back" onClick={leave} />
+              <TaskId id={task.notebookId} />
+              {pager}
+              {more}
+            </div>
+            <h2 className={styles.title}>{task.title}</h2>
+          </>
+        ) : (
+          <>
+            <DialogHeader title={task.title} onClose={leave} />
+            <div className={styles.facts}>
+              <TaskId id={task.notebookId} />
+              <span>{task.project}</span>
+              <Tag>{task.status}</Tag>
+              {pager}
+              {more}
+            </div>
+          </>
+        )}
       </OpenItemHead>
       <OpenItemBody>
         {editing ? (

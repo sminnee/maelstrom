@@ -121,11 +121,7 @@ export function MobileShell() {
             onMore={chrome.openSheet}
           />
         ) : (
-          <TopBar
-            filters={
-              view === 'list' ? { open: filtersOpen, onOpen: () => openFilters(false) } : undefined
-            }
-          />
+          <TopBar />
         )}
         <ConnectionBanner hasData={status === 'ready'} />
         <HostBanner />
@@ -157,7 +153,13 @@ export function MobileShell() {
           ) : view === 'needs' ? (
             <NeedsYou />
           ) : (
-            <TaskList />
+            <TaskList
+              tools={{
+                filtersOpen,
+                onFilters: () => openFilters(false),
+                onSearch: () => openFilters(true),
+              }}
+            />
           )}
         </main>
         {/* Over the view only: a pushed screen has its head and no foot. */}

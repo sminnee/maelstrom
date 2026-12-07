@@ -401,9 +401,7 @@ describe('a document an agent tagged in its own message', () => {
     const siblings = sheet.getByRole('navigation', { name: 'Iteration 3' });
     await user.click(within(siblings).getByRole('link', { name: 'Execute: show' }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
-    await waitFor(() =>
-      expect(nodeTab(/Execute: show/)).toHaveAttribute('aria-selected', 'true'),
-    );
+    await waitFor(() => expect(nodeTab(/Execute: show/)).toHaveAttribute('aria-selected', 'true'));
   });
 
   it('a superseded member stands alone in its tab', async () => {

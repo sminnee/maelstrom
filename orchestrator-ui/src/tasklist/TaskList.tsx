@@ -20,6 +20,7 @@ import { useGo, useLinkState, useLoc } from '../nav/useNav';
 import { useEditor } from '../nav/useOverlays';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import { IconButton } from '../ui/IconButton';
 import { KnobSwitch } from '../ui/KnobSwitch';
 import { NodeIcon } from '../ui/NodeIcon';
 import { BranchRef } from '../ui/meta/BranchRef';
@@ -29,6 +30,7 @@ import { StatusState } from '../ui/meta/StatusState';
 import { TaskId } from '../ui/meta/TaskId';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { FilterTools } from '../shell/FilterTools';
+import { FilterButton } from '../shell/FilterButton';
 import { SearchField } from '../shell/SearchField';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { BulkActions } from './BulkActions';
@@ -54,7 +56,12 @@ function showOf(statuses: readonly string[]): Show | null {
 }
 
 /** Every task in the world, each with its node, its status and state, and its desk toggle. */
-export function TaskList() {
+export function TaskList({
+  tools,
+}: {
+  /** A phone's tools row: its Filter and search open the Filters side sheet. */
+  tools?: { filtersOpen: boolean; onFilters: () => void; onSearch: () => void };
+} = {}) {
   const { world, status, errors, retry } = useWorld();
   const { filters, listFilters, edit } = useLoc();
   const go = useGo();
@@ -88,7 +95,7 @@ export function TaskList() {
     setFailure(null);
     setTicked(change);
   };
-  // The narrow layout keeps its filters in the Filters side sheet.
+  // The narrow layout has a tools row, and keeps its filters in the Filters side sheet.
   const narrow = useLayoutMode() === 'narrow';
   const toggle = (taskId: TaskIdValue) =>
     retick((prev) => {
@@ -98,24 +105,39 @@ export function TaskList() {
     });
   const show = showOf(listFilters.statuses);
 
+  const showSwitch = (
+    <KnobSwitch
+      label="Show"
+      options={SHOW_OPTIONS}
+      value={show}
+      onChange={(next) =>
+        go({ listFilters: { statuses: next === 'all' ? [] : [...OPEN_STATUSES] } })
+      }
+    />
+  );
+  const countWords = (
+    <span className={styles.count}>
+      {rows.length} {show === 'open' ? 'open ' : ''}
+      {rows.length === 1 ? 'task' : 'tasks'}
+    </span>
+  );
+
   return (
     <div className={styles.view} data-testid="task-list">
+      {narrow && tools && (
+        <div className={styles.tools} data-testid="task-tools">
+          {showSwitch}
+          <FilterButton open={tools.filtersOpen} onOpen={tools.onFilters} />
+          {countWords}
+          <IconButton label="Search" icon="search" aria-haspopup="dialog" onClick={tools.onSearch} />
+        </div>
+      )}
       {!narrow && (
         <div className={styles.head}>
           <SearchField label="Search the tasks" className={styles.search} labelVisible={false} />
-          <KnobSwitch
-            label="Show"
-            options={SHOW_OPTIONS}
-            value={show}
-            onChange={(next) =>
-              go({ listFilters: { statuses: next === 'all' ? [] : [...OPEN_STATUSES] } })
-            }
-          />
+          {showSwitch}
           <FilterTools view="list" search={false} />
-          <span className={styles.count}>
-            {rows.length} {show === 'open' ? 'open ' : ''}
-            {rows.length === 1 ? 'task' : 'tasks'}
-          </span>
+          {countWords}
         </div>
       )}
       {selected.length > 0 && (
