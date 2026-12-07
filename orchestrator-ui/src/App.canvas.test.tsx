@@ -660,6 +660,66 @@ describe('App', () => {
   });
 });
 
+describe('the node action', () => {
+  /** The quiet action of the collapsed node of `taskId`, if it has one. */
+  const action = (taskId: string) =>
+    nodeEl(taskId)!.querySelector<HTMLElement>('[data-testid="node-action"]');
+
+  it('shows the first tool of a waiting node below its title, and opens its tab without expanding the node', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const review = action('NORT-7')!;
+    expect(review).toHaveTextContent('Review the plan');
+    await user.click(within(review).getByRole('link', { name: 'Review the plan' }));
+    await waitFor(() => expect(openTab('document:doc-nort7-plan')).toBeInTheDocument());
+    expect(screen.queryByRole('dialog', { name: 'Plan the order export' })).not.toBeInTheDocument();
+  });
+
+  it('shows no action on a working node or a queued node', async () => {
+    await renderApp();
+    expect(nodeState('NORT-9')).toBe('working');
+    expect(action('NORT-9')).toBeNull();
+    expect(nodeState('NORT-15')).toBe('queued');
+    expect(action('NORT-15')).toBeNull();
+  });
+
+  it('puts the action of the first attention node alone in Seal text', async () => {
+    await renderApp();
+    // The plan review ranks before the document review and the question.
+    expect(action('NORT-7')).toHaveAttribute('data-primary');
+    expect(action('NORT-12')).not.toHaveAttribute('data-primary');
+    expect(action('MAEL-52')).not.toHaveAttribute('data-primary');
+  });
+
+  it('asks before the Merge of a built node, and merges after the answer', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ scenario: 'every-state' });
+    // NORT-28 is built, and its PR is ready.
+    await user.click(within(action('NORT-28')!).getByRole('button', { name: 'Merge' }));
+    const posts = () =>
+      server.requests.filter((r) => r.method === 'POST' && /merge/.test(r.path)).map((r) => r.path);
+    expect(posts()).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const ask = within(action('NORT-28')!).getByRole('alertdialog');
+    await user.click(within(ask).getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+  });
+
+  it('takes a done node off the desk from its Dismiss', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    server.change({ kind: 'task', ids: ['NORT-9.1'] }, (w) => {
+      w.tasks['NORT-9.1'] = { ...w.tasks['NORT-9.1']!, status: 'merged', done: true };
+    });
+    const dismiss = await waitFor(() => within(action('NORT-9.1')!).getByRole('button'));
+    expect(dismiss).toHaveTextContent('Dismiss');
+    const before = server.requests.length;
+    await user.click(dismiss);
+    await waitFor(() => expect(nodeEl('NORT-9.1')).not.toBeInTheDocument());
+    expect(commandsSince(server, before)).toEqual(['DELETE /api/desk/task:NORT-9.1']);
+  });
+});
+
 describe('change notices', () => {
   it('a notice moves a working node into needs-attention with no reload', async () => {
     const { server } = await renderApp();

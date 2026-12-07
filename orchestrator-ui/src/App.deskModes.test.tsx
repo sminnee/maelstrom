@@ -185,6 +185,21 @@ describe('the desk modes', () => {
     expect(screen.queryByTestId('slot-card')).not.toBeInTheDocument();
   });
 
+  it('shows the first tool of a waiting card or row, in Seal text on the first attention item', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ url: '/desk/kanban' });
+    const action = (id: string) =>
+      card(id).querySelector<HTMLElement>('[data-testid="node-action"]');
+    expect(action('NORT-7')).toHaveAttribute('data-primary');
+    expect(action('NORT-12')).toHaveTextContent('Review');
+    expect(action('NORT-12')).not.toHaveAttribute('data-primary');
+    // A quiet row that waits on the user has its action too.
+    expect(action('NORT-20')).toHaveTextContent('Start');
+    await user.click(within(action('NORT-7')!).getByRole('link', { name: 'Review the plan' }));
+    expect(router.state.location.pathname).toBe('/desk/kanban');
+    expect(screen.queryByTestId('slot-card')).not.toBeInTheDocument();
+  });
+
   it('heads each project’s rows in the list, with work of two projects', async () => {
     await renderApp({ url: '/desk/list' });
     const list = screen.getByTestId('deck-list');

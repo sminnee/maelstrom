@@ -62,3 +62,20 @@
 .item[draggable='true'] {
   cursor: grab;
 }
+/* A small row has 4 px more space above and below it. Its action is on a line below the title,
+   so the row aligns to line one. */
+.item:not(.live) {
+  align-items: flex-start;
+  padding-block: var(--u-half);
+}
+.item:not(.live) > svg {
+  margin-top: var(--u-half);
+}
+.item .quietAction {
+  margin: 0 0 calc(var(--u) * 0.25);
+}
+/* The node's action, and the question its Merge asks, sit over the link that opens the card. */
+.item button,
+.item [popover] {
+  pointer-events: auto;
+}

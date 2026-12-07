@@ -5,6 +5,7 @@ import { deskLanes, rank, type DeskLane } from '../canvas/lanes';
 import { LaneHead } from '../canvas/LaneHead';
 import { projectOrder } from '../canvas/projectOrder';
 import { ZONES, type Zone } from '../protocol/progress';
+import { attentionNodes } from '../selectors/attention';
 import { dropStatus, zoneLabel } from '../selectors/deck';
 import { deriveGraph, type GraphNode } from '../selectors/graph';
 import { cardOf, useCard } from '../nav/useCard';
@@ -33,6 +34,11 @@ export function DeskKanban() {
   const lanes = useMemo(
     () => deskLanes(deriveGraph(world, { filters: loc.filters }), projectOrder(world)),
     [world, loc.filters],
+  );
+  // The node the attention tag goes to first has the one Seal action of the view.
+  const firstAttention = useMemo(
+    () => attentionNodes(lanes.flatMap((lane) => lane.nodes.map(({ node }) => node)))[0]?.id,
+    [lanes],
   );
   // The node in the drag. `dataTransfer` cannot be read during a drag over, only on the drop.
   const [dragged, setDragged] = useState<GraphNode | null>(null);
@@ -120,6 +126,7 @@ export function DeskKanban() {
             node={node}
             look={look}
             selected={node.id === expandedNodeId}
+            primary={node.id === firstAttention}
             to={toHref(withLoc(loc, { card: cardOf(node) }))}
             onDragStart={() => setDragged(node)}
             onDragEnd={endDrag}

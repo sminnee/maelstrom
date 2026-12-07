@@ -4,6 +4,7 @@ import { useWorld } from '../api/useWorld';
 import { useUnitOperation } from '../console/useConsole';
 import type { Worktree } from '../protocol/entities';
 import { worktreePr } from '../selectors/cardPr';
+import { attentionNodes } from '../selectors/attention';
 import { boxWords, endedBadly } from '../selectors/operations';
 import { usedByParent, worktreeName } from '../selectors/worktrees';
 import { PrRef } from '../ui/meta/PrRef';
@@ -48,6 +49,8 @@ export function DeskWorld({
   for (const stop of packed.stops) {
     if (packed.boxes.some((b) => inBox(b, stop.x, stop.y))) boxed.add(stop.node.id);
   }
+  // The node the attention tag goes to first has the one Seal action of the view.
+  const firstAttention = attentionNodes(packed.stops.map((s) => s.node))[0]?.id;
   // The world leaves room right of the last node for its expanded card.
   const reach = Math.max(width, ...packed.stops.map((s) => s.x + EXPANDED_REACH));
   return (
@@ -122,6 +125,7 @@ export function DeskWorld({
             expanded={stop.node.id === expandedNodeId}
             selected={selection.has(stop.node.id)}
             focused={stop.node.id === focused}
+            primary={stop.node.id === firstAttention}
           />
         ))}
         {children}

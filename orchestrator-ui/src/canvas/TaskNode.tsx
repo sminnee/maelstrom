@@ -3,7 +3,9 @@ import type { GraphNode } from '../selectors/graph';
 import { nodeUnit } from '../selectors/operations';
 import { NodeIcon } from '../ui/NodeIcon';
 import { nodeSize, type NodeLook } from './nodeLook';
+import { NodeAction } from './NodeAction';
 import { NodeText } from './NodeText';
+import { useWaitingTool } from './useWaitingTool';
 import textStyles from './NodeText.module.css';
 import styles from './TaskNode.module.css';
 
@@ -24,6 +26,7 @@ export function TaskNode({
   expanded,
   selected,
   focused,
+  primary = false,
 }: {
   node: GraphNode;
   look: NodeLook;
@@ -35,8 +38,11 @@ export function TaskNode({
   selected: boolean;
   /** The node is the source of the panel's open tab. */
   focused: boolean;
+  /** The node is the first attention item of the view: its action is in Seal text. */
+  primary?: boolean;
 }) {
   const op = useUnitOperation(nodeUnit(node));
+  const waiting = useWaitingTool(node, look);
   const card = look.prominence === 'card';
   return (
     <div
@@ -69,6 +75,7 @@ export function TaskNode({
         data-operation={op?.state}
       >
         <NodeText node={node} look={look} boxed={boxed} />
+        {waiting && <NodeAction node={node} look={look} first={waiting} primary={primary} />}
       </div>
     </div>
   );
