@@ -23,8 +23,10 @@
   border-radius: calc(var(--radius-box) - var(--edge));
   background: var(--ground);
 }
+/* The guide's focus ring. The hairline border stays. */
 .field:focus-within {
-  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .note {
   display: inline-flex;
