@@ -504,6 +504,10 @@ describe('the task list', () => {
     expect(server.requests.some((r) => r.method === 'PATCH')).toBe(false);
     expect(openItem()).not.toBeNull();
     await waitFor(() => expect(within(open).getByTitle('Set status')).toHaveTextContent('todo'));
+
+    // Edit starts from the status the menu set, not the one the task opened with.
+    await user.click(within(open).getByRole('button', { name: 'Edit' }));
+    expect(within(open).getByLabelText('Status')).toHaveValue('todo');
   });
 
   it('closes the editor on Escape when nothing was typed', async () => {

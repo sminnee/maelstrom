@@ -106,6 +106,10 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
   const [editing, setEditing] = useState(() => useAppStore.getState().ui.editorEditing);
   const setEditorEditing = useAppStore((s) => s.setEditorEditing);
   const startEditing = () => {
+    // Seed again: the task moves while it is read, such as by the status tag's menu.
+    const fresh = seed(task);
+    opened.current = fresh;
+    setDraft(fresh);
     setEditing(true);
     setEditorEditing(true);
   };
