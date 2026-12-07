@@ -1,3 +1,4 @@
+import type { PushForm } from '../api/push';
 import type { PushEnv } from '../push/subscribe';
 
 /** A browser's push support, for a test and a story. */
@@ -10,7 +11,7 @@ export interface FakePushEnv extends PushEnv {
 
 /**
  * A browser that can push. `ios` and `standalone` draw the iPhone states; `permission` is the
- * answer so far, and `answer` what the next ask gives.
+ * answer so far, and `answer` what the next ask gives. `form` defaults to a desktop.
  */
 export function fakePushEnv(
   opts: {
@@ -19,6 +20,7 @@ export function fakePushEnv(
     supported?: boolean;
     permission?: NotificationPermission;
     answer?: NotificationPermission;
+    form?: PushForm;
   } = {},
 ): FakePushEnv {
   let permission = opts.permission ?? 'default';
@@ -26,6 +28,7 @@ export function fakePushEnv(
     supported: opts.supported ?? true,
     ios: opts.ios ?? false,
     standalone: opts.standalone ?? false,
+    form: opts.form ?? 'desktop',
     subscription: null,
     asks: 0,
     permission: () => permission,

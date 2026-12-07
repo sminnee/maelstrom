@@ -2071,6 +2071,7 @@ function command(
     delete server.push.devices[decodeURIComponent(pushDevice[1]!)];
     return ok({});
   }
+  if (/^\/api\/push\/presence\/[^/]+$/.test(pathname) && method === 'PUT') return ok({});
   const pushTest = /^\/api\/push\/devices\/([^/]+)\/test$/.exec(pathname);
   if (pushTest && method === 'POST') {
     if (!server.push.devices[decodeURIComponent(pushTest[1]!)])

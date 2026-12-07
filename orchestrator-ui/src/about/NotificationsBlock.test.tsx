@@ -39,7 +39,7 @@ describe('the Notifications block', () => {
       {
         method: 'PUT',
         path: `/api/push/devices/${DEVICE}`,
-        body: { subscription: SUBSCRIPTION, kinds: [...PUSH_KINDS] },
+        body: { subscription: SUBSCRIPTION, kinds: [...PUSH_KINDS], form: 'desktop' },
       },
     ]);
   });
@@ -95,6 +95,7 @@ describe('the Notifications block', () => {
     expect(writes()[0]!.body).toEqual({
       subscription: SUBSCRIPTION,
       kinds: PUSH_KINDS.filter((k) => k !== 'question'),
+      form: 'desktop',
     });
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: 'Questions' })).toHaveAttribute(

@@ -2028,13 +2028,14 @@ A document version past the latest is missing too: the document tab cannot open 
 ## Push notifications
 
 The server sends a **Push notification** for each new shown **Attention item**: see "Push
-notifications" in `docs/dev/orchestrator-server.md`. The UI has four parts.
+notifications" in `docs/dev/orchestrator-server.md`. The UI has five parts.
 
 | Part | File | What it does |
 | --- | --- | --- |
 | Service worker | `public/sw.js` | Shows each push, sets the badge, and opens `/link?uri=…` on a tap |
 | Notifications block | `about/NotificationsBlock.tsx` | Turns push on and off, picks the kinds, sends a test |
 | Push sync | `push/usePushSync.ts` | Keeps the badge and the open notifications right while the app is open |
+| Presence reporter | `push/presence.ts` | Tells the server whether the user is at this app, so it pushes to the right device |
 | `/link` route | `nav/LinkRedirect.tsx` | Opens the place a link URI names |
 
 **The service worker.** `main.tsx` registers `/sw.js` with scope `/`. The worker has no fetch
@@ -2054,7 +2055,9 @@ as every file outside `/assets/`.
 | `on` | The server has the device | A switch per kind, Send a test, Turn off |
 
 Enable calls `Notification.requestPermission()` first in the tap: iOS refuses the ask after an
-await. It then subscribes with the server's VAPID key and PUTs the subscription with every kind.
+await. It then subscribes with the server's VAPID key and PUTs the subscription with every kind
+and the **Device form**. `deviceForm` in `push/subscribe.ts` reads the form from the user agent,
+and counts a tablet as `mobile`.
 A kind switch PUTs at once. Turn off unsubscribes and DELETEs the device. Send a test shows the
 push service's answer. When Enable, Send a test or Turn off fails, the button shows the error
 message until the next tap: a phone cannot show the `title` that holds it by default.
@@ -2068,6 +2071,18 @@ granted permission, it sends the subscription again. A subscription for an old k
 made again, so a rotated key heals. A device the server does not hold stays off. On each world
 change, it sets the Home Screen badge to the count of shown open items (`isShown`). It closes each
 notification whose tag has no shown item left, because a clear sends no push.
+
+**The presence reporter.** `AppShell` calls `usePresenceReports`. It sends a **Presence report**
+at start, every 30 s, on focus, blur and visibility change, on a lock change, and on input
+(pointer, key, touch, wheel) at most every 15 s. `focused` is a visible page with
+`document.hasFocus()`. `idleSecs` counts from the last input. The app id is per tab, in session
+storage as `mael.presenceApp`, so two tabs of one browser do not overwrite each other. The
+reporter makes a device id also for a browser with no push device. A server with no push stops
+it. `startPresence` takes a `PresenceEnv`, so a test drives the clock, the focus and the input.
+
+`locked` comes from `IdleDetector`'s `screenState`, while the lock switch is on. The reporter
+ignores its idle state: it has a 60 s minimum, which would hand off to the phone while the user
+reads. A hidden tab reports less often: Chrome throttles its timers to once a minute.
 
 **The `/link` route.** `LinkRedirect` resolves the URI with `resolveLinkTarget`, then replaces its
 own history entry with the place the **Link card** opens (`nav/linkLoc.ts`). A target that is

@@ -1,4 +1,4 @@
-import { readDevice, saveDevice, type SubscriptionBody } from '../api/push';
+import { readDevice, saveDevice, type PushForm, type SubscriptionBody } from '../api/push';
 import type { ApiClient } from '../api/http';
 
 /** Where the browser keeps its **Push device** id. */
@@ -15,6 +15,8 @@ export interface PushEnv {
   ios: boolean;
   /** The app runs from the Home Screen, not in a browser tab. */
   standalone: boolean;
+  /** The **Device form** of this browser. */
+  form: PushForm;
   permission(): NotificationPermission;
   /** Ask for permission. Call it first in a tap: iOS refuses the ask outside one. */
   requestPermission(): Promise<NotificationPermission>;
@@ -41,10 +43,29 @@ export function browserPushEnv(): PushEnv {
     ios: /iPhone|iPad|iPod/.test(navigator.userAgent),
     standalone:
       nav.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches,
+    form: deviceForm(navigator),
     permission: () => (supported ? Notification.permission : 'denied'),
     requestPermission: () => Notification.requestPermission(),
     pushManager: async () => (await navigator.serviceWorker.ready).pushManager,
   };
+}
+
+/** What `deviceForm` reads of `navigator`. */
+interface FormClues {
+  userAgent: string;
+  maxTouchPoints: number;
+  userAgentData?: { mobile: boolean };
+}
+
+/**
+ * A browser's **Device form**. A tablet counts as mobile: an Android tablet's `userAgentData`
+ * says it is not mobile, and an iPad's Safari says "Macintosh", so a touch screen gives it away.
+ */
+export function deviceForm(clues: FormClues): PushForm {
+  const ua = clues.userAgent;
+  const iPad = /Macintosh/.test(ua) && clues.maxTouchPoints > 1;
+  if (iPad || /iPhone|iPad|iPod|Android/.test(ua)) return 'mobile';
+  return clues.userAgentData?.mobile ? 'mobile' : 'desktop';
 }
 
 /** This browser's **Push device** id, if it has made one. */
@@ -53,7 +74,8 @@ export function storedDeviceId(storage: Storage = localStorage): string | null {
 }
 
 /**
- * This browser's **Push device** id: made once, then kept in local storage. Plain HTTP has no
+ * This browser's **Push device** id: made once, then kept in local storage. A browser with no
+ * push device has one too: its **Presence report** names it. Plain HTTP has no
  * `crypto.randomUUID`, so the id falls back to random bytes.
  */
 export function deviceId(storage: Storage = localStorage): string {
@@ -91,16 +113,16 @@ export async function unsubscribe(env: PushEnv): Promise<void> {
 }
 
 /**
- * At app start: send the current subscription again, for a device the server knows, so a
- * subscription the browser renewed or a rotated key does not stop the pushes. A device the
- * user turned off stays off.
+ * At app start: send the current subscription and form again, for a device the server knows,
+ * so a subscription the browser renewed or a rotated key does not stop the pushes. A device
+ * the user turned off stays off.
  */
 export async function resyncPush(api: ApiClient, env: PushEnv, id: string): Promise<void> {
   if (pushSupport(env) !== 'ready' || env.permission() !== 'granted') return;
   const kinds = await readDevice(api, id);
   if (kinds === null) return;
   const { key } = await api.get<{ key: string }>('/api/push/key');
-  await saveDevice(api, id, await subscribe(env, key), kinds);
+  await saveDevice(api, id, await subscribe(env, key), kinds, env.form);
 }
 
 function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
