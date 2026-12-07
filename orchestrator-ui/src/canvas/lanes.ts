@@ -3,7 +3,7 @@ import { buildEnded, type Worktree } from '../protocol/entities';
 import type { Graph, GraphNode } from '../selectors/graph';
 import { laneColour, type LaneColour } from '../selectors/laneColour';
 import { assignColumns } from './columns';
-import { packFollowsRows, rowNodes } from './followsRows';
+import { packFollowsRows } from './followsRows';
 import { nodeLook, type NodeLook } from './nodeLook';
 import { reduceEdges } from './reduce';
 
@@ -14,8 +14,10 @@ export const GEOMETRY = {
   /** The height of a row of quiet titles, and of a row that holds a card. */
   quietRow: 120,
   liveRow: 160,
-  /** From the lane line down to the first row. The lane line holds no node. */
+  /** From the trunk down to its first Loose row. The trunk holds no node. */
   firstRow: 80,
+  /** The least space between the nodes of one train line and the next line or the trunk. */
+  lineGap: 40,
   /** From the line of a Loose row down to its nodes. */
   looseDrop: 24,
   /** How far the box of a Loose row rises, so its label sits above the line of the row. */
@@ -102,6 +104,8 @@ export interface Stop {
   y: number;
   /** A free agent sits on no line. */
   free: boolean;
+  /** The label of the node's project, when it sits on a train line in the lane of another project. */
+  foreign: string | null;
 }
 
 /** One dashed worktree box, round a run of nodes of one worktree in one row. */
@@ -115,13 +119,37 @@ export interface Box {
   built: boolean;
 }
 
-export interface PackedLane extends DeskLane {
-  /** The y of the lane line. The lane head sits 62 px above it. */
+/** A piece of a line, in the colour of one project. */
+export interface Segment {
+  /** The SVG path. */
+  d: string;
+  colour: string;
+  dashed: boolean;
+}
+
+/** One **Train line**, in the lane that holds it. */
+export interface TrainLine {
+  /** The least id of its tasks. */
+  id: string;
+  /** Each piece in the lane colour of the follower that owns it. */
+  segments: Segment[];
+  /** Each piece of a row that passes over a branch, in the colour of the row. */
+  gaps: Segment[];
+}
+
+/** The **Trunk** of a lane: the level line, its risers and its Loose rows. */
+export interface Trunk {
   y: number;
-  /** The SVG path of the lane line, its risers, its Follows rows and its Loose rows. */
   path: string;
-  /** The SVG path of each piece of a row that passes over a riser or a branch. */
-  gaps: string;
+}
+
+export interface PackedLane extends DeskLane {
+  /** The top of the lane head. */
+  y: number;
+  /** The train lines below the head, most advanced first. */
+  lines: TrainLine[];
+  /** Null when the lane has no Loose node and no free agent. */
+  trunk: Trunk | null;
   /** The top of the "Can close" row, or null with no closable worktree. */
   closeRowY: number | null;
 }
@@ -192,36 +220,35 @@ function packRows<T extends { node: GraphNode }>(list: T[], cols: number): T[][]
 
 type Item = DeskLane['nodes'][number];
 
-/** One lane before it has a place: its tasks in pack order, and its follows links. */
-interface LanePlan {
-  lane: DeskLane;
-  /** The task nodes, zone by zone. Running is in the order of `rank`. */
+/** Task ids in number order: `NORT-7` before `NORT-10`. */
+const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
+/** The tasks of a list, zone by zone. Running is in the order of `rank`. */
+function zoneOrder(items: readonly Item[]): Item[] {
+  return ZONES.flatMap((zone) => {
+    const list = items.filter(({ look }) => look.zone === zone);
+    return zone === 'running' ? list.sort((a, b) => rank(a) - rank(b)) : list;
+  });
+}
+
+/** One train line before it has a place. */
+interface LinePlan {
+  id: string;
+  /** The tasks, in zone order. */
   tasks: Item[];
-  free: Item[];
-  /** The drawn nodes of this lane that a node follows, after `reduceEdges`. */
+  /** The tasks of this line that a task follows, after `reduceEdges`. */
   follows: Map<string, string[]>;
   /** The depth of each task in its zone, along the follows links of that zone. */
   depth: Map<string, number>;
   /** The longest run of linked tasks in each zone. */
   runs: Record<Zone, number>;
-  /** The nodes that a Follows row or a branch holds. Each other task is a Loose node. */
-  linked: Set<string>;
 }
 
-function planLane(lane: DeskLane, followsOf: ReadonlyMap<string, string[]>): LanePlan {
-  const all = lane.nodes.filter(({ node }) => node.kind !== 'freeAgent');
-  const tasks = ZONES.flatMap((zone) => {
-    const list = all.filter(({ look }) => look.zone === zone);
-    return zone === 'running' ? list.sort((a, b) => rank(a) - rank(b)) : list;
-  });
-  const zoneOf = new Map(tasks.map(({ node, look }) => [node.id, ZONES.indexOf(look.zone)]));
-  const follows = new Map<string, string[]>();
-  for (const { node } of tasks) {
-    follows.set(
-      node.id,
-      (followsOf.get(node.id) ?? []).filter((id) => zoneOf.has(id)),
-    );
-  }
+function planLine(tasks: Item[], followsOf: ReadonlyMap<string, string[]>): LinePlan {
+  const ids = new Set(tasks.map(({ node }) => node.id));
+  const follows = new Map(
+    tasks.map(({ node }) => [node.id, (followsOf.get(node.id) ?? []).filter((id) => ids.has(id))]),
+  );
   const columns = assignColumns(
     tasks.map(({ node, look }) => ({
       id: node.id,
@@ -229,24 +256,45 @@ function planLane(lane: DeskLane, followsOf: ReadonlyMap<string, string[]>): Lan
       follows: follows.get(node.id)!,
     })),
   );
-  const depth = new Map([...columns.byId].map(([id, at]) => [id, at.column]));
-  // The zones have no width yet. The order of the columns is enough to say who shares a row.
-  const linked = rowNodes(
-    tasks.map(({ node }) => ({
-      id: node.id,
-      column: zoneOf.get(node.id)! * tasks.length - depth.get(node.id)!,
-      follows: follows.get(node.id)!,
-    })),
-  );
   return {
-    lane,
+    id: [...ids].sort(byId)[0]!,
     tasks,
-    free: lane.nodes.filter(({ node }) => node.kind === 'freeAgent'),
     follows,
-    depth,
+    depth: new Map([...columns.byId].map(([id, at]) => [id, at.column])),
     runs: columns.widths,
-    linked,
   };
+}
+
+/**
+ * The sets of tasks that the follows links join, directly or through other
+ * tasks: one set for each set of two or more. Each set keeps the order of `tasks`.
+ */
+function joinedSets(tasks: readonly Item[], edges: readonly { source: string; target: string }[]) {
+  const parent = new Map(tasks.map(({ node }) => [node.id, node.id]));
+  const find = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    return root;
+  };
+  for (const edge of edges) parent.set(find(edge.source), find(edge.target));
+  const sets = new Map<string, Item[]>();
+  for (const item of tasks) {
+    const root = find(item.node.id);
+    sets.set(root, [...(sets.get(root) ?? []), item]);
+  }
+  return [...sets.values()].filter((set) => set.length > 1);
+}
+
+/** Joins the pieces of one colour into one segment, in the order of their first piece. */
+function mergeSegments(pieces: readonly { d: string; lane: LaneColour }[]): Segment[] {
+  const byColour = new Map<string, Segment>();
+  for (const { d, lane } of pieces) {
+    const key = `${lane.colour}:${lane.dashed}`;
+    const known = byColour.get(key);
+    if (known) known.d += d;
+    else byColour.set(key, { d, colour: lane.colour, dashed: lane.dashed });
+  }
+  return [...byColour.values()];
 }
 
 /** The least columns of a zone that holds `count` Loose nodes in one lane. */
@@ -265,25 +313,32 @@ function thinPath(from: { x: number; y: number }, to: { x: number; y: number }):
 }
 
 /**
- * Gives each node, lane line, worktree box, "Can close" row and thin
- * **Follows link** of the desk graph its place. The lane line holds no node.
- * The row terms are those of `CONTEXT.md`.
+ * Gives each node, train line, trunk, worktree box, "Can close" row and thin
+ * **Follows link** of the desk graph its place. The terms, and the lane that
+ * holds a **Train line**, are those of `CONTEXT.md`.
  */
 export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed {
   const G = GEOMETRY;
   const desk = deskLanes(graph, projectOrder);
   const laneOf = new Map(desk.flatMap((lane) => lane.nodes.map(({ node }) => [node.id, lane])));
+  const tasks = zoneOrder(
+    desk.flatMap((lane) => lane.nodes).filter(({ node }) => node.kind !== 'freeAgent'),
+  );
+  const taskIds = new Set(tasks.map(({ node }) => node.id));
   const edges = reduceEdges(
-    graph.edges.filter((e) => laneOf.has(e.source) && laneOf.has(e.target)),
+    graph.edges.filter((e) => taskIds.has(e.source) && taskIds.has(e.target)),
     graph.nodes.map((n) => ({ id: n.id, buildEnded: buildEnded(n.task) })),
   );
   const followsOf = new Map<string, string[]>();
   for (const edge of edges) {
     followsOf.set(edge.target, [...(followsOf.get(edge.target) ?? []), edge.source]);
   }
-  const plans = desk.map((lane) => planLane(lane, followsOf));
-  const looseOf = (plan: LanePlan, zone: Zone) =>
-    plan.tasks.filter(({ node, look }) => look.zone === zone && !plan.linked.has(node.id));
+  const plans = joinedSets(tasks, edges).map((set) => planLine(set, followsOf));
+  const onLine = new Set(plans.flatMap((plan) => plan.tasks.map(({ node }) => node.id)));
+  const hostOf = (plan: LinePlan) =>
+    desk.find((lane) => plan.tasks.some(({ node }) => laneOf.get(node.id) === lane))!;
+  const looseOf = (lane: DeskLane) =>
+    tasks.filter(({ node }) => laneOf.get(node.id) === lane && !onLine.has(node.id));
 
   const at = {} as Record<
     Zone,
@@ -295,7 +350,9 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
     const cols = Math.max(
       G.cols[zone],
       ...plans.map((plan) => plan.runs[zone]),
-      ...plans.map((plan) => looseCols(looseOf(plan, zone).length)),
+      ...desk.map((lane) =>
+        looseCols(looseOf(lane).filter(({ look }) => look.zone === zone).length),
+      ),
     );
     const width = cols * G.col + 100;
     const first = x + 40;
@@ -312,7 +369,18 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
   const links: ThinLink[] = [];
   const placeOf = new Map<string, { x: number; y: number }>();
   const counts = zoneRecord(() => 0);
+  for (const lane of desk) {
+    for (const { look } of lane.nodes) counts[look.zone] += 1;
+  }
   let top = 0;
+  let bottom = 0;
+
+  const put = (item: Item, px: number, py: number, free = false, foreign: string | null = null) => {
+    stops.push({ ...item, x: px, y: py, free, foreign });
+    placeOf.set(item.node.id, { x: px, y: py });
+    const live = item.look.prominence === 'card';
+    bottom = Math.max(bottom, py + (live || free ? 118 : 64));
+  };
 
   /** One box round each run of one worktree, side by side in one zone. `row` is left to right. */
   const boxRuns = (row: (Item & { x: number })[], y: number, lift: number) => {
@@ -341,38 +409,23 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
     }
   };
 
-  for (const plan of plans) {
-    const { lane } = plan;
-    const y0 = Math.ceil((top + 76) / 40) * 40;
-    let bottom = y0 + 62;
-    let rowsPath = '';
-    /** The pieces of the lane's lines that can cross: each level line, and each riser or branch. */
-    const levels: { y: number; from: number; to: number }[] = [];
-    const uprights: { x: number; from: number; to: number }[] = [];
-    /** The y that the riser of each zone comes down to. */
-    const riser = new Map<Zone, number>();
-    const itemOf = new Map(plan.tasks.map((item) => [item.node.id, item]));
-    const columnOf = (id: string) => {
-      const z = at[itemOf.get(id)!.look.zone];
-      return z.offset + z.cols - 1 - (plan.depth.get(id) ?? 0);
-    };
-    const put = (item: Item, px: number, py: number, free = false) => {
-      stops.push({ ...item, x: px, y: py, free });
-      placeOf.set(item.node.id, { x: px, y: py });
-      const live = item.look.prominence === 'card';
-      bottom = Math.max(bottom, py + (live || free ? 118 : 64));
-    };
+  const columnOf = (plan: LinePlan, item: Item) => {
+    const z = at[item.look.zone];
+    return z.offset + z.cols - 1 - (plan.depth.get(item.node.id) ?? 0);
+  };
 
+  /** Places one train line with its first row at `y0`, in the lane `host`. */
+  const placeLine = (plan: LinePlan, host: DeskLane, y0: number): TrainLine => {
+    const itemOf = new Map(plan.tasks.map((item) => [item.node.id, item]));
     const packed = packFollowsRows(
-      plan.tasks.map(({ node, look }) => ({
-        id: node.id,
-        column: columnOf(node.id),
-        zoneEnd: at[look.zone].offset + at[look.zone].cols - 1,
-        follows: plan.follows.get(node.id)!,
+      plan.tasks.map((item) => ({
+        id: item.node.id,
+        column: columnOf(plan, item),
+        follows: plan.follows.get(item.node.id)!,
       })),
     );
-    // The rows of a lane are shared across its zones, so a row is as high as its highest node.
-    const rowY: number[] = [y0 + G.firstRow];
+    // The rows of a line are shared across its zones, so a row is as high as its highest node.
+    const rowY: number[] = [y0];
     const rowCount = Math.max(0, ...packed.rows.map((r) => r.row + 1));
     for (let r = 0; r < rowCount; r += 1) {
       const live = packed.rows.some(
@@ -380,87 +433,113 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
       );
       rowY.push(rowY[r]! + (live ? G.liveRow : G.quietRow));
     }
-    /** The lowest Follows row that reserves a column of each zone. */
-    const lowest = new Map<Zone, number>();
+    /** Each piece of the line, owned by the follower at its left end. */
+    const pieces: { d: string; lane: DeskLane }[] = [];
+    /** The pieces that can cross: each level piece of a row, and each branch upright. */
+    const levels: { y: number; from: number; to: number; lane: DeskLane }[] = [];
+    const uprights: { x: number; from: number; to: number }[] = [];
     for (const row of packed.rows) {
       const y = rowY[row.row]!;
       // Left to right.
       const items = [...row.ids].reverse().map((id) => {
         const item = itemOf.get(id)!;
         const z = at[item.look.zone];
-        return { ...item, x: z.first + (columnOf(id) - z.offset) * G.col };
+        return { ...item, x: z.first + (columnOf(plan, item) - z.offset) * G.col };
       });
-      for (const item of items) put(item, item.x, y);
+      for (const item of items) {
+        const own = laneOf.get(item.node.id)!;
+        put(item, item.x, y, false, own === host ? null : own.label);
+      }
       boxRuns(items, y, 0);
-      const tail = items[0]!;
-      const head = items.at(-1)!;
-      if (row.joins === null) {
-        const z = at[head.look.zone];
-        rowsPath += `M${z.turn + 40} ${y - 40}L${z.turn} ${y}H${tail.x}`;
-        riser.set(head.look.zone, Math.max(riser.get(head.look.zone) ?? 0, y - 40));
-        levels.push({ y, from: tail.x, to: z.turn });
-      } else {
+      items.slice(0, -1).forEach((item, i) => {
+        const lane = laneOf.get(item.node.id)!;
+        const to = items[i + 1]!.x;
+        pieces.push({ d: `M${item.x} ${y}H${to}`, lane });
+        levels.push({ y, from: item.x, to, lane });
+      });
+      if (row.joins !== null) {
+        const head = items.at(-1)!;
+        const lane = laneOf.get(head.node.id)!;
         const joined = placeOf.get(row.joins)!;
-        rowsPath += `M${tail.x} ${y}H${joined.x - 56}L${joined.x - 28} ${y - 28}V${joined.y + 28}L${joined.x} ${joined.y}`;
-        levels.push({ y, from: tail.x, to: joined.x - 56 });
+        pieces.push({
+          d: `M${head.x} ${y}H${joined.x - 56}L${joined.x - 28} ${y - 28}V${joined.y + 28}L${joined.x} ${joined.y}`,
+          lane,
+        });
+        levels.push({ y, from: head.x, to: joined.x - 56, lane });
         uprights.push({ x: joined.x - 28, from: joined.y + 28, to: y - 28 });
       }
-      for (const zone of ZONES) {
-        const z = at[zone];
-        if (row.from <= z.offset + z.cols - 1 && row.to >= z.offset) {
-          lowest.set(zone, Math.max(lowest.get(zone) ?? 0, row.row));
-        }
-      }
     }
-    const inRow = new Set(packed.rows.flatMap((row) => row.ids));
-
-    for (const zone of ZONES) {
-      const z = at[zone];
-      counts[zone] += lane.nodes.filter(({ look }) => look.zone === zone).length;
-      const loose = plan.tasks.filter(
-        ({ node, look }) => look.zone === zone && !inRow.has(node.id),
-      );
-      const low = lowest.get(zone);
-      let y = low === undefined ? rowY[0]! : rowY[low + 1]!;
-      for (const row of packRows(groupByWorktree(loose), z.cols)) {
-        const live = row.some(({ look }) => look.prominence === 'card');
-        const line = y - G.looseDrop;
-        // A Loose row fills from the right, from its turn at the end of the zone.
-        const items = row.map((item, i) => ({ ...item, x: z.first + (z.cols - 1 - i) * G.col }));
-        for (const item of items) put(item, item.x, y);
-        // The box holds the line, so its label sits above the line.
-        boxRuns([...items].reverse(), y, G.looseBoxLift);
-        rowsPath += `M${z.turn + 40} ${y - 40}L${z.turn + 40 - 16} ${line}H${items.at(-1)!.x}`;
-        for (const item of items) rowsPath += `M${item.x} ${line}V${y}`;
-        riser.set(zone, Math.max(riser.get(zone) ?? 0, y - 40));
-        y += live ? G.looseLiveRow : G.quietRow;
-      }
-      // A free agent is on no line: it sits below the rows of its zone.
-      plan.free
-        .filter(({ look }) => look.zone === zone)
-        .forEach((item, i) => put(item, z.first + i * G.col, y, true));
-    }
-
-    let path = `M52 ${y0}H${width - 40}`;
-    for (const [zone, to] of riser) {
-      const z = at[zone];
-      path += `M${z.turn} ${y0}L${z.turn + 40} ${y0 + 40}V${to}`;
-      uprights.push({ x: z.turn + 40, from: y0 + 40, to });
-    }
-    let gaps = '';
+    const gaps: { d: string; lane: DeskLane }[] = [];
     for (const level of levels) {
       for (const up of uprights) {
         const crosses =
           level.from < up.x && up.x < level.to && up.from < level.y && level.y < up.to;
-        if (crosses) gaps += `M${up.x - 12} ${level.y}H${up.x + 12}`;
+        if (crosses) gaps.push({ d: `M${up.x - 12} ${level.y}H${up.x + 12}`, lane: level.lane });
       }
     }
     for (const { follower, followed } of packed.links) {
       links.push({
         id: `${followed}->${follower}`,
         path: thinPath(placeOf.get(follower)!, placeOf.get(followed)!),
-        colour: lane.colour,
+        colour: laneOf.get(follower)!.colour,
       });
+    }
+    return { id: plan.id, segments: mergeSegments(pieces), gaps: mergeSegments(gaps) };
+  };
+
+  for (const lane of desk) {
+    const right = (plan: LinePlan) => Math.max(...plan.tasks.map((item) => columnOf(plan, item)));
+    const hosted = plans
+      .filter((plan) => hostOf(plan) === lane)
+      .sort((a, b) => right(b) - right(a) || byId(a.id, b.id));
+    const loose = looseOf(lane);
+    const free = lane.nodes.filter(({ node }) => node.kind === 'freeAgent');
+    const empty = !loose.length && !free.length && !lane.closable.length && !lane.warnings.length;
+    if (!hosted.length && empty) continue;
+    const y0 = Math.ceil((top + 76) / 40) * 40;
+    bottom = y0 + 62;
+
+    const lines: TrainLine[] = [];
+    let y = y0;
+    for (const plan of hosted) {
+      lines.push(placeLine(plan, lane, y));
+      y = Math.ceil((bottom + G.lineGap) / 40) * 40;
+    }
+
+    let trunk: Trunk | null = null;
+    if (loose.length || free.length) {
+      const trunkY = y;
+      let rowsPath = '';
+      /** The y that the riser of each zone comes down to. */
+      const riser = new Map<Zone, number>();
+      for (const zone of ZONES) {
+        const z = at[zone];
+        let ry = trunkY + G.firstRow;
+        const inZone = loose.filter(({ look }) => look.zone === zone);
+        for (const row of packRows(groupByWorktree(inZone), z.cols)) {
+          const live = row.some(({ look }) => look.prominence === 'card');
+          const line = ry - G.looseDrop;
+          // A Loose row fills from the right, from its turn at the end of the zone.
+          const items = row.map((item, i) => ({ ...item, x: z.first + (z.cols - 1 - i) * G.col }));
+          for (const item of items) put(item, item.x, ry);
+          // The box holds the line, so its label sits above the line.
+          boxRuns([...items].reverse(), ry, G.looseBoxLift);
+          rowsPath += `M${z.turn + 40} ${ry - 40}L${z.turn + 40 - 16} ${line}H${items.at(-1)!.x}`;
+          for (const item of items) rowsPath += `M${item.x} ${line}V${ry}`;
+          riser.set(zone, Math.max(riser.get(zone) ?? 0, ry - 40));
+          ry += live ? G.looseLiveRow : G.quietRow;
+        }
+        // A free agent is on no line: it sits below the rows of its zone.
+        free
+          .filter(({ look }) => look.zone === zone)
+          .forEach((item, i) => put(item, z.first + i * G.col, ry, true));
+      }
+      let path = `M52 ${trunkY}H${width - 40}`;
+      for (const [zone, to] of riser) {
+        const z = at[zone];
+        path += `M${z.turn} ${trunkY}L${z.turn + 40} ${trunkY + 40}V${to}`;
+      }
+      trunk = { y: trunkY, path: path + rowsPath };
     }
 
     bottom += 14;
@@ -469,19 +548,8 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
       closeRowY = bottom;
       bottom += 32;
     }
-    lanes.push({ ...lane, y: y0, path: path + rowsPath, gaps, closeRowY });
+    lanes.push({ ...lane, y: y0 - 62, lines, trunk, closeRowY });
     top = bottom;
-  }
-
-  // A link to a task of another project: no row can show it.
-  for (const edge of edges) {
-    const lane = laneOf.get(edge.target)!;
-    if (laneOf.get(edge.source) === lane) continue;
-    links.push({
-      id: edge.id,
-      path: thinPath(placeOf.get(edge.target)!, placeOf.get(edge.source)!),
-      colour: lane.colour,
-    });
   }
 
   return {
