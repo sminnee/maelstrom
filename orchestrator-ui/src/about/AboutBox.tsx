@@ -23,12 +23,14 @@ import { IconButton } from '../ui/IconButton';
 import { Mark } from '../ui/Mark';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { OwnHostRow, RemoteHostRow, type HostFigure } from './HostRow';
+import { NotificationsBlock } from './NotificationsBlock';
 import { UpdateDock, UpdateState } from './UpdateRow';
 import { commitWords, versionWords } from './versionWords';
 import styles from './AboutBox.module.css';
 
 /**
- * The **About box**: the version and its update, the hosts, then the paths and the passkey.
+ * The **About box**: the version and its update, the hosts, the notifications, then the paths
+ * and the passkey.
  * `shell/ProjectOverlays.tsx` decides when it opens itself.
  */
 export function AboutBox() {
@@ -155,6 +157,7 @@ export function AboutBox() {
             )}
             <BrowserLine own={ownName || 'this server'} />
           </section>
+          <NotificationsBlock />
           <dl className={styles.facts}>
             <dt>Projects</dt>
             <dd className={styles.mono}>{info ? tildePath(info.projectsDir, info.home) : '…'}</dd>

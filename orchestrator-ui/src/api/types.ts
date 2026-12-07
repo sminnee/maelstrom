@@ -77,6 +77,7 @@ export const ERROR_CODES = [
   'forbidden',
   'passkey_pending',
   'voice_unavailable',
+  'push_unavailable',
   'too_large',
   'upstream_failed',
   'timeout',

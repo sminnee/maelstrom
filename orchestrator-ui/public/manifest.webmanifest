@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "maelstrom",
   "short_name": "maelstrom",
   "description": "coding in the whirlwind",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#eaeceb",
   "theme_color": "#eaeceb",

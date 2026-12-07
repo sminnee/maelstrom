@@ -220,7 +220,7 @@ export function isWorking(agent: Agent | undefined): boolean {
  * operator. Narrower than `isLive` in `selectors/graph.ts`, which asks only
  * whether the process is up and so counts an idle agent.
  */
-function isTurning(agent: Agent): boolean {
+export function isTurning(agent: Agent): boolean {
   return isWorking(agent) || agent.state.startsWith('awaiting-');
 }
 

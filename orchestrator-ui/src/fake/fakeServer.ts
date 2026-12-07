@@ -5,6 +5,7 @@ import { trackedAgents } from '../selectors/worktrees';
 import { foremanOf } from '../selectors/agents';
 import type { ApiClient } from '../api/http';
 import type { ClientBody } from '../api/client';
+import { PUSH_KINDS } from '../api/push';
 import type { SystemBody } from '../api/system';
 import type { AuthStatus } from '../api/auth';
 import { createApiClient } from '../api/http';
@@ -308,6 +309,11 @@ export interface FakeServer {
    * clip transcribes to. The speech of a text is the text's own bytes.
    */
   voice: { available: boolean; transcript: string };
+  /**
+   * **Push notifications**: the VAPID key, each **Push device**'s kinds by
+   * device id, and the status a test push answers with.
+   */
+  push: { key: string; devices: Record<string, string[]>; testStatus: number };
 }
 
 export interface FakeServerOptions {
@@ -323,6 +329,10 @@ export interface FakeServerOptions {
 const METRICS_STREAM = '/api/machine/metrics/stream';
 /** A remote host's metrics stream, as the parent forwards it. */
 const HOST_METRICS_STREAM = /^\/api\/hosts\/([^/]+)\/machine\/metrics\/stream$/;
+/** A **Push device**'s route: `/api/push/devices/{id}`. */
+const PUSH_DEVICE = /^\/api\/push\/devices\/([^/]+)$/;
+/** A VAPID public key's shape: an uncompressed P-256 point, base64url. Not a real key. */
+const FAKE_PUSH_KEY = `B${'A'.repeat(86)}`;
 /** A host-scoped route: `/api/hosts/{name}/{rest}`. */
 const HOST_SCOPED = /^\/api\/hosts\/([^/]+)\/(.+)$/;
 
@@ -397,6 +407,7 @@ export function createFakeServer(opts: FakeServerOptions = {}): FakeServer {
     transcripts: opts.transcripts ?? {},
     stepMs: opts.stepMs ?? 1000,
     voice: { available: true, transcript: '' },
+    push: { key: FAKE_PUSH_KEY, devices: {}, testStatus: 201 },
     requests,
     hostRefuses: {},
     sources,
@@ -712,6 +723,12 @@ function read(path: string, server: FakeServer): Reply {
   const params = new URLSearchParams(query);
   if (pathname === '/api/projects') return ok({ projects: Object.values(world.projects) });
   if (pathname === '/api/voice') return ok({ available: server.voice.available });
+  if (pathname === '/api/push/key') return ok({ key: server.push.key });
+  const pushDevice = PUSH_DEVICE.exec(pathname);
+  if (pushDevice) {
+    const kinds = server.push.devices[decodeURIComponent(pushDevice[1]!)];
+    return kinds ? ok({ kinds }) : error(404, 'unknown_id', 'This device has no subscription');
+  }
   if (pathname === '/api/worktrees') return ok({ worktrees: Object.values(world.worktrees) });
   if (pathname === '/api/operations') {
     const limit = Number(params.get('limit') ?? 0);
@@ -2042,6 +2059,23 @@ function command(
         },
       ],
     });
+  }
+
+  const pushDevice = PUSH_DEVICE.exec(pathname);
+  if (pushDevice && method === 'PUT') {
+    const kinds = (b.kinds as string[] | undefined) ?? [...PUSH_KINDS];
+    server.push.devices[decodeURIComponent(pushDevice[1]!)] = kinds;
+    return ok({ kinds });
+  }
+  if (pushDevice && method === 'DELETE') {
+    delete server.push.devices[decodeURIComponent(pushDevice[1]!)];
+    return ok({});
+  }
+  const pushTest = /^\/api\/push\/devices\/([^/]+)\/test$/.exec(pathname);
+  if (pushTest && method === 'POST') {
+    if (!server.push.devices[decodeURIComponent(pushTest[1]!)])
+      return error(404, 'unknown_id', 'This device has no subscription');
+    return ok({ status: server.push.testStatus });
   }
 
   if (pathname.startsWith('/api/voice/') && method === 'POST' && !server.voice.available) {

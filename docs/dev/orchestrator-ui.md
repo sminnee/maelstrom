@@ -422,13 +422,15 @@ reopens the dialog.
 
 ### The About box
 
-`about/AboutBox.tsx` reads `GET /api/system` and `GET /api/host`. It has three blocks:
+`about/AboutBox.tsx` reads `GET /api/system` and `GET /api/host`. It has four blocks:
 
 1. **Version.** The tag, the commit, the update state, and the last **Update job**. A run with
    no release manifest reads "development build".
 2. **Hosts.** One row for this server and one for each **Remote host**, as the brand guide's
    "The About box" gives it. The figure is `memoryUsedBytes / memoryTotalBytes` or the CPU load.
-3. **Facts.** The projects directory, the config directory, the core plugin's skills, whether
+3. **Notifications.** Turns **Push notifications** on for this browser. See "Push
+   notifications" below.
+4. **Facts.** The projects directory, the config directory, the core plugin's skills, whether
    `minnstack` is installed, whether the agent host answers, and the **Passkey** this browser
    signed in with.
 
@@ -1972,6 +1974,58 @@ A document version past the latest is missing too: the document tab cannot open 
 
 `protocol/linkUri.ts` parses a `mael:` URI. It is a hand-kept mirror of
 `link_cards.parse_link_uri`.
+
+## Push notifications
+
+The server sends a **Push notification** for each new shown **Attention item**: see "Push
+notifications" in `docs/dev/orchestrator-server.md`. The UI has four parts.
+
+| Part | File | What it does |
+| --- | --- | --- |
+| Service worker | `public/sw.js` | Shows each push, sets the badge, and opens `/link?uri=…` on a tap |
+| Notifications block | `about/NotificationsBlock.tsx` | Turns push on and off, picks the kinds, sends a test |
+| Push sync | `push/usePushSync.ts` | Keeps the badge and the open notifications right while the app is open |
+| `/link` route | `nav/LinkRedirect.tsx` | Opens the place a link URI names |
+
+**The service worker.** `main.tsx` registers `/sw.js` with scope `/`. The worker has no fetch
+handler, so it caches nothing and cannot hide a new build from the new-build check. It calls `skipWaiting`
+and `clients.claim`, so a new build's worker takes over at once. A tap focuses an open window and
+moves it to `/link?uri=<uri>`, else it opens a window. The server serves `sw.js` with `no-cache`,
+as every file outside `/assets/`.
+
+**The Notifications block.** Its state is in `data-state`:
+
+| State | When | It shows |
+| --- | --- | --- |
+| `home-screen` | An iPhone or an iPad, not in the Home Screen app | Add the app to the Home Screen first |
+| `unsupported` | No service worker, push manager or `Notification` | This browser cannot get notifications |
+| `denied` | The user refused the ask | Blocked in settings |
+| `off` | The server has no device for this browser | Enable notifications |
+| `on` | The server has the device | A switch per kind, Send a test, Turn off |
+
+Enable calls `Notification.requestPermission()` first in the tap: iOS refuses the ask after an
+await. It then subscribes with the server's VAPID key and PUTs the subscription with every kind.
+A kind switch PUTs at once. Turn off unsubscribes and DELETEs the device. Send a test shows the
+push service's answer.
+
+The device id is made once and kept in local storage as `mael.pushDevice`. Plain HTTP has no
+`crypto.randomUUID`, so the id falls back to random bytes. `push/subscribe.ts` holds the browser
+calls behind `PushEnv`, so a test and a story pass `fake/fakePush.ts`.
+
+**Push sync.** `AppShell` calls `usePushSync`. At start, for a browser with a device id and
+granted permission, it sends the subscription again. A subscription for an old key is dropped and
+made again, so a rotated key heals. A device the server does not hold stays off. On each world
+change, it sets the Home Screen badge to the count of shown open items (`isShown`). It closes each
+notification whose tag has no shown item left, because a clear sends no push.
+
+**The `/link` route.** `LinkRedirect` resolves the URI with `resolveLinkTarget`, then replaces its
+own history entry with the place the **Link card** opens (`nav/linkLoc.ts`). A target that is
+missing opens the desk. It waits for the world, so a cold start from a tap does not land on the
+desk.
+
+To try it on an iPhone, follow "Notifications on your phone" in
+`docs/guide/multi-agent-workflow.md`. The phone must be on the tailnet to turn push on and to
+open a notification. The simulator cannot receive a push.
 
 ## The three layouts
 

@@ -17,6 +17,11 @@ export const keys = {
   gateJobs: () => ['gateJobs'] as const,
   /** Whether voice mode can work. Not part of the world: no notice names it. */
   voice: () => ['voice'] as const,
+  /** The VAPID key, and this browser's **Push device**. Not part of the world: no notice names them. */
+  push: {
+    key: () => ['push', 'key'] as const,
+    device: (id: string) => ['push', 'device', id] as const,
+  },
   attention: () => ['attention'] as const,
   /** A file an agent read, by its `/api/files/{id}` URL and the hash it saw. Not part of the world. */
   readImage: (url: string, sha256: string | null) => ['file', url, sha256] as const,
