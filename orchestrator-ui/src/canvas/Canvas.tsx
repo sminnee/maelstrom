@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import type { Worktree } from '../protocol/entities';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
-import { deriveGraph } from '../selectors/graph';
 import { focusedTaskId } from '../selectors/tabs';
+import { usedByParent } from '../selectors/worktrees';
 import { useBody } from '../layout/useBody';
 import { useEscape } from '../ui/useEscape';
 import { useAppStore } from '../store/store';
 import { cardOf, useCard } from '../nav/useCard';
 import { useLoc } from '../nav/useNav';
 import { DeskWorld } from './DeskWorld';
-import { GEOMETRY, packLanes, type Stop } from './lanes';
+import { GEOMETRY, type Stop } from './lanes';
 import { EXPANDED_REACH, NodeCard, shapeRect, type Rect } from './NodeCard';
-import { projectOrder } from '../selectors/laneColour';
 import { SelectionBar } from './SelectionBar';
 import { useDeskViewStore } from './deskViewStore';
+import { useDeskLayout } from './useDeskLayout';
 import { SHOW_AT, scrollFrame, useDeskView } from './useDeskView';
+import { waitingTool } from './useWaitingTool';
 import { WorktreeCard } from './WorktreeCard';
 import styles from './Canvas.module.css';
 
@@ -65,33 +67,20 @@ export function Canvas() {
   // A panel off screen shows no tab, so no node is marked as its source.
   const focused = panelShown ? focusedTaskId(world, tabs, activeTabKey) : null;
 
-  const { packed, byId, worktreeAt } = useMemo(() => {
-    const packed = packLanes(deriveGraph(world, { filters }), projectOrder(world));
-    const byId = new Map(packed.stops.map((stop) => [stop.node.id, stop]));
-    // Where each worktree's card opens: below its first box, or below its "Can close" row.
-    const worktreeAt = new Map<string, { worktree: Worktree; at: { x: number; y: number } }>();
-    for (const box of packed.boxes) {
-      if (worktreeAt.has(box.worktree.id)) continue;
-      worktreeAt.set(box.worktree.id, {
-        worktree: box.worktree,
-        at: { x: box.x, y: box.y + box.height + 8 },
-      });
+  const { packed, byId, worktreeAt } = useDeskLayout(world, filters);
+  const { idPrefix } = useOwnHost();
+  // What each node and box reads from the world, in one pass, so they need not read it.
+  const { waiting, usedBy } = useMemo(() => {
+    const waiting = new Map(
+      packed.stops.map(({ node, look }) => [node.id, waitingTool(world, node, look)]),
+    );
+    const usedBy = new Map<string, string>();
+    for (const { worktree } of packed.boxes) {
+      const by = usedByParent(world, worktree, idPrefix);
+      if (by) usedBy.set(worktree.id, by);
     }
-    for (const lane of packed.lanes) {
-      if (lane.closeRowY === null) continue;
-      for (const { worktree } of lane.closable) {
-        worktreeAt.set(worktree.id, { worktree, at: { x: 56, y: lane.closeRowY + 28 } });
-      }
-    }
-    // A free agent draws outside the boxes, so a worktree that holds only a
-    // free agent has its card below that node.
-    for (const { node, x, y } of packed.stops) {
-      const worktree = node.worktree;
-      if (!worktree || worktreeAt.has(worktree.id)) continue;
-      worktreeAt.set(worktree.id, { worktree, at: { x: x - 16, y: y + 40 } });
-    }
-    return { packed, byId, worktreeAt };
-  }, [world, filters]);
+    return { waiting, usedBy };
+  }, [world, packed, idPrefix]);
 
   const { frameRef, frameProps, frame, showPoint } = useDeskView({
     width: packed.width,
@@ -264,6 +253,8 @@ export function Canvas() {
           expandedWorktreeId={expandedWorktreeId}
           selection={selection}
           focused={focused}
+          waiting={waiting}
+          usedBy={usedBy}
           onOpenWorktree={onOpenWorktree}
         >
           {shownStop && (

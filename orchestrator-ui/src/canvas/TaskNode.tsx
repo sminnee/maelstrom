@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useUnitOperation } from '../console/useConsole';
 import type { GraphNode } from '../selectors/graph';
 import { nodeUnit } from '../selectors/operations';
@@ -5,7 +6,7 @@ import { NodeIcon } from '../ui/NodeIcon';
 import { nodeSize, type NodeLook } from './nodeLook';
 import { NodeAction } from './NodeAction';
 import { NodeText } from './NodeText';
-import { useWaitingTool } from './useWaitingTool';
+import type { ToolId } from './stageTools';
 import textStyles from './NodeText.module.css';
 import styles from './TaskNode.module.css';
 
@@ -16,8 +17,10 @@ import styles from './TaskNode.module.css';
  *
  * `expanded` draws the shape with an Ink fill, as the mockup marks the node of
  * the open card. `selected` marks a node of the **Selection**.
+ *
+ * Memoised: it re-renders only when its stop changes; see `useDeskLayout`.
  */
-export function TaskNode({
+export const TaskNode = memo(function TaskNode({
   node,
   look,
   x,
@@ -28,6 +31,7 @@ export function TaskNode({
   focused,
   primary = false,
   foreign = null,
+  waiting,
 }: {
   node: GraphNode;
   look: NodeLook;
@@ -43,9 +47,10 @@ export function TaskNode({
   primary?: boolean;
   /** The node's project, when it sits on a train line in the lane of another project. */
   foreign?: string | null;
+  /** The first **Stage tool**, when the next move is the user's: see `waitingTool`. */
+  waiting: ToolId | null;
 }) {
   const op = useUnitOperation(nodeUnit(node));
-  const waiting = useWaitingTool(node, look);
   const card = look.prominence === 'card';
   return (
     <div
@@ -82,4 +87,4 @@ export function TaskNode({
       </div>
     </div>
   );
-}
+});

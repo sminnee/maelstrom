@@ -24,6 +24,7 @@ function renderNode(foreign: string | null) {
           selected={false}
           focused={false}
           foreign={foreign}
+          waiting={null}
         />
       </MemoryNav>
     </ApiProvider>,

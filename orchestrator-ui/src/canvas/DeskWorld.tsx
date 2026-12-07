@@ -1,29 +1,26 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { useOwnHost } from '../api/host';
-import { useWorld } from '../api/useWorld';
 import { useUnitOperation } from '../console/useConsole';
 import type { Worktree } from '../protocol/entities';
 import { worktreePr } from '../selectors/cardPr';
 import { attentionNodes } from '../selectors/attention';
 import { boxWords, endedBadly } from '../selectors/operations';
-import { usedByParent, worktreeName } from '../selectors/worktrees';
+import { worktreeName } from '../selectors/worktrees';
 import { PrRef } from '../ui/meta/PrRef';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import { LaneHead } from './LaneHead';
 import { CloseChip } from './CloseChip';
-import { type Box, type Packed, type PackedLane } from './lanes';
+import { type Box, type Packed, type PackedLane, type ThinLink, type ZoneColumn } from './lanes';
 import { EXPANDED_REACH } from './NodeCard';
+import type { ToolId } from './stageTools';
 import { TaskNode } from './TaskNode';
 import { ZoneHeads } from './ZoneHeads';
 import styles from './DeskWorld.module.css';
 
 /**
- * The world of the desk graph, as `packLanes` places it. One SVG holds the
- * zone rules, the worktree boxes, the train lines, the trunks with their Loose
- * rows, and the thin follows links. A row passes over a branch with a gap. Placed
- * elements over it hold the nodes, the lane heads, the box labels and the
- * "Can close" rows. `children` is the expanded
- * card, in plane px, so it pans and zooms with the world.
+ * The world of the desk graph, as `packLanes` places it: `DeskLines`, and over it the placed
+ * elements that hold the nodes, the lane heads, the box labels and the "Can close" rows.
+ * `children` is the expanded card, in plane px, so it pans and zooms with the world.
  *
  * The world scales with `--desk-zoom`, which `useDeskView` sets on the frame.
  */
@@ -33,6 +30,8 @@ export function DeskWorld({
   expandedWorktreeId,
   selection,
   focused,
+  waiting,
+  usedBy,
   onOpenWorktree,
   children,
 }: {
@@ -42,18 +41,27 @@ export function DeskWorld({
   selection: ReadonlySet<string>;
   /** The node that is the source of the panel's open tab. */
   focused: string | null;
+  /** Each node's first **Stage tool**, by node id, when the next move is the user's. */
+  waiting: ReadonlyMap<string, ToolId | null>;
+  /** The **Parent server** whose agent works in each worktree, by worktree id. */
+  usedBy: ReadonlyMap<string, string>;
   onOpenWorktree: (worktree: Worktree) => void;
   children?: ReactNode;
 }) {
   const { width, height } = packed;
-  const boxed = new Set<string>();
-  for (const stop of packed.stops) {
-    if (packed.boxes.some((b) => inBox(b, stop.x, stop.y))) boxed.add(stop.node.id);
-  }
-  // The node the attention tag goes to first has the one Seal action of the view.
-  const firstAttention = attentionNodes(packed.stops.map((s) => s.node))[0]?.id;
-  // The world leaves room right of the last node for its expanded card.
-  const reach = Math.max(width, ...packed.stops.map((s) => s.x + EXPANDED_REACH));
+  const { boxed, firstAttention, reach } = useMemo(() => {
+    const boxed = new Set<string>();
+    for (const stop of packed.stops) {
+      if (packed.boxes.some((b) => inBox(b, stop.x, stop.y))) boxed.add(stop.node.id);
+    }
+    return {
+      boxed,
+      // The node the attention tag goes to first has the one Seal action of the view.
+      firstAttention: attentionNodes(packed.stops.map((s) => s.node))[0]?.id,
+      // The world leaves room right of the last node for its expanded card.
+      reach: Math.max(packed.width, ...packed.stops.map((s) => s.x + EXPANDED_REACH)),
+    };
+  }, [packed]);
   return (
     <div
       className={styles.sizer}
@@ -63,67 +71,14 @@ export function DeskWorld({
       <div className={styles.scaled}>
         <div className={styles.world} data-testid="desk-world">
           <div className={styles.plane} style={{ height }}>
-            <svg className={styles.svg} width={width} height={height} aria-hidden="true">
-              {packed.zones.slice(1).map((z) => (
-                <line key={z.zone} className={styles.zoneRule} x1={z.x} x2={z.x} y2={height} />
-              ))}
-              {packed.boxes.map((b) => (
-                <rect
-                  key={`${b.worktree.id}:${b.x}:${b.y}`}
-                  className={styles.box}
-                  x={b.x}
-                  y={b.y}
-                  width={b.width}
-                  height={b.height}
-                  rx={8}
-                />
-              ))}
-              {packed.lanes.map((lane) =>
-                lane.trunk ? (
-                  <path
-                    key={lane.id}
-                    className={styles.lane}
-                    data-dashed={lane.dashed || undefined}
-                    style={{ stroke: lane.colour }}
-                    d={lane.trunk.path}
-                  />
-                ) : null,
-              )}
-              {packed.lanes.flatMap((lane) =>
-                lane.lines.map((line) => (
-                  <g key={line.id} data-testid="train-line">
-                    {line.segments.map((s) => (
-                      <path
-                        key={`${s.colour}:${s.dashed}`}
-                        className={styles.lane}
-                        data-dashed={s.dashed || undefined}
-                        style={{ stroke: s.colour }}
-                        d={s.d}
-                      />
-                    ))}
-                    {line.gaps.map((s) => (
-                      <g key={`${s.colour}:${s.dashed}`}>
-                        <path className={styles.gap} d={s.d} />
-                        <path
-                          className={styles.over}
-                          data-dashed={s.dashed || undefined}
-                          style={{ stroke: s.colour }}
-                          d={s.d}
-                        />
-                      </g>
-                    ))}
-                  </g>
-                )),
-              )}
-              {packed.links.map((link) => (
-                <path
-                  key={link.id}
-                  className={styles.link}
-                  style={{ stroke: link.colour }}
-                  d={link.path}
-                />
-              ))}
-            </svg>
+            <DeskLines
+              width={width}
+              height={height}
+              zones={packed.zones}
+              boxes={packed.boxes}
+              lanes={packed.lanes}
+              links={packed.links}
+            />
             {packed.lanes.map((lane) => (
               <LaneLabels key={lane.id} lane={lane} width={width} onOpen={onOpenWorktree} />
             ))}
@@ -132,6 +87,7 @@ export function DeskWorld({
                 key={`${b.worktree.id}:${b.x}:${b.y}`}
                 box={b}
                 expanded={b.worktree.id === expandedWorktreeId}
+                usedBy={usedBy.get(b.worktree.id) ?? ''}
                 onOpen={onOpenWorktree}
               />
             ))}
@@ -148,6 +104,7 @@ export function DeskWorld({
                 focused={stop.node.id === focused}
                 primary={stop.node.id === firstAttention}
                 foreign={stop.foreign}
+                waiting={waiting.get(stop.node.id) ?? null}
               />
             ))}
             {children}
@@ -158,11 +115,90 @@ export function DeskWorld({
   );
 }
 
+/**
+ * The one SVG of the world: the zone rules, the worktree boxes, the trunks with their Loose
+ * rows, the train lines and the thin follows links. A row passes over a branch with a gap.
+ */
+const DeskLines = memo(function DeskLines({
+  width,
+  height,
+  zones,
+  boxes,
+  lanes,
+  links,
+}: {
+  width: number;
+  height: number;
+  zones: ZoneColumn[];
+  boxes: Box[];
+  lanes: PackedLane[];
+  links: ThinLink[];
+}) {
+  return (
+    <svg className={styles.svg} width={width} height={height} aria-hidden="true">
+      {zones.slice(1).map((z) => (
+        <line key={z.zone} className={styles.zoneRule} x1={z.x} x2={z.x} y2={height} />
+      ))}
+      {boxes.map((b) => (
+        <rect
+          key={`${b.worktree.id}:${b.x}:${b.y}`}
+          className={styles.box}
+          x={b.x}
+          y={b.y}
+          width={b.width}
+          height={b.height}
+          rx={8}
+        />
+      ))}
+      {lanes.map((lane) =>
+        lane.trunk ? (
+          <path
+            key={lane.id}
+            className={styles.lane}
+            data-dashed={lane.dashed || undefined}
+            style={{ stroke: lane.colour }}
+            d={lane.trunk.path}
+          />
+        ) : null,
+      )}
+      {lanes.flatMap((lane) =>
+        lane.lines.map((line) => (
+          <g key={line.id} data-testid="train-line">
+            {line.segments.map((s) => (
+              <path
+                key={`${s.colour}:${s.dashed}`}
+                className={styles.lane}
+                data-dashed={s.dashed || undefined}
+                style={{ stroke: s.colour }}
+                d={s.d}
+              />
+            ))}
+            {line.gaps.map((s) => (
+              <g key={`${s.colour}:${s.dashed}`}>
+                <path className={styles.gap} d={s.d} />
+                <path
+                  className={styles.over}
+                  data-dashed={s.dashed || undefined}
+                  style={{ stroke: s.colour }}
+                  d={s.d}
+                />
+              </g>
+            ))}
+          </g>
+        )),
+      )}
+      {links.map((link) => (
+        <path key={link.id} className={styles.link} style={{ stroke: link.colour }} d={link.path} />
+      ))}
+    </svg>
+  );
+});
+
 const inBox = (b: Box, x: number, y: number) =>
   x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
 
 /** The head of a lane, above its train lines and its trunk, and the "Can close" row below it. */
-function LaneLabels({
+const LaneLabels = memo(function LaneLabels({
   lane,
   width,
   onOpen,
@@ -205,27 +241,28 @@ function LaneLabels({
       )}
     </>
   );
-}
+});
 
 /**
  * The label of a **Worktree box**: the worktree, and its PR when the box holds
  * a built node. It also names an operation on the worktree, and the **Parent
  * server** whose agent works in it. It opens the **Worktree card**.
  */
-function BoxLabel({
+const BoxLabel = memo(function BoxLabel({
   box,
   expanded,
+  usedBy,
   onOpen,
 }: {
   box: Box;
   expanded: boolean;
+  /** The **Parent server** whose agent works in the worktree, or `''`. */
+  usedBy: string;
   onOpen: (worktree: Worktree) => void;
 }) {
   const { worktree } = box;
-  const { world } = useWorld();
   const { idPrefix } = useOwnHost();
   const op = useUnitOperation({ worktreeId: worktree.id });
-  const usedBy = usedByParent(world, worktree, idPrefix);
   const pr = box.built ? worktreePr(worktree) : undefined;
   return (
     <div
@@ -257,4 +294,4 @@ function BoxLabel({
       {usedBy && <span className="truncate">{`in use by ${usedBy}`}</span>}
     </div>
   );
-}
+});

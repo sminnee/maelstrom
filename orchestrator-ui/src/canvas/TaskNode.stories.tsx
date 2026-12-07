@@ -7,6 +7,7 @@ import { createFakeServer } from '../fake/fakeServer';
 import { makeWorktree } from '../fake/fixtures';
 import { SCENARIOS } from '../fake/scenarios';
 import { TaskNode } from './TaskNode';
+import { useWaitingTool } from './useWaitingTool';
 import type { GraphNode } from '../selectors/graph';
 import { comm } from '../fake/seedWorld';
 import { nodeLook } from './nodeLook';
@@ -63,11 +64,14 @@ function Label({ children }: { children: ReactNode }) {
 
 /** The node as the graph draws it, at the top left of a box the size of its place. */
 function Node({ node, primary = false }: { node: GraphNode; primary?: boolean }) {
+  const look = nodeLook(node);
+  // The canvas reads the first tool from the world; the story's world is its fake server's.
+  const waiting = useWaitingTool(node, look);
   return (
     <div style={{ position: 'relative', width: 160, height: 140 }}>
       <TaskNode
         node={node}
-        look={nodeLook(node)}
+        look={look}
         x={24}
         y={24}
         boxed={false}
@@ -75,6 +79,7 @@ function Node({ node, primary = false }: { node: GraphNode; primary?: boolean })
         selected={false}
         focused={false}
         primary={primary}
+        waiting={waiting}
       />
     </div>
   );
