@@ -467,6 +467,7 @@ describe('the task list', () => {
     await user.clear(title);
     await user.type(title, 'Migrate to Postgres 17');
     await user.selectOptions(within(editor).getByLabelText('Status'), 'todo');
+    expect(within(editor).queryByTitle('Set status')).toBeNull();
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(openItem()).toBeNull());
@@ -478,6 +479,31 @@ describe('the task list', () => {
     );
     expect(statusPost?.body).toEqual({ status: 'todo' });
     expect(server.world.tasks['NORT-9']?.status).toBe('todo');
+  });
+
+  it("sets the status from the open task's status tag, with no Save", async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    await goToList(user);
+
+    const open = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
+    expect(within(open).getByTitle('Set status')).toHaveTextContent('in-progress');
+    await user.click(within(open).getByTitle('Set status'));
+    // The task's own status is listed, but picking it would change nothing.
+    expect(screen.getByRole('menuitem', { name: 'in-progress' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'todo' }));
+
+    await waitFor(() => expect(server.world.tasks['NORT-9']?.status).toBe('todo'));
+    const statusPosts = server.requests.filter(
+      (r) => r.method === 'POST' && r.path.endsWith('/status'),
+    );
+    expect(statusPosts.map((r) => r.body)).toEqual([{ status: 'todo' }]);
+    expect(server.requests.some((r) => r.method === 'PATCH')).toBe(false);
+    expect(openItem()).not.toBeNull();
+    await waitFor(() => expect(within(open).getByTitle('Set status')).toHaveTextContent('todo'));
   });
 
   it('closes the editor on Escape when nothing was typed', async () => {

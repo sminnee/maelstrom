@@ -560,13 +560,14 @@ slot beside the list, so the list stays usable. On any other screen it is a side
 narrow layout keeps a modal. The slot traps no focus, so Escape is a document listener. It acts
 while the focus is in the slot or on no element.
 
-The task opens read: `tasklist/TaskView.tsx` draws a facts row with the pager "n of m", the
-fields as a list, then the content. The dock holds the desk toggle, Edit, and the Ink Start,
+The task opens read: `OpenTask` in `tasklist/TaskEditor.tsx` draws a facts row with the status
+tag and the pager "n of m". `tasklist/TaskView.tsx` draws the fields as a list, then the content. The dock holds the desk toggle, Edit, and the Ink Start,
 which shows only when the task is `todo` and **Actionable**, and no agent works on it. The "more" menu holds Delete,
 with its confirm. Edit swaps the read view for the form of `tasklist/TaskEditor.tsx` in the same
 place. The expanded card's **Edit task** opens the task in edit mode, and the pager keeps the
 mode. Save patches the changed fields. A changed status goes out through its own route rather
-than the batched PATCH, since status is folder-derived. The pager steps to the adjacent task in
+than the batched PATCH, since status is folder-derived. In the read view, the status tag in the
+facts row is a menu: a pick sets the status through the same route at once, with no Save. The pager steps to the adjacent task in
 the list's filtered, sorted order, and is disabled at either end. The pager, the close, Escape
 and the backdrop all go through one unsaved-changes guard.
 
