@@ -20,7 +20,7 @@
 }
 /* Not yet confirmed by the daemon's own echo of the turn. */
 .message[data-pending] {
-  opacity: 0.6;
+  color: var(--slate);
 }
 /*
  * A partial message: a caret at the end of the last block, never on a line of

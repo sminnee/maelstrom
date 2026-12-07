@@ -219,6 +219,8 @@ The app adds `--text-meta`, 12 px, for the facts of the Metadata table. A button
 - A label is never a sentence. It names the thing beside it.
 - A number that changes, such as a timer or a count, uses `font-variant-numeric: tabular-nums`.
 - Italic is rare. Use it for a comment in code.
+- Never fade text with opacity. Quiet text is Slate. A disabled or busy control, an icon and a
+  stroke may take opacity.
 
 ### Rhythm
 

@@ -138,9 +138,9 @@
 .row[data-waits='attention'] {
   box-shadow: inset 3px 0 0 var(--seal);
 }
-.row[data-state='done'],
-.row[data-state='cancelled'] {
-  opacity: 0.6;
+/* A closed row: its title in Slate. */
+.row:is([data-state='done'], [data-state='cancelled']) .title {
+  color: var(--slate);
 }
 /* Under an operation that ended badly: the danger rule. */
 .row[data-operation='refused'],
