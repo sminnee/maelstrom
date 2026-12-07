@@ -26,6 +26,7 @@ STATUS_FOR_CODE = {
     "forbidden": 403,
     "passkey_pending": 403,
     "voice_unavailable": 409,
+    "push_unavailable": 409,
     "too_large": 413,
     "upstream_failed": 502,
 }
