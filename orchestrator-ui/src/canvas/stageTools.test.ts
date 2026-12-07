@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { makeAgent, makeAttention } from '../fake/fixtures';
+import {
+  makeAgent,
+  makeAttention,
+  makeMergeRequest,
+  makeTask,
+  makeWorktree,
+  onDesk,
+  worldWith,
+} from '../fake/fixtures';
 import type { AttentionKind } from '../protocol/attention';
-import type { GraphNode } from '../selectors/graph';
+import type { Worktree } from '../protocol/entities';
+import { noFilters } from '../selectors/filters';
+import { deriveGraph, type GraphNode } from '../selectors/graph';
 import { nodeOf } from './graphNode.fixture';
 import { nodeLook } from './nodeLook';
-import { stageTools, type ToolFacts, type ToolId } from './stageTools';
+import { nodeToolFacts, stageTools, type ToolFacts, type ToolId } from './stageTools';
 
 /** A node that holds each thing a tool needs, with a PR whose checks run. */
 const all: ToolFacts = {
@@ -35,8 +45,8 @@ const waitsFor = (...kinds: AttentionKind[]): GraphNode => ({
   ...asks,
   attention: kinds.map((kind) => makeAttention({ agentId: 'A', taskId: 'T', kind })),
 });
-const tools = (node: GraphNode, facts: Partial<ToolFacts> = {}) =>
-  stageTools(node, nodeLook(node), { ...all, ...facts });
+const tools = (node: GraphNode, facts: Partial<ToolFacts> = {}, omit: ToolId[] = []) =>
+  stageTools(node, nodeLook(node), { ...all, ...facts }, omit);
 const group = (node: GraphNode, heading: string, facts: Partial<ToolFacts> = {}) =>
   tools(node, facts).menu.find((g) => g.heading === heading)?.tools;
 
@@ -224,4 +234,57 @@ describe('stageTools', () => {
     ];
     expect(every).not.toContain(tool);
   });
+
+  it('leaves an omitted first tool out, and keeps two tools beside', () => {
+    const got = tools(nodeOf(open, { state: 'processing' }), {}, ['open-session']);
+    expect(got).toMatchObject({ first: null, beside: ['changes', 'dev-env'] });
+    expect(got.menu.flatMap((g) => g.tools)).not.toContain('open-session');
+  });
+
+  it('leaves an omitted tool beside out of the row and the menu', () => {
+    const omitted = tools(nodeOf(built), {}, ['auto-merge']);
+    expect(omitted.beside).toEqual(['dev-env']);
+    expect(omitted.menu.flatMap((g) => g.tools)).not.toContain('auto-merge');
+  });
+});
+
+describe('nodeToolFacts', () => {
+  /** The facts of a built task whose worktree holds `worktree`. */
+  const factsOf = (worktree: Partial<Worktree>) => {
+    const task = makeTask({
+      id: 'T',
+      branch: 'feat/x',
+      status: 'built',
+      prs: [{ number: 9, url: '' }],
+    });
+    const world = worldWith({
+      tasks: [task],
+      worktrees: [makeWorktree({ branch: 'feat/x', ...worktree })],
+      desk: onDesk([task]),
+    });
+    return nodeToolFacts(world, undefined, deriveGraph(world, { filters: noFilters() }).nodes[0]!);
+  };
+
+  it.each([
+    ['a ready PR', { prNumber: 9, prState: 'ready' }, true, true],
+    ['a ready draft', { prNumber: 9, prState: 'ready', prDraft: true }, false, false],
+    ['a PR whose checks run', { prNumber: 9, prState: 'ci-running' }, false, false],
+    [
+      'a passed Merge request',
+      { mergeRequest: makeMergeRequest({ status: 'passed' }) },
+      true,
+      true,
+    ],
+    [
+      'a failed Merge request',
+      { mergeRequest: makeMergeRequest({ status: 'failed' }) },
+      false,
+      true,
+    ],
+  ] as const)(
+    'gives a worktree with %s its readiness and its merge',
+    (_n, wt, prReady, canMerge) => {
+      expect(factsOf(wt)).toMatchObject({ prReady, canMerge, hasWorktree: true, hasPr: true });
+    },
+  );
 });

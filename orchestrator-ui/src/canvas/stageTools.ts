@@ -1,4 +1,10 @@
-import type { GraphNode } from '../selectors/graph';
+import type { ClientBody } from '../api/client';
+import type { Worktree } from '../protocol/entities';
+import { cardPr } from '../selectors/cardPr';
+import { nodeDocuments } from '../selectors/documents';
+import { isLive, nodeWorktree, type GraphNode } from '../selectors/graph';
+import type { WorldView } from '../selectors/world';
+import { autoMergeApplies, canCmux, mergeApplies } from '../worktrees/useWorktreeMenuParts';
 import type { NodeLook } from './nodeLook';
 
 /**
@@ -121,6 +127,33 @@ export interface ToolFacts {
   canCmux: boolean;
 }
 
+/**
+ * The facts of a node, from the world and the client alone. A collapsed node reads them with no
+ * hook, so it and its Expanded node agree on the stage and on `waitsOnUser`.
+ */
+export function nodeToolFacts(
+  world: WorldView,
+  client: ClientBody | undefined,
+  node: GraphNode,
+): ToolFacts {
+  const where = nodeWorktree(world, node);
+  const open: Worktree | undefined = where && !where.isClosed ? where : undefined;
+  const pr = cardPr(node, where);
+  return {
+    hasPr: !!pr,
+    hasWorktree: !!open,
+    hasAgent: !!node.agent,
+    liveAgent: isLive(node.agent),
+    prReady: open?.mergeRequest
+      ? open.mergeRequest.status === 'passed'
+      : pr?.state === 'ready' && !pr.draft,
+    canMerge: mergeApplies(open),
+    autoMergeAllowed: autoMergeApplies(open),
+    hasDocuments: nodeDocuments(world, node.task?.id ?? null, node.agent?.id ?? null).length > 0,
+    canCmux: !!open && canCmux(client),
+  };
+}
+
 /** The stage of a node, from its look, its kind and its PR. */
 export function stageOf(node: GraphNode, look: NodeLook, facts: Pick<ToolFacts, 'prReady'>): Stage {
   if (look.waits === 'attention') {
@@ -180,12 +213,21 @@ function waitsOnUser(stage: Stage, node: GraphNode, look: NodeLook, facts: ToolF
   }
 }
 
-/** The tools of a node's stage. A first tool that does not apply leaves no first tool. */
-export function stageTools(node: GraphNode, look: NodeLook, facts: ToolFacts): StageTools {
+/**
+ * The tools of a node's stage. A first tool that does not apply leaves no first tool. A tool in
+ * `omit` is in no part of the result: the tools beside do not move up into the first place.
+ */
+export function stageTools(
+  node: GraphNode,
+  look: NodeLook,
+  facts: ToolFacts,
+  omit: readonly ToolId[] = [],
+): StageTools {
   const stage = stageOf(node, look, facts);
   const row = TABLE[stage];
   const status = node.task?.status;
   const applies = (tool: ToolId): boolean => {
+    if (omit.includes(tool)) return false;
     const fact = needs[tool];
     if (fact !== undefined && !facts[fact]) return false;
     if (tool === 'edit') return !!node.task;

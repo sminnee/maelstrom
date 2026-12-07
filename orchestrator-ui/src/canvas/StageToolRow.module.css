@@ -40,6 +40,15 @@
 .leadPrimary:hover {
   background: color-mix(in srgb, var(--seal), var(--ink) 15%);
 }
+/* The first tool when another part of the view holds the primary button: an Ink outline. */
+.leadGhost {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.leadGhost:hover {
+  background: color-mix(in srgb, var(--ink), transparent 92%);
+}
 /* A tool beside the first one: an icon and a word, Slate. The icon is close to its word, and
    the tools are far apart, so two tools do not read as one. */
 .beside {
@@ -56,4 +65,12 @@
 }
 .beside:hover {
   color: var(--ink);
+}
+/* The Task bar's row: one line that does not shrink, so the task's title gives way. */
+.tools[data-one-line] {
+  flex: none;
+  align-items: center;
+}
+.tools[data-one-line] .named {
+  flex-wrap: nowrap;
 }

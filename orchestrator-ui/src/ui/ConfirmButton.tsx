@@ -59,7 +59,12 @@ export function ConfirmButton({
 
   return (
     <span className={styles.wrap}>
-      <AppButton {...rest} className={styles.trigger} style={anchorStyle} onClick={onAsk}>
+      <AppButton
+        {...rest}
+        className={[styles.trigger, rest.className].filter(Boolean).join(' ')}
+        style={anchorStyle}
+        onClick={onAsk}
+      >
         {children}
       </AppButton>
       {asking && (
