@@ -336,8 +336,12 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **The body is one main view on the left and the panel on the right.** The panel shows when a
   tab opens, and hides with the button at the end of its tab strip. Chat is the Foreman's tab,
   first in the panel.
-- The worktree bar has the lane tick, the worktree, its branch and its PR, then two named
-  actions, Changes and Sync, then a "more" menu.
+- The Task bar has the lane tick, the worktree, its branch and its PR, then the task id and its
+  title, then the Stage tools of the node of the tab in view. It leaves out the tool that opens
+  that tab.
+- A collapsed node that waits on the user shows its first Stage tool below its title: a 12 px
+  icon and a word at 500. It is Slate on a small node, and Ink at 700 on a card. On the first
+  attention item of the view it is Seal text.
 - The tab strip is a row of small UI text at 500. The open tab is Ink at 700 with a 3 px Ink rule below
   it. Each other tab is Slate. A tab's close button has its own place after the label. Its icon
   shows on the open tab, and on a tab under the pointer or in focus. It never covers the label.

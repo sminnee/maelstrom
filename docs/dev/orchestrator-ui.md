@@ -525,8 +525,9 @@ The merge control is `worktrees/MergeControl.tsx`. It draws "Merge" only when th
 **PR state** is `ready` and the pull request is not a draft. While the **PR match** is `differ`
 it draws disabled, with a title that says to sync first. It is a `ConfirmButton`, because a
 merge cannot be undone. `WorktreeCommands` draws it first, so every surface that draws the
-worktree commands carries it: the Worktree card and the worktree table. The worktree bar's menu
-and the **Stage tools** have the merge as a menu item.
+worktree commands carries it: the Worktree card and the worktree table. The **Stage tools** have
+the merge as a menu item, and the **Task bar** of a tab with no one node has it in its worktree
+menu.
 GitHub's refusal shows as the confirming button's title, and the question stays open.
 
 The **Auto-merge** control is `worktrees/AutoMergeControl.tsx`, a switch drawn as the Jig switch
@@ -670,14 +671,31 @@ holds an open attention item, and for `next`, `unanswered`, `built` and `done`. 
 the agent exited with an error, and for `built-clean-up` only when no live agent resolves the
 clean-up.
 
-`canvas/StageToolRow.tsx` draws the tools from a node alone. `show="row"` draws the first tool as a button,
-the tools beside it as quiet actions, and the menu as `ui/Menu.tsx` behind "More actions", in
-two columns. `show="first"` draws the first tool alone, and only when `waitsOnUser` is true. A
-view has at most one primary button: the first tool of the first attention card in view. Each
-other first tool is the Ink button.
+`canvas/StageToolRow.tsx` draws the tools from a node alone: the first tool as a button, the
+tools beside it as quiet actions, and the menu as `ui/Menu.tsx` behind "More actions", in two
+columns. A view has at most one primary button: the first tool of the first attention card in
+view. Each other first tool is the Ink button. The Task bar draws it as a ghost button when the
+node waits on an attention item, because the Decision or the review dock of the tab holds the
+primary button.
+
+`nodeToolFacts` reads the `ToolFacts` of a node from the world and the client alone, with no
+hook. `canvas/useToolActions.ts` holds the hooks that the tools act through: launch, resume, the
+end of work, the worktree's menu parts and the task dialog. A view mounts it only where a tool
+draws, because 80 nodes on the desk would otherwise each run them all.
+
+**On a collapsed node.** `TaskNode` and `KanbanCard` ask `useWaitingTool` for the first tool,
+which is null unless `waitsOnUser` is true. `canvas/NodeAction.tsx` draws that tool below the
+title, as a 12 px icon and a word. A tab tool opens its tab, and Reply opens the session.
+Start, Resume, Merge and Dismiss run their default option; Merge asks first. Edit opens the task
+dialog. The action is Slate on a small node and Ink on a card. On the first node of
+`attentionNodes` in view, the node the attention tag goes to first, it is Seal text.
+
+**The omit rule.** `stageTools` takes a list of tools to leave out. Its docstring states the
+rule. `TAB_TOOLS` in `canvas/useToolActions.ts` lists the tools that open a tab.
 
 `useWorktreeMenuParts` in `worktrees/useWorktreeMenuParts.ts` builds the menu items of a
-worktree, for the worktree bar's menu and the row's menu.
+worktree, for the worktree menu and the row's menu. `mergeApplies` is the pure test of whether it
+has a merge item.
 
 The Dev env tool opens the Dev env tab of the first service that serves a page. When the env is
 stopped, it reads "Start the env" and starts the env. The Documents tool lists the documents of
@@ -1043,11 +1061,31 @@ actions only call them:
   A group left with only its split tab shows that tab, and the split ends.
 - A group of one tab does not split. Closing the split tab ends the split.
 
-`panel/WorktreeBar.tsx` sits above the strip, 48 px high. It draws the lane tick, the worktree
-chip, the branch, the PR and the task, then two named actions, Changes (with its file count) and
-Sync, then `WorktreeMenu` from `worktrees/WorktreeControls.tsx`. The menu holds the dev env,
-cmux, the env commands, auto-merge, Merge when the PR is ready, then Close, Shelve, Trash and
-Delete, each with its confirm. `panel/TaskLink.tsx` opens the task dialog: one task shows its id and title, and several show `N tasks ▾` with a menu of them.
+`panel/TaskBar.tsx` draws the **Task bar** above the strip, 48 px high: the lane tick, the
+worktree chip, the branch and the PR, then the task of the tab in view, then its `StageToolRow`.
+`tabDeskId` in `selectors/worktreeTabs.ts` finds the node of the tab:
+
+| Tab | Node |
+|---|---|
+| Session | The agent's node. A subagent gives its root agent's node. |
+| Document | The task's node, else the agent's. |
+| Changes, Dev env | The only desk work of the worktree, from `worktreeWork`. |
+
+`useDeskNode` reads the node on the whole desk, so a desk filter does not hide the bar. The row
+leaves out the tool that opens the tab in view, by the omit rule. A node with no worktree has a
+Task bar with no chip, branch or PR.
+
+A tab with no one node keeps the worktree's own controls. The bar draws two named actions,
+Changes (with its file count) and Sync, then `WorktreeMenu` from `worktrees/WorktreeControls.tsx`.
+`panel/TaskLink.tsx` opens the task dialog: one task shows its id, and several show `N tasks ▾`
+with a menu of them.
+
+The session head keeps Stop the turn, Compact and Permission mode when its session has a node:
+the end of work is in the Task bar. The head keeps Resume unless the Task bar names it as the
+first tool of the session's node. The Stage tools name Resume in the `stopped` and `free` stages
+only, so an exited agent of a built task keeps Resume in its head. A session with no node keeps
+Resume and "End the work" in its head. The narrow layout draws the Task bar under a node's detail with `tools={false}`:
+the worktree and the **Tab picker**. The detail holds the row.
 
 **The tab picker.** `panel/TabPicker.tsx` is the `+` after the last tab. It sits outside the
 `tablist`, so the arrow keys pass over it. Its menu lists a `Documents` heading, then `Sessions`,
@@ -1098,8 +1136,8 @@ not draw the area: its menu has the worktree's commands.
 Each option starts an **Operation**. The route answers at once with the operation's id, and the
 button is at rest again. The `CommandSet` holds the worktree's other controls while the operation
 runs. The row, the card and the strip show its words, and a refusal's words. Sync, Merge and the
-environment controls work the same way. The controls outside a `CommandSet` (the worktree bar,
-the environment tab, the Changes tab's Sync, the session tab's agent controls and the next-step
+environment controls work the same way. The Task bar holds its tools in its own `CommandSet`
+for the worktree's operation. The controls outside a `CommandSet` (the environment tab, the Changes tab's Sync, the session tab's agent controls and the next-step
 chains) are not held while it runs. The fake server runs each step on a timer: a second in the
 fake mode, `OPERATION_STEP_MS` in the suite.
 
@@ -1108,7 +1146,7 @@ there, and each item says so. The node card's Terminate chains are the way to en
 
 `WorktreeCommands` draws the control, and its `busyClose` prop sets what happens while an agent
 runs. The Worktree card passes `hide`: the agent is in view, so a held close is
-noise. The panel's worktree bar and the worktree table keep the default, `hold`, which draws the
+noise. The worktree table keeps the default, `hold`, which draws the
 held control.
 
 A closed worktree has only Delete left, so the control is a plain Delete button that asks first.

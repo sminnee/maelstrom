@@ -148,6 +148,12 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **The panel's bar is the Task bar, with the Stage tools of the tab in view.** It shows the task
+  of the tab and the same tools as the Expanded node, less the tool that opens the tab. A tab with
+  no one node keeps the worktree's own controls. A session with a node has the end of work in the
+  Task bar, not in its head.
+- **A collapsed node that waits on you shows its first tool below its title.** Click it to open
+  the tab or run the default option. Merge asks first.
 - **A task reaches `published` by itself.** The orchestrator server syncs each tracked task's
   **Landing** with no UI open: every 5 minutes while the sync can still move a task on the desk,
   else every hour, and at once when a PR merges. A deploy step is reached when the
