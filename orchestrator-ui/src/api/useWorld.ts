@@ -11,6 +11,20 @@ import { useProjects } from './projects';
 import { useTasks } from './tasks';
 import { useWorktrees } from './worktrees';
 
+const tables = new WeakMap<readonly unknown[], Record<string, unknown>>();
+const EMPTY: Record<string, never> = {};
+
+/** The table of a list, built once per server response and shared by every reader. */
+function sharedById<T extends { id: string }>(items: readonly T[] | undefined): Record<string, T> {
+  if (!items) return EMPTY;
+  let table = tables.get(items) as Record<string, T> | undefined;
+  if (!table) {
+    table = byId(items);
+    tables.set(items, table);
+  }
+  return table;
+}
+
 export type WorldStatus = 'loading' | 'error' | 'ready';
 
 export interface WorldRead {
@@ -22,10 +36,10 @@ export interface WorldRead {
 }
 
 /**
- * The world, composed from the seven list queries. Each table is rebuilt only
- * when its query's data changes identity, and TanStack keeps that identity
- * across a refetch that changed nothing, so an unchanged world is the same
- * object and nothing under it re-renders.
+ * The world, composed from the eight list queries. Each table is built once
+ * per response, and every reader gets that one table. TanStack keeps a
+ * response's identity across a refetch that changed nothing, so an unchanged
+ * world is the same object and nothing under it re-renders.
  *
  * `ready` needs the six tables the canvas draws from. Documents are the
  * seventh, and operations the eighth: a lane can draw without them.
@@ -40,14 +54,14 @@ export function useWorld(): WorldRead {
   const documents = useDocuments();
   const operations = useOperations();
 
-  const projectTable = useMemo(() => byId(projects.data?.projects), [projects.data]);
-  const worktreeTable = useMemo(() => byId(worktrees.data?.worktrees), [worktrees.data]);
-  const taskTable = useMemo(() => byId(tasks.data?.tasks), [tasks.data]);
-  const agentTable = useMemo(() => byId(agents.data?.agents), [agents.data]);
-  const attentionTable = useMemo(() => byId(attention.data?.attention), [attention.data]);
-  const deskTable = useMemo(() => byId(desk.data?.desk), [desk.data]);
-  const documentTable = useMemo(() => byId(documents.data?.documents), [documents.data]);
-  const operationTable = useMemo(() => byId(operations.data?.operations), [operations.data]);
+  const projectTable = sharedById(projects.data?.projects);
+  const worktreeTable = sharedById(worktrees.data?.worktrees);
+  const taskTable = sharedById(tasks.data?.tasks);
+  const agentTable = sharedById(agents.data?.agents);
+  const attentionTable = sharedById(attention.data?.attention);
+  const deskTable = sharedById(desk.data?.desk);
+  const documentTable = sharedById(documents.data?.documents);
+  const operationTable = sharedById(operations.data?.operations);
 
   const world = useMemo<WorldView>(
     () => ({
