@@ -6,7 +6,7 @@ import { deskLanes, rank, type DeskLane } from '../canvas/lanes';
 import { LaneHead } from '../canvas/LaneHead';
 import { NodeText } from '../canvas/NodeText';
 import type { NodeLook } from '../canvas/nodeLook';
-import { projectOrder } from '../canvas/projectOrder';
+import { projectOrder } from '../selectors/laneColour';
 import textStyles from '../canvas/NodeText.module.css';
 import { cardOf } from '../nav/useCard';
 import { toHref, withLoc } from '../nav/location';

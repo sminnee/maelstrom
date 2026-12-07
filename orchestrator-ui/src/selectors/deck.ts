@@ -4,8 +4,7 @@ import { ZONES, progressOf, zoneForState, zoneRecord, type Zone } from '../proto
 import type { WorldView } from './world';
 import type { Filters } from './filters';
 import { deriveGraph, nodeZone, type GraphGroup, type GraphNode } from './graph';
-import { laneColour, type LaneColour } from '../canvas/lanes';
-import { projectOrder } from '../canvas/projectOrder';
+import { projectLaneColour, projectOrder, type LaneColour } from './laneColour';
 
 export interface DeckOptions {
   filters: Filters;
@@ -79,8 +78,7 @@ function deriveLanes(
       id: g.id,
       label: g.label,
       warnings: g.warnings,
-      // As on the canvas: the project's place among every project gives its colour.
-      ...laneColour(order.includes(g.id) ? order.indexOf(g.id) : order.length),
+      ...projectLaneColour(order, g.id),
       zones: zoneRecord(() => []),
       count: g.nodeIds.length,
     }));

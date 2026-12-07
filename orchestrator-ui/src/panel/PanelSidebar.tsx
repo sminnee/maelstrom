@@ -1,6 +1,5 @@
 import { useWorld } from '../api/useWorld';
-import { laneColour } from '../canvas/lanes';
-import { projectOrder } from '../canvas/projectOrder';
+import { laneColour, projectOrder } from '../selectors/laneColour';
 import type { ProjectGroup, TabGroup } from '../selectors/tabs';
 import { usePanelNav } from './usePanelNav';
 import { actionIcon } from '../ui/actionIcons';

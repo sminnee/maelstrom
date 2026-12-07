@@ -7,7 +7,7 @@ import { OPEN_STATUSES, noListFilters, type ListFilters } from '../selectors/tas
 import { noWorktreeFilters, type WorktreeFilters } from '../selectors/worktrees';
 import { changesTab, devEnvTab, documentTab, foremanTab, sessionTab } from '../selectors/tabs';
 import type { PanelTab, View } from '../store/uiSlice';
-import { NARROW_QUERY } from '../layout/useLayoutMode';
+import { NARROW_QUERY } from '../layout/mediaQueries';
 
 /**
  * The card the desk has open: a task's, a free agent's, or a worktree's. The narrow layout

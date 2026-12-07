@@ -2,12 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import {
-  MEDIUM_NOT_NARROW_QUERY,
-  NARROW_QUERY,
-  NOT_NARROW_QUERY,
-  useLayoutMode,
-} from '../layout/useLayoutMode';
+import { MEDIUM_NOT_NARROW_QUERY, NARROW_QUERY, NOT_NARROW_QUERY } from '../layout/mediaQueries';
+import { useLayoutMode } from '../layout/useLayoutMode';
 import { setViewport } from '../test/setup';
 import { SRC, sourceFiles, withoutComments } from '../test/sourceGate';
 

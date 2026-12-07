@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TaskRow } from '../api/types';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
-import { laneColour } from '../canvas/lanes';
+import { laneColour, projectOrder } from '../selectors/laneColour';
 import { CommRefs } from '../canvas/NodeText';
-import { projectOrder } from '../canvas/projectOrder';
 import type { Attention } from '../protocol/attention';
 import type { Agent, WorktreeGate } from '../protocol/entities';
 import type { TaskId as TaskIdValue } from '../protocol/ids';
@@ -129,7 +128,12 @@ export function TaskList({
           {showSwitch}
           <FilterButton open={tools.filtersOpen} onOpen={tools.onFilters} />
           {countWords}
-          <IconButton label="Search" icon="search" aria-haspopup="dialog" onClick={tools.onSearch} />
+          <IconButton
+            label="Search"
+            icon="search"
+            aria-haspopup="dialog"
+            onClick={tools.onSearch}
+          />
         </div>
       )}
       {!narrow && (

@@ -3,7 +3,7 @@ import { useSetStatus } from '../api/tasks';
 import { useWorld } from '../api/useWorld';
 import { deskLanes, rank, type DeskLane } from '../canvas/lanes';
 import { LaneHead } from '../canvas/LaneHead';
-import { projectOrder } from '../canvas/projectOrder';
+import { projectOrder } from '../selectors/laneColour';
 import { ZONES, type Zone } from '../protocol/progress';
 import { attentionNodes } from '../selectors/attention';
 import { dropStatus, zoneLabel } from '../selectors/deck';
