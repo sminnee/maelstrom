@@ -19,9 +19,11 @@
 .tick[data-dashed] {
   mask: linear-gradient(90deg, black 40%, transparent 40% 60%, black 60%);
 }
-/* The task id gives way first: the worktree and the actions are what the bar is for. */
+/* The task gives way first: the worktree and the actions are what the bar is for. */
 .task {
   display: flex;
+  align-items: center;
+  gap: var(--unit);
   min-width: 0;
   overflow: hidden;
 }
@@ -48,4 +50,13 @@
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+/* The task's title gives way before its id. */
+.task > button {
+  flex: none;
+}
+.title {
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--slate);
 }

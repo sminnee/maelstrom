@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import type * as AgentMessageModule from './cards/AgentMessage';
 
 import { clickNode, renderApp } from '../test/renderApp';
+import { exitAgent, putAway } from '../test/appHelpers';
 
 /** How many times an agent message drew. The real card still draws. */
 const agentMessageDraws = vi.hoisted(() => ({ count: 0 }));
@@ -855,18 +856,51 @@ describe('the stop button', () => {
     );
   });
 
-  it('gives way to Resume once the agent has exited, which can take nothing', async () => {
+  it('stays in the head of an exited agent whose Task bar has Resume first', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
-    server.change({ kind: 'agent', ids: ['d9a4c7f1'] }, (w) => {
-      w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'exited', exitCode: 0 };
+    exitAgent(server, 'd9a4c7f1');
+    await openTaskSession(user);
+
+    await waitFor(() =>
+      expect(within(head()).getByRole('button', { name: 'Stop' })).toBeDisabled(),
+    );
+    expect(within(head()).queryByRole('button', { name: 'Resume' })).toBeNull();
+    await user.click(within(head()).getByRole('button', { name: 'More session actions' }));
+    expect(within(head()).queryByRole('group', { name: 'End the work' })).toBeNull();
+  });
+
+  it('gives way to Resume in the head of an exited agent of a built task, whose Task bar has none', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    exitAgent(server, 'd9a4c7f1');
+    server.change({ kind: 'task', ids: ['NORT-9'] }, (w) => {
+      w.tasks['NORT-9'] = { ...w.tasks['NORT-9']!, status: 'built' };
     });
     await openTaskSession(user);
 
     await waitFor(() =>
       expect(within(head()).getByRole('button', { name: 'Resume' })).toBeInTheDocument(),
     );
+    // The end of work stays in the Task bar.
+    await user.click(within(head()).getByRole('button', { name: 'More session actions' }));
+    expect(within(head()).queryByRole('group', { name: 'End the work' })).toBeNull();
+  });
+
+  it('gives way to Resume and the end of work in the head of a session with no node', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    exitAgent(server, 'd9a4c7f1');
+    await openTaskSession(user);
+    // Off the desk, the session has no node and no Task bar row to carry its controls.
+    await putAway(server, 'NORT-9');
+
+    await waitFor(() =>
+      expect(within(head()).getByRole('button', { name: 'Resume' })).toBeInTheDocument(),
+    );
     expect(within(head()).queryByRole('button', { name: 'Stop' })).toBeNull();
+    await user.click(within(head()).getByRole('button', { name: 'More session actions' }));
+    expect(within(head()).getByRole('group', { name: 'End the work' })).toBeInTheDocument();
   });
 
   it('is not offered to a subagent, which has no pipe of its own', async () => {

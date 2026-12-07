@@ -41,7 +41,7 @@ function SplitMark() {
 }
 
 export const PANEL_BODY_ID = 'panel-body';
-/** What a sidebar row controls: the worktree bar, the strip and the body. */
+/** What a sidebar row controls: the Task bar, the strip and the body. */
 export const PANEL_GROUP_ID = 'panel-group';
 
 /**

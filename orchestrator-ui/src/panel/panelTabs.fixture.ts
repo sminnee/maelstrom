@@ -191,7 +191,7 @@ export const sidebar: Strip = {
 };
 
 /**
- * One worktree for the **Tab picker** and the worktree bar's task link. The
+ * One worktree for the **Tab picker** and the Task bar's task link. The
  * title runs past the bar's room, so the link's ellipsis is checked.
  */
 const pickerTree = makeWorktree({ id: 'northwind-alpha', branch: 'feat/orders' });

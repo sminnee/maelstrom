@@ -160,6 +160,17 @@ describe('the narrow layout', () => {
     expect(bar().queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
+  it('draws the Stage tools once on a node detail, and the tab picker in the bar under it', async () => {
+    await renderApp({ viewport: 'narrow' });
+    await userEvent.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
+    expect(screen.getAllByTestId('node-commands')).toHaveLength(1);
+    const bar = within(screen.getByTestId('task-bar'));
+    expect(bar.queryByTestId('node-commands')).toBeNull();
+    expect(bar.queryByRole('button', { name: 'Worktree actions' })).toBeNull();
+    expect(bar.getByText('delta')).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: 'Open a tab' })).toBeInTheDocument();
+  });
+
   it('opens the About box from the mark on the deck bar', async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });

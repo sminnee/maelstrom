@@ -58,15 +58,14 @@ describe('the card of a node under an operation', () => {
     expect(commands.getByRole('button', { name: 'More actions' })).toBeDisabled();
   });
 
-  it('disables the worktree bar while a sync runs, though the node is not marked', async () => {
+  it('disables the Task bar while a sync runs, though the node is not marked', async () => {
     await renderApp({ scenario: 'operations-board' });
     await waitFor(() => expect(box('northwind-bravo')).toHaveAttribute('data-operation'));
     clickNode('NORT-9');
     const card = screen.getByRole('dialog');
     await userEvent.click(within(card).getByRole('link', { name: 'Open the session' }));
-    const bar = within(screen.getByTestId('worktree-bar'));
-    expect(bar.getByRole('button', { name: 'Sync' })).toBeDisabled();
-    expect(bar.getByRole('button', { name: 'Worktree actions' })).toBeDisabled();
+    const bar = within(screen.getByTestId('task-bar'));
+    expect(bar.getByRole('button', { name: 'More actions' })).toBeDisabled();
     const commands = within(within(card).getByTestId('node-commands'));
     expect(commands.getByRole('button', { name: 'More actions' })).toBeEnabled();
   });

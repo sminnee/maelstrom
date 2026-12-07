@@ -6,7 +6,8 @@ import { MemoryNav } from '../nav/MemoryNav';
 import { useAppStore } from '../store/store';
 import { createFakeServer } from '../fake/fakeServer';
 import { PanelTabs } from './PanelTabs';
-import { WorktreeBar } from './WorktreeBar';
+import { TaskBar } from './TaskBar';
+import { usePanelNav } from './usePanelNav';
 import { usePanelGroups } from './usePanelGroups';
 import {
   type Strip,
@@ -58,7 +59,7 @@ function Strip({
   width?: number;
   /** A server of another world, for a story the shared one cannot draw. */
   serverApi?: typeof api;
-  /** Draw the worktree bar above the strip, as `Panel` does. */
+  /** Draw the Task bar above the strip, as `Panel` does. */
   bar?: boolean;
 }) {
   // A world of its own needs a cache of its own: the queries share their keys.
@@ -123,9 +124,15 @@ function Strip({
 /** The strip as `Panel` feeds it: the active tab's group. Under the provider, which the hook reads. */
 function GroupTabs({ bar }: { bar: boolean }) {
   const { activeGroup, close } = usePanelGroups();
+  const { activeTabKey } = usePanelNav();
   return (
     <>
-      {bar && <WorktreeBar worktree={activeGroup?.worktree} />}
+      {bar && (
+        <TaskBar
+          worktree={activeGroup?.worktree}
+          tab={activeGroup?.tabs.find((t) => t.key === activeTabKey)}
+        />
+      )}
       <PanelTabs group={activeGroup} onClose={close} />
     </>
   );

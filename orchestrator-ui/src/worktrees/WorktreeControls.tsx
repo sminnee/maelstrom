@@ -21,7 +21,7 @@ import { SyncControl } from './SyncControl';
 /**
  * A worktree's controls. The worktree table and the worktree area draw them in two pieces,
  * so a surface can lay them out on two rows: the links out of it, and the commands on it.
- * The panel's worktree bar draws two named actions and a menu of the rest.
+ * The **Task bar** of a tab with no one node draws two named actions and a menu of the rest.
  */
 
 /**
@@ -81,7 +81,7 @@ export function WorktreeCommands({
 }
 
 /**
- * The worktree bar's menu: the dev env, cmux, the env, auto-merge and the merge, then the
+ * The worktree menu of the **Task bar**: the dev env, cmux, the env, auto-merge and the merge, then the
  * close actions, each ending with its confirm. The named actions of the bar, Changes and
  * Sync, are not in it; the other two sync modes are.
  */
@@ -97,7 +97,7 @@ export function WorktreeMenu({ worktree }: { worktree: Worktree }) {
 }
 
 /**
- * The worktree bar's named actions: Changes, with the count of dirty files, and Sync. A
+ * The named actions of the **Task bar** of a tab with no one node: Changes, with the count of dirty files, and Sync. A
  * closed worktree has neither.
  */
 export function WorktreeActions({

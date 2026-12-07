@@ -8,7 +8,8 @@ import { createFakeServer } from '../fake/fakeServer';
 import { PanelSidebar } from './PanelSidebar';
 import { PanelTabs } from './PanelTabs';
 import { sidebar, sidebarWorld, urlOf } from './panelTabs.fixture';
-import { WorktreeBar } from './WorktreeBar';
+import { TaskBar } from './TaskBar';
+import { usePanelNav } from './usePanelNav';
 import { usePanelGroups } from './usePanelGroups';
 
 export default { title: 'Panel / Sidebar' };
@@ -30,6 +31,7 @@ const queryClient = new QueryClient({
 
 function Frame() {
   const { groups, activeGroup, close } = usePanelGroups();
+  const { activeTabKey } = usePanelNav();
   return (
     <div
       style={{
@@ -45,7 +47,10 @@ function Frame() {
     >
       <PanelSidebar groups={groups} activeGroup={activeGroup} onClose={close} />
       <div style={{ minWidth: 0 }}>
-        <WorktreeBar worktree={activeGroup?.worktree} />
+        <TaskBar
+          worktree={activeGroup?.worktree}
+          tab={activeGroup?.tabs.find((t) => t.key === activeTabKey)}
+        />
         <PanelTabs group={activeGroup} onClose={close} />
         <div style={{ padding: 'var(--u-3)', color: 'var(--slate)' }}>The tab body.</div>
       </div>

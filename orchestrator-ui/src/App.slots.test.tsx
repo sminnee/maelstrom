@@ -15,6 +15,13 @@ const panel = () => screen.getByTestId('panel');
 const panelWidth = () => Number.parseFloat(panel().style.width);
 const SESSION = '/desk/graph?panel=session/d9a4c7f1';
 
+/** Open the Changes tab from the Task bar's menu: a plan review names other tools beside. */
+async function openBarChanges(user: ReturnType<typeof userEvent.setup>) {
+  const bar = within(screen.getByTestId('task-bar'));
+  await user.click(bar.getByRole('button', { name: 'More actions' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Changes' }));
+}
+
 describe('the wide layout: the main view and the panel', () => {
   it('draws the five pane links, the view on the left and the panel on the right', async () => {
     await renderApp({ url: SESSION });
@@ -89,9 +96,7 @@ describe('the wide layout: the main view and the panel', () => {
     expect(panel().style.width).toBe('');
     expect(screen.queryByTestId('grip')).toBeNull();
     // Opening a tab does not change the layout.
-    await user.click(
-      within(screen.getByTestId('worktree-bar')).getByRole('link', { name: 'Changes' }),
-    );
+    await openBarChanges(user);
     expect(screen.queryByTestId('canvas')).not.toBeInTheDocument();
     await user.click(within(panel()).getByRole('button', { name: 'Show the desk' }));
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
@@ -106,9 +111,7 @@ describe('the wide layout: the main view and the panel', () => {
     expect(screen.getByTestId('document-tab')).toBeVisible();
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
     expect(panel()).toBeVisible();
-    await user.click(
-      within(screen.getByTestId('worktree-bar')).getByRole('link', { name: 'Changes' }),
-    );
+    await openBarChanges(user);
     expect(screen.getByTestId('canvas')).toBeInTheDocument();
     expect(panel()).toBeVisible();
   });

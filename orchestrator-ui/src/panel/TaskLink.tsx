@@ -10,9 +10,10 @@ import menuStyles from '../ui/popoverMenu.module.css';
 import styles from './TaskLink.module.css';
 
 /**
- * The worktree bar's way to the task dialog. One task shows its id, with its title as the
- * hover text; several show `N tasks ▾` and a menu of them; none show nothing. The dialog has
- * Edit and the status control, so the bar does not repeat them.
+ * The **Task bar**'s way to the task dialog when the tab in view has no one node. One task
+ * shows its id, with its title as the hover text; several show `N tasks ▾` and a menu of them;
+ * none show nothing. The dialog has Edit and the status control, so the bar does not repeat
+ * them.
  */
 export function TaskLink({ worktree }: { worktree: Worktree }) {
   const { world } = useWorld();

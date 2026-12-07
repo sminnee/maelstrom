@@ -10,11 +10,11 @@ import { PANEL_BODY_ID, PANEL_GROUP_ID, PanelTabs } from './PanelTabs';
 import { PanelSidebar } from './PanelSidebar';
 import { rowId, usePanelGroups } from './usePanelGroups';
 import { usePanelNav } from './usePanelNav';
-import { WorktreeBar } from './WorktreeBar';
+import { TaskBar } from './TaskBar';
 import styles from './Panel.module.css';
 
 /**
- * The **Panel**: a sidebar of worktrees, and beside it the worktree in view's bar, its tab
+ * The **Panel**: a sidebar of worktrees, and beside it the **Task bar**, the group's tab
  * strip and the active tab's body — with the group's split tab beside it in the right half,
  * when it has one.
  */
@@ -51,7 +51,7 @@ export function Panel({
         role={activeGroup ? 'tabpanel' : undefined}
         aria-labelledby={activeGroup ? rowId(activeGroup.key) : undefined}
       >
-        <WorktreeBar worktree={activeGroup?.worktree} />
+        <TaskBar worktree={activeGroup?.worktree} tab={active} />
         <PanelTabs group={activeGroup} onClose={close} />
         <div className={styles.body} role="tabpanel" id={PANEL_BODY_ID} data-testid="panel-body">
           {!active && (

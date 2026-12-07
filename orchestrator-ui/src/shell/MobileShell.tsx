@@ -9,7 +9,7 @@ import { ProjectList } from '../projects/ProjectList';
 import { DocumentTab } from '../documents/DocumentTab';
 import { ExpandedCard } from '../canvas/ExpandedCard';
 import { TabPicker } from '../panel/TabPicker';
-import { WorktreeBar } from '../panel/WorktreeBar';
+import { TaskBar } from '../panel/TaskBar';
 import { showsProject } from '../selectors/filters';
 import { NewWork } from '../newwork/NewWork';
 import { useDeck } from '../deck/useDeck';
@@ -250,7 +250,7 @@ function Screen({ screen, onClose }: { screen: MobileScreen; onClose: () => void
 
 /**
  * A node's detail, full-screen. It renders the same body the canvas card does,
- * so the two surfaces cannot drift on what a node says, then the worktree bar and
+ * so the two surfaces cannot drift on what a node says, then the **Task bar** and
  * the tab picker of the node's worktree.
  *
  * The node is read from the deck rather than passed in, because a change
@@ -267,12 +267,13 @@ function Detail({ nodeId, onDone }: { nodeId: string; onDone: () => void }) {
   return (
     <div className={styles.detail} role="dialog" aria-label={nodeTitle(node, idPrefix)}>
       <ExpandedCard node={node} showProject={showProject} onDone={onDone} />
-      {/* The narrow layout has no panel, so the worktree bar and the tab picker sit under
-          the detail: they reach the node's documents, sessions and changes. */}
+      {/* The narrow layout has no panel, so the worktree facts and the tab picker sit under
+          the detail: they reach the node's documents, sessions and changes. The detail holds
+          the tools. */}
       {where && (
-        <WorktreeBar worktree={where}>
+        <TaskBar worktree={where} tools={false}>
           <TabPicker worktree={where} openKeys={[]} />
-        </WorktreeBar>
+        </TaskBar>
       )}
     </div>
   );
