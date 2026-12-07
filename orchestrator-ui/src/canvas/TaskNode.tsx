@@ -27,6 +27,7 @@ export function TaskNode({
   selected,
   focused,
   primary = false,
+  foreign = null,
 }: {
   node: GraphNode;
   look: NodeLook;
@@ -40,6 +41,8 @@ export function TaskNode({
   focused: boolean;
   /** The node is the first attention item of the view: its action is in Seal text. */
   primary?: boolean;
+  /** The node's project, when it sits on a train line in the lane of another project. */
+  foreign?: string | null;
 }) {
   const op = useUnitOperation(nodeUnit(node));
   const waiting = useWaitingTool(node, look);
@@ -74,7 +77,7 @@ export function TaskNode({
         data-selected={expanded || undefined}
         data-operation={op?.state}
       >
-        <NodeText node={node} look={look} boxed={boxed} />
+        <NodeText node={node} look={look} boxed={boxed} project={foreign} />
         {waiting && <NodeAction node={node} look={look} first={waiting} primary={primary} />}
       </div>
     </div>

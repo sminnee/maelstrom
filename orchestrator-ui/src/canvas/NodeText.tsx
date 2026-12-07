@@ -109,13 +109,17 @@ export function NodeText({
   look,
   boxed = false,
   interactive = true,
+  project = null,
 }: {
   node: GraphNode;
   look: NodeLook;
   boxed?: boolean;
   /** False inside a link: the comms and the gate lozenge are then text, not buttons. */
   interactive?: boolean;
+  /** Named before the title: see `TaskNode`'s `foreign`. */
+  project?: string | null;
 }) {
+  const tag = project && <span className={styles.project}>{`${project} · `}</span>;
   const title = nodeTitle(node, useOwnHost().idPrefix);
   const now = useNow();
   const op = useUnitOperation(nodeUnit(node));
@@ -128,6 +132,7 @@ export function NodeText({
         <div className={styles.quietTitle} title={title}>
           {look.cleanUp && <CleanUpFlag kind={look.cleanUp} iconOnly />}
           <DriftFlag node={node} />
+          {tag}
           {title}
         </div>
         {/* An operation on a quiet node says what it does, or why it was refused. */}
@@ -146,6 +151,7 @@ export function NodeText({
   return (
     <>
       <div className={styles.cardTitle} title={title}>
+        {tag}
         {title}
       </div>
       <div className={styles.facts} data-testid="node-facts">
