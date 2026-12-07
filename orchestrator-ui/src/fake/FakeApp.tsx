@@ -5,7 +5,9 @@ import type { AppRouter } from '../nav/router';
 import { routes } from '../nav/routes';
 import { resetToPageLoad, useAppStore } from '../store/store';
 import type { UiState } from '../store/uiSlice';
+import { startChurn } from './churn';
 import { fakeDeps } from './fakeDeps';
+import type { FakeServer } from './fakeServer';
 import { SCENARIOS, type ScenarioName } from './scenarios';
 import type { Seed } from './seedWorld';
 
@@ -44,6 +46,8 @@ export interface FakeAppProps {
    * not open on the last story's tabs.
    */
   keepTabs?: boolean;
+  /** Change one live agent every this many milliseconds, to profile world changes. */
+  churn?: number;
 }
 
 /**
@@ -61,8 +65,9 @@ export function FakeApp({
   refuse,
   router,
   keepTabs = false,
+  churn,
 }: FakeAppProps) {
-  const [deps] = useState((): AppDeps => {
+  const [{ deps, server }] = useState((): { deps: AppDeps; server: FakeServer } => {
     // The store is a module singleton. Without the reset, a scenario inherits
     // the view, the filters and the tabs of the one shown before it. A refresh
     // keeps the tabs it had, and lays the scenario's own only on a first load.
@@ -77,10 +82,14 @@ export function FakeApp({
     if (refuse)
       server.refuse(routePattern(refuse), { status: 500, code: 'internal', message: 'Refused' });
     return {
-      ...deps,
-      router: router ?? createMemoryRouter(routes, { initialEntries: ['/desk/graph'] }),
+      server,
+      deps: {
+        ...deps,
+        router: router ?? createMemoryRouter(routes, { initialEntries: ['/desk/graph'] }),
+      },
     };
   });
+  useEffect(() => (churn ? startChurn(server, churn) : undefined), [server, churn]);
   const { queryClient } = deps;
   useEffect(() => {
     if (!open || !queryClient) return;

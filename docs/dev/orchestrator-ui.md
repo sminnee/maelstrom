@@ -2604,6 +2604,12 @@ scenarios of `src/fake/scenarios.ts`. `/scenario/<name>` is the router's base, s
 scenario's `screen` is the URL it exists to show. `pnpm build` reads `index.html` only, so the
 fake does not ship.
 
+**`?churn=<ms>` profiles a world change.** It changes one live agent every `<ms>` milliseconds,
+in turn, and sends its `agent` change notice: the last message, its time and the token count
+change, as on a busy desk. To measure, open `/scenario/mockup/desk/graph?churn=1000` with
+`agent-browser open --enable react-devtools`, then record `agent-browser react renders start`
+and `stop`. That report counts a memo bailout as a render, so its counts are an upper bound.
+
 **The icons are static files in `public/`.** Vite serves them at `/` and copies them into the
 build. `brand/mark.svg` is the one source. `orchestrator-ui/bin/render-icons` makes `logo.svg`, the
 PNG files and `favicon.ico` from it, on the light tile, and they are committed. It needs
