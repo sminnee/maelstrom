@@ -46,7 +46,7 @@ async def ensure_keys(store: AuthStore, root: Path | None = None) -> list[Scope]
             continue
         old = await store.list_api_keys(scope)
         key = new_key()
-        _write_private(key_path(scope, root), key + "\n")
+        write_private(key_path(scope, root), key + "\n")
         await store.delete_api_keys(k.hash for k in old)
         await store.save_api_key(
             ApiKey(
@@ -77,7 +77,7 @@ async def sweep(store: AuthStore, now: datetime) -> None:
             await store.delete_passkey(passkey.id)
 
 
-def _write_private(path: Path, text: str) -> None:
+def write_private(path: Path, text: str) -> None:
     """Write ``text`` to ``path`` with mode 0600, from the first byte."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.parent.chmod(0o700)
