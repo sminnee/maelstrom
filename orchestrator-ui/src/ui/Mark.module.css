@@ -1,13 +1,18 @@
 .mark {
   flex: none;
 }
-/* The lockup: the mark, then the name in the UI face at 800. */
+/* The lockup: the mark at 1.4 times the type, then the name in the UI face at 800. The
+   `size` prop picks the cut; this rule sizes it, so the ratio holds at each type size. */
 .lockup {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
+  gap: 0.3em;
   font-family: var(--font-ui);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   color: var(--ink);
+}
+.lockup > .mark {
+  width: 1.4em;
+  height: 1.4em;
 }

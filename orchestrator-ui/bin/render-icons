@@ -64,13 +64,13 @@ def ico(pngs: list[tuple[int, bytes]], out: Path) -> None:
 
 
 def logo() -> str:
-    """The SVG favicon and the sign-in mark: the 32 cut, Prussian in light and Enamel in dark."""
+    """The SVG favicon: the 16 cut, which a browser tab shows, Prussian in light and Enamel in dark."""
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">\n'
         "  <title>maelstrom</title>\n"
         f"  <style>svg{{color:{PRUSSIAN}}}"
         f"@media (prefers-color-scheme: dark){{svg{{color:{ENAMEL}}}}}</style>\n"
-        f"  {cut('mark-32').strip()}\n"
+        f"  {cut('mark-16').strip()}\n"
         "</svg>\n"
     )
 

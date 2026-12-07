@@ -8,7 +8,7 @@
   padding: 0 calc(var(--unit) + var(--u));
   background: var(--ground);
 }
-/* The lockup: the mark in the three-ring cut, then the name at 800. */
+/* The lockup: the mark in the `mark-32` cut, then the name at 800. */
 .brand {
   display: flex;
   align-items: center;
