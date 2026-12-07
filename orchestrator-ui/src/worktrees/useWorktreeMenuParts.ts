@@ -120,7 +120,6 @@ export function useWorktreeMenuParts(worktree: Worktree | undefined): WorktreeMe
         label: 'Open in cmux',
         icon: 'terminal',
         processing: 'Opening…',
-        detail: ssh ? `SSH to ${worktree.sshTarget}` : undefined,
         onSelect: async () => {
           const shellUrl =
             !ssh && worktree.shellUrl
