@@ -25,12 +25,16 @@ PUSH_KINDS = (
     "ci_failed",
 )
 
+#: The **Device form** of a push device.
+PUSH_FORMS = ("desktop", "mobile")
+
 
 @dataclass
 class PushDevice:
-    """One browser's push subscription, and the attention kinds it pushes.
+    """One browser's push subscription, the attention kinds it pushes, and its form.
 
     ``endpoint``, ``p256dh`` and ``auth`` are the Web Push subscription.
+    ``form`` is one of ``PUSH_FORMS``.
     """
 
     id: str
@@ -38,6 +42,7 @@ class PushDevice:
     p256dh: str
     auth: str
     kinds: list[str] = field(default_factory=lambda: list(PUSH_KINDS))
+    form: str = "mobile"
 
     def subscription(self) -> dict[str, object]:
         """The subscription in the shape the browser gives and Web Push takes."""

@@ -44,7 +44,7 @@ class TestPushDeviceStoreContract:
         assert await store.read_device("phone") is None
 
     async def test_save_then_read_round_trips(self, store):
-        device = phone(kinds=["question", "plan_review"])
+        device = phone(kinds=["question", "plan_review"], form="desktop")
         await store.save_device(device)
 
         assert await store.read_device("phone") == device
@@ -72,3 +72,17 @@ class TestPushDeviceStoreContract:
         (await store.read_device("phone")).kinds.clear()  # type: ignore[union-attr]
 
         assert await store.read_device("phone") == phone()
+
+
+async def test_a_row_saved_with_no_form_reads_as_mobile():
+    db = open_state_db(":memory:")
+    await db.migrate()
+    body = (
+        '{"id": "phone", "endpoint": "https://push.test/p", "p256dh": "k", "auth": "a"}'
+    )
+    await db.upsert("push_device", "phone", body=body)
+
+    device = await SqlitePushDeviceStore(db).read_device("phone")
+
+    assert device is not None and device.form == "mobile"
+    db.close()

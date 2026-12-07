@@ -6,7 +6,7 @@ sends. A test calls ``flush`` where the server's 2 s timer would.
 
 import asyncio
 import stat
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from agent_fixtures import make_agent, make_document
@@ -41,8 +41,12 @@ class FakeSender(PushSender):
         return self.status
 
 
-def device(id: str = "phone", kinds: list[str] | None = None) -> PushDevice:
-    found = PushDevice(id=id, endpoint=f"https://push.test/{id}", p256dh="k", auth="a")
+def device(
+    id: str = "phone", kinds: list[str] | None = None, form: str = "mobile"
+) -> PushDevice:
+    found = PushDevice(
+        id=id, endpoint=f"https://push.test/{id}", p256dh="k", auth="a", form=form
+    )
     if kinds is not None:
         found.kinds = kinds
     return found
@@ -55,16 +59,36 @@ class Rig:
         self.world = world
         self.store = InMemoryPushDeviceStore(devices or (device(),))
         self.sender = FakeSender(status)
+        #: The clock of the notifier and its presence.
+        self.now = STARTED
         self.notifier = PushNotifier(
             self.store,
             self.sender,
             lambda: self.world,
             window=window,
-            now=lambda: STARTED,
+            now=lambda: self.now,
         )
         self.notifier.start()
 
-    async def flush(self) -> list[tuple[str, dict, str]]:
+    def report(
+        self,
+        app: str,
+        device: str,
+        *,
+        at: datetime = STARTED,
+        focused: bool = False,
+        idle_secs: float = 0,
+        locked: bool = False,
+    ) -> None:
+        """A **Presence report** from ``app`` at ``at``. The clock stays there."""
+        self.now = at
+        self.notifier.presence.report(
+            app, device, focused=focused, idle_secs=idle_secs, locked=locked
+        )
+
+    async def flush(self, at: datetime | None = None) -> list[tuple[str, dict, str]]:
+        if at is not None:
+            self.now = at
         await self.notifier.flush()
         return self.sender.sent
 
@@ -187,6 +211,88 @@ async def test_a_mark_during_a_flush_gives_one_more_window():
     await rig.notifier.stop()
 
     assert [p["body"] for _, p, _ in rig.sender.sent] == ["First", "Second"]
+
+
+def at(secs: float) -> datetime:
+    return STARTED + timedelta(seconds=secs)
+
+
+DESK = device("desk", form="desktop")
+PHONE = device("phone")
+
+
+def two_devices(*items):
+    return Rig(live(*items), DESK, PHONE)
+
+
+async def test_an_item_while_an_app_is_focused_pushes_to_no_device_ever():
+    rig = two_devices(make_item("q1", "question", raisedAt=AFTER))
+    rig.report("tab1", "desk", at=at(0), focused=True)
+
+    await rig.flush(at(10))
+    rig.report("tab1", "desk", at=at(20), focused=False)
+    await rig.flush(at(20))
+
+    assert rig.sender.sent == []
+
+
+async def test_a_desktop_in_use_takes_the_push_and_the_phone_gets_none():
+    rig = two_devices(make_item("q1", "question", raisedAt=AFTER))
+    rig.report("tab1", "desk", at=at(0), idle_secs=5 * 60)
+    rig.report("tab2", "phone", at=at(0), idle_secs=0)
+
+    sent = await rig.flush(at(10))
+
+    assert [id for id, _, _ in sent] == ["desk"]
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        pytest.param({"idle_secs": 11 * 60}, id="input-11-min-ago"),
+        pytest.param({"locked": True}, id="locked"),
+        pytest.param({"at": at(-91)}, id="no-report-for-91-s"),
+        pytest.param({"locked": True, "focused": True}, id="locked-and-focused"),
+        pytest.param({"at": at(-91), "focused": True}, id="offline-and-focused"),
+        pytest.param({"idle_secs": 11 * 60, "focused": True}, id="focused-but-idle"),
+    ],
+)
+async def test_a_desktop_not_in_use_leaves_the_push_to_every_device(report):
+    rig = two_devices(make_item("q1", "question", raisedAt=AFTER))
+    rig.report("tab1", "desk", **report)
+
+    sent = await rig.flush(at(0))
+
+    assert sorted(id for id, _, _ in sent) == ["desk", "phone"]
+
+
+async def test_a_kind_the_desktop_in_use_mutes_goes_to_the_phone():
+    rig = Rig(
+        live(make_item("q1", "question", raisedAt=AFTER)),
+        device("desk", kinds=["plan_review"], form="desktop"),
+        PHONE,
+    )
+    rig.report("tab1", "desk", at=at(0))
+
+    sent = await rig.flush(at(10))
+
+    assert [id for id, _, _ in sent] == ["phone"]
+
+
+async def test_two_tabs_of_one_desktop_one_focused_one_hidden_push_nothing():
+    rig = two_devices(make_item("q1", "question", raisedAt=AFTER))
+    rig.report("tab1", "desk", at=at(0), focused=True)
+    rig.report("tab2", "desk", at=at(1), idle_secs=600)
+
+    assert await rig.flush(at(10)) == []
+
+
+async def test_a_test_push_reaches_its_device_while_an_app_is_focused():
+    rig = two_devices()
+    rig.report("tab1", "desk", at=at(0), focused=True)
+
+    assert await rig.notifier.send_test(PHONE) == 201
+    assert [id for id, _, _ in rig.sender.sent] == ["phone"]
 
 
 @pytest.mark.parametrize(

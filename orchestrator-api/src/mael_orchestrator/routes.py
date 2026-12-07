@@ -30,7 +30,7 @@ from mael_domain.diff_groups import group_files, read_diff_groups
 from mael_domain.live_feedback_key import verify
 from mael_domain.operation_store import operation_number
 from mael_domain.protocol import HOST_ID, TaskDetail, document_row, task_row
-from mael_domain.push.store import PUSH_KINDS, PushDevice
+from mael_domain.push.store import PUSH_FORMS, PUSH_KINDS, PushDevice
 from mael_domain.session_logs import BadSessionPack
 from mael_domain.system_info import system_reply
 from mael_domain.worktree_changes import (
@@ -51,7 +51,7 @@ from .clients import client_is_local
 from .errors import BadBody, error_response, read_body
 from .hubs import Lagging
 from .lsp_client import LspError
-from .push import PushNotifier
+from .push import PRESENCE_MAX_IDLE_SECS, PushNotifier
 from .remote_hosts import HostUnreachable
 from .server import Orchestrator, task_document_refusal
 from .voice import Voice, VoiceRefused, VoiceUnavailable
@@ -251,6 +251,7 @@ def build_app(
     app.router.add_get("/api/push/devices/{id}", _push_device)
     app.router.add_delete("/api/push/devices/{id}", _delete_push_device)
     app.router.add_post("/api/push/devices/{id}/test", _test_push_device)
+    app.router.add_put("/api/push/presence/{id}", _push_presence)
     app.router.add_get("/api/voice", _voice)
     app.router.add_post("/api/voice/transcription", _voice_transcription)
     app.router.add_post("/api/voice/speech", _voice_speech)
@@ -1975,9 +1976,10 @@ async def _push_key(request: web.Request) -> web.Response:
 
 
 async def _save_push_device(request: web.Request) -> web.Response:
-    """Replace the device's subscription and the kinds it pushes.
+    """Replace the device's subscription, the kinds it pushes, and its form.
 
-    The body is ``{subscription: {endpoint, keys: {p256dh, auth}}, kinds}``.
+    The body is ``{subscription: {endpoint, keys: {p256dh, auth}}, kinds, form}``.
+    With no form, the device is ``mobile``.
     """
     push = _push_or_none(request)
     if push is None:
@@ -1989,6 +1991,7 @@ async def _save_push_device(request: web.Request) -> web.Response:
     subscription = body.get("subscription")
     keys = subscription.get("keys") if isinstance(subscription, dict) else None
     kinds = body.get("kinds", list(PUSH_KINDS))
+    form = body.get("form", "mobile")
     if not (
         isinstance(subscription, dict)
         and isinstance(keys, dict)
@@ -2004,26 +2007,29 @@ async def _save_push_device(request: web.Request) -> web.Response:
         return error_response("invalid", "A device needs a push subscription")
     if not (isinstance(kinds, list) and all(k in PUSH_KINDS for k in kinds)):
         return error_response("invalid", f"kinds must be some of {PUSH_KINDS}")
+    if form not in PUSH_FORMS:
+        return error_response("invalid", f"form must be one of {PUSH_FORMS}")
     device = PushDevice(
         id=request.match_info["id"],
         endpoint=subscription["endpoint"],
         p256dh=keys["p256dh"],
         auth=keys["auth"],
         kinds=kinds,
+        form=form,
     )
     await push.devices.save_device(device)
-    return web.json_response({"kinds": device.kinds})
+    return web.json_response({"kinds": device.kinds, "form": device.form})
 
 
 async def _push_device(request: web.Request) -> web.Response:
-    """The kinds the device pushes, or 404 when it has no subscription."""
+    """The kinds the device pushes and its form, or 404 when it has no subscription."""
     push = _push_or_none(request)
     if push is None:
         return _no_push()
     device = await push.devices.read_device(request.match_info["id"])
     if device is None:
         return error_response("unknown_id", "This device has no subscription")
-    return web.json_response({"kinds": device.kinds})
+    return web.json_response({"kinds": device.kinds, "form": device.form})
 
 
 async def _delete_push_device(request: web.Request) -> web.Response:
@@ -2044,6 +2050,46 @@ async def _test_push_device(request: web.Request) -> web.Response:
     if device is None:
         return error_response("unknown_id", "This device has no subscription")
     return web.json_response({"status": await push.send_test(device)})
+
+
+async def _push_presence(request: web.Request) -> web.Response:
+    """Record the **Presence report** of one open app; ``{id}`` is the app.
+
+    The body is ``{device, focused, idleSecs, locked}``. ``device`` is the
+    browser's push device id.
+    """
+    push = _push_or_none(request)
+    if push is None:
+        return _no_push()
+    try:
+        body = await read_body(request)
+    except BadBody as exc:
+        return error_response("invalid", str(exc))
+    device = body.get("device")
+    focused = body.get("focused")
+    idle = body.get("idleSecs")
+    locked = body.get("locked")
+    if not (
+        isinstance(device, str)
+        and device
+        and isinstance(focused, bool)
+        and isinstance(locked, bool)
+        and isinstance(idle, int | float)
+        and not isinstance(idle, bool)
+        and 0 <= idle <= PRESENCE_MAX_IDLE_SECS
+    ):
+        return error_response(
+            "invalid",
+            "A presence report needs device, focused, idleSecs and locked",
+        )
+    push.presence.report(
+        request.match_info["id"],
+        device,
+        focused=focused,
+        idle_secs=idle,
+        locked=locked,
+    )
+    return web.json_response({})
 
 
 # -- voice --
