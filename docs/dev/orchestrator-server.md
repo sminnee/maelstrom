@@ -2472,11 +2472,44 @@ Each push has urgency `high`, a time to live of 1 day, and a `Topic` header: the
 characters of the tag's SHA-256. A push service keeps one push per topic, so a queued push for the
 task is replaced. Each device gets only the items of the kinds it picked.
 
+A push goes only to the devices that the user is at. See "Presence".
+
 A push service answer of 404 or 410 deletes the device: the subscription is gone. Any other
 failure keeps the device and logs a warning. A good push records its time on the device.
 
 A clear sends no push. iOS shows every push, so a silent clear is not possible. The open app
 updates the badge and closes old notifications. See `docs/dev/orchestrator-ui.md`.
+
+### Presence
+
+Each open app sends a **Presence report** to `PUT /api/push/presence/{id}`: the app is one tab,
+and `device` is its browser's **Push device** id. `Presence` in `push.py` keeps the last report of
+each app in memory. It stores `idleSecs` as a time on the server's clock, so clock skew between
+machines does not matter. `flush` asks `Presence.route` which devices get the push:
+
+| Reports | The push goes to |
+|---|---|
+| An app in use is focused | No device. The items still count as pushed, so they do not push later |
+| An app on a desktop device is in use | Each such desktop device. The phone gets none |
+| Else | Every device |
+
+An app is in use when its last report is at most 90 s old, its screen is not locked, and it had
+input in the last 10 min. Input counts only in the app: a browser cannot see other apps. So a
+focused app left alone for 10 min stops holding back the push.
+
+Routing runs once for each kind, among the devices that push the kind. So a desktop in use that
+mutes a kind leaves that kind to the phone.
+
+A report older than 90 s is offline. So a laptop that
+sleeps hands off to the phone in at most 90 s. A desktop always wins over the phone, also when the
+phone had input later.
+
+A device with no **Device form** reads as `mobile`. An old desktop row is `mobile` until its app
+opens and sends the subscription again.
+
+The reports are not in the state database: they go stale in 90 s. After a restart, every device
+gets the push until each app reports again. `send_test` does not route: a test goes to its device
+whatever the reports say.
 
 ### The VAPID key
 
@@ -2493,13 +2526,16 @@ refuses. So no personal address goes to a push service.
 | Route | Body | Returns |
 |---|---|---|
 | `GET /api/push/key` | | `{key}`: the VAPID public key, base64url |
-| `PUT /api/push/devices/{id}` | `{subscription: {endpoint, keys: {p256dh, auth}}, kinds}` | `{kinds}`. Replaces the device |
-| `GET /api/push/devices/{id}` | | `{kinds}`, or `unknown_id` |
+| `PUT /api/push/devices/{id}` | `{subscription: {endpoint, keys: {p256dh, auth}}, kinds, form}` | `{kinds, form}`. Replaces the device |
+| `GET /api/push/devices/{id}` | | `{kinds, form}`, or `unknown_id` |
 | `DELETE /api/push/devices/{id}` | | `{}` |
 | `POST /api/push/devices/{id}/test` | | `{status}`: the push service's HTTP status, `0` when it could not be reached; or `unknown_id` |
+| `PUT /api/push/presence/{id}` | `{device, focused, idleSecs, locked}` | `{}`. Records the app's **Presence report** |
 
-The UI makes the device id once and keeps it in local storage. `kinds` defaults to every kind. A
-server with no notifier answers `push_unavailable`, 409. Each route needs a sign-in.
+The UI makes the device id once and keeps it in local storage. `kinds` defaults to every kind,
+and `form` (`desktop` or `mobile`) to `mobile`. A presence report with a missing field, or any body with a field of the wrong type or value,
+answers `invalid`, 400. A server with no notifier answers `push_unavailable`, 409. Each route
+needs a sign-in.
 
 A **Remote host**'s items reach `_apply` on the parent, so the parent pushes them. A remote host
 pushes only to its own devices.

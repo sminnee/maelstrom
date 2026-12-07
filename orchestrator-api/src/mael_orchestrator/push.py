@@ -9,7 +9,8 @@ import hashlib
 import json
 import logging
 from collections.abc import Callable
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -39,6 +40,13 @@ PUSH_DIR = "push"
 FALLBACK_SUBJECT = "https://localhost"
 #: The status a push service gives for a subscription that has gone.
 GONE = (404, 410)
+#: An app whose last **Presence report** is older than this is offline.
+PRESENCE_ONLINE_SECS = 90
+#: A desktop with input in this window is in use, and takes each push.
+PRESENCE_ACTIVE_SECS = 600
+#: The largest ``idleSecs`` a report takes: a year. A larger one overflows a
+#: ``timedelta``.
+PRESENCE_MAX_IDLE_SECS = 365 * 24 * 60 * 60
 
 #: The payload the service worker shows: ``title``, ``body``, ``tag``, ``uri``, ``badge``.
 Payload = dict[str, Any]
@@ -166,8 +174,69 @@ def topic(tag: str) -> str:
     return hashlib.sha256(tag.encode()).hexdigest()[:32]
 
 
+@dataclass(frozen=True)
+class Report:
+    """The last **Presence report** of one app, timed by the server's clock."""
+
+    device: str
+    focused: bool
+    locked: bool
+    #: When the app got its last input: the report's time less its ``idleSecs``.
+    input_at: datetime
+    seen_at: datetime
+
+
+class Presence:
+    """The last **Presence report** of each open app, in memory. An app is one tab."""
+
+    def __init__(
+        self, now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+    ) -> None:
+        self._now = now
+        self._reports: dict[str, Report] = {}
+
+    def report(
+        self, app: str, device: str, *, focused: bool, idle_secs: float, locked: bool
+    ) -> None:
+        """Record what ``app``, on the push device ``device``, says now.
+
+        Drops the reports of offline apps.
+        """
+        now = self._now()
+        online = now - timedelta(seconds=PRESENCE_ONLINE_SECS)
+        self._reports = {k: r for k, r in self._reports.items() if r.seen_at >= online}
+        self._reports[app] = Report(
+            device, focused, locked, now - timedelta(seconds=idle_secs), now
+        )
+
+    def in_use(self) -> list[Report]:
+        """The report of each app that is online, not locked, and had input in the
+        last ``PRESENCE_ACTIVE_SECS``."""
+        now = self._now()
+        online = now - timedelta(seconds=PRESENCE_ONLINE_SECS)
+        active = now - timedelta(seconds=PRESENCE_ACTIVE_SECS)
+        return [
+            r
+            for r in self._reports.values()
+            if r.seen_at >= online and not r.locked and r.input_at >= active
+        ]
+
+    def route(self, devices: list[PushDevice]) -> list[PushDevice]:
+        """The devices the user is at, of ``devices``.
+
+        None while an app in use is focused. Else each desktop in use, when one
+        is. Else every device.
+        """
+        in_use = self.in_use()
+        if any(r.focused for r in in_use):
+            return []
+        ids = {r.device for r in in_use}
+        desktops = [d for d in devices if d.form == "desktop" and d.id in ids]
+        return desktops or devices
+
+
 class PushNotifier:
-    """Pushes each new shown attention item once to each device of its kind.
+    """Pushes each new shown attention item once to each device of its kind that the user is at.
 
     ``mark`` is cheap: the orchestrator calls it on each world change that may
     touch attention. The first mark starts a ``window`` timer; at its end,
@@ -188,6 +257,7 @@ class PushNotifier:
         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     ) -> None:
         self.devices = devices
+        self.presence = Presence(now)
         #: The VAPID public key a browser subscribes with.
         self.key = key
         self._sender = sender
@@ -237,7 +307,10 @@ class PushNotifier:
                 return
 
     async def flush(self) -> None:
-        """Push each item that is shown now, new since ``start``, and not pushed."""
+        """Push each item that is shown now, new since ``start``, and not pushed.
+
+        An item counts as pushed also when ``presence`` routes it to no device.
+        """
         if self._started is None:
             return
         world = self._world()
@@ -258,16 +331,29 @@ class PushNotifier:
         groups: dict[str, list[WaitingAttention]] = {}
         for item in sorted(new, key=lambda i: i["raisedAt"]):
             groups.setdefault(_group(item), []).append(item)
-        for device in await self.devices.list_devices():
+        devices = await self.devices.list_devices()
+        # Route each kind among the devices that push it, so a desktop that
+        # mutes a kind leaves it to the phone.
+        routed = {
+            kind: {
+                d.id
+                for d in self.presence.route([d for d in devices if kind in d.kinds])
+            }
+            for kind in {item["kind"] for item in new}
+        }
+        for device in devices:
             payloads = [
                 notification(world, mine, len(shown))
                 for items in groups.values()
-                if (mine := [i for i in items if i["kind"] in device.kinds])
+                if (mine := [i for i in items if device.id in routed[i["kind"]]])
             ]
             await self._push(device, payloads)
 
     async def send_test(self, device: PushDevice) -> int:
-        """Push a test notification to ``device`` alone. The push service's status."""
+        """Push a test notification to ``device`` alone. The push service's status.
+
+        ``presence`` does not route it.
+        """
         badge = len(waiting_on_user(self._world())["attention"])
         payload = {
             "title": "maelstrom",

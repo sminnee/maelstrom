@@ -1023,15 +1023,28 @@ _Avoid_: Update, new release (a release can leave the UI as it was)
 **Push notification**:
 A notification on the user's device for a new **Attention item** that a surface shows. It
 reaches the device also when the app is closed. The orchestrator server pushes each item once,
-and the items of one task go as one notification. A tap opens the place the item's **Link card**
-opens. A clear sends no push. See `docs/dev/orchestrator-server.md`, "Push notifications".
+and the items of one task go as one notification. It pushes only to the devices that the user is
+at, from the **Presence reports**: none while an app in use is focused. A tap opens the place the item's
+**Link card** opens. A clear sends no push. See `docs/dev/orchestrator-server.md`, "Push
+notifications".
 _Avoid_: Alert, web notification
 
 **Push device**:
-One browser that gets **Push notifications**: its push subscription, and the attention kinds it
-pushes. The user turns it on in the **About box**. The server deletes a device whose push service
-says the subscription is gone.
+One browser that gets **Push notifications**: its push subscription, the attention kinds it
+pushes, and its **Device form**. The user turns it on in the **About box**. The server deletes a
+device whose push service says the subscription is gone.
 _Avoid_: Subscriber, endpoint
+
+**Device form**:
+Whether a **Push device** is a `desktop` or a `mobile` (a phone or a tablet). The browser says it
+when it saves the device. A desktop in use takes each push from the phone.
+_Avoid_: Device type, platform
+
+**Presence report**:
+What one open app tells the server about the user: whether the app is focused, the seconds
+since the last input in the app, and whether the screen is locked. The server uses the reports
+to pick the **Push devices** of a push.
+_Avoid_: Heartbeat, activity ping
 
 **Held text**:
 What the user typed into a surface of the orchestrator UI and has not submitted, kept in the

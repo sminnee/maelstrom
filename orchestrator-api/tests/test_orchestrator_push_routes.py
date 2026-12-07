@@ -45,17 +45,25 @@ def test_a_device_saves_reads_and_deletes_its_subscription(harness):
             saved = await put(
                 api,
                 "/api/push/devices/d1",
-                {"subscription": SUBSCRIPTION, "kinds": ["question"]},
+                {
+                    "subscription": SUBSCRIPTION,
+                    "kinds": ["question"],
+                    "form": "desktop",
+                },
             )
             read = await api.get("/api/push/devices/d1")
+            await put(api, "/api/push/devices/d2", {"subscription": SUBSCRIPTION})
+            no_form = await api.get("/api/push/devices/d2")
             deleted = await api.delete("/api/push/devices/d1")
             gone = await api.get("/api/push/devices/d1")
-            return saved, read, deleted, gone
+            return saved, read, no_form, deleted, gone
 
-    saved, read, deleted, gone = run(scenario())
+    saved, read, no_form, deleted, gone = run(scenario())
 
-    assert saved == (200, {"kinds": ["question"]})
-    assert (read.status, read.body) == (200, {"kinds": ["question"]})
+    expected = {"kinds": ["question"], "form": "desktop"}
+    assert saved == (200, expected)
+    assert (read.status, read.body) == (200, expected)
+    assert no_form.body["form"] == "mobile"
     assert deleted.status == 200
     assert gone.status == 404
 
@@ -67,6 +75,7 @@ def test_a_device_saves_reads_and_deletes_its_subscription(harness):
         {"subscription": {"endpoint": "https://push.test/x", "keys": {}}},
         {"subscription": SUBSCRIPTION, "kinds": ["nonsense"]},
         {"subscription": SUBSCRIPTION, "kinds": [{}]},
+        {"subscription": SUBSCRIPTION, "form": "tablet"},
     ],
 )
 def test_a_bad_device_body_is_refused(harness, body):
@@ -77,6 +86,48 @@ def test_a_bad_device_body_is_refused(harness, body):
     status, _ = run(scenario())
 
     assert status == 400
+
+
+PRESENCE = {"device": "d1", "focused": True, "idleSecs": 3, "locked": False}
+
+
+def test_a_presence_report_is_recorded(harness):
+    async def scenario():
+        async with harness.client() as api:
+            first = await put(api, "/api/push/presence/tab1", PRESENCE)
+            await put(
+                api,
+                "/api/push/presence/tab2",
+                PRESENCE | {"device": "d2", "locked": True},
+            )
+            return first
+
+    assert run(scenario()) == (200, {})
+    # The locked tab is not in use: `locked` reached the report.
+    [report] = harness.orch.push.presence.in_use()
+    assert (report.device, report.focused) == ("d1", True)
+    assert (report.seen_at - report.input_at).total_seconds() == 3
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"device": ""},
+        {"focused": "yes"},
+        {"idleSecs": -1},
+        {"idleSecs": True},
+        {"idleSecs": 1e300},
+        {"locked": None},
+    ],
+)
+def test_a_bad_presence_body_is_refused(harness, over):
+    async def scenario():
+        async with harness.client() as api:
+            return await put(api, "/api/push/presence/tab1", PRESENCE | over)
+
+    status, body = run(scenario())
+
+    assert (status, body["error"]["code"]) == (400, "invalid")
 
 
 def test_a_test_push_reaches_that_device_only(harness):
@@ -107,11 +158,14 @@ def test_a_server_without_push_says_so(harness):
 
     async def scenario():
         async with harness.client() as api:
-            return await api.get("/api/push/key")
+            key = await api.get("/api/push/key")
+            presence = await put(api, "/api/push/presence/tab1", PRESENCE)
+            return key, presence
 
-    reply = run(scenario())
+    key, presence = run(scenario())
 
-    assert (reply.status, reply.body["error"]["code"]) == (409, "push_unavailable")
+    assert (key.status, key.body["error"]["code"]) == (409, "push_unavailable")
+    assert (presence[0], presence[1]["error"]["code"]) == (409, "push_unavailable")
 
 
 def test_a_push_route_needs_a_sign_in(harness):
