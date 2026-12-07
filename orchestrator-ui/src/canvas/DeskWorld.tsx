@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { useUnitOperation } from '../console/useConsole';
@@ -24,10 +24,11 @@ import styles from './DeskWorld.module.css';
  * elements over it hold the nodes, the lane heads, the box labels and the
  * "Can close" rows. `children` is the expanded
  * card, in plane px, so it pans and zooms with the world.
+ *
+ * The world scales with `--desk-zoom`, which `useDeskView` sets on the frame.
  */
 export function DeskWorld({
   packed,
-  zoom,
   expandedNodeId,
   expandedWorktreeId,
   selection,
@@ -36,7 +37,6 @@ export function DeskWorld({
   children,
 }: {
   packed: Packed;
-  zoom: number;
   expandedNodeId: string | null;
   expandedWorktreeId: string | null;
   selection: ReadonlySet<string>;
@@ -55,97 +55,104 @@ export function DeskWorld({
   // The world leaves room right of the last node for its expanded card.
   const reach = Math.max(width, ...packed.stops.map((s) => s.x + EXPANDED_REACH));
   return (
-    <div className={styles.world} style={{ width: reach, zoom }} data-testid="desk-world">
+    <div
+      className={styles.sizer}
+      style={{ '--reach': `${reach}px`, '--plane-height': `${height}px` } as CSSProperties}
+    >
       <ZoneHeads zones={packed.zones} />
-      <div className={styles.plane} style={{ height }}>
-        <svg className={styles.svg} width={width} height={height} aria-hidden="true">
-          {packed.zones.slice(1).map((z) => (
-            <line key={z.zone} className={styles.zoneRule} x1={z.x} x2={z.x} y2={height} />
-          ))}
-          {packed.boxes.map((b) => (
-            <rect
-              key={`${b.worktree.id}:${b.x}:${b.y}`}
-              className={styles.box}
-              x={b.x}
-              y={b.y}
-              width={b.width}
-              height={b.height}
-              rx={8}
-            />
-          ))}
-          {packed.lanes.map((lane) =>
-            lane.trunk ? (
-              <path
-                key={lane.id}
-                className={styles.lane}
-                data-dashed={lane.dashed || undefined}
-                style={{ stroke: lane.colour }}
-                d={lane.trunk.path}
-              />
-            ) : null,
-          )}
-          {packed.lanes.flatMap((lane) =>
-            lane.lines.map((line) => (
-              <g key={line.id} data-testid="train-line">
-                {line.segments.map((s) => (
+      <div className={styles.scaled}>
+        <div className={styles.world} data-testid="desk-world">
+          <div className={styles.plane} style={{ height }}>
+            <svg className={styles.svg} width={width} height={height} aria-hidden="true">
+              {packed.zones.slice(1).map((z) => (
+                <line key={z.zone} className={styles.zoneRule} x1={z.x} x2={z.x} y2={height} />
+              ))}
+              {packed.boxes.map((b) => (
+                <rect
+                  key={`${b.worktree.id}:${b.x}:${b.y}`}
+                  className={styles.box}
+                  x={b.x}
+                  y={b.y}
+                  width={b.width}
+                  height={b.height}
+                  rx={8}
+                />
+              ))}
+              {packed.lanes.map((lane) =>
+                lane.trunk ? (
                   <path
-                    key={`${s.colour}:${s.dashed}`}
+                    key={lane.id}
                     className={styles.lane}
-                    data-dashed={s.dashed || undefined}
-                    style={{ stroke: s.colour }}
-                    d={s.d}
+                    data-dashed={lane.dashed || undefined}
+                    style={{ stroke: lane.colour }}
+                    d={lane.trunk.path}
                   />
-                ))}
-                {line.gaps.map((s) => (
-                  <g key={`${s.colour}:${s.dashed}`}>
-                    <path className={styles.gap} d={s.d} />
-                    <path
-                      className={styles.over}
-                      data-dashed={s.dashed || undefined}
-                      style={{ stroke: s.colour }}
-                      d={s.d}
-                    />
+                ) : null,
+              )}
+              {packed.lanes.flatMap((lane) =>
+                lane.lines.map((line) => (
+                  <g key={line.id} data-testid="train-line">
+                    {line.segments.map((s) => (
+                      <path
+                        key={`${s.colour}:${s.dashed}`}
+                        className={styles.lane}
+                        data-dashed={s.dashed || undefined}
+                        style={{ stroke: s.colour }}
+                        d={s.d}
+                      />
+                    ))}
+                    {line.gaps.map((s) => (
+                      <g key={`${s.colour}:${s.dashed}`}>
+                        <path className={styles.gap} d={s.d} />
+                        <path
+                          className={styles.over}
+                          data-dashed={s.dashed || undefined}
+                          style={{ stroke: s.colour }}
+                          d={s.d}
+                        />
+                      </g>
+                    ))}
                   </g>
-                ))}
-              </g>
-            )),
-          )}
-          {packed.links.map((link) => (
-            <path
-              key={link.id}
-              className={styles.link}
-              style={{ stroke: link.colour }}
-              d={link.path}
-            />
-          ))}
-        </svg>
-        {packed.lanes.map((lane) => (
-          <LaneLabels key={lane.id} lane={lane} width={width} onOpen={onOpenWorktree} />
-        ))}
-        {packed.boxes.map((b) => (
-          <BoxLabel
-            key={`${b.worktree.id}:${b.x}:${b.y}`}
-            box={b}
-            expanded={b.worktree.id === expandedWorktreeId}
-            onOpen={onOpenWorktree}
-          />
-        ))}
-        {packed.stops.map((stop) => (
-          <TaskNode
-            key={stop.node.id}
-            node={stop.node}
-            look={stop.look}
-            x={stop.x}
-            y={stop.y}
-            boxed={boxed.has(stop.node.id)}
-            expanded={stop.node.id === expandedNodeId}
-            selected={selection.has(stop.node.id)}
-            focused={stop.node.id === focused}
-            primary={stop.node.id === firstAttention}
-            foreign={stop.foreign}
-          />
-        ))}
-        {children}
+                )),
+              )}
+              {packed.links.map((link) => (
+                <path
+                  key={link.id}
+                  className={styles.link}
+                  style={{ stroke: link.colour }}
+                  d={link.path}
+                />
+              ))}
+            </svg>
+            {packed.lanes.map((lane) => (
+              <LaneLabels key={lane.id} lane={lane} width={width} onOpen={onOpenWorktree} />
+            ))}
+            {packed.boxes.map((b) => (
+              <BoxLabel
+                key={`${b.worktree.id}:${b.x}:${b.y}`}
+                box={b}
+                expanded={b.worktree.id === expandedWorktreeId}
+                onOpen={onOpenWorktree}
+              />
+            ))}
+            {packed.stops.map((stop) => (
+              <TaskNode
+                key={stop.node.id}
+                node={stop.node}
+                look={stop.look}
+                x={stop.x}
+                y={stop.y}
+                boxed={boxed.has(stop.node.id)}
+                expanded={stop.node.id === expandedNodeId}
+                selected={selection.has(stop.node.id)}
+                focused={stop.node.id === focused}
+                primary={stop.node.id === firstAttention}
+                foreign={stop.foreign}
+              />
+            ))}
+            {children}
+          </div>
+        </div>
       </div>
     </div>
   );

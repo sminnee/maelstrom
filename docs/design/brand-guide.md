@@ -320,6 +320,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   "Ready to merge".
 - The wheel zooms the canvas about the pointer, as does a pinch. A drag pans it. The desk tools
   have −, the zoom, + and Fit.
+- The zone heads stay at the top of the canvas. Their text keeps one size at each zoom, and each
+  head keeps the width of its zone.
 - **A train line is one level line**, coloured by segment as `CONTEXT.md` gives it. The project
   name of a foreign stop is in the mono label face.
 

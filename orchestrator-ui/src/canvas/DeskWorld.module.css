@@ -1,7 +1,21 @@
 /* The world of the desk graph. The rules are in the "Canvas" section of
    docs/design/brand-guide.md; the geometry is in lanes.ts. */
+/* The sizer takes the scaled size of the world, so the frame scrolls to its
+   edge. It holds the zone heads, which do not scale. No clip: a card that
+   opens below the last lane makes the scroll range longer. */
+.sizer {
+  width: calc(var(--reach) * var(--desk-zoom, 1));
+}
+.scaled {
+  height: calc(var(--plane-height) * var(--desk-zoom, 1));
+}
+/* A transform and not CSS zoom: a zoom step does not lay out the world. No
+   will-change, so the text draws sharp at each new scale. */
 .world {
   position: relative;
+  width: var(--reach);
+  transform: scale(var(--desk-zoom, 1));
+  transform-origin: 0 0;
 }
 /* The canvas grid: faint dots, 40 px apart. A node sits on a dot. */
 .plane {
