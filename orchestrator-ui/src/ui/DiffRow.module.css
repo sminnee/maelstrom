@@ -1,6 +1,9 @@
+/* On the ground colour at the code leading, as the guide's code block. */
 .block {
   font-family: var(--font-mono);
   font-size: var(--text-code);
+  line-height: var(--leading-code);
+  background: var(--ground);
   overflow-x: auto;
 }
 /* The file a block of code is from: a small mono line over the code, on a hairline. */
@@ -25,7 +28,8 @@
   /* A row as wide as its longest sibling, so the ground runs under a scrolled line. */
   min-width: max-content;
 }
-/* A changed row is in Ink on its tint: a syntax colour is too weak on a tint. */
+/* A changed row is in Ink on its tint: a syntax colour is too weak on a tint. Its tokens
+   draw no colour of their own (`rowText`). */
 .row[data-kind='add'] {
   background: var(--diff-added);
   color: var(--ink);
@@ -34,7 +38,7 @@
   background: var(--diff-removed);
   color: var(--ink);
 }
-.row[data-highlighted] {
+.row[data-kind='context'][data-highlighted] {
   color: var(--syntax-foreground);
 }
 .sign {
@@ -53,7 +57,7 @@
   width: calc(var(--gutter-digits, 5) * 1ch);
   font-size: var(--text-code-gutter);
   flex-shrink: 0;
-  text-align: left;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--slate);
   user-select: none;

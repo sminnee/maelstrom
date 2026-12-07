@@ -487,7 +487,7 @@ describe('the Changes tab', () => {
       expect(within(region(path)).getByRole('button', { name: `View ${path}` })).toBeVisible();
   });
 
-  it('draws a known language or a shebang language in syntax colour, and an unknown one or a long line plain', async () => {
+  it('draws a known language or a shebang language in syntax colour on context rows, Ink on changed rows, and an unknown one or a long line plain', async () => {
     const { panel } = await openChanges((c) => {
       c.diffs.uncommitted = [
         file('src/rotate.ts', 'const ttl = 60; // seconds'),
@@ -505,15 +505,21 @@ describe('the Changes tab', () => {
       '5-old const ttl = 60; // seconds',
       '5+new const ttl = 60; // seconds',
     ]);
+    const colours = (row: HTMLElement) =>
+      [...row.querySelectorAll<HTMLElement>('[style]')].map((t) => t.style.color).filter(Boolean);
+    expect(colours(rows[0]!)).not.toEqual([]);
+    expect(colours(rows[1]!)).toEqual([]);
+    expect(colours(rows[2]!)).toEqual([]);
+    // A comment is italic, on a changed row too.
     const comment = within(rows[2]!).getByText('// seconds', { exact: false });
-    expect(comment.style.color).toBe('var(--syntax-token-comment)');
+    expect(comment.style.fontStyle).toBe('italic');
     for (const path of ['notes/rotate.xyz', 'src/min.ts', 'bin/notes'])
       within(within(panel).getByRole('region', { name: path }))
         .getAllByTestId('diff-row')
         .forEach((row) => expect(row).not.toHaveAttribute('data-highlighted'));
   });
 
-  it('highlights each side of a hunk alone, so a comment one side opens does not colour the other', async () => {
+  it('highlights each side of a hunk alone, so a comment one side opens does not run into the other', async () => {
     const { panel } = await openChanges((c) => {
       c.diffs.uncommitted = [
         file('src/rotate.ts', '', {
@@ -533,10 +539,12 @@ describe('the Changes tab', () => {
       ];
     });
     const rows = await highlighted(panel, 'src/rotate.ts');
-    const firstColour = (row: HTMLElement) =>
-      row.querySelector<HTMLElement>('[style]')?.style.color;
-    expect(firstColour(rows[1]!)).toBe('var(--syntax-token-comment)');
-    expect(firstColour(rows[3]!)).not.toBe('var(--syntax-token-comment)');
+    expect(within(rows[1]!).getByText('/* old', { exact: false })).toHaveStyle({
+      fontStyle: 'italic',
+    });
+    expect(within(rows[3]!).getByText('y', { exact: false })).not.toHaveStyle({
+      fontStyle: 'italic',
+    });
   });
 
   it('opens on the uncommitted changes when the branch has no commits', async () => {

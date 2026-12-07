@@ -1559,7 +1559,7 @@ The comment box sits inside a block that scrolls sideways. The block is a size c
 the box is `position: sticky; left: 0` with a width of `100cqi`, so it keeps the block's width
 and its place while a long line scrolls. jsdom computes no layout, so no test covers this.
 
-Diff rows draw in syntax colour, in the Changes tab and in the Edit card, which takes its path
+Context rows draw in syntax colour, in the Changes tab and in the Edit card, which takes its path
 from the tool call's `file_path`. `ui/highlight.ts` holds one Shiki highlighter with the
 JavaScript regex engine, so there is no WASM. Shiki's core and each language's grammar are
 separate chunks, fetched when the first diff in that language draws. `languageFor` picks the
@@ -1573,8 +1573,8 @@ is all the highlighter sees, so a hunk that opens inside a comment or a string d
 
 The theme is Shiki's CSS-variable theme, so each token colour is a `var(--syntax-*)`. The
 values are in `styles/tokens.css`, which points each at a code colour of the brand. A
-highlighted row keeps its add or remove ground, and only its sign keeps the add or
-remove hue. The rows draw plain first and the colour replaces them when it is ready. In the
+changed row keeps its add or remove ground and stays Ink: its tokens draw no colour. A
+code comment is italic on every row. The rows draw plain first and the colour replaces them when it is ready. In the
 Changes tab, a run of rows is highlighted only while its chunk is within 200 px of the screen
 (`ui/useInView.ts`). A run ends at a mark or at a chunk's edge, so it holds 200 rows at most,
 and a comment or string that crosses an edge draws wrong. A chunk scrolled away unmounts, and
