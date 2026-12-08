@@ -141,7 +141,7 @@ it. The request still draws as a raw event. This covers `item/tool/requestUserIn
 | `turn/plan/updated` | A `TodoWrite` tool call, with a todo per plan step. |
 | `thread/settings/updated` | The agent's `permissionMode`. |
 | `serverRequest/resolved` | The end of the wait on a request no reply answered. |
-| `thread/tokenUsage/updated` | `totalTokens` from `total`, `contextTokens` from `last`. |
+| `thread/tokenUsage/updated` | `totalTokens` from `total`, `contextTokens` from `last`, and `lastRequestAt`: one report comes per model request. |
 | `account/rateLimits/updated` | Nothing in the transcript. The adapter keeps it; see "Agent state and usage". |
 | `warning`, `configWarning`, `guardianWarning` | An `error` item with the message. |
 | `item/autoApprovalReview/completed`, `denied` or `timedOut` | An `error` item: the action, its risk level, and the rationale. |
@@ -216,7 +216,8 @@ The `item/completed` for that item replaces the partial message in place, under 
 The adapter's `list` row follows the stream:
 
 - `state` and `turn_id` from `turn/started` and `turn/completed`, and from approvals.
-- `tokens` and `context_tokens` from `thread/tokenUsage/updated`.
+- `tokens` and `context_tokens` from `thread/tokenUsage/updated`, and `last_request_at` as the
+  time that report arrives.
 - `last_message` and `last_message_at` from completed agent messages and sent turns.
 - `mode` from the start and from `set-mode`.
 - `pid`: the proxy's pid. Every thread runs behind that one process.

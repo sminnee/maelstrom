@@ -898,6 +898,20 @@ which starts the task on a new session id and may reopen a done task. The item s
 the server would accept it (`startsNewSession`): no agent of the task is live, and the task is
 actionable or done with every follow done. The main segment stays Resume.
 
+The composer of a Stopped session is enabled. A send from it sends `agent.resume` with the
+message as `text` and its images as `attachments`, so the message is the first turn of the
+resumed session. The send waits for the resume operation to end, so a failed resume keeps the
+text. Voice says to a live agent: it turns off when the agent exits, and its controls hide. A `!`
+line is refused there.
+
+**Compact first** is a Toggle beside Send, in `session/compactFirst.ts`, which holds the
+thresholds and their reasons. It shows for an idle or exited agent with a large `contextTokens`.
+It is on once `lastRequestAt` is old enough that the cache is cold. `useNow` ticks every 30
+seconds, so the Toggle turns on while the user types. A choice the user makes holds until the
+send. A send with the Toggle on sends `agent.say` with `compact: true`, or `agent.resume` with
+`compact: true` and the text. A say that compacts first draws two stand-ins, `/compact` and the
+message: the `/compact` echo comes first and takes the oldest stand-in.
+
 Compact, an item of the head's "more" menu, sends `/compact` to the agent. This is a `say`, not a
 command of maelstrom's own: a slash command reaches Claude Code as the text of a user turn. The
 button is disabled unless the agent is idle with nothing pending, because a compact sent mid-turn
