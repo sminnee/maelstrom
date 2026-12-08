@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DeskEntry } from '../protocol/entities';
 import type { DeskId, WorktreeId } from '../protocol/ids';
 import { useApi } from './ApiProvider';
+import type { ApiClient } from './http';
 import { keys } from './keys';
 import { useStartOperation, type OperationStarted } from './operations';
 
@@ -9,12 +10,15 @@ export interface DeskBody {
   desk: DeskEntry[];
 }
 
+/** The options of the desk list. */
+export const deskQuery = (api: ApiClient) => ({
+  queryKey: keys.desk(),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<DeskBody>('/api/desk', { signal }),
+});
+
 export function useDesk() {
   const api = useApi();
-  return useQuery({
-    queryKey: keys.desk(),
-    queryFn: ({ signal }) => api.get<DeskBody>('/api/desk', { signal }),
-  });
+  return useQuery(deskQuery(api));
 }
 
 export function usePutOnDesk() {

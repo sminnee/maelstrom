@@ -3,6 +3,7 @@ import type { Agent } from '../protocol/entities';
 import type { AgentId, RequestId } from '../protocol/ids';
 import type { PermissionRequestItem, PlanReviewItem, QuestionItem } from '../protocol/transcript';
 import { useApi } from './ApiProvider';
+import type { ApiClient } from './http';
 import { keys } from './keys';
 import { useStartOperation, type OperationStarted } from './operations';
 import type { AgentStart } from './types';
@@ -19,12 +20,15 @@ export interface AgentDetail extends Agent {
   pendingRequests: PendingRequest[];
 }
 
+/** The options of the agents list. */
+export const agentsQuery = (api: ApiClient) => ({
+  queryKey: keys.agents.list(),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AgentsBody>('/api/agents', { signal }),
+});
+
 export function useAgents() {
   const api = useApi();
-  return useQuery({
-    queryKey: keys.agents.list(),
-    queryFn: ({ signal }) => api.get<AgentsBody>('/api/agents', { signal }),
-  });
+  return useQuery(agentsQuery(api));
 }
 
 /** One agent plus the request it waits on, so a decision renders with no transcript open. */

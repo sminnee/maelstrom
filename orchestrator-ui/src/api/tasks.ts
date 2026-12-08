@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StatusMove, Task } from '../protocol/entities';
 import type { OperationId, TaskId } from '../protocol/ids';
 import { useApi } from './ApiProvider';
-import { SLOW_CALL_TIMEOUT_MS } from './http';
+import { SLOW_CALL_TIMEOUT_MS, type ApiClient } from './http';
 import { keys } from './keys';
 import { useStartOperation, type OperationStarted } from './operations';
 import type { InferredTask, TaskCreate, TaskEdit, TaskRow } from './types';
@@ -12,13 +12,16 @@ export interface TasksBody {
   version: string | null;
 }
 
+/** The options of the tasks list. */
+export const tasksQuery = (api: ApiClient) => ({
+  queryKey: keys.tasks.list(),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TasksBody>('/api/tasks', { signal }),
+});
+
 /** Every task in every project, as slim rows. The views filter in memory. */
 export function useTasks() {
   const api = useApi();
-  return useQuery({
-    queryKey: keys.tasks.list(),
-    queryFn: ({ signal }) => api.get<TasksBody>('/api/tasks', { signal }),
-  });
+  return useQuery(tasksQuery(api));
 }
 
 /** A task's detail: the task, plus its prose with each attachment ref made fetchable. */
