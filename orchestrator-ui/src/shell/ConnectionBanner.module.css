@@ -6,7 +6,7 @@
   justify-content: center;
   gap: var(--u);
   min-height: calc(var(--u) * 4);
-  padding: 0 var(--edge);
+  padding: var(--u-half) var(--edge);
   border-bottom: 1px solid var(--hairline);
   background: var(--panel);
   font-family: var(--font-ui);

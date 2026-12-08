@@ -22,8 +22,11 @@ export function HostBanner() {
   return (
     <div className={styles.banner} role="status" aria-label="Agent host" data-host="unreachable">
       <Icon name="warn" size={13} />
-      Agent host unreachable since {at}, showing the last known agents. Run{' '}
-      <code>mael self restart</code>.
+      {/* One flex item: as loose text and code, the gap would split the sentence. */}
+      <span>
+        Agent host unreachable since {at}, showing the last known agents. Run{' '}
+        <code>mael self restart</code>.
+      </span>
     </div>
   );
 }
