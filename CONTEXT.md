@@ -1406,7 +1406,8 @@ _Avoid_: Wire, edge
 
 **Can close row**:
 The row of chips below a **Lane** that lists each open worktree that holds no node, or only done
-nodes. Each chip names the worktree and why it can close: "#N merged", "detached" or "no task".
+nodes. Each chip names the worktree and why it can close: "#N merged", "detached" or "no task",
+then its count of **Dirty files** when it has any: "detached, 8 dirty".
 The done nodes of such a worktree are not drawn. A chip opens the **Worktree card**.
 The kanban shows the row as a count in the Done cell, with Close all.
 _Avoid_: Empty boxes, idle worktrees
