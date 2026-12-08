@@ -1,7 +1,5 @@
 import { useWorld } from '../api/useWorld';
-import styles from './WorktreeControls.module.css';
 import { useUnitOperation } from '../console/useConsole';
-import { CommandSet } from '../ui/CommandSet';
 import { useSyncWorktree } from '../api/worktrees';
 import type { Worktree } from '../protocol/entities';
 import { worktreePr, type PrReading } from '../selectors/cardPr';
@@ -12,7 +10,7 @@ import { PrChip } from '../shell/PrChip';
 import { AppButton } from '../ui/AppButton';
 import { Icon } from '../ui/Icon';
 import { Menu, type MenuGroup } from '../ui/Menu';
-import { useWorktreeMenuParts } from './useWorktreeMenuParts';
+import { useWorktreeMenuParts, worktreeGroups } from './useWorktreeMenuParts';
 import { CloseControl } from './CloseControl';
 import { AutoMergeControl } from './AutoMergeControl';
 import { CmuxControl } from './CmuxControl';
@@ -89,14 +87,9 @@ export function WorktreeCommands({
  * Sync, are not in it; the other two sync modes are.
  */
 export function WorktreeMenu({ worktree }: { worktree: Worktree }) {
-  const parts = useWorktreeMenuParts(worktree);
-  const groups: MenuGroup[] = [
-    { heading: 'Open', items: [...parts.devEnv, ...parts.cmux] },
-    { heading: 'Env', items: [...parts.envStart, ...parts.env] },
-    { heading: 'Branch', items: [...parts.sync, ...parts.autoMerge, ...parts.merge] },
-    { heading: 'Close', items: parts.close },
-  ].filter((g) => g.items.length > 0);
-  return <Menu label="Worktree actions" groups={groups} />;
+  return (
+    <Menu label="Worktree actions" groups={worktreeGroups(useWorktreeMenuParts(worktree), false)} />
+  );
 }
 
 /**
@@ -137,18 +130,30 @@ export function WorktreeActions({
   );
 }
 
+/** Why a worktree item is held while an operation runs on the worktree. */
+const OPERATION_RUNS = 'An operation runs on this worktree.';
+
 /**
- * The worktree's actions in a narrow screen's side sheet: Changes, Sync and the worktree menu.
- * While an operation runs on the worktree, nothing else may act on it.
+ * The one menu of a narrow screen's side sheet: the `lead` groups, such as a session's actions,
+ * then Sync and the other sync modes, then the worktree's groups. Changes is not in it: it is
+ * the node tab. While an operation runs on the worktree, its items are held; the lead's stay live.
  */
-export function WorktreeSheetActions({ worktree }: { worktree: Worktree }) {
-  const op = useUnitOperation({ worktreeId: worktree.id });
-  return (
-    <div className={styles.sheetActions} data-testid="worktree-actions">
-      <CommandSet disabled={op?.state === 'running'}>
-        <WorktreeActions worktree={worktree} />
-        <WorktreeMenu worktree={worktree} />
-      </CommandSet>
-    </div>
-  );
+export function SheetMenu({
+  worktree,
+  lead = [],
+}: {
+  worktree: Worktree | undefined;
+  lead?: MenuGroup[];
+}) {
+  const parts = useWorktreeMenuParts(worktree);
+  const op = useUnitOperation({ worktreeId: worktree?.id ?? '' });
+  const running = worktree !== undefined && op?.state === 'running';
+  const held = (group: MenuGroup): MenuGroup => ({
+    ...group,
+    items: group.items.map((item) => ({ ...item, disabled: true, detail: OPERATION_RUNS })),
+  });
+  const own = worktreeGroups(parts, true);
+  const groups = [...lead, ...(running ? own.map(held) : own)];
+  if (groups.length === 0) return null;
+  return <Menu label="More actions" text="More actions" groups={groups} />;
 }

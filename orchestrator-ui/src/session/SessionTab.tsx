@@ -24,7 +24,7 @@ import { sessionTab } from '../selectors/tabs';
 import { answeredOnCanvas } from '../selectors/transcript';
 import { PanelLink } from '../shell/PanelLink';
 import { ScreenSheet } from '../shell/ScreenChrome';
-import { WorktreeSheetActions } from '../worktrees/WorktreeControls';
+import { SheetMenu } from '../worktrees/WorktreeControls';
 import { SessionStatus } from './SessionStatus';
 import { useScreenChrome } from '../shell/screenChromeContext';
 import { useLayoutMode } from '../layout/useLayoutMode';
@@ -270,6 +270,15 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     : progressOf(task, agent, Object.values(world.attention), gateOf(world, agent)).words;
   const title = isChild ? label : node ? nodeTitle(node, idPrefix) : task?.title || agent.id;
   const metaText = metaParts.join(' · ');
+  // The phone's screen head names the worktree and the branch, so the status row leaves them
+  // out. It keeps the remote host: a reader acts on it.
+  const statusText = [
+    hostWords(agent.host, remoteHosts),
+    modelLabel(agent.model),
+    contextSize(agent.contextTokens),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const stop = (
     <AppButton
       icon={actionIcon('stop')}
@@ -351,7 +360,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   );
   const facts = (
     <div className={styles.facts} data-testid="session-head-row">
-      {!isChild && task && <TaskId id={task.id} />}
+      {!isChild && task && <TaskId id={chrome ? task.notebookId || task.id : task.id} />}
       {!isChild && !task && <TaskId id={agent.id} />}
       <span
         className={`${styles.state} truncate`}
@@ -361,9 +370,9 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
       >
         {stateWords}
       </span>
-      {!isChild && (
-        <span className={`${styles.soft} truncate`} title={metaText}>
-          {metaText}
+      {!isChild && (chrome ? statusText : metaText) && (
+        <span className={`${styles.soft} truncate`} title={chrome ? statusText : metaText}>
+          {chrome ? statusText : metaText}
         </span>
       )}
     </div>
@@ -379,9 +388,8 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
           />
           <ScreenSheet>
             <div className={styles.sheet}>
-              {!isChild && <span className={styles.standing}>{more}</span>}
+              {!isChild && <SheetMenu worktree={sheetWorktree} lead={groups} />}
               {strips}
-              {!isChild && sheetWorktree && <WorktreeSheetActions worktree={sheetWorktree} />}
             </div>
           </ScreenSheet>
         </>

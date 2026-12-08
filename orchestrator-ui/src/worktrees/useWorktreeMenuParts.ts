@@ -15,7 +15,7 @@ import {
 import type { PrState, Worktree } from '../protocol/entities';
 import { ownerOf } from '../protocol/ids';
 import { isMain, trackedAgents } from '../selectors/worktrees';
-import type { MenuItem } from '../ui/Menu';
+import type { MenuGroup, MenuItem } from '../ui/Menu';
 import { removeConfirm, shelveConfirm, trashConfirm } from './closeConfirms';
 import { useDevEnvItems } from './useDevEnvItems';
 
@@ -47,6 +47,30 @@ export interface WorktreeMenuParts {
   merge: MenuItem[];
   /** Close, Shelve, Trash and Delete. A closed worktree has Delete alone. */
   close: MenuItem[];
+}
+
+/** The plain Sync, then each other sync mode as its option. */
+export const syncItems = (parts: WorktreeMenuParts): MenuItem[] => [
+  ...parts.syncPlain,
+  ...parts.sync.map((item) => ({ ...item, sub: true })),
+];
+
+/**
+ * The worktree's menu groups: Open, Env, Branch and Close. With `syncGroup`, Sync and its modes
+ * lead as a group of their own; without it, the Task bar names Sync, and the other modes are in
+ * Branch.
+ */
+export function worktreeGroups(parts: WorktreeMenuParts, syncGroup: boolean): MenuGroup[] {
+  return [
+    ...(syncGroup ? [{ heading: 'Sync', items: syncItems(parts) }] : []),
+    { heading: 'Open', items: [...parts.devEnv, ...parts.cmux] },
+    { heading: 'Env', items: [...parts.envStart, ...parts.env] },
+    {
+      heading: 'Branch',
+      items: [...(syncGroup ? [] : parts.sync), ...parts.autoMerge, ...parts.merge],
+    },
+    { heading: 'Close', items: parts.close },
+  ].filter((g) => g.items.length > 0);
 }
 
 /** Whether auto-merge can change now: the PR allows it, and GitHub has not yet said ready. */

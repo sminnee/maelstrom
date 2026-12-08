@@ -13,6 +13,7 @@ import { Menu, type MenuGroup, type MenuItem } from '../ui/Menu';
 import { SplitButton } from '../ui/SplitButton';
 import { AutoMergeControl } from '../worktrees/AutoMergeControl';
 import { MergeControl } from '../worktrees/MergeControl';
+import { syncItems } from '../worktrees/useWorktreeMenuParts';
 import type { NodeLook } from './nodeLook';
 import { stageTools, type MenuHeading, type ToolId } from './stageTools';
 import { TAB_TOOLS, TOOL_WORDS as TOOLS, useToolActions } from './useToolActions';
@@ -237,7 +238,7 @@ export function StageToolRow({
         return named.has('dev-env') && envStopped ? parts.env : [...parts.envStart, ...parts.env];
       case 'sync':
         // Each other sync mode is an option of Sync.
-        return [...parts.syncPlain, ...parts.sync.map((item) => ({ ...item, sub: true }))];
+        return syncItems(parts);
       case 'auto-merge':
         return parts.autoMerge;
       case 'merge':

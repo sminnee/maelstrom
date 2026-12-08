@@ -102,7 +102,7 @@ describe('a dev env tab', () => {
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Rotate auth tokens/ }));
     const sheet = await openSheet(user);
-    await user.click(sheet.getByRole('button', { name: 'Worktree actions' }));
+    await user.click(sheet.getByRole('button', { name: 'More actions' }));
     const link = screen.getByRole('menuitem', { name: 'Open the dev env' });
     expect(link).toHaveAttribute('href', 'http://localhost:4210');
     expect(link).toHaveAttribute('target', '_blank');

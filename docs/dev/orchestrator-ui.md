@@ -2230,9 +2230,9 @@ holds a callback ref as a ref. Each screen puts these in a body row and in the s
 
 | Screen | Body row | Side sheet |
 | --- | --- | --- |
-| Detail | none | the worktree's Changes, Sync and menu |
+| Detail | none | More actions: Sync, then the worktree's groups |
 | Changes | the rev row: the rev; `‹` `›` for a commit | the branch and Refresh, the rev list, the file tree |
-| Session | the status row: the node, the id, the state, the meta line, Stop | the More menu, the subagents, the worktree's actions |
+| Session | the status row: the node, the id, the state, the model and the context, Stop | More actions: the session's actions, Sync, then the worktree's groups; the subagents |
 | Document | none | the task, phase, version, status, Session link, siblings |
 
 Stop hides while a **Decision** shows: the Decision is the act. A phone's Decision shows the
