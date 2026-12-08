@@ -1,4 +1,4 @@
-import { useWorld } from '../api/useWorld';
+import { useWorldAtCall } from '../api/worldStore';
 import { nodeTabKeys, type TabNode } from '../selectors/tabs';
 import { useAppStore } from '../store/store';
 import { useCloseTabs } from './usePanelNav';
@@ -8,11 +8,11 @@ import { useCloseTabs } from './usePanelNav';
  * all of them, so the active tab hands over once.
  */
 export function useCloseNodeTabs(): (...nodes: TabNode[]) => void {
-  const { world } = useWorld();
+  const world = useWorldAtCall();
   const close = useCloseTabs();
   return (...nodes) => {
     const { tabs } = useAppStore.getState().ui;
-    const keys = [...new Set(nodes.flatMap((node) => nodeTabKeys(world, tabs, node)))];
+    const keys = [...new Set(nodes.flatMap((node) => nodeTabKeys(world(), tabs, node)))];
     if (keys.length > 0) close(keys);
   };
 }

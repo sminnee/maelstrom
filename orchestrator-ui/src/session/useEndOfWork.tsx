@@ -1,6 +1,6 @@
 import { useStop } from '../api/agents';
 import { useDismiss, useTakeOffDesk, type DismissChain } from '../api/desk';
-import { useWorld } from '../api/useWorld';
+import { useWorldAtCall, useWorldSelect } from '../api/worldStore';
 import { useCloseNodeTabs } from '../panel/useCloseNodeTabs';
 import type { Agent, Worktree } from '../protocol/entities';
 import type { DeskId, TaskId, WorktreeId } from '../protocol/ids';
@@ -40,7 +40,9 @@ export function useEndOfWorkLater({
   where,
   onTakenOffDesk,
 }: EndOfWorkProps): () => SplitOption[] {
-  const { world } = useWorld();
+  const others = useWorldSelect((w) =>
+    where ? otherHolders(w, where, workDeskId(agent, taskId)) : NO_HOLDERS,
+  );
   const stop = useStop();
   const takeOffDesk = useTakeNodeOffDesk({ agent, taskId, onTakenOffDesk });
   const dismiss = useNodeDismiss({ agent, taskId, onTakenOffDesk });
@@ -48,7 +50,7 @@ export function useEndOfWorkLater({
     endOfWorkOptions({
       live: isLive(agent),
       where,
-      others: where ? otherHolders(world, where, workDeskId(agent, taskId)) : NO_HOLDERS,
+      others,
       // Terminate ends the process; the session tab's Stop only abandons the
       // turn — see CONTEXT.md, "Interrupt".
       stop: () => stop.mutateAsync({ agentId: agent!.id }),
@@ -126,14 +128,14 @@ export function useTakeNodeOffDesk({
   taskId,
   onTakenOffDesk,
 }: Omit<EndOfWorkProps, 'where'>): () => Promise<void> {
-  const { world } = useWorld();
+  const world = useWorldAtCall();
   const offDesk = useTakeOffDesk();
   const closeTabs = useCloseNodeTabs();
   return async () => {
     closeTabs({ agentId: agent?.id, taskId });
     const id = workDeskId(agent, taskId);
     // A live node draws with no desk entry, so there may be none to take.
-    if (id in world.desk) await offDesk.mutateAsync({ id });
+    if (id in world().desk) await offDesk.mutateAsync({ id });
     onTakenOffDesk?.();
   };
 }
