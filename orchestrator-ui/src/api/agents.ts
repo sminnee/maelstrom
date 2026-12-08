@@ -86,17 +86,31 @@ export function useAnswer() {
   );
 }
 
+/**
+ * The URL each upload gave back, not a path: the browser has never seen one,
+ * and the server resolves this to the file the host reads. Omitted when there
+ * are none, so an ordinary message keeps its shape.
+ */
+function attachmentsOf(attachments: { url: string }[] | undefined) {
+  return attachments?.length ? { attachments: attachments.map((a) => ({ url: a.url })) } : {};
+}
+
+/** One message to a live agent. With `compact`, the agent compacts first. */
 export function useSay() {
   return useAgentMutation(
-    (api, vars: { agentId: AgentId; text: string; attachments?: { url: string }[] }) =>
+    (
+      api,
+      vars: {
+        agentId: AgentId;
+        text: string;
+        attachments?: { url: string }[];
+        compact?: boolean;
+      },
+    ) =>
       api.post(`/api/agents/${vars.agentId}/say`, {
         text: vars.text,
-        // The URL the upload gave back, not a path: the browser has never
-        // seen one, and the server resolves this to the file the host reads.
-        // Omitted when there are none, so an ordinary message keeps its shape.
-        ...(vars.attachments?.length
-          ? { attachments: vars.attachments.map((a) => ({ url: a.url })) }
-          : {}),
+        ...attachmentsOf(vars.attachments),
+        ...(vars.compact ? { compact: true } : {}),
       }),
   );
 }
@@ -139,11 +153,21 @@ export function useStop() {
 
 /** Start an exited agent again, as an operation. */
 export function useResume() {
-  return useStartOperation((api, vars: { agentId: AgentId; text?: string; compact?: boolean }) =>
-    api.post<OperationStarted>(`/api/agents/${vars.agentId}/resume`, {
-      ...(vars.text ? { text: vars.text } : {}),
-      ...(vars.compact ? { compact: true } : {}),
-    }),
+  return useStartOperation(
+    (
+      api,
+      vars: {
+        agentId: AgentId;
+        text?: string;
+        attachments?: { url: string }[];
+        compact?: boolean;
+      },
+    ) =>
+      api.post<OperationStarted>(`/api/agents/${vars.agentId}/resume`, {
+        ...(vars.text ? { text: vars.text } : {}),
+        ...attachmentsOf(vars.attachments),
+        ...(vars.compact ? { compact: true } : {}),
+      }),
   );
 }
 

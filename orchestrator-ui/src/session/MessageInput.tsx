@@ -8,6 +8,7 @@ import { IconButton } from '../ui/IconButton';
 import { KeyHint } from '../ui/KeyHint';
 import { retainedKey } from '../ui/retained';
 import { TextArea } from '../ui/TextArea';
+import { Toggle } from '../ui/Toggle';
 import { useRetained } from '../ui/useRetained';
 import type { VoiceControls } from '../voice/useVoice';
 import styles from './MessageInput.module.css';
@@ -29,6 +30,8 @@ export function MessageInput({
   disabled,
   inline,
   voice,
+  compactFirst,
+  placeholder,
 }: {
   project: string;
   /** Groups this agent's images in the task repo. */
@@ -51,6 +54,10 @@ export function MessageInput({
   inline?: boolean;
   /** **Voice mode**: the Voice toggle and the mic beside Send. Unset draws neither. */
   voice?: VoiceControls;
+  /** **Compact first**: the toggle beside Send. Unset draws none. */
+  compactFirst?: { on: boolean; onChange: (on: boolean) => void };
+  /** The field's words when empty, in place of the default. */
+  placeholder?: string;
 }) {
   // The text and its attachments move together: an image's ref lives in the
   // text, so holding one without the other would restore a ref to an image the
@@ -110,6 +117,15 @@ export function MessageInput({
       <AttachField
         actions={
           <>
+            {compactFirst && (
+              <Toggle
+                label="Compact first"
+                title="Compact the session before the message goes"
+                on={compactFirst.on}
+                onChange={compactFirst.onChange}
+                disabled={disabled}
+              />
+            )}
             {voice?.available && <VoiceButtons voice={voice} disabled={disabled} />}
             {/* A soft keyboard's Enter is a newline, so the hint shows only where Enter sends. */}
             {enterSends && !disabled && (
@@ -149,11 +165,12 @@ export function MessageInput({
           className={styles.input}
           aria-label={inline ? 'Reply to agent' : 'Message to agent'}
           placeholder={
-            disabled
+            placeholder ??
+            (disabled
               ? 'The agent has exited.'
               : inline
                 ? 'Reply to the agent…'
-                : 'Say something to the agent, or !run a command…'
+                : 'Say something to the agent, or !run a command…')
           }
           value={text}
           disabled={disabled}

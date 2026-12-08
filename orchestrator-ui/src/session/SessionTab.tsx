@@ -7,10 +7,13 @@ import {
   useApprove,
   useDeny,
   useInterrupt,
+  useResume,
   useSay,
   useSetMode,
 } from '../api/agents';
 import { useClient } from '../api/client';
+import type { Attachment } from '../api/attachments';
+import { useOperationEnd } from '../api/operations';
 import { useHost, useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { AgentStreamsContext, useAgentStream } from '../live/useAgentStream';
@@ -51,6 +54,7 @@ import { awaitCompact } from './awaitCompact';
 import { decisionCall } from './cards/decision';
 import { DECLINE_REASON } from './cards/QuestionPrompt';
 import { MessageInput } from './MessageInput';
+import { useCompactFirst } from './compactFirst';
 import { useSendMessage } from './useSendMessage';
 import { useVoice } from '../voice/useVoice';
 import { Transcript } from './Transcript';
@@ -130,6 +134,18 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   useEffect(() => {
     if (exited) abandonCompact.current?.('The agent exited before it compacted.');
   }, [exited]);
+  // Voice says to a live agent. A send to a Stopped session resumes it.
+  useEffect(() => {
+    if (exited && voice.on) voice.toggle();
+  }, [exited, voice]);
+  // A resume from the composer waits for its operation, which outlives the tab.
+  const operationEnd = useOperationEnd();
+  const leaving = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => controller.abort();
+  }, []);
   const count = transcript.items.length;
   // The oldest event the reader has revealed, by id. `null` tracks the tail.
   //
@@ -162,6 +178,15 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   const { idPrefix } = useOwnHost();
   const clock = useNow();
   const resume = useResumeOptions(agent && !isLive(agent) ? agent : undefined);
+  const resumeAgent = useResume();
+  // The composer keeps the message until the resume ends: a failed resume
+  // refuses the send, so the text is not lost.
+  const resumeWith = async (text: string, attachments: Attachment[], compact: boolean) => {
+    const { operationId } = await resumeAgent.mutateAsync({ agentId, text, attachments, compact });
+    const op = await operationEnd(operationId, leaving.current!.signal);
+    if (op.state !== 'done') throw new Error(op.words || 'The session did not resume.');
+  };
+  const compactFirst = useCompactFirst(agent);
   const agentWorktree = agent ? world.worktrees[agent.worktreeId] : undefined;
   const endOfWork = useEndOfWork({ agent, where: agentWorktree });
   // The side sheet holds the worktree's actions: a phone has no Task bar.
@@ -464,9 +489,28 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
               project={agent.project}
               bucket={`agent-${agentId}`}
               agentId={agentId}
-              disabled={agent.state === 'exited'}
-              voice={voice}
-              {...send}
+              voice={exited ? undefined : voice}
+              placeholder={exited ? 'Write to resume the session…' : undefined}
+              compactFirst={
+                compactFirst.offered
+                  ? { on: compactFirst.on, onChange: compactFirst.set }
+                  : undefined
+              }
+              onRun={
+                exited
+                  ? () =>
+                      Promise.reject(
+                        new Error('The agent has exited. Send a message to resume it.'),
+                      )
+                  : send.onRun
+              }
+              onSend={(text, attachments) => {
+                const compact = compactFirst.on;
+                const sent = exited
+                  ? resumeWith(text, attachments, compact)
+                  : send.onSend(text, attachments, compact);
+                return sent.then(compactFirst.reset);
+              }}
             />
           </>
         ))}

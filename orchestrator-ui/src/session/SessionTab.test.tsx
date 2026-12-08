@@ -1,6 +1,6 @@
 import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as AgentMessageModule from './cards/AgentMessage';
 
@@ -794,6 +794,129 @@ describe('sending a message', () => {
       if (own) Object.defineProperty(crypto, 'randomUUID', own);
       else delete (crypto as { randomUUID?: unknown }).randomUUID;
     }
+  });
+});
+
+describe('compact first', () => {
+  const NOW = Date.parse('2026-12-08T12:00:00Z');
+  const minutesAgo = (m: number) => new Date(NOW - m * 60_000).toISOString();
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** NORT-9's agent, idle, with `contextTokens` and its last request `minutes` ago. */
+  async function openIdle(
+    contextTokens: number,
+    minutes: number,
+    state: 'idle' | 'exited' = 'idle',
+  ) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(NOW);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { server } = await renderApp();
+    server.change({ kind: 'agent', ids: ['d9a4c7f1'] }, (w) => {
+      w.agents['d9a4c7f1'] = {
+        ...w.agents['d9a4c7f1']!,
+        state,
+        contextTokens,
+        lastRequestAt: minutesAgo(minutes),
+      };
+    });
+    await openTaskSession(user);
+    return { user, server };
+  }
+
+  const toggle = () => screen.queryByRole('switch', { name: 'Compact first' });
+
+  it('is on at 100k once 58 minutes have passed since the last request', async () => {
+    await openIdle(100_000, 58);
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'true'));
+  });
+
+  it('is off at 57 minutes, while the cache is still warm', async () => {
+    await openIdle(100_000, 57);
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('is not offered under 100k, where a rebuild costs less than a compaction', async () => {
+    await openIdle(99_999, 120);
+    await settleOnSeed();
+    expect(toggle()).toBeNull();
+  });
+
+  it('is not offered while the agent works, whose cache is warm', async () => {
+    const { server } = await openIdle(150_000, 120);
+    await waitFor(() => expect(toggle()).not.toBeNull());
+    server.change({ kind: 'agent', ids: ['d9a4c7f1'] }, (w) => {
+      w.agents['d9a4c7f1'] = { ...w.agents['d9a4c7f1']!, state: 'processing' };
+    });
+    await waitFor(() => expect(toggle()).toBeNull());
+  });
+
+  it('turns on by itself as the cache goes cold, and a user’s choice holds', async () => {
+    const { user } = await openIdle(150_000, 57.5);
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'false'));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'true'));
+
+    await user.click(toggle()!);
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
+    expect(toggle()).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('sends a say that compacts first when it is on', async () => {
+    const { user, server } = await openIdle(150_000, 90);
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'true'));
+
+    const tab = screen.getByTestId('session-tab');
+    await user.type(within(tab).getByLabelText('Message to agent'), 'Next part');
+    await user.click(within(tab).getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      const said = server.requests.find((r) => r.path.endsWith('/say'));
+      expect(said?.body).toEqual({ text: 'Next part', compact: true });
+    });
+  });
+
+  it('resumes a Stopped session with the text and compact when it is on', async () => {
+    const { user, server } = await openIdle(150_000, 90, 'exited');
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'true'));
+
+    const tab = screen.getByTestId('session-tab');
+    await user.type(within(tab).getByLabelText('Message to agent'), 'Next part');
+    await user.click(within(tab).getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      const resumed = server.requests.find((r) => r.path.endsWith('/resume'));
+      expect(resumed?.body).toEqual({ text: 'Next part', compact: true });
+    });
+  });
+});
+
+describe('a Stopped session', () => {
+  it('resumes with the message when the user sends one', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    exitAgent(server, 'd9a4c7f1');
+    await openTaskSession(user);
+    const input = screen.getByLabelText('Message to agent');
+    await waitFor(() => expect(input).toBeEnabled());
+
+    await user.type(input, 'Carry on with the rebase');
+    await user.click(
+      within(screen.getByTestId('session-tab')).getByRole('button', { name: 'Send' }),
+    );
+
+    await waitFor(() => {
+      const resumed = server.requests.find((r) => r.path.endsWith('/resume'));
+      expect(resumed?.body).toEqual({ text: 'Carry on with the rebase' });
+    });
+    expect(server.requests.some((r) => r.path.endsWith('/say'))).toBe(false);
   });
 });
 
