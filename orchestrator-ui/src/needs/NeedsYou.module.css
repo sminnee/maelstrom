@@ -48,7 +48,7 @@
   overflow-wrap: anywhere;
   font-size: var(--text-small);
   font-weight: 700;
-  line-height: calc(var(--u) * 2.5);
+  line-height: calc(20 / 13);
   color: var(--ink);
 }
 .facts {
@@ -80,7 +80,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   font-size: var(--text-small);
-  line-height: var(--u-2);
+  line-height: calc(16 / 13);
   color: var(--ink);
 }
 .acts {

@@ -7,7 +7,7 @@
   padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
   border-bottom: 1px solid var(--hairline);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
 }
 .fields dt {
   color: var(--slate);

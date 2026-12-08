@@ -26,7 +26,7 @@
   max-width: calc(var(--u) * 50);
   margin: 0;
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 .error {

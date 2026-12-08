@@ -19,7 +19,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--slate);

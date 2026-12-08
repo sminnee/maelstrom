@@ -171,7 +171,7 @@
   padding-left: calc(var(--u) * 1.25);
   border-left: 3px solid var(--spray);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 
   --prose-gap: var(--u-half);
@@ -191,7 +191,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-ui);
   font-weight: 700;
-  line-height: var(--line);
+  line-height: var(--leading-ui);
 }
 .decision[data-variant='session'] [data-role='prompt-actions'] textarea {
   max-height: 30vh;

@@ -2668,8 +2668,10 @@ medium layout and fails on a logged error.
 `styles/spacing.test.ts` reads each CSS file under `src/`. It fails on a px literal in `padding`,
 `margin` or `gap`. Only a hairline (`1px`) passes. `styles/fontSize.test.ts` reads each
 CSS and TSX file. It fails on a font size that is not a `--text-*` token, an `em` value or
-`inherit`. `styles/fontWeight.test.ts` fails on a weight other than 400, 500, 700 or 800. The
-gates share `test/sourceGate.ts`.
+`inherit`. `styles/fontWeight.test.ts` fails on a weight other than 400, 500, 700 or 800.
+`styles/lineHeight.test.ts` reads each rule block. It fails on a fixed line height beside a type
+size that grows on the phone. The gates share `test/sourceGate.ts`: `lineOffences` checks one
+line at a time, and `blockOffences` checks one rule block at a time.
 
 The jig's package has two vitest projects: `plugin` in Node and `overlay` in jsdom. `plugin.test.ts` starts a real
 Vite dev server and drives `/__mael/drafts/<name>`, the HMR event and Send against a fake orchestrator.

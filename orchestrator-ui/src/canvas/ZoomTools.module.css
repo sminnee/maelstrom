@@ -7,7 +7,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--slate);

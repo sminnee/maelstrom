@@ -31,7 +31,7 @@
 .quietTitle {
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.5);
+  line-height: calc(20 / 13);
   color: var(--slate);
 }
 /* The link fills the card. Each link inside the card sits over it. */

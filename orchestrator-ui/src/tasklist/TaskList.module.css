@@ -37,7 +37,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
 }
 .table th {
   position: sticky;

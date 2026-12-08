@@ -5,7 +5,7 @@
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
   font-size: var(--text-label);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-label);
   color: var(--ink);
   white-space: nowrap;
 }

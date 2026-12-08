@@ -56,7 +56,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-small);
   font-weight: 400;
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--ink);
 }
 .toolHead > svg {
@@ -72,7 +72,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--seal-text);
 }
 /* The wrapper BashCard draws its command and output in. */

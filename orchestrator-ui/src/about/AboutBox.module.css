@@ -41,7 +41,7 @@ dialog.box[open] {
 .lede {
   margin: calc(var(--u) * 0.5) 0 0;
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 
@@ -87,7 +87,7 @@ dialog.box[open] {
   flex: none;
   font-family: var(--font-mono);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   white-space: nowrap;
   color: var(--slate);
 }
@@ -103,7 +103,7 @@ dialog.box[open] {
   gap: var(--u);
   flex-basis: 100%;
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 .last:empty {
@@ -129,7 +129,7 @@ dialog.box[open] {
   flex: 1;
   min-width: 0;
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--ink);
 }
 .hostName span {
@@ -168,7 +168,7 @@ dialog.box[open] {
   padding: calc(var(--u) * 2) calc(var(--u) * 3.5);
   border-top: 1px solid var(--hairline);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
 }
 .facts dt {
   color: var(--slate);

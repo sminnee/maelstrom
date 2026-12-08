@@ -34,7 +34,7 @@
   gap: calc(var(--u) * 0.75);
   min-width: 0;
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 .field textarea {
@@ -49,7 +49,7 @@
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: var(--text-control);
-  line-height: calc(var(--u) * 2.5);
+  line-height: calc(20 / 13);
   resize: none;
   scrollbar-width: thin;
 }

@@ -240,8 +240,10 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: 700;
-  line-height: var(--chip);
-  text-align: center;
+  /* The letter centres in the chip box, at either layout's chip and text size. */
+  display: grid;
+  place-items: center;
+  line-height: 1;
 }
 .kindMark[data-change='unchanged'] {
   color: var(--ink);

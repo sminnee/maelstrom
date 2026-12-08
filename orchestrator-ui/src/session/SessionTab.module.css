@@ -31,7 +31,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-heading);
   font-weight: 700;
-  line-height: var(--line);
+  line-height: var(--leading-heading);
 }
 .facts {
   display: flex;
@@ -41,7 +41,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: 400;
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
   white-space: nowrap;
 }

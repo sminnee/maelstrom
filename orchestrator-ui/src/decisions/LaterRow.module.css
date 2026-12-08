@@ -12,7 +12,7 @@
   border: 1px solid var(--seal);
   border-radius: var(--radius-pill);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 .kind {

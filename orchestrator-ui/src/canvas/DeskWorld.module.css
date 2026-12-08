@@ -83,7 +83,7 @@
   overflow: hidden;
   font-family: var(--font-ui);
   font-size: var(--text-label);
-  line-height: var(--u-2);
+  line-height: calc(16 / 11);
   white-space: nowrap;
   color: var(--slate);
 }
@@ -119,7 +119,7 @@
   gap: var(--u-half) var(--u-2);
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 .closeLead {
