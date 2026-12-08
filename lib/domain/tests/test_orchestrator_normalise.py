@@ -25,7 +25,7 @@ from agent_fixtures import (
     read_stamped_fixture,
 )
 
-from mael_agent.agent_wire import PendingRequest, reply_for_approval
+from mael_agent.agent_wire import TS_KEY, PendingRequest, reply_for_approval
 from mael_domain import task as task_model
 from mael_domain.attachments import attachment_urls
 from mael_domain.document_tags import CompactRequest, ParamSet, read_worktree_file
@@ -975,6 +975,22 @@ def test_a_later_assistant_event_replaces_the_context_rather_than_adding():
     )
     state.take(out.events)
     assert agent_of(state)["contextTokens"] == 18162
+
+
+def test_each_assistant_event_moves_the_last_request_time():
+    """The cache lives an hour from the newest request: a tool-only event counts."""
+    state = replay("normal-turn.jsonl")
+    times = []
+    for at in ("2026-09-01T10:00:00Z", "2026-09-01T10:05:00Z"):
+        out = normalise_stream_event(
+            state.state,
+            state.ctx,
+            {"type": "assistant", "message": {"content": []}, TS_KEY: at},
+            NOW,
+        )
+        state.take(out.events)
+        times.append(agent_of(state)["lastRequestAt"])
+    assert times == ["2026-09-01T10:00:00Z", "2026-09-01T10:05:00Z"]
 
 
 def test_a_compact_boundary_marks_the_transcript_and_brings_the_context_down():

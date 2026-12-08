@@ -621,6 +621,12 @@ export interface Agent {
    * `0` for a subagent, whose context is the parent's prompt.
    */
   contextTokens: number;
+  /**
+   * When the agent's newest model request was made, ISO 8601, off its newest
+   * `assistant` event; `''` before the first. The prompt cache lives an hour
+   * from it. A resume keeps it until the next request.
+   */
+  lastRequestAt: string;
   taskId: TaskId;
   project: ProjectId;
   worktreeId: WorktreeId;

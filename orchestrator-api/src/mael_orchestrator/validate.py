@@ -815,6 +815,8 @@ def validate_command(
             return _err("unknown_id", f"No agent {agent_id}")
         if agent["state"] == "exited":
             return _err("agent_exited", f"Agent {agent_id} has exited")
+        if kind == "agent.say" and not isinstance(cmd.get("compact", False), bool):
+            return _err("invalid", "compact must be true or false")
         if (
             kind == "agent.say"
             and not str(cmd.get("text", "")).strip()
@@ -842,9 +844,6 @@ def validate_command(
         compact = cmd.get("compact", False)
         if not isinstance(compact, bool):
             return _err("invalid", "compact must be true or false")
-        if compact and str(cmd.get("text", "")).strip():
-            # The compact is the first turn, and a turn is one command.
-            return _err("invalid", "A resume that compacts takes no text")
         return None
 
     if kind == "agent.launch":

@@ -109,6 +109,7 @@ def _blank_agent(agent_id: str) -> Agent:
         "totalTokens": 0,
         "subagentTokens": 0,
         "contextTokens": 0,
+        "lastRequestAt": "",
         "taskId": "",
         "project": "",
         "worktreeId": "",

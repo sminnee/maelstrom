@@ -23,6 +23,7 @@
         "totalTokens": 23288,
         "subagentTokens": 0,
         "contextTokens": 23280,
+        "lastRequestAt": "2026-09-05T08:31:50.614Z",
         "taskId": "NORT-7",
         "project": "northwind",
         "worktreeId": "northwind-alpha",

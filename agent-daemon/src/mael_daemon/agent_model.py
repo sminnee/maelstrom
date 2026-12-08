@@ -519,6 +519,10 @@ class AgentState:
     #: replaces the one before. This is the number a reader deciding to
     #: compact wants — see ``docs/dev/agent-daemon.md``, "A turn".
     context_tokens: int = 0
+    #: When the newest ``assistant`` event was written, ISO 8601: the agent's
+    #: last model request. A reader judges from it whether the prompt cache
+    #: is still warm. ``""`` before the first.
+    last_request_at: str = ""
     #: The account's budget, as this agent's stream last reported it. Every
     #: agent on the machine reports the same account, so a reader wanting the
     #: machine's figure takes the freshest across agents rather than this one.
@@ -910,6 +914,7 @@ def apply_event(
         # status below is not. A usage-free event leaves the level alone.
         if context := context_of(event):
             state = replace(state, context_tokens=context)
+        state = replace(state, last_request_at=_stamp(event, now))
         # A pending wait outranks assistant output. Streaming partials and
         # parallel tool blocks can arrive after a request opens, and letting one
         # set PROCESSING would render a row saying "processing" that still names
@@ -1384,6 +1389,7 @@ def build_agent_row(state: AgentState, spawn_session: str = "") -> AgentRow:
         # the other, so their sum is the tree's.
         "subagent_tokens": state.subagent_tokens.as_row(),
         "context_tokens": state.context_tokens,
+        "last_request_at": state.last_request_at,
         "background": [_background_row(shell) for shell in state.background],
     }
 
@@ -1453,6 +1459,7 @@ def build_subagent_row(state: AgentState, dotted: str) -> AgentRow:
         # row is the one that reports a tree.
         "subagent_tokens": TokenUsage().as_row(),
         "context_tokens": 0,
+        "last_request_at": "",
         # A subagent's shells are not listed in the snapshot the parent reads.
         "background": [],
     }

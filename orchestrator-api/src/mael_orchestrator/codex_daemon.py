@@ -633,6 +633,8 @@ def _follow_row(
         if isinstance(usage, dict):
             row["tokens"] = _total(usage.get("total")) or row["tokens"]
             row["context_tokens"] = _total(usage.get("last")) or row["context_tokens"]
+            # Codex reports usage once per model request.
+            row["last_request_at"] = clock()
     elif method == "thread/started":
         thread = params.get("thread")
         if isinstance(thread, dict) and thread.get("model"):
@@ -761,6 +763,7 @@ def _row(thread_id: str, *, cwd: str, model: str, mode: str) -> dict[str, Any]:
         "tokens": 0,
         "subagent_tokens": {},
         "context_tokens": 0,
+        "last_request_at": "",
         "background": [],
         "turn_id": "",
     }

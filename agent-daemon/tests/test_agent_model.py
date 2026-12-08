@@ -181,6 +181,20 @@ def test_a_smaller_later_reading_brings_the_context_down():
     assert state.context_tokens == 18162
 
 
+def test_each_assistant_event_moves_the_last_request_time():
+    """A tool-only event is a model request too; a row reports the time."""
+    state = replay("normal-turn.jsonl")
+    state = apply_event(
+        state,
+        {
+            "type": "assistant",
+            "message": {"content": []},
+            "timestamp": "2026-09-01T10:05:00Z",
+        },
+    )
+    assert state.last_request_at == "2026-09-01T10:05:00Z"
+
+
 def test_an_assistant_event_without_usage_leaves_the_context_alone():
     """A malformed or usage-free event must not read as an emptied context."""
     state = replay("normal-turn.jsonl")
@@ -1708,6 +1722,7 @@ def test_subagent_rows_take_the_row_shape_under_the_parent():
         },
         # Its context is the parent's prompt, which the parent's row reports.
         "context_tokens": 0,
+        "last_request_at": "",
         # The parent's snapshot lists the parent's shells only.
         "background": [],
     }

@@ -321,6 +321,7 @@ def agent_entity(
         "lastNote": row.get("last_note") or "",
         "lastNoteAt": row.get("last_note_at") or "",
         "startedAt": row.get("started_at") or "",
+        "lastRequestAt": row.get("last_request_at") or "",
         **row_totals(row),
         "taskId": task_id,
         "project": project,

@@ -8,6 +8,7 @@
   "last_message_at": "2026-09-28T01:25:48.740Z",
   "last_note": "",
   "last_note_at": "",
+  "last_request_at": "2026-09-28T01:25:48.740Z",
   "model": "claude-sonnet-5",
   "own_pending": {},
   "permission_mode": "bypassPermissions",

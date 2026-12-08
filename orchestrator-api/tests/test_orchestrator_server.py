@@ -62,7 +62,6 @@ from mael_domain.external_event import (
     SESSION_NOT_COMPACTED,
     ExternalEvent,
     pr_events,
-    pr_merged_ending,
 )
 from mael_domain.external_event import parse as parse_external_event
 from mael_domain.feedback import format_controls, format_pick
@@ -538,6 +537,7 @@ def test_the_started_row_carries_every_key_the_real_builder_does():
         "tokens",
         "subagent_tokens",
         "context_tokens",
+        "last_request_at",
         "background",
         "pid",
     }
@@ -688,33 +688,44 @@ def test_a_poll_refreshes_the_numbers_an_adopted_row_did_not_carry(harness):
         async with harness.client() as api:
             before = await api.get_json("/api/agents/ag1")
             assert (before["totalTokens"], before["contextTokens"]) == (0, 0)
+            assert before["lastRequestAt"] == ""
             harness.daemon.rows["ag1"] = agent_row(
-                cost="0.1496", tokens=24561, context_tokens=24552
+                cost="0.1496",
+                tokens=24561,
+                context_tokens=24552,
+                last_request_at="2026-09-01T10:00:00Z",
             )
             await harness.orch.refresh_agents()
             return await api.get_json("/api/agents/ag1")
 
     agent = run(scenario())
     assert (agent["totalTokens"], agent["contextTokens"]) == (24561, 24552)
+    assert agent["lastRequestAt"] == "2026-09-01T10:00:00Z"
     assert agent["costUsd"] == pytest.approx(0.1496)
 
 
 def test_a_stale_row_does_not_walk_the_spend_and_the_size_backwards(harness):
     """A poll can carry a row stamped before a turn the stream already brought.
 
-    Spend and size only climb within one agent, so the world keeps the larger
-    reading. Occupancy is the exception: it is a level, and a compact is meant
-    to bring it down, so a lower row wins there.
+    Spend, size and the last request's time only climb within one agent, so
+    the world keeps the larger reading. Occupancy is the exception: it is a
+    level, and a compact is meant to bring it down, so a lower row wins there.
     """
     harness.daemon.rows["ag1"] = agent_row(
-        cost="0.5000", tokens=50_000, context_tokens=40_000
+        cost="0.5000",
+        tokens=50_000,
+        context_tokens=40_000,
+        last_request_at="2026-09-01T10:00:00Z",
     )
 
     async def scenario():
         async with harness.client() as api:
             await api.get_json("/api/agents/ag1")
             harness.daemon.rows["ag1"] = agent_row(
-                cost="0.2000", tokens=20_000, context_tokens=9_000
+                cost="0.2000",
+                tokens=20_000,
+                context_tokens=9_000,
+                last_request_at="2026-09-01T09:00:00Z",
             )
             await harness.orch.refresh_agents()
             return await api.get_json("/api/agents/ag1")
@@ -722,6 +733,8 @@ def test_a_stale_row_does_not_walk_the_spend_and_the_size_backwards(harness):
     agent = run(scenario())
     assert (agent["totalTokens"], agent["contextTokens"]) == (50_000, 9_000)
     assert agent["costUsd"] == pytest.approx(0.5)
+    # An older time would read a warm cache as cold.
+    assert agent["lastRequestAt"] == "2026-09-01T10:00:00Z"
 
 
 def test_a_row_that_reports_no_context_leaves_the_streams_reading_alone(harness):
@@ -9265,6 +9278,102 @@ def test_a_compact_the_user_asked_for_holds_events_and_gets_no_reply(harness):
     assert after == ["/compact Keep the PR", commented()]
 
 
+def test_a_say_that_compacts_first_sends_the_message_after_the_compact(harness):
+    """**Compact first**: the message is the first turn after the compaction,
+    and an event told meanwhile waits behind it."""
+    harness.daemon.rows["ag1"] = agent_row(context_tokens=312_000)
+
+    async def scenario():
+        async with harness.client() as api:
+            await transcript_of(api)
+            reply = await api.post(
+                "/api/agents/ag1/say", {"text": "Next part.", "compact": True}
+            )
+            await comment(api)
+            held = said_texts(harness)
+            harness.daemon.push("ag1", compact_boundary(312_000, 41_000))
+            harness.daemon.push("ag1", end_turn())
+            await wait_until(lambda: len(said_texts(harness)) == 3)
+            return reply, held, said_texts(harness)
+
+    reply, held, after = run(scenario())
+    assert reply.status == 200
+    assert held == ["/compact"]
+    assert after == ["/compact", "Next part.", commented()]
+
+
+def test_a_say_whose_compact_is_refused_still_sends_the_message_once(harness):
+    """The reply is the message's: a refusal would make the user send it again."""
+    harness.daemon.rows["ag1"] = agent_row(context_tokens=312_000)
+    harness.daemon.replies["say"] = [{"error": "agent daemon not reachable"}]
+
+    async def scenario():
+        async with harness.client() as api:
+            await transcript_of(api)
+            return await api.post(
+                "/api/agents/ag1/say", {"text": "Next part.", "compact": True}
+            )
+
+    assert run(scenario()).status == 200
+    assert said_texts(harness) == ["/compact", "Next part."]
+
+
+def test_a_resume_that_compacts_gives_its_text_after_the_compact(harness):
+    harness.daemon.rows["ag1"] = agent_row(state="exited(1)", context_tokens=312_000)
+
+    async def scenario():
+        async with harness.client() as api:
+            await api.get_json("/api/agents/ag1")
+            harness.daemon.backlog["ag1"] = [tag_event("Before the exit.")]
+            op = await operated(
+                api, "/api/agents/ag1/resume", {"compact": True, "text": "Go on."}
+            )
+            await replayed(api, "Before the exit.")
+            held = said_texts(harness)
+            harness.daemon.push("ag1", compact_boundary(312_000, 41_000))
+            harness.daemon.push("ag1", end_turn())
+            await wait_until(lambda: len(said_texts(harness)) == 1)
+            return op, held, said_texts(harness)
+
+    op, held, after = run(scenario())
+    assert op["state"] == "done"
+    (sent,) = [c for c in harness.daemon.calls if c["cmd"] == "resume"]
+    assert sent["text"] == "/compact"
+    # The message is the turn: no "compacted, continue" turn ahead of it.
+    assert (held, after) == ([], ["Go on."])
+
+
+def test_a_resume_with_an_image_says_the_text_and_the_image(harness, images):
+    """A spawn takes text only, so the message goes as a say after it."""
+    harness.daemon.rows["ag1"] = agent_row(state="exited(1)")
+
+    async def scenario():
+        async with harness.client() as api:
+            async with api.session.post("/api/attachments", data=_upload()) as raw:
+                url = (await raw.json())["url"]
+            await api.get_json("/api/agents/ag1")
+            op = await operated(
+                api,
+                "/api/agents/ag1/resume",
+                {
+                    "text": "See [File: a.json, 8 B]({{MAEL_TASK_DIR}}/images/t1/a.json)",
+                    "attachments": [{"url": url}],
+                },
+            )
+            await wait_until(lambda: len(said(harness)) == 1)
+            return op
+
+    assert run(scenario())["state"] == "done"
+    (sent,) = [c for c in harness.daemon.calls if c["cmd"] == "resume"]
+    [say] = said(harness)
+    assert "text" not in sent
+    # A ref expands to a path the agent can read, as a say's does.
+    assert (
+        say["text"] == f"See [File: a.json, 8 B]({images}/{PROJECT}/images/t1/a.json)"
+    )
+    assert [Path(a["path"]).name for a in say["attachments"]] == ["shot.png"]
+
+
 def test_an_exit_drops_the_hold_and_what_it_held(harness):
     """A held event for an exited agent would be refused; the next life hears
     events at once."""
@@ -9439,9 +9548,9 @@ def test_a_codex_turn_end_acts_on_the_markers_its_turn_wrote(harness):
 
 
 END_ON_MERGE = 'Pushed.\n\n<end-session on="pr.merged">'
-#: The two merge bodies, as `external_event` words them. The server picks one.
+#: The merge body, as `external_event` words it. An armed agent gets none.
 [_MERGED], _ = pr_events(a_pr("merged"), None)
-NEUTRAL, ENDING = _MERGED.body, pr_merged_ending(_MERGED).body
+NEUTRAL = _MERGED.body
 
 
 def merged_bodies(harness, agent_id: str = "ag1") -> list[str]:
@@ -9467,24 +9576,55 @@ async def armed(harness) -> None:
     assert (await harness.orch.orchestrator_data.read("ag1")).end_on == "pr.merged"
 
 
-def test_a_merge_ends_an_armed_agent_when_the_turn_it_starts_ends(harness):
+async def end_cleared(store, agent_id: str = "ag1") -> None:
+    """Wait until the merge has taken the agent's Conditional end."""
+    async with asyncio.timeout(2):
+        while (await store.read(agent_id)).end_on is not None:
+            await asyncio.sleep(0.01)
+
+
+async def idle(harness) -> None:
+    """ag1 ends its turn, and the world reads it idle."""
+    harness.daemon.push("ag1", end_turn())
+    await wait_until(lambda: harness.orch.world["agents"]["ag1"]["state"] == "idle")
+
+
+def test_a_merge_ends_an_idle_armed_agent_at_once_and_does_not_tell_it(harness):
     prs = a_watched_pr(harness)
 
     async def scenario():
         async with harness.client():
             await wait_until(lambda: events_said(harness) == ["pr.watching"])
             await armed(harness)
+            await idle(harness)
             prs.answer = {"feat/orders": a_pr("merged")}
-            await wait_until(lambda: len(merged_bodies(harness)) == 1)
+            await wait_until(lambda: stopped(harness))
+            return await stored_end(harness)
+
+    assert run(scenario()) is None
+    assert merged_bodies(harness) == []
+
+
+def test_a_merge_ends_an_armed_agent_mid_turn_when_the_turn_ends(harness):
+    prs = a_watched_pr(harness)
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            await armed(harness)
+            await wait_until(
+                lambda: harness.orch.world["agents"]["ag1"]["state"] == "processing"
+            )
+            prs.answer = {"feat/orders": a_pr("merged")}
+            await end_cleared(harness.orch.orchestrator_data)
+            await asyncio.sleep(0.05)
             before = stopped(harness)
             harness.daemon.push("ag1", end_turn())
             await wait_until(lambda: stopped(harness))
-            return before, (await harness.orch.orchestrator_data.read("ag1")).end_on
+            return before
 
-    before, stored = run(scenario())
-    assert before is False
-    assert stored is None
-    assert merged_bodies(harness) == [ENDING]
+    assert run(scenario()) is False
+    assert merged_bodies(harness) == []
 
 
 def test_an_older_pr_the_cache_does_not_hold_does_not_hold_back_the_end(harness):
@@ -9496,11 +9636,12 @@ def test_an_older_pr_the_cache_does_not_hold_does_not_hold_back_the_end(harness)
         async with harness.client():
             await wait_until(lambda: events_said(harness) == ["pr.watching"])
             await armed(harness)
+            await idle(harness)
             prs.answer = {"feat/orders": a_pr("merged")}
-            await wait_until(lambda: len(merged_bodies(harness)) == 1)
+            await wait_until(lambda: stopped(harness))
 
     run(scenario())
-    assert merged_bodies(harness) == [ENDING]
+    assert merged_bodies(harness) == []
 
 
 def test_a_merge_does_not_end_an_agent_that_did_not_ask(harness):
@@ -9560,15 +9701,16 @@ def test_a_user_message_from_the_terminal_clears_the_conditional_end(harness):
 
 
 def test_a_user_message_cancels_the_end_a_merge_parked(harness_factory):
-    """The merge turn runs when the user writes: the session must stay."""
+    """The user writes while the turn runs: the session must stay."""
     ends = InMemoryOrchestratorDataStore()
     run(ends.update("ag1", end_on="pr.merged"))
     harness = harness_factory(orchestrator_data=ends)
     a_watched_pr(harness, state="merged")
+    harness.daemon.rows["ag1"]["state"] = "processing"
 
     async def scenario():
         async with harness.client() as api:
-            await wait_until(lambda: merged_bodies(harness) == [ENDING])
+            await end_cleared(ends)
             await api.post("/api/agents/ag1/say", {"text": "Wait, one more thing."})
             harness.daemon.push("ag1", end_turn())
             await after_message(harness, "On it.")
@@ -9614,13 +9756,11 @@ def test_an_arm_stored_before_the_start_is_honoured(harness_factory):
 
     async def scenario():
         async with harness.client():
-            await wait_until(lambda: len(merged_bodies(harness)) == 1)
-            harness.daemon.push("ag1", end_turn())
             await wait_until(lambda: stopped(harness))
             return (await ends.read("ag1")).end_on
 
     assert run(scenario()) is None
-    assert merged_bodies(harness) == [ENDING]
+    assert merged_bodies(harness) == []
 
 
 def test_a_merge_ends_only_the_armed_agent_of_a_pr(harness_factory):
@@ -9632,45 +9772,14 @@ def test_a_merge_ends_only_the_armed_agent_of_a_pr(harness_factory):
 
     async def scenario():
         async with harness.client():
-            await wait_until(
-                lambda: merged_bodies(harness) and merged_bodies(harness, "ag2")
-            )
+            await wait_until(lambda: merged_bodies(harness, "ag2"))
             harness.daemon.push("ag2", end_turn())
-            harness.daemon.push("ag1", end_turn())
             await wait_until(lambda: stopped(harness))
             await asyncio.sleep(0.05)
             return {c["id"] for c in harness.daemon.calls if c["cmd"] == "stop"}
 
     assert run(scenario()) == {"ag1"}
-    assert (merged_bodies(harness), merged_bodies(harness, "ag2")) == (
-        [ENDING],
-        [NEUTRAL],
-    )
-
-
-def test_a_refused_merge_tell_keeps_the_arm_until_one_is_taken(harness_factory):
-    """A turn end before the agent took the merge must not stop it."""
-    ends = InMemoryOrchestratorDataStore()
-    run(ends.update("ag1", end_on="pr.merged"))
-    harness = harness_factory(orchestrator_data=ends)
-    harness.daemon.replies["say"] = [{"error": "agent daemon not reachable"}] * 1000
-    a_watched_pr(harness, state="merged")
-
-    async def scenario():
-        async with harness.client():
-            await wait_until(lambda: len(merged_bodies(harness)) >= 2)
-            harness.daemon.push("ag1", end_turn())
-            await after_message(harness, "Still here.")
-            before = (stopped(harness), (await ends.read("ag1")).end_on)
-            harness.daemon.replies["say"].clear()
-            async with asyncio.timeout(2):
-                while (await ends.read("ag1")).end_on is not None:
-                    await asyncio.sleep(0.01)
-            harness.daemon.push("ag1", end_turn())
-            await wait_until(lambda: stopped(harness))
-            return before
-
-    assert run(scenario()) == (False, "pr.merged")
+    assert (merged_bodies(harness), merged_bodies(harness, "ag2")) == ([], [NEUTRAL])
 
 
 def test_the_start_clears_the_conditional_end_of_an_exited_agent(harness_factory):

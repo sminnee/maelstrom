@@ -671,6 +671,10 @@ class Agent(TypedDict):
     #: level, not a total, so it falls when the agent compacts. This is what a
     #: reader deciding whether to compact wants.
     contextTokens: int
+    #: When the agent's newest model request was made, ISO 8601, off its
+    #: newest ``assistant`` event; ``""`` before the first. The prompt cache
+    #: lives an hour from it. A resume keeps it until the next request.
+    lastRequestAt: str
     taskId: str
     project: str
     worktreeId: str

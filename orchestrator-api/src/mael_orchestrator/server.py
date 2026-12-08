@@ -88,7 +88,6 @@ from mael_domain.external_event import (
     gate_event,
     ledger_without,
     pr_events,
-    pr_merged_ending,
     task_edit_event,
 )
 from mael_domain.external_event import render as render_event
@@ -2519,6 +2518,12 @@ class Orchestrator:
         # own reading stands in both cases.
         if "context_tokens" in row and not row.get("parent"):
             linked = {**linked, "contextTokens": totals["contextTokens"]}
+        # Time only moves on: the stream may have seen a newer request.
+        if requested := row.get("last_request_at"):
+            linked = {
+                **linked,
+                "lastRequestAt": max(agent["lastRequestAt"], str(requested)),
+            }
         if row.get("parent"):
             # A subagent has no stream of its own to learn this from: its ask
             # arrives on the parent's, because a ``control_request`` carries no
@@ -2788,11 +2793,13 @@ class Orchestrator:
                         agent_id,
                         refused["error"]["message"],
                     )
+                step.finish(refusals[0][1] if refusals else None)
                 return not refusals
             case Stop():
                 reply = await self.handle_command(
                     {"type": "agent.stop", "agentId": agent_id}
                 )
+                step.finish(None if reply.get("ok") else reply)
                 if not reply.get("ok"):
                     log.warning(
                         "agent %s: end-session not acted on: %s",
@@ -3738,6 +3745,24 @@ class Orchestrator:
         if attachments:
             payload["attachments"] = attachments
         agent_id = command["agentId"]
+        if command.get("compact") is True:
+            # **Compact first**: the message is the first turn after the
+            # compaction, and the turns told meanwhile wait behind it. The
+            # reply waits for the `/compact` only: a compaction takes minutes.
+            loop = asyncio.get_running_loop()
+            compacted, said = loop.create_future(), loop.create_future()
+            self._enqueue(
+                agent_id,
+                Compact(
+                    relay={"cmd": "say", "id": agent_id, "text": "/compact"},
+                    done=compacted,
+                ),
+                Say(text, attachments or None, done=said),
+            )
+            # A refused `/compact` does not hold the message back: it goes at
+            # once, so the reply is the message's.
+            refused = await compacted and await said
+            return refused or {"ok": True, "result": {}}
         queue = self._queues.get(agent_id)
         if not is_compact_command(payload["text"]) or queue is not None:
             # An open queue: the `/compact` goes now, with no step of its own.
@@ -4479,9 +4504,9 @@ class Orchestrator:
         """Tell one PR event. Whether one agent or more took it.
 
         A merge ends the session of each agent whose Conditional end waits on
-        it, at the end of the turn the tell starts, unless another PR its task
-        links is still open. See orchestrator-server.md, "An end-session
-        request".
+        it, unless another PR its task links is still open. That agent is not
+        told: an idle one stops at once, and one mid-turn stops when the turn
+        ends. See orchestrator-server.md, "The conditional end".
         """
         if event.type != PR_MERGED:
             return bool(await self._tell_logged(agent_ids, event, quiet=quiet))
@@ -4493,19 +4518,29 @@ class Orchestrator:
             and not self._task_pr_open(agent_id, still_open)
         ]
         plain = [agent_id for agent_id in agent_ids if agent_id not in armed]
-        # Queued before the tell, so a turn the tell starts cannot end first.
-        for agent_id in armed:
-            self._enqueue(agent_id, Stop(merge=True, gated=True))
-        ending = await self._tell_logged(armed, pr_merged_ending(event), quiet=quiet)
-        for agent_id in armed:
-            if agent_id in ending:
-                await self.orchestrator_data.update(agent_id, end_on=None)
-            else:
-                # Not told, so not ended. A redelivery tells it again, unless
-                # another agent of the PR took the merge: the ledger moves.
-                self._cancel_merge_end(agent_id)
+        ending = [agent_id for agent_id in armed if await self._merge_end(agent_id)]
         told = await self._tell_logged(plain, event, quiet=quiet)
         return bool(ending or told)
+
+    async def _merge_end(self, agent_id: str) -> bool:
+        """Stop an agent whose Conditional end waits on a merge; whether it went.
+
+        An idle agent stops now. A working one stops when its turn ends. A
+        refused stop keeps the end, for a redelivery.
+        """
+        agent = self.world["agents"].get(agent_id)
+        # A turn that runs or waits on the user ends with a turn end; an idle
+        # agent, or one whose turn left only background work, has none to come.
+        working = agent is not None and agent["state"] not in _NO_TURN_STATES
+        done = asyncio.get_running_loop().create_future()
+        self._enqueue(agent_id, Stop(merge=True, gated=working, done=done))
+        # The turn end runs the stop. A user message before then takes a
+        # merge's stop out.
+        if not working and await done:
+            self._cancel_merge_end(agent_id)
+            return False
+        await self.orchestrator_data.update(agent_id, end_on=None)
+        return True
 
     def _task_pr_open(self, agent_id: str, still_open: set[str]) -> bool:
         """Whether a PR the agent's task links is in ``still_open``.
@@ -5566,10 +5601,17 @@ class Orchestrator:
                 "Could not resume",
             )
             text = str(command.get("text", "")).strip()
+            if text and agent.get("project"):
+                # As a say does: the agent needs a path it can read.
+                text = expand_task_dir(text, agent["project"])
             step = Step(
                 name="resume_agent",
                 run=functools.partial(
-                    self._resume, agent_id, text, compact=command.get("compact") is True
+                    self._resume,
+                    agent_id,
+                    text,
+                    compact=command.get("compact") is True,
+                    attachments=_attachment_paths(command.get("attachments")),
                 ),
             )
 
@@ -5593,7 +5635,12 @@ class Orchestrator:
         )
 
     async def _resume(
-        self, agent_id: str, text: str, *, compact: bool = False
+        self,
+        agent_id: str,
+        text: str,
+        *,
+        compact: bool = False,
+        attachments: list[dict[str, str]] | None = None,
     ) -> StepOutcome:
         """Ask the host to start an exited agent again, under its own id.
 
@@ -5602,8 +5649,10 @@ class Orchestrator:
 
         A ``resume`` step on the Agent queue, so no event takes the child's
         first turn. With ``compact``, a ``compact`` step follows it, and the
-        child gets ``/compact`` as its first turn. Else a ``say`` step, when
-        there is ``text``, gives the child its first turn.
+        child gets ``/compact`` as its first turn. A ``say`` step, when there
+        is ``text`` or an attachment, follows: it is the child's first turn,
+        or its first turn after the compaction. The agent is told how the
+        compaction went only when no say follows.
         """
         # A step queued for the exited life can never run: a gated one would
         # wait for a turn end that never comes.
@@ -5615,13 +5664,13 @@ class Orchestrator:
             plugin_dir=core_plugin_dir(),
         )
         done = asyncio.get_running_loop().create_future()
-        resume = Resume(payload, done=done)
+        steps: list[AgentStep] = [Resume(payload, done=done)]
+        say = bool(text or attachments)
         if compact:
-            self._enqueue(agent_id, resume, Compact(reply=True))
-        elif text:
-            self._enqueue(agent_id, resume, Say(text))
-        else:
-            self._enqueue(agent_id, resume)
+            steps.append(Compact(reply=not say))
+        if say:
+            steps.append(Say(text, attachments or None))
+        self._enqueue(agent_id, *steps)
         refused = await done
         if refused:
             return StepOutcome(blocked=refused["error"]["message"])
@@ -6625,6 +6674,10 @@ class Orchestrator:
             if sender:
                 self._task_edit_senders.pop(task_id, None)
         return {"ok": True, "result": result or {}}
+
+
+#: The agent states with no turn end to come: a merge stops such an agent now.
+_NO_TURN_STATES = frozenset({"idle", "background"})
 
 
 def _attachment_paths(attachments: Any) -> list[dict[str, str]]:

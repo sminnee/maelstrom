@@ -1124,6 +1124,7 @@ _AGENT_ACTIONS: dict[str, Callable[[str, dict[str, Any]], dict[str, Any]]] = {
         "agentId": agent_id,
         **({"text": body["text"]} if "text" in body else {}),
         **({"attachments": body["attachments"]} if body.get("attachments") else {}),
+        **({"compact": body["compact"]} if "compact" in body else {}),
     },
     "run": lambda agent_id, body: {
         "type": "agent.run",
@@ -1145,6 +1146,7 @@ _AGENT_ACTIONS: dict[str, Callable[[str, dict[str, Any]], dict[str, Any]]] = {
         "agentId": agent_id,
         **({"text": body["text"]} if "text" in body else {}),
         **({"compact": body["compact"]} if "compact" in body else {}),
+        **({"attachments": body["attachments"]} if body.get("attachments") else {}),
     },
 }
 

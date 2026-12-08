@@ -73,6 +73,7 @@ costUsd  # unused variable (lib/domain/src/mael_domain/protocol.py:145)
 totalTokens  # unused variable (lib/domain/src/mael_domain/protocol.py:150)
 subagentTokens  # unused variable (lib/domain/src/mael_domain/protocol.py:164)
 contextTokens  # unused variable (lib/domain/src/mael_domain/protocol.py:154)
+lastRequestAt  # unused variable (lib/domain/src/mael_domain/protocol.py Agent): the UI reads it
 taskId  # unused variable (lib/domain/src/mael_domain/protocol.py:155)
 worktreeId  # unused variable (lib/domain/src/mael_domain/protocol.py:157)
 exitCode  # unused variable (lib/domain/src/mael_domain/protocol.py:158)

@@ -651,6 +651,8 @@ class AgentRow(TypedDict):
     tokens: int
     subagent_tokens: dict[str, int]
     context_tokens: int
+    #: When the agent's newest model request was made, ISO 8601; ``""`` before it.
+    last_request_at: str
     #: The agent's running background shells, oldest first. Empty for a subagent.
     background: list[BackgroundShellRow]
 
@@ -741,6 +743,7 @@ def detail_frame(
         "tokens": 0,
         "subagent_tokens": TokenUsage().as_row(),
         "context_tokens": 0,
+        "last_request_at": "",
         "background": [],
         "message": "",
         **pending_fields(pending, ""),

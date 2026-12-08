@@ -2703,6 +2703,7 @@ function makeNewAgent(
     totalTokens: 0,
     subagentTokens: 0,
     contextTokens: 0,
+    lastRequestAt: '',
     taskId: over.taskId,
     project: over.project,
     worktreeId: '',
