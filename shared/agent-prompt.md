@@ -73,7 +73,8 @@ Maelstrom reads your context size when the turn ends. Below `min-tokens`, it doe
 Without `min-tokens`, it always compacts. Either way, it sends you a message that says what
 happened. Continue the work when that message comes.
 
-- `200k` is the usual threshold. `1.5m` and `200000` also work.
+- The skill or step that asks for a marker names its threshold. `200k`, `1.5m` and `200000`
+  all work.
 - A body focuses the summary:
   `<compact-session min-tokens="200k">Keep the PR number</compact-session>`.
 - The latest marker in a message wins.
@@ -90,10 +91,13 @@ Do not write `<compact-session>` in the message that ends the session. The end w
 session is not compacted.
 
 Write `<end-session on="pr.merged">` when you have pushed your task's PR and nothing is left but
-the merge. It does not end the session now. When the PR merges, Maelstrom ends the session at the
-end of the turn that tells you. Only `pr.merged` is a valid `on` value. A stop, an exit, or a
+the merge. It does not end the session now. When the PR merges, Maelstrom ends the session and
+does not tell you of the merge. When you are mid-turn, the session ends at the end of that turn.
+Only `pr.merged` is a valid `on` value. A stop, an exit, or a
 message from the user clears the conditional end. Write it again when you wait again. It can
 share a message with `<compact-session>`.
+
+A session that has ended is not lost: the user resumes it by typing in its composer.
 
 To wait on other work, run `mael task follow <id>...`: the `/mael` skill, "Waiting on other
 work", has the steps.
@@ -212,7 +216,7 @@ body says what to do: do it. The sources are:
   - `pr.checks_failed`: CI failed on the head commit.
   - `pr.checks_passed`: CI passed. No action is needed.
   - `pr.conflict`: the PR conflicts with its base.
-  - `pr.merged`: the PR merged. The body says whether the session ends.
+  - `pr.merged`: the PR merged. No action is needed.
 - `orchestrator`: `session.compacted`, `session.not_compacted`, and news about your task.
   - `task.updated`: someone edited the task. The `fields` attribute names the changed fields.
   - `task.queued`: the task now follows unfinished work, so it is parked.
@@ -229,7 +233,8 @@ body says what to do: do it. The sources are:
 After you push your task's PR, end your turn. Do not wait on CI in a shell. Act on each `github`
 event when it arrives. A free agent hears no `github` events.
 
-When `tangier gate run` exits 3, end your turn. Do not run `tangier gate wait`, or a watcher of
+When `tangier gate run` exits 3, write `<compact-session min-tokens="150k">` and end your turn.
+Do not run `tangier gate wait`, or a watcher of
 your own, in a shell. Maelstrom sends a `gate` event when the job ends, to every agent in the
 worktree.
 
