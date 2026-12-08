@@ -91,15 +91,16 @@
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--card-mark);
 }
+/* The node shapes, in Ink and Slate. */
 .card[data-state='done'] .dot {
-  background: var(--code-string);
+  background: var(--ink);
 }
 .card[data-state='finalising'] .dot {
   background: transparent;
-  box-shadow: inset 0 0 0 2px var(--code-string);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .card[data-state='exited'] .dot {
-  background: var(--seal);
+  background: var(--slate);
 }
 .card[data-state='stopped'] .dot {
   background: transparent;

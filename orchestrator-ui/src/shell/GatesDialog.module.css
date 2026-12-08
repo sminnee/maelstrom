@@ -65,7 +65,7 @@
 }
 /* A running gate throbs: see `[data-throb]` in base.css. */
 .gate[data-state='passed'] {
-  color: var(--code-string);
+  color: var(--ink);
 }
 .gate[data-state='failed'] {
   color: var(--seal-text);

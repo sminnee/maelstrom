@@ -28,17 +28,12 @@
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
-/* The spend now, in the chip's tone, with a ring of the surface where it sits on the curve. */
+/* The spend now, in Ink with a ring of the surface where it sits on the curve. The chip's words
+   carry the tone. */
 .spent {
   fill: var(--ink);
   stroke: var(--panel);
   stroke-width: 2;
-}
-.spent[data-tone='busy'] {
-  fill: var(--seal);
-}
-.spent[data-tone='bad'] {
-  fill: var(--seal);
 }
 .caption {
   margin: 0;

@@ -2,8 +2,7 @@ import { useHost } from '../api/host';
 import type { HostUsage } from '../protocol/entities';
 import type { BudgetSchedule } from '../selectors/budgetSchedule';
 import { budgetCaption, budgetSchedule } from '../selectors/budgetSchedule';
-import { asOf, usageFor, usageTone, windowName } from '../selectors/usage';
-import type { ChipTone } from '../protocol/chipTone';
+import { asOf, usageFor, windowName } from '../selectors/usage';
 import { useAppStore } from '../store/store';
 import { Dialog, DialogHeader } from '../ui/Dialog';
 import { useNow } from '../ui/useNow';
@@ -35,13 +34,12 @@ export function UsageDialog({
   const name = windowName('sevenDay', account);
   const window = usage?.sevenDay;
   const schedule = window ? budgetSchedule('sevenDay', window, now) : null;
-  const tone = usageTone(schedule?.quotient ?? null);
   const aged = usage ? asOf(usage.at, now) : '';
   const caption = schedule ? budgetCaption(schedule, clock) : 'No reading dates this window.';
   return (
     <Dialog label={name} onClose={onClose} className={styles.dialog}>
       <DialogHeader title={name} onClose={onClose} />
-      {schedule && <Chart schedule={schedule} tone={tone} caption={caption} />}
+      {schedule && <Chart schedule={schedule} caption={caption} />}
       <p className={styles.caption}>
         {caption}
         {aged && <span className={styles.faint}> Reading {aged}.</span>}
@@ -76,15 +74,7 @@ function midnights(start: number, end: number): number[] {
   return out;
 }
 
-function Chart({
-  schedule: s,
-  tone,
-  caption,
-}: {
-  schedule: BudgetSchedule;
-  tone: ChipTone;
-  caption: string;
-}) {
+function Chart({ schedule: s, caption }: { schedule: BudgetSchedule; caption: string }) {
   const x = (t: number) =>
     PAD.left + ((Math.min(Math.max(t, s.start), s.end) - s.start) / (s.end - s.start)) * PLOT_W;
   const y = (f: number) => PAD.top + (1 - Math.min(Math.max(f, 0), 1)) * PLOT_H;
@@ -122,7 +112,7 @@ function Chart({
       <path className={styles.guide} d={`M${nowX},${y(0)}V${budgetY}H${PAD.left}`} />
       {/* The time the schedule budgeted the spend for: across to the curve, down to the axis. */}
       <path className={styles.guide} d={`M${nowX},${spentY}H${atX}V${y(0)}`} />
-      <circle className={styles.spent} data-tone={tone} cx={nowX} cy={spentY} r={4.5} />
+      <circle className={styles.spent} cx={nowX} cy={spentY} r={4.5} />
     </svg>
   );
 }

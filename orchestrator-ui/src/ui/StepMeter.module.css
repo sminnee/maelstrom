@@ -28,9 +28,10 @@
   background: var(--ink);
   animation: lit 1.6s ease-in-out infinite;
 }
+/* A step that stopped the run: Ink, cut by 45° lines of the ground. */
 .segment[data-state='refused'],
 .segment[data-state='failed'] {
-  background: var(--seal);
+  background: repeating-linear-gradient(45deg, var(--ink) 0 3px, var(--ground) 3px 4px);
 }
 @keyframes lit {
   50% {
