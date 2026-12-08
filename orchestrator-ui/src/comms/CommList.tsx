@@ -8,6 +8,7 @@ import { noFilters } from '../selectors/filters';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { KnobSwitch } from '../ui/KnobSwitch';
+import { Tag } from '../ui/Tag';
 import { useCommDetail } from '../nav/useOverlays';
 import { OpenItemSplit } from '../shell/OpenItem';
 import { CommChip } from './CommChip';
@@ -113,7 +114,12 @@ export function CommList({ place }: { place: 'slot' | 'centre' }) {
                     {comm.title}
                   </button>
                   {comm.closedAt && <span className={styles.closed}> closed</span>}
-                  {hasDraft(comm) && <span className={styles.draft}> draft</span>}
+                  {hasDraft(comm) && (
+                    <>
+                      {' '}
+                      <Tag>draft</Tag>
+                    </>
+                  )}
                 </td>
                 <td className="wrap">{comm.recipients.join(', ')}</td>
                 <td className="nowrap">

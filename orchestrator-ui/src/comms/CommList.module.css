@@ -91,10 +91,6 @@
 .closed {
   color: var(--slate);
 }
-/* An update waits to go out: the one row state that asks for the user. */
-.draft {
-  color: var(--seal-text);
-}
 .faint {
   color: var(--slate);
 }
