@@ -43,7 +43,7 @@
   --text-code-inline: 0.86em;
   /* Label: a tag and a mono label (`.eyebrow`). */
   --text-label: 11px;
-  /* The caption under a narrow button's icon. */
+  /* The caption under an icon: a quiet button's word on the narrow layout, and a foot bar label. */
   --text-caption: 11px;
   /* A button: Small UI here, larger on the phone. */
   --text-control: var(--text-small);
@@ -147,7 +147,6 @@
     --text-reading: 20px;
     --text-control: 22px;
     --text-label: var(--text-small);
-    --text-caption: 8px;
     --leading-ui: 1.4;
     --leading-small: 1.4;
     /* An exception to the Phone Type Rule: code is scanned, so its width is worth more than its size. */
