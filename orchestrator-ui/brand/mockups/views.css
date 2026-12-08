@@ -401,39 +401,6 @@
   width: 14px;
 }
 
-/* The desk toggle of the guide. */
-.toggle {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: 30px;
-  height: 16px;
-  border: 1px solid var(--slate);
-  border-radius: var(--radius-pill);
-  vertical-align: middle;
-}
-
-.toggle::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--slate);
-}
-
-.toggle.on {
-  border-color: var(--ink);
-  background: var(--ink);
-}
-
-.toggle.on::after {
-  left: 16px;
-  background: var(--ground);
-}
-
 .check {
   display: inline-block;
   width: 16px;
@@ -1237,6 +1204,12 @@
 .host-row .soft-count {
   width: 58px;
   text-align: right;
+}
+
+.about-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
 }
 
 .about-facts {

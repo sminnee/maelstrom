@@ -87,6 +87,17 @@ export const glyph = (name, size = 16) =>
 export const worktreeByKey = new Map(worktrees.map((w) => [w.key, w]));
 export const waits = (t) => t.state === 'attention' || t.state === 'unanswered';
 export const isLive = (t) => t.state === 'working' || waits(t);
+/**
+ * A built task with no agent, whose PR is ready to merge: it waits on the user's merge. A sample
+ * has no worktree in the data, so it says `prReady` itself.
+ */
+export const readyToMerge = (t) =>
+  t.zone === 'built' &&
+  t.state === 'built' &&
+  !t.trouble &&
+  (t.prReady ?? worktreeByKey.get(t.worktree)?.pr?.[1] === 'open');
+/** A node that works or waits on the user is a card. Each other node is one quiet title. */
+export const isCard = (t) => isLive(t) || readyToMerge(t);
 const RANK = { attention: 0, unanswered: 1, working: 2 };
 export const byRank = (a, b) => (RANK[a.state] ?? 3) - (RANK[b.state] ?? 3);
 const zoneIndex = Object.fromEntries(zones.map((zone, i) => [zone.id, i]));
@@ -156,14 +167,15 @@ export const trouble = (t) =>
 export function stateWords(t) {
   if (t.state === 'attention') return `<span class="needs">${esc(t.wait)}</span>`;
   if (t.state === 'unanswered') return `<span>Unanswered · ${esc(t.since)}</span>`;
+  if (readyToMerge(t)) return '<span>Ready to merge</span>';
   return `<span>${t.free ? 'Free agent' : `${t.phase[0].toUpperCase()}${t.phase.slice(1)}`}</span>`;
 }
 
 // ---- Shapes ----
 // The outline is the stage: a circle before the PR, a square after it.
 // The mark inside is the agent: none, a dot when it lives, a bar when it stopped.
-// A ring round the node waits on the user: Ink for an unanswered agent, Seal for an attention
-// item. A small solid square is done.
+// A ring round the node waits on the user: Ink for an unanswered agent or a PR ready to merge,
+// Seal for an attention item. A small solid square is done.
 
 export function shape(t, size = 20, selected = false) {
   const r = size / 2;
@@ -180,6 +192,8 @@ export function shape(t, size = 20, selected = false) {
     body = `<rect class="solid" x="${-r * 0.42}" y="${-r * 0.42}" width="${r * 0.84}" height="${r * 0.84}"/>`;
   } else if (waits(t)) {
     body = `<g class="ring">${outline(5.5)}</g>${outline(0)}${pip}`;
+  } else if (readyToMerge(t)) {
+    body = `<g class="ring">${outline(5.5)}</g>${outline(0)}`;
   } else if (t.state === 'working') {
     body = outline(0) + pip;
   } else if (t.state === 'stopped') {
@@ -187,7 +201,7 @@ export function shape(t, size = 20, selected = false) {
   } else {
     body = outline(0);
   }
-  const tone = isLive(t) ? 'loud' : t.zone === 'built' ? 'plain' : 'quiet';
+  const tone = isCard(t) ? 'loud' : t.zone === 'built' ? 'plain' : 'quiet';
   return `<g class="node ${tone} s-${t.state}${selected ? ' sel' : ''}" style="--sw:${sw}px">${body}</g>`;
 }
 
@@ -204,9 +218,8 @@ export function laneHead(lane) {
 }
 
 /** The text of a node. A node that works or waits is a card. Each other node is one quiet title. */
-export function nodeText(t, boxed = false) {
-  const w = worktreeByKey.get(t.worktree);
-  if (!isLive(t)) {
+export function nodeText(t, boxed = false, w = worktreeByKey.get(t.worktree)) {
+  if (!isCard(t)) {
     return `<div class="quiet-title">${trouble(t)}${esc(t.title)}</div>${commRef(t)}`;
   }
   const facts = [stateWords(t), boxed && t.zone === 'built' ? '' : prRef(w), trouble(t), commRef(t)]
@@ -482,7 +495,8 @@ export function stageOf(t, w) {
 }
 
 /** The documents of a node, newest first. The mockup gives each started task two. */
-const docsOf = (t) => t.docs ?? (t.free || t.state === 'queued' ? [] : ['PR description', 'Plan']);
+export const docsOf = (t) =>
+  t.docs ?? (t.free || t.state === 'queued' ? [] : ['PR description', 'Plan']);
 
 /**
  * The menu: every other action of the task, its worktree and its agent, in headed groups. An
@@ -618,15 +632,14 @@ export function toolMenu(tools, cls = '') {
  */
 export function toolRow(tools, { variant = 'btn ink', menu = '' } = {}) {
   const { first, beside } = tools;
-  // Merge is a split button: its arm turns auto-merge on.
-  const arm = first?.id === 'merge' ? `<span class="split-arm">${glyph('down', 14)}</span>` : '';
+  // Auto-merge is the Toggle and its word: the toggle shows the state.
   const act = (tool) =>
-    `<span class="act">${glyph(tool.glyph)}${esc(tool.label)}${tool.id === 'documents' ? glyph('down', 12) : ''}</span>`;
+    tool.id === 'auto-merge'
+      ? `<span class="act"><span class="toggle"></span>${esc(tool.label)}</span>`
+      : `<span class="act">${glyph(tool.glyph)}${esc(tool.label)}${tool.id === 'documents' ? glyph('down', 12) : ''}</span>`;
   return (
     `<span class="row-tools">` +
-    (first
-      ? `<span class="${variant}${arm ? ' split-btn' : ''}">${glyph(first.glyph)}${esc(first.label)}${arm}</span>`
-      : '') +
+    (first ? `<span class="${variant}">${glyph(first.glyph)}${esc(first.label)}</span>` : '') +
     beside.map(act).join('') +
     `</span>` +
     `<span class="tool-btn" data-pop="more" title="More actions">${glyph('more')}</span>${menu}`
@@ -641,7 +654,11 @@ export function nodeButton(t, w, primary = false) {
 }
 
 /** One node for each stage, for the pages that draw every stage. */
-const sample = (stage, t, w = null) => ({ stage, t: { project: 'maelstrom', ...t }, w });
+const sample = (stage, t, w = null) => ({
+  stage,
+  t: { project: 'maelstrom', prReady: w?.pr?.[1] === 'open', ...t },
+  w,
+});
 const romeo = (rest = {}) => ({
   name: 'romeo',
   branch: 'feat/sync-race',
@@ -774,17 +791,13 @@ export const STAGE_SAMPLES = [
 
 /** The collapsed node of a sample, as the graph draws it, with its first tool. */
 export function sampleNode({ t, w }, primary = false) {
-  // The app draws a built task whose PR is ready to merge as a card.
-  const ready = stageOf(t, w) === 'built';
-  const card = isLive(t) || ready;
+  const card = isCard(t);
   const classes = ['stop', card ? 'card' : 'quiet', `s-${t.state}`, `z-${t.zone}`];
-  const text = ready
-    ? `<div class="card-title">${esc(t.title)}</div><div class="facts"><span>Ready to merge</span>${prRef(w)}</div>`
-    : `${nodeText(t)}${!card && w?.pr ? `<div class="facts">${prRef(w)}</div>` : ''}`;
+  const text = `${nodeText(t, false, w)}${!card && w?.pr ? `<div class="facts">${prRef(w)}</div>` : ''}`;
   const button = nodeButton(t, w, primary);
   return (
     `<div class="sample-node">${icon(t, card ? 20 : 14)}` +
-    `<div class="${classes.join(' ')}${ready ? ' s-ready' : ''}">${text}${button ? `<div class="node-acts">${button}</div>` : ''}</div></div>`
+    `<div class="${classes.join(' ')}">${text}${button ? `<div class="node-acts">${button}</div>` : ''}</div></div>`
   );
 }
 
