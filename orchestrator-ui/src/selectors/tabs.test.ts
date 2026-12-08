@@ -289,7 +289,7 @@ describe('groupTabs', () => {
     const groups = groupTabs(world, [sessionTab('cobalt:cb'), sessionTab('nb')]);
     expect(groups[0]!.worktrees.map((g) => [g.key, g.label])).toEqual([
       ['northwind-bravo', 'bravo'],
-      ['cobalt:northwind-bravo', 'cobalt:bravo'],
+      ['cobalt:northwind-bravo', 'cobalt / bravo'],
     ]);
   });
 
@@ -362,6 +362,7 @@ describe('tabAttribution', () => {
       agents: [makeAgent({ id: 'agent-1', taskId: 'northwind/NORT-7' })],
     });
     expect(tabAttribution(qualified, sessionTab('agent-1'))).toEqual({
+      kind: 'task',
       id: 'NORT-7',
       agentId: 'agent-1',
       label: '',
@@ -373,6 +374,7 @@ describe('tabAttribution', () => {
   // source down, so a free agent's tab is never a bare swatch.
   it('a free agent names its own agent id in the id slot', () => {
     expect(tabAttribution(freeWorld, sessionTab('d9a4c7f1'))).toEqual({
+      kind: 'task',
       id: 'd9a4c7f1',
       agentId: 'd9a4c7f1',
       label: '',
@@ -382,10 +384,23 @@ describe('tabAttribution', () => {
 
   it("a document tab labels itself with the document's title and carries its agent's task id", () => {
     expect(tabAttribution(world, documentTab('doc-1'))).toEqual({
+      kind: 'task',
       id: 'NORT-7',
       agentId: 'agent-1',
       label: 'Plan',
       title: 'Add order export',
+    });
+  });
+
+  // A worktree draws as its chip, not in the look of a task id.
+  it('a changes tab and a dev env tab name their worktree as a worktree', () => {
+    expect(tabAttribution(world, changesTab('acme-alpha'))).toMatchObject({
+      kind: 'worktree',
+      id: 'acme-alpha',
+    });
+    expect(tabAttribution(world, devEnvTab('acme-alpha', 'web'))).toMatchObject({
+      kind: 'worktree',
+      label: 'web',
     });
   });
 });

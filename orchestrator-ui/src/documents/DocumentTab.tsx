@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { KIND_WORDS } from '../selectors/documents';
 import {
   useApproveDocument,
   useArchiveDocument,
@@ -27,22 +28,11 @@ import { AppButton } from '../ui/AppButton';
 import { TaskId } from '../ui/meta/TaskId';
 import { useExpandableClamp } from '../ui/useExpandableClamp';
 import { useAppStore } from '../store/store';
-import type { DocumentKind } from '../protocol/documents';
 import { Outline } from './Outline';
 import { ReferencedBy } from './ReferencedBy';
 import { ReviewActions } from './ReviewActions';
 import { VersionPicker } from './VersionPicker';
 import styles from './DocumentTab.module.css';
-
-/** A document's kind, as its meta line and its outline name it. */
-const KIND_WORDS: Record<DocumentKind, string> = {
-  plan: 'Plan',
-  tasks: 'Task set',
-  pr: 'PR',
-  review: 'Review',
-  verification: 'Verification',
-  other: 'Document',
-};
 
 /** About how long the text takes to read, at 230 words a minute. */
 function readingTime(markdown: string): string {

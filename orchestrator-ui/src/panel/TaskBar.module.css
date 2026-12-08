@@ -22,6 +22,8 @@
 /* The task gives way first: the worktree and the actions are what the bar is for. */
 .task {
   display: flex;
+  /* Shrinks far ahead of the tools, so the title gives way before the branch. */
+  flex: 0 1000 auto;
   align-items: center;
   gap: var(--unit);
   min-width: 0;
