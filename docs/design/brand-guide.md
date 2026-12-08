@@ -321,8 +321,10 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - In a Stage tool row, an icon is 3 px from its word, and two tools are 18 px apart. A row that
   is too long for the card wraps, and the menu button stays at the end of the first line.
 - The menu of the row has its groups in two columns: Open and Env on the left; Branch, Task and
-  End the work on the right. A hairline is between two groups. An item has an icon. An
-  option of an item has an indent and no icon. "Cancel the task" is in Seal text.
+  End the work on the right. On a phone the second column is below the first, with a hairline
+  between them. A hairline is between two groups. A column is at most 320 px wide; a label that
+  is wider ends in an ellipsis, and a hover shows it in full. A detail line wraps. An item has an
+  icon. An option of an item has an indent and no icon. "Cancel the task" is in Seal text.
 - On an expanded node, the status of the task is a tag: Todo, In progress, Built or Merged. The
   state of the agent follows it, with the mark of the node and the words: "No agent", "Agent
   works", "Agent idle", "Agent waits", "Agent unanswered", "Agent stopped", "Agent exited". A
