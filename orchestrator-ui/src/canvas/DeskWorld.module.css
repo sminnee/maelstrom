@@ -52,7 +52,7 @@
 /* A row that passes over a branch: a gap in the branch, then the row again. */
 .gap {
   fill: none;
-  stroke: var(--ground);
+  stroke: var(--panel);
   stroke-width: calc(var(--lane-width) + 10px);
 }
 .over {
@@ -98,6 +98,10 @@
 }
 .boxName:hover {
   text-decoration: underline;
+}
+.host {
+  font-weight: var(--weight-medium);
+  color: var(--slate);
 }
 .boxLabel [data-ended] {
   color: var(--seal-text);

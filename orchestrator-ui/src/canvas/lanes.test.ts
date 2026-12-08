@@ -362,14 +362,20 @@ describe('packLanes', () => {
       prNumber: 12,
       prState: 'merged',
     });
-    const detached = makeWorktree({ id: 'p1-bravo', project: 'p1', nato: 'bravo', branch: '' });
+    const detached = makeWorktree({
+      id: 'p1-bravo',
+      project: 'p1',
+      nato: 'bravo',
+      branch: '',
+      dirtyFiles: 2,
+    });
     const idle = makeWorktree({ id: 'p1-charlie', project: 'p1', nato: 'charlie', branch: 'x' });
     const done = makeTask({ id: 'd', project: 'p1', branch: 'old', status: 'merged' });
     const p = packed({ tasks: [done, queued('q')], worktrees: [merged, detached, idle] });
     const lane = p.lanes[0]!;
     expect(lane.closable.map((c) => [c.worktree.nato, c.reason])).toEqual([
       ['alpha', '#12 merged'],
-      ['bravo', 'detached'],
+      ['bravo', 'detached, 2 dirty'],
       ['charlie', 'no task'],
     ]);
     // The done task of a worktree that can close is not drawn.

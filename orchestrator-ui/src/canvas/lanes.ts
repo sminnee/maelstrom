@@ -1,6 +1,6 @@
 import { ZONES, zoneRecord, type Zone } from '../protocol/progress';
 import { buildEnded, type Worktree } from '../protocol/entities';
-import type { Graph, GraphNode } from '../selectors/graph';
+import { closingWorktrees, type Graph, type GraphNode } from '../selectors/graph';
 import { laneColour, type LaneColour } from '../selectors/laneColour';
 import { assignColumns } from './columns';
 import { packFollowsRows } from './followsRows';
@@ -38,11 +38,15 @@ export const GEOMETRY = {
   headHeight: 32,
 } as const;
 
-/** Why a worktree in the "Can close" row can close. */
+/** Why a worktree in the "Can close" row can close, then its count of dirty files when it has any. */
 export function closeReason(worktree: Worktree): string {
-  if (worktree.prState === 'merged' && worktree.prNumber) return `#${worktree.prNumber} merged`;
-  if (!worktree.branch) return 'detached';
-  return 'no task';
+  const why =
+    worktree.prState === 'merged' && worktree.prNumber
+      ? `#${worktree.prNumber} merged`
+      : worktree.branch
+        ? 'no task'
+        : 'detached';
+  return worktree.dirtyFiles ? `${why}, ${worktree.dirtyFiles} dirty` : why;
 }
 
 /** A worktree that holds no node, or only done nodes: one chip in the "Can close" row. */
@@ -75,15 +79,7 @@ export function deskLanes(graph: Graph, projectOrder: readonly string[]): DeskLa
       const node = byId.get(id);
       return node ? [{ node, look: nodeLook(node) }] : [];
     });
-    const done = new Map<Worktree, boolean>();
-    for (const { node, look } of nodes) {
-      if (!node.worktree) continue;
-      done.set(node.worktree, (done.get(node.worktree) ?? true) && look.mark === 'done');
-    }
-    const closing = [
-      ...[...done].filter(([w, all]) => all && !w.isClosed && w.nato !== '_main').map(([w]) => w),
-      ...group.emptyWorktrees,
-    ].sort((a, b) => a.nato.localeCompare(b.nato));
+    const closing = closingWorktrees(group, byId);
     const closeSet = new Set(closing);
     return {
       id: group.id,

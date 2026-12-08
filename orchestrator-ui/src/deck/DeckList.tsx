@@ -1,4 +1,5 @@
 import { useWorld } from '../api/useWorld';
+import { useLayoutMode } from '../layout/useLayoutMode';
 import { showsProject } from '../selectors/filters';
 import { ZONES } from '../protocol/progress';
 import { emptyZoneWords, zoneLabel, zoneTabLabel } from '../selectors/deck';
@@ -28,6 +29,8 @@ export function DeckList() {
   const { zone } = loc;
   const go = useGo();
   const showProject = showsProject(loc.filters);
+  // Only a phone needs the short tab words: off it, each tab has room for its full label.
+  const tabLabel = useLayoutMode() === 'narrow' ? zoneTabLabel : zoneLabel;
 
   if (status === 'loading') {
     return (
@@ -73,7 +76,7 @@ export function DeckList() {
             title={zoneLabel(z)}
             onClick={() => go({ zone: z })}
           >
-            {zoneTabLabel(z)}
+            {tabLabel(z)}
             <span className={styles.count}>{deck.counts[z]}</span>
           </button>
         ))}

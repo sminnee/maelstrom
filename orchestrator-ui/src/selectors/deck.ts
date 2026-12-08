@@ -3,7 +3,7 @@ import { isActionable } from '../protocol/phase';
 import { ZONES, progressOf, zoneForState, zoneRecord, type Zone } from '../protocol/progress';
 import type { WorldView } from './world';
 import type { Filters } from './filters';
-import { deriveGraph, nodeZone, type GraphGroup, type GraphNode } from './graph';
+import { deriveGraph, drawnNodeIds, nodeZone, type GraphGroup, type GraphNode } from './graph';
 import { projectLaneColour, projectOrder, type LaneColour } from './laneColour';
 
 export interface DeckOptions {
@@ -39,8 +39,9 @@ export interface DeckLane extends LaneColour {
  * The deck list: the same nodes the canvas draws, bucketed by zone instead of
  * laid out left to right.
  *
- * It calls `deriveGraph` rather than re-reading the world, so the list and the
- * canvas cannot disagree about what is drawn or what state it is in.
+ * It calls `deriveGraph` and `deskLanes` rather than re-reading the world, so the list and the
+ * canvas cannot disagree about what is drawn or what state it is in. The done nodes of a
+ * worktree that can close are left out, as the graph leaves them out.
  *
  * The lanes reuse `deriveGraph`'s groups, so the canvas and the deck agree on
  * lane order and label. A project with only empty worktrees has no node, so
@@ -53,15 +54,18 @@ export interface DeckLane extends LaneColour {
  */
 export function deriveDeck(world: WorldView, opts: DeckOptions): Deck {
   const graph = deriveGraph(world, { filters: opts.filters });
+  const order = projectOrder(world);
+  const drawn = drawnNodeIds(graph);
+  const nodes = graph.nodes.filter((node) => drawn.has(node.id));
   const zones = zoneRecord<GraphNode[]>(() => []);
-  for (const node of graph.nodes) zones[nodeZone(node)].push(node);
+  for (const node of nodes) zones[nodeZone(node)].push(node);
   for (const zone of ZONES) {
     // A stable sort, so each band keeps `deriveGraph`'s order.
     zones[zone] = [...zones[zone]].sort((a, b) => callRank(a) - callRank(b));
   }
   return {
     zones,
-    lanes: deriveLanes(graph.groups, zones, projectOrder(world)),
+    lanes: deriveLanes(graph.groups, zones, order, drawn),
     counts: zoneRecord((zone) => zones[zone].length),
   };
 }
@@ -71,8 +75,10 @@ function deriveLanes(
   groups: GraphGroup[],
   zones: Record<Zone, GraphNode[]>,
   order: readonly string[],
+  drawn: ReadonlySet<string>,
 ): DeckLane[] {
   const lanes = groups
+    .map((g) => ({ ...g, nodeIds: g.nodeIds.filter((id) => drawn.has(id)) }))
     .filter((g) => g.nodeIds.length > 0)
     .map((g): DeckLane => ({
       id: g.id,
@@ -113,7 +119,7 @@ export function zoneLabel(zone: Zone): string {
 }
 
 /**
- * The text of a zone's tab in the list. A phone shows five tabs side by side,
+ * The text of a zone's tab in the list on a phone. It shows five tabs side by side,
  * so the two long names are short. The tab keeps `zoneLabel` as its name.
  */
 export function zoneTabLabel(zone: Zone): string {

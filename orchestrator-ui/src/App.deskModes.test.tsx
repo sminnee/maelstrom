@@ -282,6 +282,18 @@ describe('the desk modes', () => {
     expect(screen.queryByTestId('slot-card')).not.toBeInTheDocument();
   });
 
+  it('names each zone tab in full off the phone', async () => {
+    await renderApp({ url: '/desk/list' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual([
+      'Queued',
+      'Next',
+      'Running',
+      'Built',
+      'Done',
+    ]);
+  });
+
   it('heads each project’s rows in the list, with work of two projects', async () => {
     await renderApp({ url: '/desk/list' });
     const list = screen.getByTestId('deck-list');

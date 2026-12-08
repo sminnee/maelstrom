@@ -19,6 +19,7 @@ import {
 import { openFilter } from './test/appHelpers';
 import { clickNode, renderApp } from './test/renderApp';
 import { seedWorld } from './fake/seedWorld';
+import { makeWorktree } from './fake/fixtures';
 import type { FakeServer } from './fake/fakeServer';
 import { faultKey } from './fake/operations';
 
@@ -113,6 +114,28 @@ describe('App', () => {
     expect(zoom.getByRole('status', { name: 'Zoom level' })).toHaveTextContent('125%');
   });
 
+  it('says the desk is empty, and draws no graph, when nothing is on it', async () => {
+    await renderApp({ scenario: 'empty' });
+    expect(await screen.findByText('Nothing on the desk.')).toBeInTheDocument();
+    expect(screen.queryByTestId('worktree-box')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('desk-world')).not.toBeInTheDocument();
+  });
+
+  it('draws the graph for a desk that holds only a worktree that can close', async () => {
+    const { server } = await renderApp({ scenario: 'empty' });
+    await screen.findByText('Nothing on the desk.');
+    server.change({ kind: 'worktree', ids: ['northwind-alpha'] }, (w) => {
+      w.worktrees['northwind-alpha'] = makeWorktree({ id: 'northwind-alpha' });
+    });
+    expect(await screen.findByRole('group', { name: 'Can close, northwind' })).toBeInTheDocument();
+    expect(screen.queryByText('Nothing on the desk.')).not.toBeInTheDocument();
+  });
+
+  it('says the filters match nothing, not that the desk is empty, when they hide every node', async () => {
+    await renderApp({ url: '/desk/graph?q=no-such-task' });
+    expect(await screen.findByText('Nothing matches the filters.')).toBeInTheDocument();
+  });
+
   it('renders one node per task on the desk, and one per free agent', async () => {
     await renderApp();
     const world = seedWorld().world;
@@ -135,7 +158,7 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'bravo · feat/task-index' });
 
     // c3e8f1b5 still runs in maelstrom-bravo, so Dismiss does not close it.
-    expect(await dismissRuns(user, card)).toBe('…and take off desk');
+    expect(await dismissRuns(user, card)).toBe('and take off desk');
     const before = server.requests.length;
     await dismiss(user, card);
     await waitFor(() =>
@@ -164,20 +187,20 @@ describe('App', () => {
     // option below it.
     expect(menuLabels(card)).toEqual([
       'Dismiss',
-      '…and close bravo',
-      '…shelving the branch',
-      '…or trashing the branch',
-      '…or ignoring the branch',
+      'and close bravo',
+      'and shelve the branch',
+      'and trash the branch',
+      'and ignore the branch',
     ]);
     expect(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' })).toHaveAccessibleDescription(
       'Off desk',
     );
     // c3e8f1b5 still runs in maelstrom-bravo.
     for (const name of [
-      '…and close bravo',
-      '…shelving the branch',
-      '…or trashing the branch',
-      '…or ignoring the branch',
+      'and close bravo',
+      'and shelve the branch',
+      'and trash the branch',
+      'and ignore the branch',
     ]) {
       expect(within(card).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
     }
@@ -223,7 +246,7 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'Plan the order export' });
 
     await within(card).findByRole('button', { name: 'Resume' });
-    expect(await dismissRuns(user, card)).toBe('…and close alpha');
+    expect(await dismissRuns(user, card)).toBe('and close alpha');
     const before = server.requests.length;
     await dismiss(user, card);
     await waitFor(() =>
@@ -255,7 +278,7 @@ describe('App', () => {
 
     // Picking it asks, and sends nothing.
     await user.click(within(card).getByRole('button', { name: 'More actions' }));
-    await user.click(within(card).getByRole('menuitem', { name: '…or trashing the branch' }));
+    await user.click(within(card).getByRole('menuitem', { name: 'and trash the branch' }));
     const ask = within(card).getByRole('alertdialog', {
       name: 'Trash feat/orders? Its PR closes and the branch moves to trash/.',
     });
@@ -263,7 +286,7 @@ describe('App', () => {
     expect(commandsSince(server, before)).toEqual([]);
 
     // Keep it goes back to the items.
-    await user.click(within(card).getByRole('menuitem', { name: '…or trashing the branch' }));
+    await user.click(within(card).getByRole('menuitem', { name: 'and trash the branch' }));
     await user.click(within(card).getByRole('button', { name: 'Trash it' }));
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="NORT-7"]')).not.toBeInTheDocument(),
@@ -276,13 +299,13 @@ describe('App', () => {
 
   it.each([
     [
-      '…shelving the branch',
+      'and shelve the branch',
       'Shelve alpha? Work in progress is committed. Unmerged work gets a task to reopen it.',
       'Shelve it',
       'shelve',
     ],
     [
-      '…or ignoring the branch',
+      'and ignore the branch',
       'Delete alpha? The checkout goes; the branch stays.',
       'Delete it',
       'delete',
@@ -366,13 +389,13 @@ describe('App', () => {
     expect(menuLabels(card)).toEqual([
       'Terminate',
       'Dismiss',
-      '…and close bravo',
-      '…shelving the branch',
-      '…or trashing the branch',
-      '…or ignoring the branch',
+      'and close bravo',
+      'and shelve the branch',
+      'and trash the branch',
+      'and ignore the branch',
     ]);
     expect(endTheWork(card).getByRole('menuitem', { name: 'Dismiss' })).toHaveAccessibleDescription(
-      '…and take off desk',
+      'and take off desk',
     );
   });
 
@@ -449,7 +472,7 @@ describe('App', () => {
     clickNode('NORT-12');
     const card = screen.getByRole('dialog', { name: 'Rotate auth tokens' });
 
-    expect(await dismissRuns(user, card)).toBe('…and close delta');
+    expect(await dismissRuns(user, card)).toBe('and close delta');
     const before = server.requests.length;
     await dismiss(user, card);
     await waitFor(() =>
@@ -473,7 +496,7 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'Migrate to Postgres 16' });
 
     // The subagent d9a4c7f1.1 is live in the same worktree, and does not hold the close.
-    expect(await dismissRuns(user, card)).toBe('…and close bravo');
+    expect(await dismissRuns(user, card)).toBe('and close bravo');
     const before = server.requests.length;
     await dismiss(user, card);
     await waitFor(() =>
@@ -516,7 +539,7 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'Migrate to Postgres 16' });
 
     // NORT-9.1 holds the close, so Dismiss stops the agent and takes it off the desk.
-    expect(await dismissRuns(user, card)).toBe('…and take off desk');
+    expect(await dismissRuns(user, card)).toBe('and take off desk');
     await dismiss(user, card);
     await waitFor(() => expect(nodeEl('NORT-9')).toHaveTextContent('no such agent'));
   });
@@ -536,7 +559,7 @@ describe('App', () => {
     clickNode('NORT-9');
     const card = screen.getByRole('dialog', { name: 'Migrate to Postgres 16' });
 
-    expect(await dismissRuns(user, card)).toBe('…and take off desk');
+    expect(await dismissRuns(user, card)).toBe('and take off desk');
     const before = server.requests.length;
     server.stepMs = 300;
     await dismiss(user, card);
@@ -568,7 +591,7 @@ describe('App', () => {
 
     await user.click(within(card).getByRole('button', { name: 'More actions' }));
     const close = within(card).getByRole('menuitem', {
-      name: '…and close bravo',
+      name: 'and close bravo',
     });
     expect(close).toHaveAttribute('aria-disabled', 'true');
     expect(close).toHaveAccessibleDescription('1 other agent still running in bravo');
@@ -582,7 +605,7 @@ describe('App', () => {
 
     await user.click(within(card).getByRole('button', { name: 'More actions' }));
     const close = within(card).getByRole('menuitem', {
-      name: '…and close bravo',
+      name: 'and close bravo',
     });
     expect(close).toHaveAttribute('aria-disabled', 'true');
     expect(close).toHaveAccessibleDescription(
@@ -601,7 +624,7 @@ describe('App', () => {
     await within(card).findByRole('button', { name: 'Resume' });
 
     await user.click(commands(card).getByRole('button', { name: 'More actions' }));
-    const close = within(card).getByRole('menuitem', { name: '…and close alpha' });
+    const close = within(card).getByRole('menuitem', { name: 'and close alpha' });
     expect(close).toHaveAttribute('aria-disabled', 'true');
     expect(close).toHaveAccessibleDescription('1 other task still uses alpha');
     await user.keyboard('{Escape}');
@@ -638,6 +661,12 @@ describe('App', () => {
       expect(within(node).queryByLabelText(/^PR #118/)).toBeNull();
       expect(node).toBeInTheDocument();
     });
+  });
+
+  it('names the clean-up of a quiet graph node in words beside its icon', async () => {
+    await renderApp({ scenario: 'every-state' });
+    const title = await screen.findByTitle('Built, with a conflict');
+    expect(title).toHaveTextContent(/^Conflict/);
   });
 
   it('draws a free agent once, named by the worktree it runs in', async () => {
