@@ -705,7 +705,7 @@ clean-up.
 
 `canvas/StageToolRow.tsx` draws the tools from a node alone: the first tool as a button, the
 tools beside it as quiet actions, and the menu as `ui/Menu.tsx` behind "More actions", in two
-columns. A view has at most one primary button: the first tool of the first attention card in
+columns that stack on `--narrow`. A view has at most one primary button: the first tool of the first attention card in
 view. Each other first tool is the Ink button. The Task bar draws it as a ghost button when the
 node waits on an attention item, because the Decision or the review dock of the tab holds the
 primary button.
