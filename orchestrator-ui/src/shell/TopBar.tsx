@@ -8,7 +8,7 @@ import type { View } from '../store/uiSlice';
 import type { LocPatch } from '../nav/location';
 import { useLinkState, useHrefFor, useLoc } from '../nav/useNav';
 import { useNewWork, useAbout } from '../nav/useOverlays';
-import { AttentionChip } from './AttentionChip';
+import { AttentionTag } from './AttentionTag';
 import { UsageReading } from './UsageReading';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
@@ -50,7 +50,7 @@ export function TopBar() {
           <div className={styles.spacer} />
           {/* The one reading: its popout holds the rest. */}
           <UsageReading />
-          <AttentionChip />
+          <AttentionTag />
         </div>
       </header>
     );
@@ -65,7 +65,7 @@ export function TopBar() {
       </PaneLinks>
       <div className={styles.spacer} />
       <UsageReading />
-      <AttentionChip />
+      <AttentionTag />
       {/* The one action ends the bar, as it does on the narrow layout. */}
       <AppButton variant="ink" icon={actionIcon('new')} onClick={() => newWork.open()}>
         New

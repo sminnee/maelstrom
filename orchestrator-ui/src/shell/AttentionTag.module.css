@@ -1,0 +1,6 @@
+/* The toast hangs from the tag. */
+.tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}

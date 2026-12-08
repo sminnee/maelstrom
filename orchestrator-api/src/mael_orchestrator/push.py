@@ -139,7 +139,8 @@ def item_uri(world: World, item: WaitingAttention) -> str:
     """The link URI a tap on the item's notification opens.
 
     The document of a document review, else the item's task, else its agent.
-    ``""`` when the world holds none of them.
+    ``""`` when the world holds none of them. ``attentionUri`` in the UI holds the same
+    rule for the **Attention toast**.
     """
     if item["kind"] == "document_review" and item["documentId"]:
         return link_uri("doc", item["documentId"])

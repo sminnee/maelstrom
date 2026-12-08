@@ -15,8 +15,9 @@ import styles from './AttentionChip.module.css';
  * The attention tag of the top bar: "N needs you", for the attention items and the
  * unanswered agents on the desk. Hidden at 0. A click opens the next node that needs the
  * user: the asks first, then the unanswered. The desk moves its view to the node it opens.
+ * `bounce` is the id of the item an attention toast shows now: each new id bounces the tag.
  */
-export function AttentionChip() {
+export function AttentionChip({ bounce }: { bounce?: string | undefined }) {
   const { world } = useWorld();
   const { panel } = useLoc();
   const tabs = useAppStore((s) => s.ui.tabs);
@@ -42,9 +43,11 @@ export function AttentionChip() {
       className={`bareButton ${styles.chip}`}
       data-testid="attention-chip"
       data-count={count}
+      data-bounce={bounce}
       onClick={onClick}
     >
-      <Tag tone="attention">
+      {/* A new key draws the tag again, so its bounce plays again. */}
+      <Tag key={bounce} tone="attention">
         <span data-testid="attention-count">{words}</span>
       </Tag>
     </button>

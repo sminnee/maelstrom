@@ -12,3 +12,22 @@
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
+/* A new toast bounces the tag. */
+@media (prefers-reduced-motion: no-preference) {
+  .chip[data-bounce] > * {
+    animation: bounce 600ms var(--ease-enter);
+  }
+}
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(calc(var(--u) / -2));
+  }
+  60% {
+    transform: translateY(calc(var(--u) / 8));
+  }
+}

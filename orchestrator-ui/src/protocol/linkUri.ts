@@ -22,6 +22,14 @@ export const isLinkUri = (href: string | undefined): href is string =>
 
 const MISSING: LinkUri = { kind: 'missing' };
 
+/**
+ * The `mael:` URI of `kind` with `parts`, each part encoded. `link_uri` in the server's
+ * `link_cards.py` writes the same forms; `parseLinkUri` reads either.
+ */
+export function formatLinkUri(kind: Exclude<LinkUri['kind'], 'missing'>, ...parts: string[]) {
+  return `${LINK_SCHEME}${kind}/${parts.map(encodeURIComponent).join('/')}`;
+}
+
 function decode(part: string): string | null {
   try {
     return decodeURIComponent(part);
