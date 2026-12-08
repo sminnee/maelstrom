@@ -1,5 +1,5 @@
-import { useAgents, useResume } from '../api/agents';
-import { useTasks } from '../api/tasks';
+import { useResume } from '../api/agents';
+import { useWorldSelect } from '../api/worldStore';
 import type { Agent } from '../protocol/entities';
 import { startsNewSession } from '../selectors/graph';
 import { useLaunchOptions } from './useLaunchOptions';
@@ -13,11 +13,13 @@ import type { SplitOption } from '../ui/SplitButton';
  */
 export function useResumeOptions(agent: Agent | undefined): SplitOption[] {
   const resume = useResume();
-  const agents = useAgents().data?.agents ?? [];
-  const tasks = useTasks().data?.tasks ?? [];
-  const task = tasks.find((t) => t.id === agent?.taskId);
-  const tasksById = Object.fromEntries(tasks.map((t) => [t.id, t]));
-  const opens = task !== undefined && startsNewSession(task, tasksById, agents);
+  const { task, opens } = useWorldSelect((w) => {
+    const task = agent?.taskId ? w.tasks[agent.taskId] : undefined;
+    return {
+      task,
+      opens: task !== undefined && startsNewSession(task, w.tasks, Object.values(w.agents)),
+    };
+  });
   // A New session is in the menu, never the main segment, which stays Resume.
   const newSession = useLaunchOptions(opens ? task : undefined, {
     newSession: true,

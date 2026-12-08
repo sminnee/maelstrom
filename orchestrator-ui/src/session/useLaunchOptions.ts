@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { useAgents } from '../api/agents';
 import { useHost } from '../api/host';
 import { useLaunch } from '../api/tasks';
+import { useWorldSelect } from '../api/worldStore';
 import type { Agent, RemoteHostState } from '../protocol/entities';
 import type { TaskId } from '../protocol/ids';
 import { actionIcon } from '../ui/actionIcons';
@@ -27,10 +27,11 @@ export function useLaunchOptions(
   } = {},
 ): SplitOption[] {
   const choices = useHostChoices();
-  const agents = useAgents();
+  const lastHost = useWorldSelect((w) =>
+    task ? (newestAgent(Object.values(w.agents), task.id)?.host ?? '') : '',
+  );
   const launch = useLaunch();
   if (!task) return [];
-  const lastHost = newestAgent(agents.data?.agents ?? [], task.id)?.host ?? '';
   return hostOptions(
     newSession ? NEW_SESSION : words,
     choices,

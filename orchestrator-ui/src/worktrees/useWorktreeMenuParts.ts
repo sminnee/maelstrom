@@ -1,6 +1,6 @@
 import { useClient, type ClientBody } from '../api/client';
 import { useMergeMergeRequest, useRebaseMergeRequest, useRetryMergeRequest } from '../api/tasks';
-import { useWorld } from '../api/useWorld';
+import { useWorldSelect } from '../api/worldStore';
 import {
   useCloseWorktree,
   useCreateWorktreeTerminal,
@@ -99,7 +99,7 @@ export function mergeApplies(worktree: Worktree | undefined): boolean {
  * draw them, so the two cannot drift on what an item does.
  */
 export function useWorktreeMenuParts(worktree: Worktree | undefined): WorktreeMenuParts {
-  const { world } = useWorld();
+  const running = useWorldSelect((w) => (worktree ? trackedAgents(w, worktree.id).length : 0));
   const { data: client } = useClient();
   const terminal = useCreateWorktreeTerminal();
   const env = useEnvWorktree();
@@ -128,7 +128,6 @@ export function useWorktreeMenuParts(worktree: Worktree | undefined): WorktreeMe
   if (!worktree) return parts;
   const target = { worktreeId: worktree.id };
 
-  const running = trackedAgents(world, worktree.id).length;
   const held: Pick<MenuItem, 'disabled' | 'detail'> =
     running > 0
       ? {

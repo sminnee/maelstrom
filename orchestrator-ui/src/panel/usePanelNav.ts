@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useWorld } from '../api/useWorld';
+import { useWorldAtCall } from '../api/worldStore';
 import { currentLoc, useRouter } from '../nav/router';
 import { useGo, useLoc, type GoOptions } from '../nav/useNav';
 import { activateTab, groupKeyOf, selectGroup as selectGroupIn } from '../selectors/tabs';
@@ -11,13 +11,13 @@ import type { PanelTab } from '../store/uiSlice';
  * the open set; a move to a tab goes through the URL, so Back returns to the tab before.
  */
 export function usePanelNav() {
-  const { world } = useWorld();
+  const world = useWorldAtCall();
   const { panel } = useLoc();
   const go = useGo();
   const ui = useAppStore((s) => s.ui);
   const toggleSplit = useAppStore((s) => s.toggleSplit);
   const activeTabKey = panel?.key ?? null;
-  const groupOf = useCallback((tab: PanelTab) => groupKeyOf(world, tab), [world]);
+  const groupOf = useCallback((tab: PanelTab) => groupKeyOf(world(), tab), [world]);
 
   /** Move the location to a tab, or to none. A move to the active tab is no move. */
   const show = (key: string | null, opts?: GoOptions) => {
@@ -46,13 +46,13 @@ export function usePanelNav() {
  * and card holds one, through the end-of-work control.
  */
 export function useCloseTabs(): (keys: string[]) => void {
-  const { world } = useWorld();
+  const world = useWorldAtCall();
   const router = useRouter();
   const go = useGo();
   return (keys) => {
     const { ui, closeTabs } = useAppStore.getState();
     const active = currentLoc(router).panel?.key ?? null;
-    const next = closeTabs(keys, (tab) => groupKeyOf(world, tab), active);
+    const next = closeTabs(keys, (tab) => groupKeyOf(world(), tab), active);
     if (next === active) return;
     go({ panel: ui.tabs.find((t) => t.key === next) ?? null }, { close: true });
   };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useWorld } from '../api/useWorld';
+import { useWorldSelect } from '../api/worldStore';
 import { useEditor } from '../nav/useOverlays';
 import type { Worktree } from '../protocol/entities';
 import { nodeWorktree, type GraphNode } from '../selectors/graph';
@@ -31,7 +31,7 @@ import styles from './NodeAction.module.css';
  * Start, Resume, Merge and Dismiss run their default option; Merge asks first. The other
  * options are in the Expanded node and the **Task bar**.
  *
- * Each tool runs only the hooks it acts through.
+ * Each tool runs only the hooks it acts through, and reads only its slice of the world.
  */
 export function NodeAction(props: NodeActionProps) {
   switch (props.first) {
@@ -72,15 +72,14 @@ function ResumeAction(props: NodeActionProps) {
 }
 
 function MergeAction(props: NodeActionProps) {
-  const { world } = useWorld();
-  const parts = useWorktreeMenuParts(nodeWorktree(world, props.node));
+  const where = useWorldSelect((w) => nodeWorktree(w, props.node));
+  const parts = useWorktreeMenuParts(where);
   return <ActionView {...props} action={ofItem(parts.merge[0])} />;
 }
 
 function DismissAction(props: NodeActionProps) {
-  const { world } = useWorld();
   const { agent, task } = props.node;
-  const where = nodeWorktree(world, props.node);
+  const where = useWorldSelect((w) => nodeWorktree(w, props.node));
   const endOfWork = useEndOfWork({ agent, taskId: task?.id, where });
   return <ActionView {...props} action={ofOption('close', defaultOf(endOfWork), 'Dismiss')} />;
 }
@@ -96,8 +95,7 @@ function EditAction(props: NodeActionProps) {
 
 /** Changes: the one tab tool that reads the world, for the node's open worktree. */
 function ChangesAction(props: NodeActionProps) {
-  const { world } = useWorld();
-  const where = nodeWorktree(world, props.node);
+  const where = useWorldSelect((w) => nodeWorktree(w, props.node));
   return <TabView {...props} open={where && !where.isClosed ? where : undefined} />;
 }
 
