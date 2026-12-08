@@ -217,19 +217,32 @@ both views show the message with a Retry. Once every table has data, a refetch t
 the data on screen. TanStack's structural sharing keeps an unchanged list the same object, so
 a refetch that changed nothing re-renders nothing.
 
-**One table per response.** `useWorld` builds the table of a list once per server response, in a
-`WeakMap` keyed by the list. Every reader of that response gets the same table. About 40
-components read the world, and an agent change would otherwise rebuild the agents table in each.
+**The world store.** `api/worldStore.ts` keeps one world store per query client. The store
+builds the `WorldView` from the query cache's eight lists, and builds the table of a list once
+per server response. A reader of the world reads it in one of three ways:
+
+| Read | Re-renders when | Use it for |
+| --- | --- | --- |
+| `useWorldSelect(select)` | the slice changes by structural equality | a reader that needs a part of the world: rows, counts, flags |
+| `useWorld()` | any of the eight lists changes, loads or fails | a reader that needs it all, or that is not hot |
+| `useWorldAtCall()` | never | a handler that reads the world only when it runs |
+
+`useWorldSelect` reads the store through `useSyncExternalStore`. It passes each new slice
+through TanStack's `replaceEqualDeep`: an equal slice keeps its last object, so React skips the
+render. Rows keep their identity across a refetch, so this compare is cheap. `useWorldSelect`
+mounts the eight list queries with `notifyOnChangeProps: []`. `useWorldStatus()` gives the load
+status, the errors and a retry with no table, and re-renders only when a list loads or fails.
 
 **The desk keeps its packed objects.** `canvas/useDeskLayout.ts` lays out the desk graph, then
-runs TanStack's `replaceEqualDeep` over the new `Packed` against the last one. Each stop, box and
-lane that did not change keeps its object. `TaskNode`, `BoxLabel`, `LaneLabels` and `DeskLines`
-are memoised, so an agent change re-renders the node of that agent only. These leaves do not read
-the world: `Canvas` computes each node's first tool and each box's **Parent server** in one pass,
-and passes them in as props. A memoised component that calls `useWorld()` still re-renders on
-each world change. So each `NodeAction` still re-renders on each agent change: its tool hooks
-read the agents. `replaceEqualDeep` shares plain objects and arrays only: a `Map`, a `Set` or a
-class instance in `Stop` or `GraphNode` gets a new object on each change.
+runs `replaceEqualDeep` over the new `Packed` against the last one. Each stop, box and lane that
+did not change keeps its object. `TaskNode`, `BoxLabel`, `LaneLabels` and `DeskLines` are
+memoised, so an agent change re-renders the node of that agent only. These leaves do not read
+the world: `Canvas` computes each node's first tool and each box's **Parent server** in one
+pass, and passes them in as props. `Canvas` re-renders on each world change anyway to lay out
+the desk, so one pass there costs less than one subscription per node. Each `NodeAction` and
+its tool hooks read the world with `useWorldSelect`, so an agent change re-renders only the
+actions it changes. `replaceEqualDeep` shares plain objects and arrays only: a `Map`, a `Set`
+or a class instance in `Stop` or `GraphNode` gets a new object on each change.
 
 The `desk` is its own resource: one entry per task and per free agent on it, carrying the entry's
 id and when it arrived. An id names its kind — see `CONTEXT.md`, "Desk" — and
