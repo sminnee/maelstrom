@@ -4,6 +4,7 @@ import { useAddProjectDialog, useProjectDetail } from '../nav/useOverlays';
 import { listProjects } from '../selectors/projects';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
+import list from '../comms/CommList.module.css';
 import styles from './ProjectList.module.css';
 
 /** Every project, with its open worktrees, and the way to add one. A row opens its detail. */
@@ -14,16 +15,16 @@ export function ProjectList() {
   const rows = useMemo(() => listProjects(world), [world]);
 
   return (
-    <div className={styles.view} data-testid="project-list">
-      <div className={styles.head}>
-        <span className={styles.count}>
+    <div className={list.view} data-testid="project-list">
+      <div className={`${list.head} ${styles.head}`}>
+        <span className={list.count}>
           {rows.length} {rows.length === 1 ? 'project' : 'projects'}
         </span>
         <AppButton variant="ink" icon={actionIcon('new')} onClick={addProject.open}>
           Add project
         </AppButton>
       </div>
-      <table className={styles.table}>
+      <table className={`${list.table} ${styles.table}`}>
         <thead className={styles.columns}>
           <tr>
             <th>Project</th>

@@ -104,8 +104,12 @@
  * the landing lead; the recipients and the count follow in the quiet register.
  */
 @media (--narrow) {
+  /* The head wraps rather than cuts: New comm keeps its place. */
   .head {
-    padding: 0 var(--u-2);
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--control);
+    padding: var(--u-half) var(--u-2);
   }
   .table,
   .table tbody {
@@ -124,9 +128,14 @@
   }
   .table td {
     display: block;
+    height: auto;
     min-width: 0;
     padding: 0;
     border: 0;
+  }
+  /* The row's padding is the edge: the wide first cell's inset would indent the title. */
+  .table td:first-child {
+    padding-left: 0;
   }
   .table td:empty {
     display: none;
