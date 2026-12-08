@@ -44,6 +44,8 @@ dialog.sheet[open] {
 
 .head {
   display: grid;
+  /* One column that may shrink, so a long title truncates and the pager stays in view. */
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--u) * 0.75);
   flex: none;
   padding: var(--edge-small) var(--edge-small) calc(var(--u) * 1.5) calc(var(--u) * 2.5);

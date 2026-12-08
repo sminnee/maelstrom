@@ -1,4 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
+import { actionIcon } from '../ui/actionIcons';
+import { statusWords } from '../selectors/status';
 import { useTaskSkills } from '../api/projects';
 import type { TaskEdit } from '../api/types';
 import { useWorld } from '../api/useWorld';
@@ -91,7 +93,7 @@ export function TaskFields({
           >
             {TASK_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {statusWords(s)}
               </option>
             ))}
           </select>
@@ -344,7 +346,10 @@ export function TaskAdvancedFields({
         open={open}
         onToggle={(e) => setOpen(e.currentTarget.open)}
       >
-        <summary>Advanced</summary>
+        <summary>
+          {actionIcon('disclose', styles.chevron)}
+          Advanced
+        </summary>
         {open &&
           fields.map((f) =>
             !f.row ? (

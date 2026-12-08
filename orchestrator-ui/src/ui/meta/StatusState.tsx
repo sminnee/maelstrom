@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { statusWords } from '../../selectors/status';
 import { Tag } from '../Tag';
 import styles from './meta.module.css';
 
@@ -21,7 +22,7 @@ export function StatusState({
 }) {
   return (
     <span className={styles.statusState} data-needs-you={needsYou || undefined}>
-      {needsYou ? <Tag tone="attention">Needs you</Tag> : <Tag>{status}</Tag>}
+      {needsYou ? <Tag tone="attention">Needs you</Tag> : <Tag>{statusWords(status)}</Tag>}
       {words !== undefined && words !== '' && <span className={styles.stateWords}>{words}</span>}
       {after}
     </span>

@@ -109,6 +109,13 @@
 .titleCell {
   width: 40%;
   max-width: 0;
+  overflow: hidden;
+}
+/* The flag and the comms give way before the title drops under 96 px. */
+.titleCell .line > :not(.title) {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 .line {
   display: flex;
@@ -119,7 +126,8 @@
 /* The whole row opens the task, so the title carries the keyboard's way in: a
    table row is not focusable and a click handler on it reaches no keyboard. */
 .title {
-  min-width: 0;
+  flex: 0 1 auto;
+  min-width: calc(var(--u) * 12);
   padding: 0;
   border: 0;
   background: none;
@@ -138,23 +146,6 @@ tr[data-on-desk='true'] .title {
 .idLink:hover {
   text-decoration: underline;
   text-decoration-color: var(--code-number);
-}
-.project {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--u) * 0.75);
-  color: var(--ink);
-}
-/* The lane tick: the project's lane colour, an illustration beside its name. */
-.tick {
-  flex: none;
-  width: calc(var(--u) * 1.5);
-  height: 4px;
-  border-radius: var(--radius-pill);
-}
-.tick[data-dashed] {
-  background-image: linear-gradient(90deg, transparent 50%, var(--panel) 50%);
-  background-size: 6px 4px;
 }
 .where {
   max-width: calc(var(--u) * 24);

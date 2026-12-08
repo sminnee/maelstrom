@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { statusWords } from '../selectors/status';
 import type { AgentStatusFilter, Filters } from '../selectors/filters';
 import { AGENT_STATUS_LABELS } from '../selectors/filters';
 import { filterOptions, filterView } from '../selectors/filterOptions';
@@ -12,7 +13,10 @@ import type { View } from '../store/uiSlice';
 import { SearchField } from './SearchField';
 import styles from './FilterBar.module.css';
 
-const TASK_STATUS_OPTIONS = TASK_STATUSES.map((status) => ({ value: status, label: status }));
+const TASK_STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
+  value: status,
+  label: statusWords(status),
+}));
 
 const AGENT_STATUS_OPTIONS = Object.entries(AGENT_STATUS_LABELS).map(([value, label]) => ({
   value: value as AgentStatusFilter,

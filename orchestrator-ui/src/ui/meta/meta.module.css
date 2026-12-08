@@ -15,7 +15,7 @@
   border: 1px dashed var(--slate);
   border-radius: var(--radius-chip);
   font-family: var(--font-ui);
-  font-size: var(--text-label);
+  font-size: var(--text-chip);
   font-weight: var(--weight-medium);
   line-height: calc(16 / 11);
   color: var(--ink);
@@ -24,16 +24,13 @@
 .host {
   color: var(--slate);
 }
-.host::after {
-  content: ' / ';
-}
 .branch {
   display: inline-flex;
   align-items: center;
   gap: var(--u-half);
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: var(--text-label);
+  font-size: var(--text-chip);
   line-height: var(--leading-label);
   white-space: nowrap;
 }
@@ -99,4 +96,45 @@ a.pr[data-tone='bad']:hover {
 }
 .statusState[data-needs-you] .stateWords {
   color: var(--seal-text);
+}
+/* `FactsRow`. */
+.facts {
+  display: flex;
+  align-items: center;
+  gap: 0 calc(var(--u) * 1.25);
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-meta);
+  line-height: calc(18 / 12);
+  color: var(--slate);
+  white-space: nowrap;
+}
+.facts > * {
+  flex: none;
+}
+.facts > :global(.truncate) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.facts[data-wrap] {
+  flex-wrap: wrap;
+}
+/* A project: its lane tick, then its name in Ink. */
+.project {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.75);
+  min-width: 0;
+  color: var(--ink);
+}
+/* The lane tick: the project's lane colour, an illustration beside its name. */
+.tick {
+  flex: none;
+  width: calc(var(--u) * 1.5);
+  height: 4px;
+  border-radius: var(--radius-pill);
+}
+.tick[data-dashed] {
+  background-image: linear-gradient(90deg, transparent 50%, var(--panel) 50%);
+  background-size: 6px 4px;
 }

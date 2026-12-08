@@ -1,11 +1,12 @@
 import type { Comm } from '../protocol/entities';
 import { useCommDetail } from '../nav/useOverlays';
 import { commLabel } from '../selectors/comms';
+import { CommRef } from '../ui/meta/CommRef';
 import styles from './CommChip.module.css';
 
 /**
- * A comm as a pill in the one comm colour, `--comm`: its **Comm codename**, or its id before it
- * has one. The title names the comm in full. A click opens the comm editor, over any view.
+ * A comm as its `CommRef`, the comm icon and its **Comm codename** in `--comm`, or its id before
+ * it has one. The title names the comm in full. A click opens the comm editor, over any view.
  * With `interactive={false}` it is a plain span: a chip inside a link must not be a button.
  */
 export function CommChip({
@@ -22,7 +23,7 @@ export function CommChip({
   const shared = {
     'data-comm-id': comm.id,
     title: comm.title ? `${label}: ${comm.title}` : label,
-    children: <span className="truncate">{label}</span>,
+    children: <CommRef codename={label} />,
   };
   if (!interactive)
     return (

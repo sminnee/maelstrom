@@ -45,6 +45,8 @@
   --text-code-inline: 0.86em;
   /* Label: a tag and a mono label (`.eyebrow`). */
   --text-label: 11px;
+  /* The worktree chip and the branch: the Metadata table. */
+  --text-chip: 11.5px;
   /* The caption under an icon: a quiet button's word on the narrow layout, and a foot bar label. */
   --text-caption: 11px;
   /* A button: Small UI here, larger on the phone. */
@@ -151,6 +153,7 @@
     --text-prompt: 20px;
     --text-control: 22px;
     --text-label: var(--text-small);
+    --text-chip: var(--text-small);
     --leading-ui: 1.4;
     --leading-prompt: 1.4;
     --leading-small: 1.4;

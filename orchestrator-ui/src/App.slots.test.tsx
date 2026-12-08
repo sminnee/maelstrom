@@ -48,7 +48,7 @@ describe('the wide layout: the main view and the panel', () => {
     // NORT-7 has an agent, so its state cell links to the session.
     await user.click(item('Tasks'));
     const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
-    await user.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
+    await user.click(within(row as HTMLElement).getByRole('link', { name: 'Plan review' }));
     expect(panel()).toBeVisible();
     expect(screen.getByTestId('task-list')).toBeInTheDocument();
     expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAccessibleName(/NORT-7/);
@@ -130,7 +130,7 @@ describe('the medium layout: the view, or the panel over it', () => {
     await renderApp({ viewport: 'medium' });
     await user.click(item('Tasks'));
     const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
-    await user.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
+    await user.click(within(row as HTMLElement).getByRole('link', { name: 'Plan review' }));
     expect(panel()).toBeVisible();
     expect(screen.queryByTestId('task-list')).not.toBeInTheDocument();
     expect(isShowing('Tasks')).toBe(false);

@@ -21,6 +21,7 @@ const TOKENS = [
   'code-gutter',
   'code-inline',
   'label',
+  'chip',
   'caption',
 ];
 

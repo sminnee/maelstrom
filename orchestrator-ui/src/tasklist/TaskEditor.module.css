@@ -1,14 +1,4 @@
 /* A row of facts about the open task: its id, project and status, then the pager and the menu. */
-.facts {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 1.25);
-  min-width: 0;
-  font-family: var(--font-ui);
-  font-size: var(--text-small);
-  color: var(--slate);
-  white-space: nowrap;
-}
 /* A phone's head: Back, the id, the pager and More, in one row, then the title. */
 .screenHead {
   display: flex;

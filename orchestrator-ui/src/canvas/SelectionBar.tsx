@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react';
+import { statusWords } from '../selectors/status';
 import { useComms } from '../api/comms';
 import { useDismiss, useTakeOffDesk } from '../api/desk';
 import { useSetStatus, useUpdateTask } from '../api/tasks';
@@ -124,7 +125,7 @@ export function SelectionBar({
         </option>
         {TASK_STATUSES.map((status) => (
           <option key={status} value={status}>
-            {status}
+            {statusWords(status)}
           </option>
         ))}
       </select>

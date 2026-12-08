@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ago, clockTime, durationOf, silentFor } from './time';
+import { ago, clockTime, dateTime, durationOf, silentFor } from './time';
 
 const NOW = Date.parse('2026-09-05T19:31:00Z');
 
@@ -93,6 +93,22 @@ describe('clockTime', () => {
   it('lower-cases the meridiem where the locale has one', () => {
     const today = clockTime(before(2 * 3_600_000), NOW);
     expect(today).not.toMatch(/\b(AM|PM)\b/);
+  });
+});
+
+describe('dateTime', () => {
+  it('gives the day, the month and the time on the clock', () => {
+    const at = new Date(NOW - 30 * 86_400_000);
+    const part = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(undefined, options).format(at);
+    const text = dateTime(at.toISOString());
+    expect(text).toContain(part({ day: 'numeric' }));
+    expect(text).toContain(part({ month: 'short' }));
+    expect(text).toMatch(/\d{1,2}:\d{2}/);
+  });
+
+  it('says nothing when there is no time to report', () => {
+    expect(dateTime('')).toBe('');
   });
 });
 

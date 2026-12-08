@@ -1,8 +1,9 @@
 import type { DragEvent } from 'react';
+import { FactsRow } from '../ui/meta/FactsRow';
 import { Link } from 'react-router';
 import { useLinkState } from '../nav/useNav';
 import { useOwnHost } from '../api/host';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import type { GraphNode } from '../selectors/graph';
 import { nodeTitle } from '../selectors/graph';
 import { cardPr } from '../selectors/cardPr';
@@ -118,7 +119,7 @@ export function DeckRow({
         />
         <span className={styles.text}>
           <span className={styles.title}>{nodeTitle(node, idPrefix)}</span>
-          <span className={styles.facts}>
+          <FactsRow className={styles.facts} as="span">
             {words && (
               <span
                 className={`${look.waits === 'attention' ? styles.needs : ''} truncate`}
@@ -132,7 +133,12 @@ export function DeckRow({
                 {node.task.project}
               </span>
             )}
-            {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
+            {node.worktree && (
+              <WorktreeChip
+                name={node.worktree.nato}
+                host={worktreeHost(node.worktree, idPrefix)}
+              />
+            )}
             {/* Not a link: the whole row is one, and an anchor may not nest inside one. */}
             {pr && <PrRef pr={{ ...pr, url: '' }} />}
             {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
@@ -140,7 +146,7 @@ export function DeckRow({
             {node.worktree?.gate && <GateLozenge gate={node.worktree.gate} interactive={false} />}
             <MergeRequestChip mr={node.worktree?.mergeRequest} interactive={false} />
             <CommRefs ids={node.task?.comms ?? []} />
-          </span>
+          </FactsRow>
         </span>
       </Link>
     </div>
