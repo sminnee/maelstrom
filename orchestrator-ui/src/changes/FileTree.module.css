@@ -50,7 +50,7 @@
   color: var(--slate);
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   text-align: left;
   cursor: pointer;
 }

@@ -15,7 +15,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 2);
+  line-height: calc(16 / 13);
   color: var(--slate);
   white-space: nowrap;
   text-decoration: none;

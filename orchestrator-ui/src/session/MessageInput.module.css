@@ -39,7 +39,7 @@
   min-height: 36px;
   font: inherit;
   font-size: var(--text-control);
-  line-height: calc(var(--u) * 2.5);
+  line-height: calc(20 / 13);
   color: inherit;
   /* The box is the composer's: the field has no line of its own. */
   background: none;

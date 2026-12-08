@@ -13,7 +13,7 @@
   color: var(--slate);
   font-family: var(--font-mono);
   font-size: var(--text-meta);
-  line-height: var(--text-meta);
+  line-height: 1;
   white-space: nowrap;
 }
 button.chip {

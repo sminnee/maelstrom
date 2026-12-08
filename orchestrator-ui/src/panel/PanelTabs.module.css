@@ -46,7 +46,7 @@
   border-bottom: 3px solid transparent;
   font-size: var(--text-small);
   font-weight: 500;
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
   cursor: pointer;
 }

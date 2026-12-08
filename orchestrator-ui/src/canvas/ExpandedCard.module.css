@@ -26,7 +26,7 @@
   overflow: hidden;
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
   white-space: nowrap;
 }
@@ -38,7 +38,7 @@
   margin: 0 var(--u);
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
 }
 .document {
   display: inline-flex;
@@ -90,7 +90,7 @@
   border-left: 3px solid var(--spray);
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
 }
 .running {

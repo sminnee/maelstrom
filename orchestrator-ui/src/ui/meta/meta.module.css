@@ -4,7 +4,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-label);
   color: var(--code-number);
   white-space: nowrap;
 }
@@ -17,7 +17,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
-  line-height: var(--u-2);
+  line-height: calc(16 / 11);
   color: var(--ink);
   white-space: nowrap;
 }
@@ -34,7 +34,7 @@
   min-width: 0;
   font-family: var(--font-mono);
   font-size: var(--text-label);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-label);
   white-space: nowrap;
 }
 .branch > svg {
@@ -51,7 +51,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 2.25);
+  line-height: calc(18 / 12);
   white-space: nowrap;
 }
 .comm {
@@ -94,7 +94,7 @@ a.pr[data-tone='bad']:hover {
   min-width: 0;
   font-family: var(--font-ui);
   font-size: var(--text-meta);
-  line-height: calc(var(--u) * 2.25);
+  line-height: calc(18 / 12);
   color: var(--slate);
 }
 .statusState[data-needs-you] .stateWords {

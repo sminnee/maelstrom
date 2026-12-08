@@ -31,7 +31,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: var(--weight-medium);
-  line-height: calc(var(--u) * 3);
+  line-height: calc(24 / 13);
   color: var(--ground);
   white-space: nowrap;
 }

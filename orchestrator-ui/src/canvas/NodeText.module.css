@@ -24,7 +24,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-small);
   font-weight: 700;
-  line-height: var(--u-2);
+  line-height: calc(16 / 13);
   color: var(--ink);
 }
 .facts {
@@ -35,7 +35,7 @@
   overflow: hidden;
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: calc(var(--u) * 2.25);
+  line-height: var(--leading-small);
   color: var(--slate);
   white-space: nowrap;
 }
@@ -54,7 +54,7 @@
   -webkit-line-clamp: 2;
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: 15px;
+  line-height: calc(15 / 13);
   color: var(--slate);
 }
 /* Each other node is one quiet title: Slate, or Ink in the built zone. */
@@ -65,7 +65,7 @@
   -webkit-line-clamp: 2;
   font-family: var(--font-ui);
   font-size: var(--text-small);
-  line-height: var(--u-2);
+  line-height: calc(16 / 13);
   color: var(--slate);
 }
 [data-prominence='ink'] .quietTitle {
@@ -106,13 +106,8 @@
   composes: eyebrow from global;
 }
 
-/* A phone's text tokens are larger than the canvas's, so each line height follows the text. */
+/* The note's wide line is tight for a two-line clamp at the phone's size. */
 @media (--narrow) {
-  .cardTitle,
-  .quietTitle {
-    line-height: 1.25;
-  }
-  .facts,
   .cardNote {
     line-height: 1.3;
   }
