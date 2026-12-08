@@ -57,7 +57,22 @@ declare module '*/mockups/desk-data.js' {
     | { kind: 'code' | 'diff'; file: string; lines: [string, string][] }
     | { kind: 'link'; title: string; id: string };
 
-  export const session: { task: string; agent: string; transcript: MockEntry[] };
+  /** The Decision of the second session state: the wait, what the agent said, and the prompt. */
+  export interface MockDecision {
+    wait: string;
+    said: string[];
+    prompt: string;
+    later: string;
+    more: string[];
+    note: string;
+  }
+
+  export const session: {
+    task: string;
+    agent: string;
+    transcript: MockEntry[];
+    decision: MockDecision;
+  };
 }
 
 declare module '*/mockups/kit.js' {

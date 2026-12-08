@@ -32,7 +32,7 @@ import {
   worldWith,
 } from './fixtures';
 import { fakeSystem } from './fakeServer';
-import { mockupChanges, mockupPlan, mockupTranscript } from './mockupPanel';
+import { mockupChanges, mockupPlan, mockupTranscript, mockupWaits } from './mockupPanel';
 import { comm, T, type Seed } from './seedWorld';
 
 /**
@@ -40,16 +40,20 @@ import { comm, T, type Seed } from './seedWorld';
  * fidelity check draws the app and the mockup from the same tasks. Each mockup
  * state becomes the task status, agent and attention item that `progressOf`
  * reads as the same node state, in the same zone.
+ *
+ * With `asks`, the desk is the mockups' second session state (`session=asks`): the
+ * session's agent waits on its plan review, and a permission and a question wait behind it.
  */
-export function mockupWorld(): Seed {
+export function mockupWorld({ asks = false }: { asks?: boolean } = {}): Seed {
   const worktrees = new Map(mockWorktrees.map((w) => [w.key, worktreeOf(w)]));
-  const comms = commsOf(mockTasks);
+  const sourceTasks = asks ? mockTasks.map(asksState) : mockTasks;
+  const comms = commsOf(sourceTasks);
   const tasks: Task[] = [];
   const agents: Agent[] = [];
   const attention: Attention[] = [];
   const documents: Document[] = [];
 
-  mockTasks.forEach((t, i) => {
+  sourceTasks.forEach((t, i) => {
     const worktree = t.worktree ? worktrees.get(t.worktree) : undefined;
     const agentId = t.id === session.task ? session.agent : `ag${String(i).padStart(6, '0')}`;
     const agent = agentOf(t, agentId, worktree);
@@ -94,7 +98,7 @@ export function mockupWorld(): Seed {
   });
 
   // A built task's clean-up is its PR's state: a conflict, or a failed CI run.
-  for (const t of mockTasks) {
+  for (const t of sourceTasks) {
     const worktree = t.worktree ? worktrees.get(t.worktree) : undefined;
     if (worktree && t.zone === 'built' && t.trouble) worktree.prState = TROUBLE_PR[t.trouble];
   }
@@ -120,6 +124,30 @@ export function mockupWorld(): Seed {
   world.earlierVersions[plan.latest.id] = plan.earlier;
   const sessionWorktree = agents.find((a) => a.id === session.agent)!.worktreeId;
   world.changes[sessionWorktree] = mockupChanges();
+  const transcript = mockupTranscript();
+  if (asks) {
+    const { said, waits } = mockupWaits(plan.latest.id);
+    transcript.items.push(...said, ...waits.map((w) => w.item));
+    const agent = world.agents[session.agent]!;
+    world.agents[session.agent] = {
+      ...agent,
+      pendingRequestIds: waits.map((w) => w.item.requestId),
+    };
+    // The plan review's attention item is the loop's; the other waits raise their own.
+    for (const [i, w] of waits.entries()) {
+      const id = i === 0 ? `att-${session.agent}` : `att-${session.agent}-${w.kind}`;
+      world.attention[id] = makeAttention({
+        id,
+        kind: w.kind,
+        agentId: session.agent,
+        taskId: agent.taskId,
+        documentId: w.kind === 'plan_review' ? plan.latest.id : null,
+        requestId: w.item.requestId,
+        summary: w.summary,
+        raisedAt: T(i === 0 ? 5 : 1),
+      });
+    }
+  }
   // The About box: the release and the hosts of `views-data.js`.
   const [own, ...remotes] = about.hosts;
   const version = { tag: about.version, commit: about.release.split('-').at(-1)!, dirty: false };
@@ -136,7 +164,7 @@ export function mockupWorld(): Seed {
   };
   return {
     world,
-    transcripts: { [session.agent]: mockupTranscript() },
+    transcripts: { [session.agent]: transcript },
     metrics: samplesOf(own!.load),
     hostMetrics: Object.fromEntries(remotes.map((r) => [r.name, samplesOf(r.load)])),
   };
@@ -264,6 +292,13 @@ function taskOf(
     landing: status === 'merged' ? { status: 'done', envs: {} } : null,
     comms: t.comm ? [comms.get(t.comm)!.id] : [],
   });
+}
+
+/** A task of the asks state: the session's task waits on its plan review, as `kit.js` draws it. */
+function asksState(t: MockTask): MockTask {
+  if (t.id !== session.task) return t;
+  const { decision } = session;
+  return { ...t, state: 'attention', phase: 'plan', wait: decision.wait, note: decision.note };
 }
 
 /** The agent of a mockup task, or undefined for a state with no agent. */
