@@ -33,6 +33,8 @@
   --text-small: 13px;
   /* A fact in a facts row, a PR, a Comm, the clean-up flag: the Metadata table. */
   --text-meta: 12px;
+  /* Prompt: the question or the ask of a Decision, at 700. */
+  --text-prompt: 16px;
   /* Reading: the body of a plan or a document. */
   --text-reading: 16.5px;
   /* Block code, such as a diff, and its line numbers. The narrow layout makes them an
@@ -53,6 +55,7 @@
   --leading-title: calc(36 / 28);
   --leading-heading: calc(24 / 18);
   --leading-ui: 1.6;
+  --leading-prompt: calc(24 / 16);
   --leading-small: calc(18 / 13);
   --leading-code: calc(18 / 12.5);
   --leading-label: calc(18 / 11);
@@ -145,9 +148,11 @@
     --text-small: 16px;
     --text-meta: 16px;
     --text-reading: 20px;
+    --text-prompt: 20px;
     --text-control: 22px;
     --text-label: var(--text-small);
     --leading-ui: 1.4;
+    --leading-prompt: 1.4;
     --leading-small: 1.4;
     /* An exception to the Phone Type Rule: code is scanned, so its width is worth more than its size. */
     --text-code: 13px;

@@ -101,6 +101,16 @@
   letter-spacing: var(--tracking-micro);
   color: var(--ink);
 }
+/* A permission's command: a mono block on the field ground, so it reads as the literal the
+   agent asks to run. */
+.prompt .command {
+  border: none;
+  border-radius: var(--radius-code);
+  background: var(--ground);
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+}
 /* The command sits on the field ground, so it reads as the literal typed. */
 .shell .command {
   border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
@@ -166,10 +176,6 @@
   font-size: var(--text-small);
   text-transform: uppercase;
   letter-spacing: var(--tracking-micro);
-  color: var(--seal-text);
-}
-.prompt[data-decision] .qhead,
-.prompt[data-stale] .qhead {
   color: var(--slate);
 }
 /*
@@ -212,7 +218,7 @@
   text-align: right;
   font-family: var(--font-mono);
 }
-/* The field takes the width; the buttons sit under it. `align-self` because
+/* The buttons, then the field under them at full width. `align-self` because
    the dock centres the prompt's children. One line, not `.options`' wrap: a
    wrapping column sizes its line to the widest button, so no label could truncate. */
 .decide {
@@ -230,7 +236,7 @@
   border: 1px solid var(--hairline);
   padding: 0 var(--u);
 }
-/* Under the field, at the right edge: under the thumb on a phone. A button
+/* At the right edge: under the thumb on a phone. A button
    shrinks to the row and its label truncates, with the full text as its title. */
 .buttons {
   display: flex;
@@ -261,7 +267,7 @@
   color: var(--slate);
 }
 .stepChip[data-current] {
-  border-color: var(--seal);
+  border-color: var(--ink);
   color: var(--ink);
 }
 .stepChip[data-answered] {
@@ -287,7 +293,10 @@
   font-family: var(--font-mono);
 }
 .questionText {
-  font-weight: var(--weight-medium);
+  font-family: var(--font-ui);
+  font-size: var(--text-prompt);
+  font-weight: 700;
+  line-height: var(--leading-prompt);
 }
 .optionList {
   display: flex;
