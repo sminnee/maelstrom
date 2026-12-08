@@ -10,14 +10,15 @@
   gap: var(--u);
 }
 .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u);
   margin: 0;
-  font-size: var(--text-heading);
+  font-size: var(--text-small);
   font-weight: 700;
-  line-height: var(--leading-heading);
-}
-.log[data-state='refused'] .title,
-.log[data-state='failed'] .title {
-  color: var(--seal-text);
+  line-height: var(--leading-small);
+  color: var(--ink);
 }
 .meta {
   display: flex;

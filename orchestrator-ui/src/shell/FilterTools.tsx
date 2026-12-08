@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { statusWords } from '../selectors/status';
 import { useComms } from '../api/comms';
 import { useWorldStatus } from '../api/useWorld';
 import { useWorldSelect } from '../api/worldStore';
@@ -20,7 +21,10 @@ import menuStyles from '../ui/popoverMenu.module.css';
 import barStyles from './FilterBar.module.css';
 import styles from './FilterTools.module.css';
 
-const TASK_STATUS_OPTIONS = TASK_STATUSES.map((status) => ({ value: status, label: status }));
+const TASK_STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
+  value: status,
+  label: statusWords(status),
+}));
 
 const sameStatuses = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((s) => b.includes(s));
@@ -188,61 +192,63 @@ export function FilterTools({
         style={anchorStyle}
       >
         <div className={menuStyles.group}>Add a filter</div>
-        <label className={barStyles.field}>
-          <span>Project</span>
-          <select
-            value={filters.project ?? ''}
-            onChange={(e) => setFilters({ project: e.target.value || null, branch: null })}
-          >
-            <option value="">all</option>
-            {options.projects.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={barStyles.field}>
-          <span>Branch</span>
-          <select
-            value={filters.branch ?? ''}
-            onChange={(e) => setFilters({ branch: e.target.value || null })}
-          >
-            <option value="">all</option>
-            {options.branches.map((b) => (
-              <option key={b.key} value={b.key}>
-                {b.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {view === 'desk' && (
+        <div className={barStyles.stack}>
           <label className={barStyles.field}>
-            <span>Agent state</span>
+            <span>Project</span>
             <select
-              value={agentStatus}
-              onChange={(e) => setFilters({ agentStatus: e.target.value as AgentStatusFilter })}
+              value={filters.project ?? ''}
+              onChange={(e) => setFilters({ project: e.target.value || null, branch: null })}
             >
-              {Object.entries(AGENT_STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+              <option value="">all</option>
+              {options.projects.map((p) => (
+                <option key={p} value={p}>
+                  {p}
                 </option>
               ))}
             </select>
           </label>
-        )}
-        {view === 'list' && (
-          <MultiSelect
-            className={barStyles.field}
-            label="Status"
-            options={TASK_STATUS_OPTIONS}
-            value={listFilters.statuses}
-            onChange={(statuses) => go({ listFilters: { statuses } })}
-            // The list reads an empty pick as no filter.
-            emptyLabel="all"
-          />
-        )}
-        <CommField value={filters.comm} onChange={(comm) => setFilters({ comm })} />
+          <label className={barStyles.field}>
+            <span>Branch</span>
+            <select
+              value={filters.branch ?? ''}
+              onChange={(e) => setFilters({ branch: e.target.value || null })}
+            >
+              <option value="">all</option>
+              {options.branches.map((b) => (
+                <option key={b.key} value={b.key}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {view === 'desk' && (
+            <label className={barStyles.field}>
+              <span>Agent state</span>
+              <select
+                value={agentStatus}
+                onChange={(e) => setFilters({ agentStatus: e.target.value as AgentStatusFilter })}
+              >
+                {Object.entries(AGENT_STATUS_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {view === 'list' && (
+            <MultiSelect
+              className={barStyles.field}
+              label="Status"
+              options={TASK_STATUS_OPTIONS}
+              value={listFilters.statuses}
+              onChange={(statuses) => go({ listFilters: { statuses } })}
+              // The list reads an empty pick as no filter.
+              emptyLabel="all"
+            />
+          )}
+          <CommField value={filters.comm} onChange={(comm) => setFilters({ comm })} />
+        </div>
       </div>
       {chips.map((chip) => (
         <span key={chip.field} className={styles.chip} data-testid="filter-chip">

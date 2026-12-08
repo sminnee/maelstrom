@@ -133,18 +133,8 @@ export function Console({
       data-presence={open ? 'in' : 'out'}
       inert={!open || undefined}
     >
-      {layout === 'drawer' && (
-        <>
-          <Grip />
-          <IconButton
-            label="Close console"
-            icon="close"
-            className={styles.close}
-            onClick={closeConsole}
-          />
-        </>
-      )}
-      <div className={styles.side}>
+      {layout === 'drawer' && <Grip />}
+      <div className={styles.head}>
         <div className={styles.filters}>
           <SegmentedControl
             label="Show"
@@ -160,6 +150,16 @@ export function Console({
             onChange={setText}
           />
         </div>
+        {layout === 'drawer' && (
+          <IconButton
+            label="Close console"
+            icon="close"
+            className={styles.close}
+            onClick={closeConsole}
+          />
+        )}
+      </div>
+      <div className={styles.side}>
         <OperationList
           ref={listRef}
           ops={listed}

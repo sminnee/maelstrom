@@ -45,7 +45,6 @@
   gap: var(--u);
   flex: 0 1 auto;
   min-width: 0;
-  max-width: calc(var(--u) * 52);
   padding: 0 var(--u);
   border: 0;
   border-radius: var(--radius-chip);

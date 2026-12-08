@@ -55,6 +55,7 @@
   font-size: var(--text-small);
   color: var(--ink);
   user-select: all;
+  white-space: nowrap;
 }
 .faint {
   margin: 0;

@@ -504,7 +504,7 @@ export function NewWork() {
             {/* An ordinary affordance of the field, not a remedy for a restore, so
                 it is never conditional on one having happened. The corner close
                 holds what was typed -- this is the explicit discard. */}
-            <AppButton variant="quiet" onClick={() => release()}>
+            <AppButton variant="quiet" icon={actionIcon('dismiss')} onClick={() => release()}>
               Clear
             </AppButton>
           </>

@@ -124,7 +124,8 @@ function Load({ name, host, figure }: { name: string; host?: string; figure: Hos
   const samples = useMetricsStream({ host });
   const latest = samples?.at(-1);
   if (!samples || !latest)
-    return <span className={styles.figure}>{samples ? 'No samples yet' : '…'}</span>;
+    // The words take the row's free width, in place of the line and the figure.
+    return <span className={styles.noSamples}>{samples ? 'No samples yet' : '…'}</span>;
   const end = Date.parse(latest.at);
   const share = (s: MetricsSample) =>
     figure === 'cpu' ? s.cpuPercent / 100 : s.memoryUsedBytes / (s.memoryTotalBytes || 1);
