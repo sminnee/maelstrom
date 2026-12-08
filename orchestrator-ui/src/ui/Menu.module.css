@@ -32,6 +32,16 @@
   display: inline-flex;
   align-items: center;
   gap: var(--u);
+  max-width: 100%;
+  min-width: 0;
+}
+/* The glyph keeps its size when the words are cut. */
+.label > svg {
+  flex: none;
+}
+/* A long label ends in an ellipsis; its `title` holds the full words. */
+.words {
+  composes: truncate from global;
 }
 .detail {
   font-size: var(--text-small);

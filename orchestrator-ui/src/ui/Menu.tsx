@@ -105,12 +105,7 @@ export function Menu({
   const words = (item: MenuItem) => {
     if (run?.item.label !== item.label) return item.label;
     if (run.failed !== undefined) return <span role="alert">Failed</span>;
-    return (
-      <>
-        <Spinner />
-        {item.processing ?? item.label}
-      </>
-    );
+    return item.processing ?? item.label;
   };
 
   const onTrigger = () => {
@@ -133,7 +128,8 @@ export function Menu({
           <>
             <span className={styles.label}>
               {item.icon && !item.sub && <Icon name={item.icon} size={14} />}
-              {words(item)}
+              {busy && run.item.label === item.label && <Spinner />}
+              <span className={styles.words}>{words(item)}</span>
             </span>
             {item.detail && (
               <span id={detailId} className={styles.detail}>
@@ -149,6 +145,7 @@ export function Menu({
             role="menuitem"
             tabIndex={-1}
             aria-describedby={detailId}
+            title={item.label}
             className={`${menuStyles.item} ${styles.item}`}
             href={item.href}
             target="_blank"
@@ -167,7 +164,8 @@ export function Menu({
             aria-describedby={detailId}
             aria-disabled={held || undefined}
             aria-busy={run?.item.label === item.label && busy ? true : undefined}
-            title={run?.item.label === item.label ? run.failed : undefined}
+            // A cut label shows in full on hover; a failed run shows its error instead.
+            title={(run?.item.label === item.label ? run.failed : undefined) ?? item.label}
             className={`${menuStyles.item} ${styles.item}`}
             data-sub={item.sub || undefined}
             data-danger={item.danger || undefined}
