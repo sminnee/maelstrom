@@ -53,7 +53,7 @@ function navBar(open, model) {
     ['desk', 'graph', 'Desk'],
     ['needs', 'bell', 'Needs you'],
     ['tasks', 'list', 'Tasks'],
-    ['comms', 'comm', 'Comms'],
+    ['more', 'more', 'More'],
   ];
   return `<nav class="m-nav">${items
     .map(
@@ -173,8 +173,10 @@ function needRow(t, model, first) {
   const tool = attention
     ? `<div class="acts"><span class="btn${first ? '' : ' ghost'}">${glyph('doc')}Review</span>` +
       `<span class="act">${glyph('session')}Session</span></div>`
-    : `<div class="reply"><span class="field">Reply to the agent…</span>` +
-      `<span class="tool-btn round">${glyph('send')}</span></div>`;
+    : // The app's inline composer: the field, then attach and send under it.
+      `<div class="composer inline"><div class="field">Reply to the agent…</div>` +
+      `<div class="acts"><span class="tool-btn">${glyph('attach')}</span>` +
+      `<span class="spacer"></span><span class="tool-btn round">${glyph('send')}</span></div></div>`;
   return (
     `<article class="m-need card s-${t.state}">` +
     `<div class="m-need-head">${icon(t, 20)}<div class="m-need-title"><div class="card-title">${esc(t.title)}</div>` +
@@ -230,10 +232,10 @@ function drawSession(model, state) {
     `<div class="m-sess-title"><div class="clip"><b>${esc(t.title)}</b></div>` +
     `<div class="facts"><span class="lane-tick" style="background:${lane.colour}"></span>${worktreeChip(w)}${branchRef(w)}</div></div>` +
     `<span class="tool-btn">${glyph('more', 20)}</span></header>` +
-    `<div class="tabs m-tabs">${session.tabs
+    `<div class="tabs m-tabs">${[{ icon: 'list', label: 'Task' }, ...session.tabs]
       .map(
         (tab, i) =>
-          `<span class="tab${i === 0 ? ' on' : ''}">${glyph(tab.icon, 14)}${esc(tab.label)}` +
+          `<span class="tab${i === 1 ? ' on' : ''}">${glyph(tab.icon, 14)}${esc(tab.label)}` +
           `${tab.label === 'Changes' ? '<b>4</b>' : ''}</span>`,
       )
       .join('')}<span class="spacer"></span><span class="tool-btn">${glyph('plus')}</span></div>`;
