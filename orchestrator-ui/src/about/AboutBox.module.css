@@ -144,6 +144,14 @@ dialog.box[open] {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.noSamples {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-small);
+  color: var(--slate);
+  text-align: right;
+  white-space: nowrap;
+}
 .figure {
   flex: none;
   width: calc(var(--u) * 7.25);

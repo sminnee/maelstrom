@@ -10,13 +10,9 @@
 /* The popout opens below the Filter button, from its left edge. */
 .popout:popover-open {
   gap: var(--u);
-  min-width: 210px;
+  min-width: 240px;
   left: anchor(left);
   right: auto;
-}
-.popout :global(label),
-.popout > span {
-  justify-content: space-between;
 }
 /* A chosen filter: an Ink chip, with its remove control. */
 .chip {

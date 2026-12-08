@@ -39,6 +39,17 @@
   flex-direction: column;
   align-items: stretch;
 }
-.stack .field select {
+/* In a stack, a field has a mono label above it, as `ui/Field`, and takes the full width. */
+.stack .field > :first-child {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-micro);
+  text-transform: uppercase;
+  color: var(--slate);
+}
+.stack .field :is(select, button) {
+  width: 100%;
   max-width: none;
 }

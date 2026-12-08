@@ -5,7 +5,9 @@ import { useRefreshWorktrees } from '../api/worktrees';
 import type { Worktree } from '../protocol/entities';
 import type { ProjectId } from '../protocol/ids';
 import { worktreePr } from '../selectors/cardPr';
-import { projectWorktrees, worktreeName } from '../selectors/worktrees';
+import { projectWorktrees, worktreeHost } from '../selectors/worktrees';
+import { BranchRef } from '../ui/meta/BranchRef';
+import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { PrChip } from '../shell/PrChip';
 import { useGo, useLoc } from '../nav/useNav';
 import { actionIcon } from '../ui/actionIcons';
@@ -60,14 +62,6 @@ export function WorktreeTable({ project }: { project: ProjectId }) {
   return (
     <div className={styles.view} data-testid="worktree-table">
       <div className={styles.toolbar}>
-        <AppButton
-          icon={actionIcon('refresh')}
-          variant="quiet"
-          processingChildren="Refreshing…"
-          onClick={() => refresh.mutateAsync()}
-        >
-          Refresh
-        </AppButton>
         <KnobSwitch
           label="Show"
           options={SHOW_OPTIONS}
@@ -76,6 +70,20 @@ export function WorktreeTable({ project }: { project: ProjectId }) {
             go({ worktreeFilters: { showClosed: show === 'all' } }, { replace: true })
           }
         />
+        {status === 'ready' && (
+          <span className={styles.count}>
+            {rows.length} {rows.length === 1 ? 'worktree' : 'worktrees'}
+          </span>
+        )}
+        <AppButton
+          className={styles.refresh}
+          icon={actionIcon('refresh')}
+          variant="quiet"
+          processingChildren="Refreshing…"
+          onClick={() => refresh.mutateAsync()}
+        >
+          Refresh
+        </AppButton>
       </div>
       {terminal}
       {rows.length > 0 && (
@@ -110,8 +118,8 @@ function Row({ worktree, agents }: { worktree: Worktree; agents: number }) {
   const { idPrefix } = useOwnHost();
   return (
     <tr data-worktree-id={worktree.id} data-closed={worktree.isClosed} data-operation={op?.state}>
-      <td className={styles.mono}>
-        {worktreeName(worktree, idPrefix)}
+      <td>
+        <WorktreeChip name={worktree.nato} host={worktreeHost(worktree, idPrefix)} />
         {/* In the first cell, so the narrow layout's reorder of the cells holds. */}
         {op && (
           <span className={styles.operation} data-ended={endedBadly(op) || undefined}>
@@ -120,9 +128,13 @@ function Row({ worktree, agents }: { worktree: Worktree; agents: number }) {
           </span>
         )}
       </td>
-      <td className={`${styles.mono} wrap`}>
+      <td className={styles.branch}>
         {/* A closed worktree carries no branch, and neither does a detached one. */}
-        {worktree.branch || <span className={styles.faint}>(detached)</span>}
+        {worktree.branch ? (
+          <BranchRef branch={worktree.branch} />
+        ) : (
+          <span className={styles.faint}>(detached)</span>
+        )}
       </td>
       <td data-label="dirty">{worktree.dirtyFiles || ''}</td>
       <td data-label="local">{worktree.localCommits || ''}</td>
@@ -137,10 +149,13 @@ function Row({ worktree, agents }: { worktree: Worktree; agents: number }) {
         </span>
       </td>
       <td data-label="agents">{agents || ''}</td>
-      <td className={`${styles.actions} nowrap`}>
-        <CommandSet disabled={op?.state === 'running'}>
-          <WorktreeCommands worktree={worktree} />
-        </CommandSet>
+      <td className={styles.actionsCell}>
+        {/* A div inside the cell: a flex cell breaks the row's lines. */}
+        <div className={`${styles.actions} nowrap`}>
+          <CommandSet disabled={op?.state === 'running'}>
+            <WorktreeCommands worktree={worktree} />
+          </CommandSet>
+        </div>
       </td>
     </tr>
   );

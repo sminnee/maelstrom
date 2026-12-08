@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tag } from '../ui/Tag';
 import { Link } from 'react-router';
 import { useOperationLog } from '../api/operations';
 import { useHrefFor, useLinkState } from '../nav/useNav';
@@ -34,7 +35,12 @@ export function OperationLog({
   return (
     <section className={styles.log} aria-label="Operation log" data-state={op.state}>
       <header className={styles.head}>
-        <h2 className={`${styles.title} wrap`}>{operationLine(op)}</h2>
+        <h2 className={`${styles.title} wrap`}>
+          {operationLine(op)}
+          {(op.state === 'refused' || op.state === 'failed') && (
+            <Tag tone="attention">{op.state === 'refused' ? 'Refused' : 'Failed'}</Tag>
+          )}
+        </h2>
         <div className={styles.meta}>
           <TargetLink op={op} onTarget={onTarget} />
           <span>

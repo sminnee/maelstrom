@@ -27,6 +27,7 @@ describe("the Project dialog's Worktrees tab", () => {
 
     // Three open of northwind's five; the two closed are held back. No other project's row.
     expect(listedIds()).toEqual(['northwind-alpha', 'northwind-bravo', 'northwind-delta']);
+    expect(screen.getByText('3 worktrees')).toBeInTheDocument();
   });
 
   it('lists the closed worktrees too when the URL says so', async () => {
