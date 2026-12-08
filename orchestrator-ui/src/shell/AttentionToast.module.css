@@ -1,0 +1,73 @@
+/* A note under the attention tag, at its right edge. Over the body, as the console is. */
+.region {
+  position: absolute;
+  top: calc(100% + var(--u));
+  right: 0;
+  z-index: var(--z-console);
+}
+.toast {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--u) / 2);
+  width: max-content;
+  max-width: min(calc(var(--u) * 40), calc(100vw - var(--u) * 2));
+  padding: var(--u) calc(var(--u) * 1.5);
+  text-align: left;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--seal);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+  cursor: pointer;
+  opacity: 1;
+  translate: 0 0;
+}
+.toast[data-presence='out'] {
+  opacity: 0;
+  translate: 0 calc(var(--u) / -2);
+}
+.toast:hover {
+  background: color-mix(in srgb, var(--seal) 6%, var(--panel));
+}
+.toast:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition:
+      opacity 180ms var(--ease-enter),
+      translate 180ms var(--ease-enter);
+  }
+  .toast[data-presence='out'] {
+    transition:
+      opacity var(--duration-fast) ease-in,
+      translate var(--duration-fast) ease-in;
+  }
+  @starting-style {
+    .toast {
+      opacity: 0;
+      translate: 0 calc(var(--u) / -2);
+    }
+  }
+}
+.title {
+  font-size: var(--text-small);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+/* A long summary ends in an ellipsis on its second line. */
+.summary {
+  font-size: var(--text-small);
+  color: var(--slate);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
