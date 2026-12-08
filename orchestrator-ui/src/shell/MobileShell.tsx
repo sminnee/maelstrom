@@ -17,7 +17,7 @@ import { useDeck } from '../deck/useDeck';
 import { deriveGraph, nodeTitle, nodeWorktree, type GraphNode } from '../selectors/graph';
 import type { WorldView } from '../selectors/world';
 import type { ScreenTab } from '../panel/nodeTabs';
-import { WorktreeSheetActions } from '../worktrees/WorktreeControls';
+import { SheetMenu } from '../worktrees/WorktreeControls';
 import { CommOverlay } from '../comms/CommOverlay';
 import { TaskEditor } from '../tasklist/TaskEditor';
 import { TaskList } from '../tasklist/TaskList';
@@ -332,7 +332,7 @@ function Detail({ nodeId, onDone }: { nodeId: string; onDone: () => void }) {
       <ExpandedCard node={node} showProject={showProject} onDone={onDone} />
       {where && !where.isClosed && (
         <ScreenSheet>
-          <WorktreeSheetActions worktree={where} />
+          <SheetMenu worktree={where} />
         </ScreenSheet>
       )}
     </div>

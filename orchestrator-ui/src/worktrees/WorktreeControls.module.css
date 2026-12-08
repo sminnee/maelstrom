@@ -1,7 +1,0 @@
-/* The worktree's actions in a side sheet: one row that wraps. */
-.sheetActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--u);
-}

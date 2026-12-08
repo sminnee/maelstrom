@@ -463,7 +463,7 @@ describe('the narrow layout', () => {
     expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
 
-  it("opens the side sheet from More, with the worktree's actions", async () => {
+  it("opens the side sheet from More, with the worktree's actions in one menu", async () => {
     const user = userEvent.setup();
     await renderApp({ viewport: 'narrow' });
     await user.click(screen.getByRole('link', { name: /Migrate to Postgres 16/ }));
@@ -473,8 +473,11 @@ describe('the narrow layout', () => {
     await user.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
     const sheet = within(screen.getByRole('dialog', { name: 'More' }));
-    expect(sheet.getByRole('button', { name: 'Sync' })).toBeInTheDocument();
-    expect(sheet.getByRole('button', { name: 'Worktree actions' })).toBeInTheDocument();
+    // Changes is the node tab, not a link in the sheet.
+    expect(sheet.queryByRole('link', { name: /^Changes/ })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'More actions' }));
+    expect(sheet.getByRole('menuitem', { name: 'Sync' })).toBeInTheDocument();
+    expect(sheet.getByRole('group', { name: 'Close' })).toBeInTheDocument();
     // New is in the foot bar of each view, not on a pushed screen.
     expect(sheet.queryByRole('button', { name: 'New' })).toBeNull();
   });
@@ -516,17 +519,31 @@ describe('the narrow layout', () => {
     const status = within(screen.getByTestId('session-status'));
     expect(status.getByText('NORT-9')).toBeInTheDocument();
     expect(status.getByTestId('session-state')).toBeInTheDocument();
+    // The screen head names the worktree and the branch: the row does not repeat them.
+    expect(screen.getByTestId('session-status')).not.toHaveTextContent('feat/db-migrate');
+    expect(screen.getByTestId('session-status')).not.toHaveTextContent('northwind');
     expect(status.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
     expect(within(tab).queryByTestId('session-head')).toBeNull();
     expect(within(tab).getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
 
     const sheet = await openSheet(user);
-    expect(sheet.getByRole('button', { name: 'Sync' })).toBeInTheDocument();
-    await user.click(sheet.getByRole('button', { name: 'More session actions' }));
+    await user.click(sheet.getByRole('button', { name: 'More actions' }));
     expect(sheet.getByRole('menuitem', { name: 'Compact' })).toBeInTheDocument();
     expect(sheet.getByRole('menuitem', { name: /^Permission mode/ })).toBeInTheDocument();
+    expect(sheet.getByRole('menuitem', { name: 'Sync' })).toBeInTheDocument();
     // The node detail carries the end-of-work control, so the session does not.
     expect(sheet.queryByRole('menuitem', { name: 'Dismiss' })).toBeNull();
+  });
+
+  it('shows the bare task id in the status row, where the wire id is qualified', async () => {
+    await renderApp({
+      viewport: 'narrow',
+      scenario: 'mockup',
+      url: '/desk/list/task/maelstrom/zcxi?panel=session/a7f3c210',
+    });
+    const status = await screen.findByTestId('session-status');
+    expect(within(status).getByText('zcxi')).toBeInTheDocument();
+    expect(status).not.toHaveTextContent('maelstrom/zcxi');
   });
 
   it('hides Stop while a Decision shows, and the Decision shows the last message alone', async () => {
