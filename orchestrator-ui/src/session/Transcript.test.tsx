@@ -258,10 +258,19 @@ describe('Transcript', () => {
     expect(screen.getAllByTestId('item-time')).toHaveLength(1);
   });
 
-  it('shows a Bash command with its output and a Write as its content; only a failure shows a result', () => {
+  it('shows a Bash command on its row and with its output, and a Write as its content; only a failure shows a result', () => {
     render(<Transcript items={goldenItems('plan-review.jsonl')} truncatedBefore={false} />);
     const cards = screen.getAllByTestId('transcript-card');
     const bash = cards.find((c) => c.querySelector('[data-tool-kind="bash"]'))!;
+    // The row names the command that ran, not the agent's description of it.
+    expect(bash.querySelector('summary')).toHaveTextContent(
+      /ls -ld \/Users\/sminnee\/.claude\/plans/,
+    );
+    // The description moves to the row's tooltip.
+    expect(bash.querySelector('summary [title]')).toHaveAttribute(
+      'title',
+      'Bash · Check plans directory permissions',
+    );
     expect(
       within(bash).getByText(/\$ ls -ld \/Users\/sminnee\/.claude\/plans/),
     ).toBeInTheDocument();
@@ -282,7 +291,7 @@ describe('Transcript', () => {
     expect(bash.querySelector('summary')).not.toHaveTextContent(/done/);
   });
 
-  it("shows an Edit as diff rows under its path, in the edited file's syntax colour", async () => {
+  it("shows an Edit as diff rows, its path once on the row, in the edited file's syntax colour", async () => {
     render(
       <Transcript
         truncatedBefore={false}
@@ -301,16 +310,35 @@ describe('Transcript', () => {
     );
     const rows = screen.getAllByTestId('diff-row');
     expect(rows.map((r) => r.getAttribute('data-kind'))).toEqual(['remove', 'add']);
-    const path = screen.getByTestId('diff-path');
-    expect(path).toHaveTextContent('a.py');
-    expect(Boolean(path.compareDocumentPosition(rows[0]!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
-      true,
-    );
+    expect(screen.getByRole('group').querySelector('summary')).toHaveTextContent('a.py');
+    expect(screen.queryByTestId('diff-path')).toBeNull();
     await waitFor(() =>
       screen
         .getAllByTestId('diff-row')
         .forEach((row) => expect(row).toHaveAttribute('data-highlighted')),
     );
+  });
+
+  it("shows an opened Write's content in the written file's syntax colour", async () => {
+    render(
+      <Transcript
+        truncatedBefore={false}
+        items={[
+          {
+            id: 'w1',
+            ts: '',
+            type: 'tool_call',
+            toolUseId: 'w1',
+            tool: 'Write',
+            input: { file_path: 'b.py', content: 'x = 1\ny = 2\n' },
+            status: 'done',
+          },
+        ]}
+      />,
+    );
+    const rows = screen.getAllByTestId('diff-row');
+    expect(rows.map((r) => r.getAttribute('data-kind'))).toEqual(['context', 'context']);
+    await waitFor(() => rows.forEach((row) => expect(row).toHaveAttribute('data-highlighted')));
   });
 
   it('a plan review nothing answered no longer claims to await review', () => {
@@ -710,7 +738,7 @@ describe('Transcript', () => {
     const card = screen
       .getAllByTestId('transcript-card')
       .find((c) => c.querySelector('[data-tool-kind="bash"]'))!;
-    expect(within(card).getByTestId('tool-result')).toHaveTextContent(/deni/i);
+    expect(within(card).getByTestId('tool-result')).toHaveTextContent(/^denied$/);
   });
 });
 

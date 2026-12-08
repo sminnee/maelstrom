@@ -26,11 +26,11 @@
  * Three gaps, keyed on the register `Transcript.tsx` computes, not on the item
  * type, so the spacing cannot disagree with the chrome the card drew:
  *
- *   2px  machinery after machinery — one block, not ruled paper
+ *   4px  machinery after machinery — one block, not ruled paper
  *   8px  the default
  *  16px  the seam between machinery and prose — where the eye re-enters
  *
- * Source order is load-bearing and ungated: the 2px rule must follow the 8px
+ * Source order is load-bearing and ungated: the 4px rule must follow the 8px
  * default, and the 16px seam rule must follow both, or a later rule of equal
  * specificity silently wins.
  *
@@ -42,7 +42,7 @@
   margin-top: var(--u);
 }
 .transcript > .card[data-register='machinery'] + .card[data-register='machinery'] {
-  margin-top: 0;
+  margin-top: var(--u-half);
 }
 /* Two tool rows in a run share one hairline. */
 .transcript > .card[data-item-type='tool_call'] + .card[data-item-type='tool_call'] {

@@ -6,7 +6,7 @@
       "command": "ls -la"
     },
     "kind": "bash",
-    "title": "List files"
+    "title": "ls -la"
   },
   {
     "tool": "Bash",
@@ -15,6 +15,14 @@
     },
     "kind": "bash",
     "title": "ls -la"
+  },
+  {
+    "tool": "Bash",
+    "input": {
+      "description": "List files"
+    },
+    "kind": "bash",
+    "title": "List files"
   },
   {
     "tool": "Bash",
