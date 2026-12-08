@@ -1,6 +1,6 @@
 import { useGateJobs } from '../api/gateJobs';
 import { useHost } from '../api/host';
-import { useWorld } from '../api/useWorld';
+import { useWorldSelect } from '../api/worldStore';
 import { agentCounts, usageChip, usageFor, type UsageKey } from '../selectors/usage';
 import { useAppStore } from '../store/store';
 import { Reading, type ReadingAction, type ReadingGroup, type ReadingLine } from '../ui/Reading';
@@ -23,7 +23,7 @@ const WINDOWS: { key: UsageKey; label: string }[] = [
 export function UsageReading() {
   const host = useHost().data?.host ?? undefined;
   const now = useNow();
-  const { world } = useWorld();
+  const agents = useWorldSelect((w) => agentCounts(w.agents));
   const jobs = useGateJobs().data?.gateJobs ?? [];
   const openUsage = useAppStore((s) => s.openUsage);
   const openGates = useAppStore((s) => s.openGates);
@@ -38,7 +38,6 @@ export function UsageReading() {
     });
   const claude = lines('');
   const gpt = lines('Codex');
-  const agents = agentCounts(world.agents);
   const running = jobs.filter(isRunning).length;
   const work: ReadingLine[] = [
     ...(agents.open > 0
