@@ -1,6 +1,6 @@
 import { useOwnHost } from '../api/host';
 import type { Worktree } from '../protocol/entities';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import styles from './CloseChip.module.css';
 
@@ -34,7 +34,7 @@ export function CloseChip({
         onOpen(worktree);
       }}
     >
-      <WorktreeChip name={worktreeName(worktree, idPrefix)} />
+      <WorktreeChip name={worktree.nato} host={worktreeHost(worktree, idPrefix)} />
       {reason}
     </button>
   );

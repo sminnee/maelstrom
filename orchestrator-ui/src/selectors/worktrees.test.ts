@@ -6,6 +6,7 @@ import {
   parentName,
   projectWorktrees,
   usedByParent,
+  worktreeHost,
   worktreeName,
 } from './worktrees';
 
@@ -115,7 +116,19 @@ describe('worktreeName', () => {
 
   it('names the owner of a worktree another host owns', () => {
     const merged = makeWorktree({ id: 'cobalt:acme-bravo', nato: 'bravo' });
-    expect(worktreeName(merged, '')).toBe('cobalt:bravo');
+    expect(worktreeName(merged, '')).toBe('cobalt / bravo');
+  });
+});
+
+describe('worktreeHost', () => {
+  it('is the owner of a worktree another host owns', () => {
+    const merged = makeWorktree({ id: 'cobalt:acme-bravo', nato: 'bravo' });
+    expect(worktreeHost(merged, '')).toBe('cobalt');
+  });
+
+  it('is nothing for a worktree this server owns', () => {
+    const own = makeWorktree({ id: 'cobalt:acme-bravo', nato: 'bravo' });
+    expect(worktreeHost(own, 'cobalt')).toBeUndefined();
   });
 });
 

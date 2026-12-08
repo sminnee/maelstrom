@@ -119,7 +119,7 @@ describe('an operation a remote host runs', () => {
     });
     expect(row).toHaveAttribute('data-operation', 'running');
     // Another host's worktree is named with its owner, so it is not this server's echo.
-    expect(within(row).getByText('cobalt:echo')).toBeInTheDocument();
+    expect(row).toHaveTextContent('cobalt / echo');
     expect(within(row).getByText(/^Closing echo/)).toBeInTheDocument();
     const strip = screen.getByRole('region', { name: 'Operations now' });
     expect(strip.querySelector('[data-operation-id="cobalt:op3"]')).toHaveTextContent(
@@ -132,7 +132,7 @@ describe('a worktree another host owns', () => {
   it('names its owner on the board', async () => {
     await renderApp({ scenario: 'remote-host' });
     const box = await waitFor(() => worktreeBox('cobalt:northwind-echo')!);
-    expect(within(box).getByText('cobalt:echo')).toBeInTheDocument();
+    expect(box).toHaveTextContent(/^cobalt \/ echo/);
   });
 });
 

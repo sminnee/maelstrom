@@ -1,6 +1,7 @@
 import type { Worktree } from '../protocol/entities';
 import { useOwnHost } from '../api/host';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost, worktreeName } from '../selectors/worktrees';
+import { WorktreeName } from '../ui/meta/WorktreeChip';
 import { useNewWork } from '../nav/useOverlays';
 import { CollapseButton } from './CollapseButton';
 import { useCardOperation } from '../console/useConsole';
@@ -59,12 +60,14 @@ export function WorktreeCard({
 export function WorktreeCardBody({ worktree, open }: { worktree: Worktree; open: boolean }) {
   const newWork = useNewWork();
   const op = useCardOperation({ worktreeId: worktree.id }, open);
-  const name = worktreeName(worktree, useOwnHost().idPrefix);
+  const host = worktreeHost(worktree, useOwnHost().idPrefix);
   return (
     <>
       <header className={styles.header}>
         <div className={styles.titleBlock}>
-          <h2 className={styles.title}>{name}</h2>
+          <h2 className={styles.title}>
+            <WorktreeName name={worktree.nato} host={host} />
+          </h2>
           <span className={styles.project}>{worktree.project}</span>
         </div>
         <CollapseButton />

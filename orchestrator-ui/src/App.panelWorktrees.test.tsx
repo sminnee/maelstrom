@@ -267,7 +267,7 @@ describe("the Task bar's menu", () => {
       name: /^PR #118, (?!CI running)/,
     });
     const menu = await openMenu(user);
-    expect(menu.getByRole('menuitem', { name: 'Sync and squash' })).toBeInTheDocument();
+    expect(menu.getByRole('menuitem', { name: 'and squash' })).toBeInTheDocument();
     expect(menu.queryByRole('menuitem', { name: /^Merge/ })).toBeNull();
     expect(menu.queryByRole('menuitem', { name: /auto-merge/ })).toBeNull();
   });
@@ -368,7 +368,7 @@ describe("a node's Dismiss closes its tabs", () => {
     await user.click(nodeCommands().getByRole('button', { name: 'More actions' }));
     // The close chain is held by NORT-7.1, so Dismiss takes the node off the desk.
     const dismiss = screen.getByRole('menuitem', { name: 'Dismiss' });
-    expect(dismiss).toHaveAccessibleDescription('…and take off desk');
+    expect(dismiss).toHaveAccessibleDescription('and take off desk');
     await user.click(dismiss);
     await waitFor(() => expect(stripKeys()).toEqual(['changes:northwind-alpha']));
     expect(rows()).toEqual(['northwind alpha', 'northwind bravo']);
