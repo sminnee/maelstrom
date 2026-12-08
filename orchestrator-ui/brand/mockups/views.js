@@ -44,14 +44,19 @@ const inline = (text) => esc(text).replace(/`(.+?)`/g, '<code>$1</code>');
 /** The tool that opens a tab, by the tab's label. The Task bar leaves it out. */
 const OPENS = { Session: 'open-session', Changes: 'changes', Plan: 'review-plan' };
 
-const tabStrip = (tabs, open) =>
+/**
+ * A tab names its task by the bare id: `id`, else the tab's own task. At full width, "Show the
+ * desk" and Hide the panel end the strip.
+ */
+const tabStrip = (tabs, open, id = null) =>
   `<div class="tabs">${tabs
     .map(
       (tab) =>
-        `<span class="tab${tab.label === open ? ' on' : ''}">${glyph(tab.icon, 14)}${esc(tab.label)}</span>`,
+        `<span class="tab${tab.label === open ? ' on' : ''}">${glyph(tab.icon, 14)}${taskId(id ?? tab.task)}${esc(tab.label)}</span>`,
     )
     .join('')}<span class="tool-btn">${glyph('plus')}</span><span class="spacer"></span>` +
-  `<span class="act">${glyph('graph')}Show the desk</span></div>`;
+  `<span class="act">${glyph('graph')}Show the desk</span>` +
+  `<span class="tool-btn" title="Hide the panel">${glyph('chevron')}</span></div>`;
 
 /** The Task bar and the tab strip of the panel, with one tab open. */
 function panelHead(open) {
@@ -93,7 +98,7 @@ function drawBar() {
     return (
       `<div class="bar-case"><div class="facts"><span class="eyebrow">${esc(stage.name)}</span><span>${note}</span></div>` +
       `<section class="slot bar-panel">${taskBar(t, w, colour, { omit: left, variant, menu: stageId === 'built' })}` +
-      `${tabStrip(tabs, open)}${body}</section></div>`
+      `${tabStrip(tabs, open, t.id)}${body}</section></div>`
     );
   }).join('');
   return `<main class="bar-cases">${panels}</main>`;
@@ -161,7 +166,7 @@ function taskRow(t, index) {
     `<td>${laneRef(t.project)}</td>` +
     `<td class="t-branch">${w ? `${worktreeChip(w)}${t.zone === 'built' ? prRef(w) : ''}` : branch ? branchRef({ branch }) : ''}</td>` +
     `<td class="t-status">${status}${state}</td>` +
-    `<td class="t-desk"><span class="toggle${t.desk ? ' on' : ''}" title="${t.desk ? 'On the desk' : 'Off the desk'}"></span></td>` +
+    `<td class="t-desk"><span class="toggle${t.desk ? ' on' : ''}" title="${t.desk ? 'On desk' : 'Off desk'}"></span></td>` +
     `</tr>`
   );
 }
@@ -191,7 +196,7 @@ function drawTaskEditor() {
     `<div class="facts">${taskId(openTask.id)}${laneRef(openTask.project)}<span class="tag">${openTask.status}</span>` +
     `<span class="soft pager"><span class="tool-btn">${glyph('back')}</span>12 of 42<span class="tool-btn">${glyph('chevron')}</span></span></div></div>` +
     `<div class="ed-body"><dl class="fields">${fields}</dl><div class="doc small-doc">${blocks}</div></div>` +
-    `<div class="dock"><span class="act"><span class="toggle on"></span>On the desk</span><span class="spacer"></span>` +
+    `<div class="dock"><span class="act"><span class="toggle on"></span>On desk</span><span class="spacer"></span>` +
     `<span class="act">${glyph('edit')}Edit</span><span class="btn ink">${glyph('play')}Start</span></div></section>`
   );
 }
@@ -385,7 +390,7 @@ function drawAbout() {
   return (
     `${drawTasks()}<div class="scrim"></div>` +
     `<div class="about" role="dialog" aria-label="About maelstrom"><div class="about-head">` +
-    `<svg class="mark" width="56" height="56" aria-hidden="true"><use href="../mark.svg#mark-32" /></svg>` +
+    `<svg class="mark" width="56" height="56" aria-hidden="true"><use href="../mark.svg#mark" /></svg>` +
     `<div><div class="wordmark about-name">maelstrom</div>` +
     `<p class="about-lede">Runs coding agents in parallel, each in its own worktree of a project.</p></div>` +
     `<span class="tool-btn">${glyph('close')}</span></div>` +
@@ -395,6 +400,9 @@ function drawAbout() {
     `<div class="parts">${parts}</div>` +
     `<div class="facts"><span>${esc(about.update)}</span><span>The ${about.channel} channel</span></div></div>` +
     `<div class="about-block"><span class="eyebrow">Hosts</span>${hosts}</div>` +
+    `<div class="about-block"><span class="eyebrow">Notifications</span>` +
+    `<p class="about-note">Get a notification on this device when an item needs you.</p>` +
+    `<span class="act"><span class="toggle on"></span>Push notifications</span></div>` +
     `<dl class="fields about-facts">${facts}</dl>` +
     `<div class="dock"><span class="act">${glyph('external', 14)}Documentation</span><span class="act">Sign out</span>` +
     `<span class="spacer"></span><span class="btn ghost">Add a project</span><span class="btn ink">Check for an update</span></div></div>`

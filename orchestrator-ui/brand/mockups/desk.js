@@ -34,7 +34,9 @@ import {
   STAGES,
   STAGE_SAMPLES,
   worktreeByKey,
-  isLive,
+  isCard,
+  waits,
+  docsOf,
   byRank,
 } from './kit.js';
 
@@ -81,15 +83,13 @@ function drawGraph(model) {
   const width = x + 40;
   const svg = [];
   const html = [];
-  const mini = [];
   let top = 0;
 
   const stop = (t, sx, y) => {
-    const live = isLive(t);
+    const live = isCard(t);
     svg.push(
       `<g class="hit" data-id="${esc(t.id)}" data-node transform="translate(${sx} ${y})">${shape(t, live ? 20 : 14, isSelected(t))}</g>`,
     );
-    mini.push({ x: sx, y, t });
     const classes = ['stop', 'lab', live ? 'card' : 'quiet', `s-${t.state}`, `z-${t.zone}`];
     if (isSelected(t)) classes.push('sel');
     html.push(
@@ -122,7 +122,7 @@ function drawGraph(model) {
 
       let y = y0;
       rows.forEach((row, r) => {
-        const live = row.some(isLive);
+        const live = row.some(isCard);
         // The trunk row runs left to right. A branch row runs back from the turn.
         const xOf = (i) => z.first + (r === 0 ? i : z.cols - 1 - i) * G.col;
         row.forEach((t, i) => stop(t, xOf(i), y));
@@ -164,7 +164,6 @@ function drawGraph(model) {
     svg.unshift(
       `<path class="lane${lane.dashed ? ' dashed' : ''}" style="stroke:${lane.colour}" d="${d}"/>`,
     );
-    mini.push({ lane, d });
     html.push(
       `<div class="lane-head lab" style="left:40px;top:${y0 - 62}px">${laneHead(lane)}</div>`,
     );
@@ -201,7 +200,6 @@ function drawGraph(model) {
       `<div class="zone-heads">${heads}</div>` +
       `<div class="plane" style="height:${height}px">` +
       `<svg width="${width}" height="${height}">${rules}${svg.join('')}</svg>${html.join('')}</div></div>`,
-    mini: { width, height: height + 32, items: mini },
   };
 }
 
@@ -209,7 +207,7 @@ function drawGraph(model) {
 
 function kanbanCard(t) {
   const w = worktreeByKey.get(t.worktree);
-  const live = isLive(t);
+  const live = isCard(t);
   const classes = ['kb-item', live ? 'card' : 'quiet', `s-${t.state}`, `z-${t.zone}`];
   if (isSelected(t)) classes.push('sel');
   if (live) {
@@ -247,10 +245,13 @@ function drawKanban(model) {
           const shown = zone.id === 'done' ? list.slice(0, 3) : list;
           const more = list.length - shown.length;
           const close = zone.id === 'done' ? lane.closable.length : 0;
+          // "Close all" closes each worktree that can close.
           return (
             `<div class="kb-cell">${shown.map(kanbanCard).join('')}` +
             (more > 0 ? `<div class="kb-more">${more} more done</div>` : '') +
-            (close ? `<div class="kb-more">${close} can close</div>` : '') +
+            (close
+              ? `<div class="kb-more kb-close">${close} can close<span class="act">${glyph('close', 12)}Close all</span></div>`
+              : '') +
             `</div>`
           );
         })
@@ -278,7 +279,8 @@ function drawPanel(model) {
     )
     .join('');
   const foot = sessionFoot(state.session);
-  // The Session tab is in view, so the Task bar leaves out "Open the session".
+  // The Session tab is in view, so the Task bar leaves out "Open the session". A tab names its
+  // task by the bare id: the strip has no room for the title, so the tooltip holds it.
   $('panel').innerHTML =
     taskBar(t, w, lane.colour, {
       omit: 'open-session',
@@ -288,11 +290,13 @@ function drawPanel(model) {
     `<div class="tabs">${session.tabs
       .map(
         (tab, i) =>
-          `<span class="tab${i === 0 ? ' on' : ''}">${glyph(tab.icon, 14)}${esc(tab.label)}</span>`,
+          `<span class="tab${i === 0 ? ' on' : ''}" title="${esc(t.title)}">${glyph(tab.icon, 14)}${taskId(tab.task)}${esc(tab.label)}</span>`,
       )
       .join(
         '',
-      )}<span class="tool-btn" data-pop="tabs">${glyph('plus')}</span>${popover('tabs', picker)}</div>` +
+      )}<span class="tool-btn" data-pop="tabs">${glyph('plus')}</span>${popover('tabs', picker)}` +
+    `<span class="spacer"></span><span class="tool-btn" title="Full width">${glyph('fit')}</span>` +
+    `<span class="tool-btn" title="Hide the panel">${glyph('chevron')}</span></div>` +
     sessionHead(t, !(asks || later)) +
     `<div class="transcript" id="transcript">${session.transcript.map(transcriptRow).join('')}</div>${foot}`;
   const transcript = $('transcript');
@@ -309,7 +313,6 @@ function drawExpanded(model, desk) {
     `[data-node][data-id="${CSS.escape(state.sel)}"], .kb-item[data-id="${CSS.escape(state.sel)}"]`,
   );
   if (!t || !anchor) return;
-  const host = desk.querySelector('.plane, .kb');
   const w = worktreeByKey.get(t.worktree);
   const holder = document.createElement('div');
   // A view has one primary button. The Decision of the panel has it when the session asks.
@@ -321,31 +324,11 @@ function drawExpanded(model, desk) {
     before: model.byId.get(t.follows),
   });
   const el = holder.firstElementChild;
-  host.append(el);
 
-  // Place the card beside its node, where it covers no card of a node that waits.
-  const origin = host.getBoundingClientRect();
-  const zoom = origin.width / host.offsetWidth;
-  const node = anchor.getBoundingClientRect();
-  const size = el.getBoundingClientRect();
-  const keep = [...desk.querySelectorAll('.card.s-attention, .card.s-unanswered')]
-    .filter((label) => label.dataset.id !== state.sel)
-    .map((label) => label.getBoundingClientRect());
-  const spots = [
-    [node.right + 16, node.top - 12],
-    [node.left - size.width - 16, node.top - 12],
-    [node.right + 16, node.bottom - size.height + 12],
-    [node.left - size.width - 16, node.bottom - size.height + 12],
-  ];
-  const fits = ([left, top]) => {
-    const box = { left, top, right: left + size.width, bottom: top + size.height };
-    return (
-      left >= origin.left + 8 && top >= origin.top + 8 && !keep.some((label) => hits(box, label))
-    );
-  };
-  const [left, top] = spots.find(fits) ?? spots[0];
-  el.style.left = `${(left - origin.left) / zoom}px`;
-  el.style.top = `${(top - origin.top) / zoom}px`;
+  // The card opens in a fixed slot at the top left of the desk, which the Worktree card shares.
+  // It does not move to its node, so the next card opens in the same place.
+  el.classList.add('slot-card');
+  desk.parentElement.append(el);
 }
 
 // ---- Zoom and pan: the graph is larger than any frame ----
@@ -353,30 +336,6 @@ function drawExpanded(model, desk) {
 function zoomOf(desk, world) {
   if (state.zoom !== 'fit') return Number(state.zoom) || 1;
   return Math.min(1, (desk.clientWidth - 2) / world.offsetWidth);
-}
-
-function drawMinimap(mini, desk, zoom) {
-  const box = $('minimap');
-  box.hidden = !mini;
-  if (!mini) return;
-  const scale = 150 / mini.width;
-  const marks = mini.items
-    .map((item) => {
-      if (item.d) return `<path class="lane" style="stroke:${item.lane.colour}" d="${item.d}"/>`;
-      const cls = item.t.state === 'attention' ? 'needs' : isLive(item.t) ? 'live' : '';
-      return cls ? `<circle class="${cls}" cx="${item.x}" cy="${item.y}" r="30"/>` : '';
-    })
-    .join('');
-  box.innerHTML = `<svg width="150" height="${mini.height * scale}" viewBox="0 0 ${mini.width} ${mini.height}">${marks}<rect class="frame" id="frame"/></svg>`;
-  const frame = $('frame');
-  const follow = () => {
-    frame.setAttribute('x', desk.scrollLeft / zoom);
-    frame.setAttribute('y', desk.scrollTop / zoom);
-    frame.setAttribute('width', Math.min(desk.clientWidth / zoom, mini.width));
-    frame.setAttribute('height', Math.min(desk.clientHeight / zoom, mini.height));
-  };
-  desk.onscroll = follow;
-  follow();
 }
 
 // ---- The overlap count ----
@@ -417,7 +376,7 @@ function countOverlaps(desk) {
 
 function drawChrome(model) {
   drawRig(state);
-  const needs = model.onDesk.filter((t) => t.state === 'attention').length;
+  const needs = model.onDesk.filter(waits).length;
   $('attention-count').textContent = `${needs} ${needs === 1 ? 'needs' : 'need'} you`;
   $('attention-count').hidden = needs === 0;
   $('usage').innerHTML = `${glyph('gauge')}${readings.usage}`;
@@ -461,12 +420,13 @@ function drawLegend() {
     [node('running', 'unanswered'), 'Waits on you: an unanswered agent'],
     [node('running', 'attention'), 'Waits on you: an attention item'],
     [node('built', 'built'), 'Built, no agent'],
+    [{ ...node('built', 'built'), prReady: true }, 'Built, waits on your merge'],
     [node('built', 'working'), 'Built, an agent works on it'],
     [node('built', 'stopped'), 'Built, the agent stopped'],
     [node('done', 'done'), 'Done'],
   ];
   $('legend').innerHTML = rows
-    .map(([t, text]) => `<span class="legend-item">${icon(t, isLive(t) ? 20 : 14)}${text}</span>`)
+    .map(([t, text]) => `<span class="legend-item">${icon(t, isCard(t) ? 20 : 14)}${text}</span>`)
     .join('');
   $('key').innerHTML =
     `<span class="legend-item">${taskId('zcxi')} a task id</span>` +
@@ -485,14 +445,18 @@ function drawStages() {
     const { t } = STAGE_SAMPLES.find((s) => s.stage === stage.id);
     const first = stage.id === 'free' ? 'Open the session, or Resume' : toolLabel(stage.first);
     const why = stage.why ? ` <span class="soft">${esc(stage.why)}</span>` : '';
+    // The client has no count of fixup commits yet: review row G18.
+    const waitsForServer = stage.beside.includes('squash-fixups')
+      ? '<div class="soft">Squash waits for a server fact (G18)</div>'
+      : '';
     const button =
       stage.button === false
         ? `–${why}`
         : `<b>${esc(toolLabel(stage.buttonTool ?? stage.first))}</b>${why}`;
     return (
-      `<tr><td>${icon(t, isLive(t) ? 20 : 14)}${esc(stage.name)}</td><td>${esc(stage.when)}</td>` +
-      `<td><b>${esc(first)}</b>${stage.id === 'built' ? ', split with auto-merge' : ''}</td>` +
-      `<td>${esc(stage.beside.map((id) => toolLabel(id, true)).join(', ')) || '–'}</td><td>${button}</td></tr>`
+      `<tr><td>${icon(t, isCard(t) ? 20 : 14)}${esc(stage.name)}</td><td>${esc(stage.when)}</td>` +
+      `<td><b>${esc(first)}</b></td>` +
+      `<td>${esc(stage.beside.map((id) => toolLabel(id, true)).join(', ')) || '–'}${waitsForServer}</td><td>${button}</td></tr>`
     );
   }).join('');
 
@@ -508,9 +472,13 @@ function drawStages() {
     return `<div class="stage-cell"><span class="eyebrow">${esc(STAGES.find((stage) => stage.id === stageId).name)}${open ? ', the menu open' : ''}</span>${expandedCard(s.t, s.w, { menu: open, decision: s.t.wait === 'Plan review' })}</div>`;
   };
   $('card-stages').innerHTML =
-    ['next', 'works', 'attention-plan', 'built', 'done'].map((id) => card(id)).join('') +
-    card('built', true);
+    ['next', 'works', 'attention-plan', 'built-checks', 'built', 'done']
+      .map((id) => card(id))
+      .join('') + card('built', true);
 }
+
+/** The short label of a document on the Documents line, as the Tab picker gives it. */
+const DOC_SHORT = { Plan: 'Plan · v3', 'PR description': 'PR description · v1' };
 
 /**
  * The Expanded node of a task: its title, its facts, its note and its Stage tools. With
@@ -546,6 +514,15 @@ function expandedCard(
       ? `<div class="facts"><span>After</span>${taskId(before.id)}<span class="soft clip">${esc(before.title)}</span></div>`
       : '';
   const fixups = w?.fixups ? `<span>${w.fixups} ${w.fixups === 1 ? 'fixup' : 'fixups'}</span>` : '';
+  // The note has a "Now" head with the age of the agent's last message.
+  const note = t.note
+    ? `<div class="x-note"><span class="now-head">NOW · ${esc(t.since ?? '4 min')}</span><p class="said">${esc(t.note)}</p></div>`
+    : '';
+  // A quiet Documents line: one short link for each document of the task.
+  const docs = docsOf(t);
+  const documents = docs.length
+    ? `<div class="x-docs">${docs.map((doc) => `<span class="x-doc">${glyph('doc', 13)}${esc(DOC_SHORT[doc] ?? doc)}</span>`).join('')}</div>`
+    : '';
   return (
     `<div class="expanded${attention ? ' attention' : ''}">` +
     `<div class="x-head"><div class="heading">${esc(t.title)}</div>` +
@@ -556,11 +533,8 @@ function expandedCard(
     (pr || fixups ? `<div class="facts">${pr}${fixups}</div>` : '') +
     after +
     `</div>` +
-    (decision
-      ? decisionBlock({ later: false, primary })
-      : t.note
-        ? `<p class="said">${esc(t.note)}</p>`
-        : '') +
+    (decision ? decisionBlock({ later: false, primary }) : note) +
+    documents +
     (reply
       ? `<div class="reply"><span class="field">Reply to the agent…</span><span class="tool-btn round">${glyph('send')}</span></div>`
       : '') +
@@ -589,7 +563,6 @@ function render() {
     world.style.zoom = zoom;
     $('zoom-value').textContent = `${Math.round(zoom * 100)}%`;
   }
-  drawMinimap(drawn.mini, desk, zoom);
   countOverlaps(desk);
   if (state.sel) drawExpanded(model, desk);
 

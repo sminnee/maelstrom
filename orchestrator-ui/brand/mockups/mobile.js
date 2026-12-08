@@ -34,7 +34,7 @@ function screen(id, top, body, foot) {
 }
 
 function topBar(model) {
-  const needs = model.onDesk.filter((t) => t.state === 'attention').length;
+  const needs = model.onDesk.filter(waits).length;
   return (
     `<header class="m-top"><span class="wordmark"><svg class="mark" width="22" height="22" aria-hidden="true">` +
     `<use href="../mark.svg#mark-32" /></svg><span>maelstrom</span></span><span class="spacer"></span>` +

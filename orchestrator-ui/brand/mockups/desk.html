@@ -77,24 +77,23 @@
         <section class="desk">
           <div class="desk-tools" id="desk-tools"></div>
           <div class="desk-body" id="desk"></div>
-          <div class="minimap" id="minimap" hidden></div>
         </section>
         <section class="slot" id="panel"></section>
       </main>
     </div>
 
     <section class="choices" id="choices">
-      <h2 class="title">Choices the brand guide does not cover</h2>
+      <h2 class="title">Choices the guide now holds</h2>
       <p class="lede">
-        Each row is a choice this page makes. The guide has no rule for it, or it has a different
-        rule. Accept or refuse each one: the guide and the tokens do not change until you do.
+        Each row is a choice this page made. The guide holds each row, except a struck row: for that
+        choice, the guide has a different rule.
       </p>
       <h3 class="heading">The shape of a node</h3>
       <p class="lede small">
         The outline is the stage: a circle before the PR, a square after it. The mark inside is the
         agent: none, a dot when it lives, a bar when it stopped. A ring round the node waits on you:
-        Ink for an unanswered agent, Seal for an attention item. A node that works or waits is large
-        and Ink, with a card. Each other node is small.
+        Ink for an unanswered agent or a PR that is ready to merge, Seal for an attention item. A
+        node that works or waits is large and Ink, with a card. Each other node is small.
       </p>
       <div class="legend" id="legend"></div>
       <h3 class="heading">The key for metadata</h3>
@@ -127,7 +126,11 @@
           "Documents" is a small menu of the documents of the task, in the order of the Tab picker.
           A node with no document has no Documents tool.
         </li>
-        <li>"Squash N fixups" shows only when the branch has fixup commits.</li>
+        <li>
+          "Squash N fixups" shows only when the branch has fixup commits. Rows 9 and 10 keep it, but
+          it waits for a server fact: the client has no count of fixup commits (review row G18).
+        </li>
+        <li>Auto-merge is the Toggle and its word. The toggle shows the state.</li>
         <li>The Task bar leaves out a tool that opens the tab in view.</li>
         <li>"Open the session" is "Session" when it is a link beside the first tool.</li>
       </ul>
@@ -176,10 +179,12 @@
         card. On the first attention item of the view, it is in Seal text.
       </p>
       <div class="stage-grid nodes" id="node-stages"></div>
-      <h3 class="heading" id="card-tools">The Expanded node at five stages</h3>
+      <h3 class="heading" id="card-tools">The Expanded node at six stages</h3>
       <p class="lede small">
-        The Expanded node shows the first tool, two tools beside it and the menu. The last card
-        shows the menu open, with its five groups.
+        The Expanded node shows the first tool, two tools beside it and the menu. Auto-merge is the
+        Toggle and its word. The note has a "NOW" head with its age, and a quiet Documents line
+        follows it. In kanban, the card opens in a fixed slot, which the Worktree card shares, not
+        beside its node. The last card shows the menu open, with its five groups.
       </p>
       <div class="stage-grid cards" id="card-stages"></div>
       <table class="choice-table">
@@ -200,7 +205,7 @@
               only is round.
             </td>
           </tr>
-          <tr>
+          <tr class="settled">
             <td>A project is one line, and a zone packs its tasks in rows</td>
             <td>Graph</td>
             <td>
@@ -208,7 +213,7 @@
               the zone. The canvas stays small: 2340 × 2610 px for 87 tasks.
             </td>
           </tr>
-          <tr>
+          <tr class="settled">
             <td>The follows order is the order in a row, not a line of its own</td>
             <td>Graph</td>
             <td>
@@ -220,16 +225,17 @@
             <td>A ring with a dot waits on you</td>
             <td>Graph, kanban</td>
             <td>
-              The ring is Ink for an unanswered agent and Seal for an attention item. The dot says
-              that the agent lives.
+              The ring is Ink for an unanswered agent and for a PR that is ready to merge, and Seal
+              for an attention item. The dot says that the agent lives.
             </td>
           </tr>
           <tr>
             <td>Three levels of prominence</td>
             <td>Graph, kanban</td>
             <td>
-              A node that works or waits on you is a card with its note. A built node is a small Ink
-              title. A queued, stopped or done node is a small Slate title.
+              A node that works or waits on you is a card with its note. A PR that is ready to merge
+              waits on you, so its node is a card too. Each other built node is a small Ink title. A
+              queued, stopped or done node is a small Slate title.
             </td>
           </tr>
           <tr>
@@ -275,7 +281,9 @@
             <td>The "can close" row</td>
             <td>Graph</td>
             <td>
-              A worktree with a merged PR, no task or a detached head is one chip below its lane.
+              A worktree with a merged PR, no task or a detached head is one chip below its lane. A
+              dirty worktree adds its count, as in "detached, 8 dirty". In the kanban, the Done cell
+              has a quiet "Close all".
             </td>
           </tr>
           <tr>

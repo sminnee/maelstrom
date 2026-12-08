@@ -922,8 +922,8 @@ export const tasks = [
 
 /** The one reading of the top bar, and what its popout holds. */
 export const readings = {
-  usage: '42%',
-  detail: '5 h window 42% · week 18% · 9 agents · gates 2/8',
+  usage: '18%',
+  detail: 'week 18% · 5 h window 42% · 9 agents · gates 2/8',
 };
 
 /** The session in the panel: task zcxi in worktree golf. */
@@ -933,11 +933,11 @@ export const session = {
   model: 'Fable',
   context: '41%',
   cost: '$3.20',
-  /** The open tabs, then the things the "+" picker can open. */
+  /** The open tabs, each with the bare id of its task, then the things the "+" picker can open. */
   tabs: [
-    { icon: 'session', label: 'Session' },
-    { icon: 'doc', label: 'Plan' },
-    { icon: 'changes', label: 'Changes' },
+    { icon: 'session', task: 'zcxi', label: 'Session' },
+    { icon: 'doc', task: 'zcxi', label: 'Plan' },
+    { icon: 'changes', task: 'zcxi', label: 'Changes' },
   ],
   more: {
     Documents: ['Plan · v3', 'Verification', 'PR description', 'Review', 'Design note'],
