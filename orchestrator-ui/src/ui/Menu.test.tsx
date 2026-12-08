@@ -67,4 +67,19 @@ describe('Menu', () => {
     resolve();
     await vi.waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
   });
+
+  it('shows the full label on hover, and the error of a failed run in its place', async () => {
+    const label = 'Integration pipeline review 2026-12-08, the long title of a document';
+    render(
+      <Menu
+        label="More actions"
+        groups={[{ items: [{ label, onSelect: () => Promise.reject(new Error('No agent')) }] }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const item = screen.getByRole('menuitem', { name: label });
+    expect(item).toHaveAttribute('title', label);
+    await userEvent.click(item);
+    await vi.waitFor(() => expect(item).toHaveAttribute('title', 'No agent'));
+  });
 });
