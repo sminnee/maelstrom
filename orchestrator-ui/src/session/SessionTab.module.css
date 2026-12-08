@@ -73,7 +73,8 @@
     font-size: var(--text-small);
   }
 }
-.state[data-state^='awaiting'] {
+/* The node look waits on the user: an attention item, whatever the agent's state names. */
+.state[data-needs] {
   color: var(--seal-text);
 }
 /* Positioned, so an absolute child, such as the `.srOnly` span in a message, scrolls with

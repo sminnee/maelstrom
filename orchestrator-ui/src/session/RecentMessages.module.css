@@ -1,9 +1,0 @@
-/* Quiet prose at `--text-small`: its gaps follow the size, not `--prose-row`. */
-.said {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-
-  --prose-gap: var(--text-small);
-  --prose-gap-tight: calc(var(--text-small) / 2);
-  --prose-gap-loose: calc(var(--text-small) * 2);
-}

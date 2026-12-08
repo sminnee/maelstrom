@@ -121,7 +121,7 @@ describe('the expanded node', () => {
     expect(lead()).toBe('primary');
     // NORT-7's plan review is a Decision on the card: the Decision holds the answer.
     clickNode('NORT-7');
-    expect(lead()).toBe('ink');
+    await waitFor(() => expect(lead()).toBe('ink'));
     // NORT-9 works: its first tool opens the session, in Ink.
     clickNode('NORT-9');
     expect(within(expanded()).getByRole('link', { name: 'Open the session' })).toBeInTheDocument();
@@ -205,7 +205,18 @@ describe('the expanded node', () => {
     expect(nodeState('NORT-7')).toBe('needs-attention');
   });
 
-  it('shows the last messages before its question, then the prompt; Answer clears the attention', async () => {
+  // Until the agent's detail holds the wait, no Decision draws: the note and the first tool stand in.
+  it('shows the note and a primary first tool while the waiting agent has no detail yet', async () => {
+    const { server } = await renderApp();
+    server.refuse(/GET \/api\/agents\/[^/]+$/, { status: 502, code: 'unavailable' });
+    clickNode('NORT-7');
+    const card = expanded();
+    expect(within(card).getByTestId('node-commands').dataset.lead).toBe('primary');
+    expect(within(card).queryByTestId('decision')).toBeNull();
+    expect(within(card).getByText('Now')).toBeInTheDocument();
+  });
+
+  it('shows the last messages and tool calls before its question, then the prompt; Answer clears the attention', async () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('MAEL-52');
@@ -213,8 +224,10 @@ describe('the expanded node', () => {
     const prompt = await within(card).findByTestId('question-prompt');
     expect(card).toHaveTextContent('Before this');
     expect(card).toHaveTextContent('Two grouping defaults are plausible');
-    // The Read call before that message: a decision shows what was said only.
-    expect(card).not.toHaveTextContent('orchestrator-ui/PRODUCT.md');
+    // The Read call before that message: a decision shows what was done too.
+    expect(within(card).getByTestId('decision-context')).toHaveTextContent(
+      'orchestrator-ui/PRODUCT.md',
+    );
     await user.click(within(prompt).getAllByRole('radio')[0]!);
     await user.click(within(prompt).getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(nodeState('MAEL-52')).not.toBe('needs-attention'));
@@ -277,8 +290,14 @@ describe('the expanded node', () => {
     clickNode('MAEL-52');
     const card = expanded();
 
-    // The permission is the one the agent's state names; the question is not.
+    // The question came first, so it is the Decision; the permission folds to one row.
     const prompt = await within(card).findByTestId('question-prompt');
+    expect(await within(card).findByTestId('more-waits')).toHaveTextContent(
+      '1 more wait: Permission',
+    );
+    expect(within(card).getAllByTestId('decision')).toHaveLength(1);
+    // One primary button in the view: the question's.
+    expect(card.querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
     await user.click(within(prompt).getAllByRole('radio')[0]!);
     await user.click(within(prompt).getByRole('button', { name: 'Answer' }));
     await waitFor(() =>
@@ -320,6 +339,42 @@ describe('the expanded node', () => {
         remember: true,
       }),
     );
+  });
+
+  // The server needs a reason, so an empty field denies with a stand-in.
+  it('denies a permission with an empty field, and the server takes it', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    server.append('b7d2e4a0', {
+      id: 'b7d2e4a0-p',
+      ts: '',
+      type: 'permission_request',
+      requestId: 'req-mael52-p',
+      tool: 'Bash',
+      input: { command: 'pnpm test' },
+      description: 'Run the web suite',
+    });
+    server.change({ kind: 'agent', ids: ['b7d2e4a0'] }, (w) => {
+      w.agents['b7d2e4a0'] = {
+        ...w.agents['b7d2e4a0']!,
+        state: 'awaiting-permission',
+        pendingRequestIds: ['req-mael52-p'],
+      };
+    });
+    clickNode('MAEL-52');
+
+    await user.click(await within(expanded()).findByRole('button', { name: 'Deny' }));
+    // Taken: the permission's Decision goes, and no Failed shows in its place.
+    await waitFor(() =>
+      expect(within(expanded()).queryByTestId('decision')?.dataset.kind).not.toBe(
+        'permission_request',
+      ),
+    );
+    expect(within(expanded()).queryByRole('button', { name: 'Failed' })).toBeNull();
+    expect(server.requests.find((r) => r.path.endsWith('/deny'))?.body).toEqual({
+      requestId: 'req-mael52-p',
+      reason: 'The user denied this and gave no reason.',
+    });
   });
 
   it('cancels a queued task from the menu', async () => {
@@ -793,6 +848,20 @@ describe('the state in words', () => {
       expect(within(tabBody()).getByTestId('session-state')).toHaveTextContent('Which columns?'),
     );
     expect(within(tabBody()).getByTestId('session-state')).not.toHaveTextContent('Working');
+  });
+
+  // NORT-12 waits on a document review: its agent's state names no wait, the node look does.
+  it('the session tab marks the words as an attention item when the node waits on the user', async () => {
+    await renderApp({ url: '/desk/graph?panel=session/e5b1d8c3' });
+    const state = await within(tabBody()).findByTestId('session-state');
+    await waitFor(() => expect(state).toHaveAttribute('data-needs'));
+  });
+
+  it('the session tab leaves the words plain while the agent works', async () => {
+    // MAEL-40.1's agent works in the seed.
+    await renderApp({ url: '/desk/graph?panel=session/c3e8f1b5' });
+    const state = await within(tabBody()).findByTestId('session-state');
+    expect(state).not.toHaveAttribute('data-needs');
   });
 
   it('the session tab declines its question, and the transcript then reads Declined', async () => {

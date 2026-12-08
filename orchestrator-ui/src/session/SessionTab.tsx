@@ -33,8 +33,8 @@ import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { DecisionCard } from '../decisions/DecisionCard';
 import { LaterRow } from '../decisions/LaterRow';
-import { waitWords } from '../decisions/waitWords';
-import { nodeLook } from '../canvas/nodeLook';
+import { useDecisionWaits } from '../decisions/useDecisionWaits';
+import { waitText, waitWords } from '../decisions/waitWords';
 import { nodeToolFacts, stageTools } from '../canvas/stageTools';
 import { useDeskNode } from '../canvas/useDeskNode';
 import { stateWords as nodeStateWords } from '../canvas/NodeText';
@@ -153,14 +153,10 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   // Waits the user put aside with Answer later. Any other wait takes the foot, once the
   // agent's detail holds it: until then the composer and the transcript's prompt row stay.
   const later = useAppStore((s) => s.ui.later);
-  const detail = useAgent(isChild ? null : agentId);
   const pending = agent && !isChild ? agent.pendingRequestIds : [];
   const putAside = pending.filter((id) => later.includes(id));
-  const drawn = deferred
-    ? []
-    : (detail.data?.pendingRequests ?? [])
-        .map((w) => w.requestId)
-        .filter((id) => pending.includes(id) && !later.includes(id));
+  const waits = useDecisionWaits(isChild ? null : agent, 'session');
+  const drawn = deferred ? [] : waits.map((w) => w.requestId);
   const asks = drawn.length > 0;
   const { idPrefix } = useOwnHost();
   const clock = useNow();
@@ -171,6 +167,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
   const sheetWorktree = agentWorktree && !agentWorktree.isClosed ? agentWorktree : undefined;
   const desk = useDeskNode(agent ? agent.taskId || agent.id : null);
   const node = desk?.node;
+  const look = desk?.look;
   const { data: client } = useClient();
   // The Task bar has Resume only as the first tool of its stage, and only for the node's own
   // agent. Each other exited session keeps Resume in its head.
@@ -265,9 +262,10 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
           : 'Abandon the turn the agent is running. The agent stays alive.';
   const label = isChild ? `${agent.id} · ${agent.description}` : agent.id;
   // The words the expanded card says of the node, else the agent's own reading.
-  const stateWords = node
-    ? nodeStateWords(node, nodeLook(node), clock)
-    : progressOf(task, agent, Object.values(world.attention), gateOf(world, agent)).words;
+  const stateWords =
+    node && look
+      ? nodeStateWords(node, look, clock)
+      : progressOf(task, agent, Object.values(world.attention), gateOf(world, agent)).words;
   const title = isChild ? label : node ? nodeTitle(node, idPrefix) : task?.title || agent.id;
   const metaText = metaParts.join(' · ');
   // The phone's screen head names the worktree and the branch, so the status row leaves them
@@ -337,6 +335,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
       ? [{ heading: 'End the work', items: endOfWorkItems(endOfWork) }]
       : []),
   ];
+  // While a Decision shows, the agent waits on the user: Stop has nothing to stop.
   const lead = resumeFirst ? (
     <AppButton
       icon={actionIcon('resume')}
@@ -348,7 +347,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
       {resumeFirst.label}
     </AppButton>
   ) : (
-    stop
+    !asks && stop
   );
   const more = <Menu label="More session actions" groups={groups} />;
   const strips = (
@@ -365,6 +364,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
       <span
         className={`${styles.state} truncate`}
         data-state={agent.state}
+        data-needs={look?.waits === 'attention' || undefined}
         title={stateWords}
         data-testid="session-state"
       >
@@ -395,12 +395,12 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
         </>
       ) : (
         <div className={styles.head} data-testid="session-head">
-          {node && !isChild && (
+          {look && !isChild && (
             <span className={styles.icon}>
               <NodeIcon
-                state={nodeLook(node).mark}
-                built={nodeLook(node).built}
-                waits={nodeLook(node).waits}
+                state={look.mark}
+                built={look.built}
+                waits={look.waits}
                 size={20}
                 decorative
               />
@@ -475,18 +475,21 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
 
 /**
  * The row of the waits the user put aside with Answer later, above the
- * composer: the wait kind in Seal, what the agent waits on, then Review, which
+ * composer: the kind of the first wait put aside in Seal, what it asks, then Review, which
  * brings the Decision back. The node stays an attention item all the while.
  */
 function WaitsRow({ agent, requestIds }: { agent: Agent; requestIds: string[] }) {
   const review = useAppStore((s) => s.review);
+  const { world } = useWorld();
   const detail = useAgent(agent.id);
   const first = detail.data?.pendingRequests.find((w) => requestIds.includes(w.requestId));
+  const plan = first?.type === 'plan_review' && first.documentId;
   return (
     <LaterRow
       variant="bar"
       kind={first ? waitWords(first) : 'Waits'}
-      words={agent.waitingOn}
+      // The kind and the words name one wait: the first put aside.
+      words={first ? waitText(first, plan ? world.documents[plan]?.title : undefined) : undefined}
       onReview={() => requestIds.forEach((id) => review(id))}
     />
   );
