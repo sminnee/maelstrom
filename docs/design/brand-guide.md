@@ -71,6 +71,7 @@ heavier line.
 - **Tiles.** An app icon is the four-ring cut on a tile with a corner radius of a quarter of its
   width. The light tile is `--tile-light` (`#F5F6F5`, the light panel colour) with Prussian ink. The dark
   tile is `--prussian` with `--tile-light` ink, and its red arc is `--seal-on-prussian` (`#FF6A55`, 4.56:1 on the tile).
+  Only the live reference uses these two tokens; the app draws no tile.
 - **Tilt.** Do not turn the mark, and do not remove its tilt.
 
 The 16 px cut is soft on a screen with one device pixel for each pixel: the inner ring and the dot
@@ -237,8 +238,9 @@ The line is 24 px (`--line`) and the vertical unit is 12 px (`--unit`). A gap is
 12 px between paragraphs and round a code block, 24 px above a heading. Each block of a document
 starts on the unit.
 
-A table or a code block has a height that is off the unit. `orchestrator-ui/brand/rhythm.js` adds
-the missing pixels below such a block.
+A table or a code block has a height that is off the unit. In the live reference,
+`orchestrator-ui/brand/rhythm.js` adds the missing pixels below such a block. The app loads no
+rhythm fill.
 
 ## Shape and depth
 
@@ -247,6 +249,7 @@ the missing pixels below such a block.
 | Block      | A radius of 12 px (`--radius-panel`), a hairline border, no shadow               |
 | Code block | A radius of 8 px (`--radius-code`), in the ground colour                         |
 | Pill       | Buttons, tags and the toggle (`--radius-pill`)                                   |
+| Chip       | The worktree chip (`--radius-chip`)                                              |
 | Node       | 20 px across, with a 4.5 px outline (`--node-stroke`) and a panel-colour fill    |
 | Train line | 9 px (`--lane-width`), with round ends and 45° turns; the Trunk too              |
 | Thin link  | 3 px, in the lane colour of the follower, with round ends and 45° turns          |
@@ -308,23 +311,36 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **A row passes over a branch with a gap.** A crossing must not read as a join.
 - A Follows link that no row shows is a thin line in the lane colour of the follower. It is below
   the nodes, and it can cross a line.
-- A worktree box is a dashed Slate outline with a label. A worktree that can close (a merged PR,
-  no task, or a detached head) is one chip below its lane, in a "can close" row.
+- A worktree box is a dashed Slate outline with a label. A worktree that can close is one chip
+  below its lane, in a **Can close row**.
+- **An empty desk draws no graph.** A grid of faint Ink dots, 40 px apart, fills the view, with
+  "Nothing on the desk." in Slate. When the filters hide every node, it reads "Nothing matches
+  the filters." in place of that.
 - An expanded node is a block that floats, with the one shadow. When it holds an attention item, it
-  has a Seal outline and a label in Seal text.
+  has a Seal outline and a label in Seal text. It takes the focus for its keys, and shows no
+  focus ring: its border shows that it is open.
+- An expanded node opens with a "Now" head: the mono label and the age of the state. Below the
+  state lines, a quiet Documents line lists the documents of the node by their kind and version.
+- On the kanban, a card opens in a fixed slot, not beside its node. The Worktree card shares the
+  slot.
 - **An expanded node that waits on an agent's answer holds the Decision.** The Decision takes the
   place of the note, and the first tool is Ink. When no Decision draws, the note and a Seal first
   tool show. Answer later does not apply in the card.
 - The card of a node shows the tools of its stage. The first tool is the one the user most often
   needs then, as a button. The tools beside it are quiet actions, and the rest are in the menu.
-  `src/canvas/stageTools.ts` holds the table of `desk.html`.
+  `src/canvas/stageTools.ts` holds the table of `desk.html`, except "Squash N fixups", which
+  waits for a server fact that counts the fixups. Auto-merge is the Toggle, not a quiet
+  action, because it shows its state.
 - In a Stage tool row, an icon is 3 px from its word, and two tools are 18 px apart. A row that
   is too long for the card wraps, and the menu button stays at the end of the first line.
 - The menu of the row has its groups in two columns: Open and Env on the left; Branch, Task and
   End the work on the right. On a phone the second column is below the first, with a hairline
   between them. A hairline is between two groups. A column is at most 320 px wide; a label that
   is wider ends in an ellipsis, and a hover shows it in full. A detail line wraps. An item has an
-  icon. An option of an item has an indent and no icon. "Cancel the task" is in Seal text.
+  icon. An option of an item has an indent and no icon, at the size of the item: "and close
+  golf", "and shelve the branch", "and squash". "Cancel the task" is in Seal text.
+- A document in a menu reads its kind and version: "Plan · v3". Its full title is the hover
+  words. Two documents of one kind and version add their title, so that they stay apart.
 - On an expanded node, the status of the task is a tag: Todo, In progress, Built or Merged. The
   state of the agent follows it, with the mark of the node and the words: "No agent", "Agent
   works", "Agent idle", "Agent waits", "Agent unanswered", "Agent stopped", "Agent exited". A
@@ -377,14 +393,20 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - A collapsed node that waits on the user shows its first Stage tool below its title: a 12 px
   icon and a word at 500. It is Slate on a small node, and Ink at 700 on a card. On the first
   attention item of the view it is Seal text.
+- A rail on the left of the panel lists the worktrees with open tabs, under their projects. Each
+  row has the lane tick and the worktree chip. A row picks the tabs of its worktree.
 - The tab strip is a row of small UI text at 500. The open tab is Ink at 700 with a 3 px Ink rule below
-  it. Each other tab is Slate. A tab's close button has its own place after the label. Its icon
-  shows on the open tab, and on a tab under the pointer or in focus. It never covers the label.
+  it. Each other tab is Slate. A tab names its task by the bare id, and a Changes or dev env tab
+  names its worktree by the worktree chip. A tab's close button has its own place after the
+  label. Its icon shows on the open tab, and on a tab under the pointer or in focus. It never
+  covers the label.
 - The "+" of the tab strip is a picker. Only the tabs the user opened are in the strip; the
   documents and the old sessions of the worktree are in the picker.
 - "Full width" gives the panel the whole body, for every tab. "Show the desk", with the graph
-  icon, gives the split back.
-- A plan has an outline on its left, with an Ink rule at the part in view.
+  icon, gives the split back. Only the hide button and Full width close a side, so a panel with
+  no tab stays open.
+- A plan has an outline on its left, with an Ink rule at the part in view. The outline shows on a
+  panel of 1000 px and up, so a medium screen at Full width keeps it.
 - A plan or a document follows the Reading size and the rhythm. Its title is the Title size, and a
   mono line of Slate below it gives the kind, the task, the version menu, the status and the
   reading time.
@@ -421,27 +443,34 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   words after it; the words of an attention item are in Seal text.
 - One column has the worktree chip, or the branch when the task has no worktree. A PR follows it
   when one is open.
+- An attention item's words name its wait, such as "Document review", after the "Needs you" tag.
 - **One switch: Open or All.** Open is todo, in progress and built. The filter has each more
   specific choice.
 - The open task is a panel beside the list, so the list stays in view. Start is the Ink button of
   the view. On any other screen the open task is a side sheet, at the right edge of the screen.
 - A filter chip that is on has an Ink fill and ground-colour text.
-- The desk toggle is the Toggle of the Controls table.
+- The desk toggle is the Toggle of the Controls table, with no label in a row. Its name stays
+  "On desk".
+- Ticked rows bring up the selection bar: a dock with Set status, On desk, Off desk and Clear.
+- The open task's head has the task id, the project with its lane tick, the status tag, the pager
+  and More, in one facts row. The title truncates first. Its facts read in words: "Mode Auto",
+  "Priority Medium", "Created 31 Aug, 09:18".
 
 ### Metadata
 
 Each kind of fact has one look, in each place it shows. `src/ui/meta/` draws each one.
 
-| Fact             | Look                                                                        |
-| ---------------- | --------------------------------------------------------------------------- |
-| Task id          | Mono 500, 11/18, `--code-number`                                            |
-| Worktree         | A dashed Slate chip, `--radius-chip`, UI 500 11.5; the host first, in Slate |
-| Branch           | The branch icon and the name in mono 11.5, cut with an ellipsis             |
-| PR               | The PR icon and the number, UI 500 12, tabular figures, in its state colour |
-| Comm             | The comm icon and the Comm codename, UI 500 12, `--comm`                    |
-| Clean-up flag    | The warn icon and the word ("Conflict", "CI failed"), UI 700 12, Ink        |
-| Facts row        | UI 12/18 in Slate, a 10 px gap between facts                                |
-| Status and state | A tag, then the state words                                                 |
+| Fact             | Look                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| Task id          | Mono 500, 11/18, `--code-number`                                                           |
+| Worktree         | A dashed Slate chip, UI 500 11.5 (`--text-chip`); a host first, in Slate: "cobalt / alpha" |
+| Branch           | The branch icon and the name in mono 11.5 (`--text-chip`), cut at the end                  |
+| PR               | The PR icon and the number, UI 500 12, tabular figures, in its state colour                |
+| Comm             | The comm icon and the Comm codename, UI 500 12, `--comm`                                   |
+| Clean-up flag    | The warn icon and the word ("Conflict", "CI failed"), UI 700 12, Ink                       |
+| Facts row        | UI 12/18 in Slate, a 10 px gap between facts (`FactsRow`)                                  |
+| Project          | The lane tick, then the name in Ink (`ProjectRef`)                                         |
+| Status and state | A tag in words ("Todo", "In progress", "Built"), then the state words                      |
 
 The graph keeps its dashed worktree box. Each other place shows the worktree in the chip.
 
@@ -464,7 +493,10 @@ chip use the same colours:
 - Each host is one row: its name, its role and state words, its release, its reading and its
   figure now.
 - A reading of a host is one Ink line, 1.5 px, over the last 15 minutes. A Memory or CPU switch
-  in the head of the hosts picks the reading of every row. Memory is the default.
+  in the head of the hosts picks the reading of every row. Memory is the default. A host with no
+  sample yet says "No samples yet" in the place of the line and the figure.
+- A Notifications block follows the hosts: a mono label, a line of words, and the Toggle that
+  turns push notifications on.
 
 ### Other panes
 
@@ -473,12 +505,14 @@ chip use the same colours:
   as a side sheet on any other screen.
 - **Projects.** The project list is a table, with Add project as the Ink button. The Project
   dialog stays in the centre, because its worktree table needs the width. Its tabs have the look
-  of the panel tabs.
+  of the panel tabs. The worktree table's head has the Open or All switch, the count, then
+  Refresh on the right, as Comms. A row has the worktree chip and the branch.
 - **New work.** Kind is a segmented control. The dock has Clear on the left, and Save and the Ink
   Start on the right. The close in the corner is the only way to cancel.
-- **Console.** The drawer rises from the foot with the upward float shadow. Its head is 48 px,
-  with a hairline below and an icon button to close. A row of its list is 40 px between
-  hairlines.
+- **Console.** The drawer rises from the foot with the upward float shadow. Its head is 48 px
+  across the whole drawer, with a hairline below: the filters on its left, and the icon button
+  to close on its right. A row of its list is 40 px between hairlines. The log's title is small
+  UI text at 700; a refused or failed run adds a Tag.
 - **Sign-in.** A box with the box radius on the ground, the lockup, and the Ink "Sign in with a
   passkey".
 - **Banners.** A banner is one 32 px row on the panel, with a hairline below. Its words are Ink,
@@ -537,13 +571,15 @@ chip use the same colours:
 - A row of actions has two named actions, then a "more" menu. The actions of each day have a
   name; each other action is in the menu. A Stage tool row has its first tool as a button before
   the two.
-- Filter is one button with a popout. A filter that the user adds is a chip beside the button.
+- Filter is one button with a popout. Each field of the popout has a mono label above it and
+  takes the full width. A filter that the user adds is a chip beside the button.
 - The top bar has the mark in the three-ring cut and the name, then the pane links Desk, Tasks,
   Comms, Projects and Chat. A pane link is plain text; the view in front has a 3 px Ink rule
   below it.
 - The top bar has one reading: the usage of the week, the reading the user watches most. The
   5-hour window, the GPT readings, the agents and the gates are in its popout.
-- The attention tag reads "N needs you" or "N need you". It is hidden at 0.
+- The attention tag reads "N needs you" or "N need you". It counts the attention items and the
+  unanswered agents, as the foot bar and Needs you do. It is hidden at 0.
 
 ### The icon set
 

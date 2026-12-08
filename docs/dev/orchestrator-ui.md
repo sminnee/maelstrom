@@ -649,10 +649,10 @@ beside it is dated from the last message, never the note, because silence means 
 nothing. An agent that noted once would otherwise look alive for ever.
 
 A row of quiet links opens each document of the node: the documents the task or free agent owns,
-then the documents the task links, with no archived document. Each link reads as the **Tab
-picker** reads it, `<title> v<n> · <status>`, because `nodeDocuments` and `documentLabel` in
-`selectors/documents.ts` build both lists. The picker keeps only the documents that open in its
-worktree. A document that awaits review also stays the target of the Review first tool.
+then the documents the task links, with no archived document. Each link reads its kind and
+version, "Plan · v3" (`documentMenuLabels`), and a Stage menu reads the same. Its hover words and
+its accessible name are the **Tab picker**'s label, `<title> v<n> · <status>` (`documentLabel`).
+The picker keeps only the documents that open in its worktree. A document that awaits review also stays the target of the Review first tool.
 
 `canvas/nodeLook.ts` gives the look of a node from its `NodeState` and its zone: the outline, the
 inner mark, the ring, the prominence and the clean-up flag.
@@ -1931,8 +1931,8 @@ faces from its own origin. `colours.test.ts` also fails on a Google font host in
 **The library.** `src/ui/` holds the brand parts, each shown in a Ladle story: `Icon` (the set in `icons.ts`), `Mark`, `AppButton`, `IconButton`, `Tag`, `Toggle`,
 `KnobSwitch`, `SegmentedControl`, `Field`, `TextArea`, `Menu`, `Dialog`, `Dock`, `NodeIcon`,
 `PaneLink` and `Reading`.
-The metadata parts (`TaskId`, `WorktreeChip`, `BranchRef`, `PrRef`, `CommRef`, `CleanUpFlag`)
-are in `src/ui/meta/`. `actionIcon` draws the brand icon of a verb when the set has one, and a
+The metadata parts (`TaskId`, `WorktreeChip`, `BranchRef`, `PrRef`, `CommRef`, `CleanUpFlag`,
+`FactsRow`, `ProjectRef`) are in `src/ui/meta/`. `actionIcon` draws the brand icon of a verb when the set has one, and a
 lucide icon when it does not.
 
 **Buttons.** `AppButton`'s variants are the guide's Controls rows: `primary` (Seal), `ink`,
@@ -2199,7 +2199,8 @@ viewport is known only at render. `/desk/graph` draws `deck/MobileGraph.tsx` ove
 The task list has the same tools row, with the Open or All switch in place of the mode switch.
 
 **The deck list** (`deck/`) tabs the desk by zone and opens on running. `selectors/deck.ts`
-derives it from `deriveGraph`, so the list and the canvas draw the same nodes in the same states.
+derives it from `deriveGraph` and `drawnNodeIds`, so the list and the canvas draw the same nodes in
+the same states: the done nodes of a worktree that can close are left out of both.
 `deck/DeckRow.tsx` carries the canvas node's `data-state` and its `NodeIcon`, so the state
 vocabulary is one.
 

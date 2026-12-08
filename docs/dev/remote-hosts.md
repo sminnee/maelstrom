@@ -178,10 +178,10 @@ The `host` entity carries `name` and `idPrefix`. `idPrefix` is `IdSpace.prefix`.
 `GlobalConfig.server_name()`: `host_name`, else the first DNS label of a named `dev_host`, else
 the machine's host name up to the first `.`.
 
-The UI names a worktree `<owner>:<nato>` when its id has an owner other than its own `idPrefix`,
-and `nato` otherwise (`worktreeName` in `selectors/worktrees.ts`). A bare id names no other owner,
-so it reads as this server's. So monolith shows cobalt's bravo as `cobalt:bravo`, and its own
-bravo as `bravo`.
+The UI names a worktree `<owner> / <nato>` when its id has an owner other than its own
+`idPrefix`, and `nato` otherwise (`worktreeName` and `worktreeHost` in `selectors/worktrees.ts`).
+A bare id names no other owner, so it reads as this server's. So monolith shows cobalt's bravo as
+`cobalt / bravo`, with the host in Slate, and its own bravo as `bravo`.
 
 On the remote host, the **Worktree box** and the worktree area of a worktree that a live
 **Delegated agent** uses say `· in use by <parent>` (`usedByParent`). The parent's name is the first DNS label of the agent's `parentUrl`. The
