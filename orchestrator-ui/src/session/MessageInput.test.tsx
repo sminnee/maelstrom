@@ -26,9 +26,15 @@ describe('the message input', () => {
   const send = () => screen.getByRole('button', { name: 'Send' });
   const attach = () => screen.getByRole('button', { name: 'Attach' });
 
-  it('puts the round Send in the row under the field, with the attach menu of File and Text note', async () => {
+  it('puts the round Send in the row under the field, beside an Enter key hint, with the attach menu of File and Text note', async () => {
     renderInput(noop);
     expect(attach().parentElement).toContainElement(send());
+    // Enter sends on a hardware keyboard: a key chip says so, not the placeholder.
+    expect(send().parentElement).toHaveTextContent('Enter');
+    expect(screen.getByLabelText('Message to agent')).not.toHaveAttribute(
+      'placeholder',
+      expect.stringContaining('Enter'),
+    );
     await userEvent.click(attach());
     expect(screen.getAllByRole('menuitem').map((i) => i.getAttribute('aria-label'))).toEqual([
       'File',

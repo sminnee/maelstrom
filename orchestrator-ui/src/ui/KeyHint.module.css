@@ -1,0 +1,16 @@
+/* The brand kit's `.kbd`: mono 11 px, a 4 px radius, and a 2 px lower border. */
+.key {
+  display: inline-block;
+  min-width: calc(var(--u) * 2.75);
+  padding: 0 var(--u-half);
+  border: 1px solid var(--hairline);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-chip);
+  background: var(--panel);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+  color: var(--slate);
+  text-align: center;
+}
