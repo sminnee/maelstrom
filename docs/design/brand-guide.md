@@ -202,17 +202,23 @@ does not call a third party for a style sheet.
 | Mono    | `--font-mono`    | Martian Mono      | 400, 500, 700      | Labels and code               |
 | Reading | `--font-reading` | Source Serif 4    | 400, 700           | Plans and documents only      |
 
-| Size            | Token                | Face and weight | Size / line        | Notes                                             |
-| --------------- | -------------------- | --------------- | ------------------ | ------------------------------------------------- |
-| Display         | none                 | UI 800          | 46/48              | -0.03em tracking                                  |
-| Title           | `--text-title`       | UI 800          | 28/36              | -0.03em tracking                                  |
-| Section heading | `--text-heading`     | UI 700          | 18/24              |                                                   |
-| UI text         | `--text-ui`          | UI 400          | 15/24              | Bold is 700                                       |
-| Small UI text   | `--text-small`       | UI 400          | 13/18              | Rows, buttons at 700, the low rank of agent prose |
-| Reading         | `--text-reading`     | Reading 400     | 16.5/24            | A measure of 78ch, spaced paragraphs              |
-| Block code      | `--text-code`        | Mono 400        | 12.5/18            |                                                   |
-| Inline code     | `--text-code-inline` | Mono 400        | 0.86em             | On a ground-colour chip                           |
-| Label           | `--text-label`       | Mono 500        | 10.5 to 12 px / 18 | Upper case, 0.08 to 0.12em tracking, Slate        |
+| Size            | Token                | Face and weight | Size / line        | Phone  | Notes                                             |
+| --------------- | -------------------- | --------------- | ------------------ | ------ | ------------------------------------------------- |
+| Display         | none                 | UI 800          | 46/48              |        | -0.03em tracking                                  |
+| Title           | `--text-title`       | UI 800          | 28/36              | 28     | -0.03em tracking                                  |
+| Section heading | `--text-heading`     | UI 700          | 18/24              | 24     |                                                   |
+| UI text         | `--text-ui`          | UI 400          | 15/24              | 20     | Bold is 700                                       |
+| Small UI text   | `--text-small`       | UI 400          | 13/18              | 16     | Rows, buttons at 700, the low rank of agent prose |
+| Reading         | `--text-reading`     | Reading 400     | 16.5/24            | 20     | A measure of 78ch, spaced paragraphs              |
+| Block code      | `--text-code`        | Mono 400        | 12.5/18            | 13     |                                                   |
+| Inline code     | `--text-code-inline` | Mono 400        | 0.86em             | 0.86em | On a ground-colour chip                           |
+| Label           | `--text-label`       | Mono 500        | 10.5 to 12 px / 18 | 16     | Upper case, 0.08 to 0.12em tracking, Slate        |
+| Caption         | `--text-caption`     | UI 500          | 11                 | 11     | The word under an icon                            |
+
+The Phone Type Rule: on a phone each size but the caption and code is 16 px or more. A quiet
+button stacks its icon over an 11 px caption. Each other button keeps its word on one line. A
+line height beside a size that grows is a ratio or a `--leading-*` token, so the line grows with
+the text. `styles/lineHeight.test.ts` holds this.
 
 The app adds `--text-meta`, 12 px, for the facts of the Metadata table. A button takes
 `--text-control`: Small UI text on the wide layout, larger on the phone.
@@ -482,7 +488,13 @@ chip use the same colours:
   view.
 - A session has a status row under the tabs: the node, the id, the state, the model and the
   context, then Stop. Stop hides while a Decision shows.
-- In a session, the worktree actions are in the More sheet, in one menu.
+- The More sheet of a session or a node holds one menu, More actions: the session's actions,
+  Sync, then the worktree's actions. Changes is the node tab, not an item of the sheet.
+- On a phone a dialog is the screen, so a soft keyboard does not cover it. Its dock stays at the
+  foot of the screen.
+- A Needs you card has no outline. An attention item has the Seal rule on its left. The reply
+  field is the shared inline composer.
+- The foot bar's labels are captions, one line each, under an icon at `--icon`.
 
 ### Controls
 

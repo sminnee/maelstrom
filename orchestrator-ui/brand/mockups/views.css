@@ -251,8 +251,21 @@
   gap: 8px;
 }
 
-.m-need .reply {
-  background: var(--panel);
+/* A Needs you card has no outline: an attention item has the Seal rule on its left. */
+.m-need.card,
+.m-need.card.s-attention,
+.m-need.card.s-unanswered {
+  border-color: transparent;
+}
+
+.m-need.card.s-attention {
+  box-shadow: inset 3px 0 0 var(--seal);
+}
+
+/* The reply is the app's inline composer: no box of its own. */
+.m-need .composer.inline {
+  border: 0;
+  background: none;
 }
 
 .m-row {

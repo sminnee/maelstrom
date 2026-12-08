@@ -1553,6 +1553,12 @@ the panel over it with "Show the desk", which goes back. Above it is the wide la
 main view and the panel side by side; below it is the narrow layout.
 _Avoid_: Tablet layout, laptop layout
 
+**Phone Type Rule**:
+The type rule of the narrow layout: each type size but the caption and code is 16px or more,
+because a phone is held far from the eye. The Type section of `docs/design/brand-guide.md` holds
+the detail.
+_Avoid_: Mobile font size, phone scale
+
 **Screen head**:
 The head of a pushed screen of the narrow layout: Back, the screen's title, the lane tick, the
 worktree and the branch, and More, which opens the **Side sheet**. A node's screen has the
