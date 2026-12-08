@@ -86,3 +86,11 @@
 .column .detail {
   padding-left: calc(var(--u) * 2.75);
 }
+
+/* On a phone an item's glyph grows with its words. */
+@media (--narrow) {
+  .label > svg {
+    width: 1em;
+    height: 1em;
+  }
+}

@@ -173,22 +173,20 @@ tr[data-on-desk='true'] .title {
   font-size: 0.75em;
 }
 
-/* The tools row of a phone, over the rows: Open or All, Filter, the count, and search. */
-.tools > :not(.count) {
+/* The tools row of a phone, over the rows: Open or All, Filter, the count, and search. Each
+   keeps its words: the row wraps before it cuts one. */
+.tools > * {
   flex: none;
 }
-/* The count gives way first: the controls keep their words. */
 .tools .count {
-  flex: 1 1 auto;
-  overflow: hidden;
-  min-width: 0;
-  text-overflow: ellipsis;
+  margin: 0 auto 0 0;
 }
 .tools {
   position: sticky;
   z-index: 3;
   top: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   flex: none;
   gap: var(--u);
@@ -268,9 +266,13 @@ tr[data-on-desk='true'] .title {
   .table td:nth-child(6) {
     order: 4;
   }
+  /* The worktree line starts under the title, as the id line does, and is cut at the edge. */
   .table td:nth-child(5) {
     order: 5;
-    flex: 0 1 auto;
+    flex: 0 1 calc(100% - var(--node-room) - var(--u));
+    margin-left: calc(var(--node-room) + var(--u));
     overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }

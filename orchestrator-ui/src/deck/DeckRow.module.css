@@ -127,8 +127,10 @@
 .facts > * {
   flex: none;
 }
-.facts > .truncate {
+.facts > .truncate,
+.facts > :global(.truncate) {
   flex: 0 1 auto;
+  min-width: 0;
 }
 .needs {
   color: var(--seal-text);

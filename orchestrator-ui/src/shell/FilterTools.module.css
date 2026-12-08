@@ -56,3 +56,11 @@
 .search > * {
   width: 220px;
 }
+
+/* On a phone a chip's remove glyph grows with the chip's words. */
+@media (--narrow) {
+  .remove > svg {
+    width: 1em;
+    height: 1em;
+  }
+}

@@ -79,10 +79,13 @@
   gap: var(--u);
   min-height: calc(var(--u) * 6);
 }
+/* The dock: pinned to the dialog's bottom edge, over the bottom padding. It never shrinks, so a
+   wrapped row of actions stays inside it. */
 .dialog > .footer {
   position: sticky;
-  bottom: calc(-1 * var(--u-2));
-  margin: auto calc(-1 * var(--u-2)) calc(-1 * var(--u-2));
+  flex: none;
+  bottom: calc(-1 * var(--dialog-end, var(--u-2)));
+  margin: auto calc(-1 * var(--u-2)) calc(-1 * var(--dialog-end, var(--u-2)));
   padding: var(--edge) var(--edge) var(--edge) calc(var(--u) * 2.5);
   border-top: 1px solid var(--hairline);
   background: var(--panel);
@@ -122,8 +125,18 @@
     margin: 0;
     border: none;
     border-radius: 0;
+    --dialog-end: max(var(--u-2), env(safe-area-inset-bottom));
     padding: var(--u-2);
-    padding-bottom: max(var(--u-2), env(safe-area-inset-bottom));
+    padding-bottom: var(--dialog-end);
+  }
+  /* Two actions at the phone's control size can pass 390px: they wrap, the main one last. */
+  .main {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  /* The dock covers the safe area, so its actions sit above it. */
+  .dialog > .footer {
+    padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
   }
   /* A radio is small. Its label is the target the thumb gets. */
   .kinds {

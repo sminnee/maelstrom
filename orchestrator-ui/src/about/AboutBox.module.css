@@ -214,8 +214,18 @@ dialog.box[open] {
   .facts dt:not(:first-of-type) {
     margin-top: var(--u);
   }
+  /* The host name takes its own line; the spark and the figure follow, the figure as wide as
+     its text. */
   .host {
     flex-wrap: wrap;
+    row-gap: var(--u-half);
+  }
+  .hostName {
+    flex-basis: 100%;
+  }
+  .figure {
+    width: auto;
+    min-width: calc(var(--u) * 7.25);
   }
 }
 
