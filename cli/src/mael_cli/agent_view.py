@@ -313,7 +313,7 @@ def tool_call_title(item: TranscriptItem) -> str:
     inp = inp if isinstance(inp, dict) else {}
     kind = classify_tool_call(item)
     if kind == "bash":
-        return _str(inp.get("description")) or _str(inp.get("command"))
+        return _str(inp.get("command")) or _str(inp.get("description"))
     if kind in ("edit", "write", "read"):
         return _str(inp.get("file_path"))
     return (

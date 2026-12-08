@@ -1,22 +1,17 @@
 import { useMemo, useState } from 'react';
 import type { ToolCallItem } from '../../protocol/transcript';
-import { Icon, type IconName } from '../../ui/Icon';
-import { classifyToolCall, toolCallTitle } from '../toolCards';
+import { DiffBlock, HighlightedRows } from '../../ui/DiffRow';
+import { Icon } from '../../ui/Icon';
+import { editToDiffRows } from '../diffRows';
+import { classifyToolCall, toolCallIcon, toolCallTitle } from '../toolCards';
 import { BashCard } from './BashCard';
 import { EditCard } from './EditCard';
 import { ReadImage } from './ReadImage';
 import styles from './cards.module.css';
 
-/** The icon of each kind of call. Each kind with no icon of its own is a terminal. */
-const KIND_ICON: Partial<Record<ReturnType<typeof classifyToolCall>, IconName>> = {
-  edit: 'edit',
-  write: 'file',
-  read: 'doc',
-};
-
 /**
  * One tool call, folded for every kind. The summary line is an icon and the
- * command. A call that failed adds its result, in Seal; a call that passed
+ * command. A call that failed adds its result; a call that passed
  * says nothing more.
  */
 export function ToolCallCard({ item }: { item: ToolCallItem }) {
@@ -33,8 +28,8 @@ export function ToolCallCard({ item }: { item: ToolCallItem }) {
       onToggle={(e) => e.currentTarget.open && setOpened(true)}
     >
       <summary className={styles.toolHead}>
-        <Icon name={KIND_ICON[kind] ?? 'terminal'} size={14} />
-        <span className={`${styles.toolTitle} truncate`} title={`${item.tool} · ${title}`}>
+        <Icon name={toolCallIcon(item)} size={14} />
+        <span className={`${styles.toolTitle} truncate`} title={rowTooltip(item, title)}>
           {title || item.tool}
         </span>
         {failed(item) && (
@@ -65,15 +60,19 @@ export function ToolInput({ tool, input }: { tool: string; input: Record<string,
     input,
     status: 'pending',
   };
-  return <ToolBody item={item} kind={classifyToolCall(item)} />;
+  // A permission has no summary row, so its Edit names the file above the diff.
+  return <ToolBody item={item} kind={classifyToolCall(item)} pathLine />;
 }
 
 function ToolBody({
   item,
   kind,
+  pathLine = false,
 }: {
   item: ToolCallItem;
   kind: ReturnType<typeof classifyToolCall>;
+  /** Draw the file path above an Edit's diff: the summary row names it otherwise. */
+  pathLine?: boolean;
 }) {
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   switch (kind) {
@@ -86,6 +85,7 @@ function ToolBody({
             path={s(item.input.file_path)}
             oldString={s(item.input.old_string)}
             newString={s(item.input.new_string)}
+            pathLine={pathLine}
           />
           <Failure item={item} />
         </div>
@@ -93,7 +93,7 @@ function ToolBody({
     case 'write':
       return (
         <div>
-          <pre className={styles.code}>{s(item.input.content)}</pre>
+          <WriteContent path={s(item.input.file_path)} content={s(item.input.content)} />
           <Failure item={item} />
         </div>
       );
@@ -102,6 +102,16 @@ function ToolBody({
     default:
       return <RawCall item={item} />;
   }
+}
+
+/** A Write's content, in the code colours of the file it writes. */
+function WriteContent({ path, content }: { path: string; content: string }) {
+  const rows = useMemo(() => editToDiffRows(content, content), [content]);
+  return (
+    <DiffBlock className={styles.diff}>
+      <HighlightedRows rows={rows} path={path} />
+    </DiffBlock>
+  );
 }
 
 /** A tool with no card of its own: its input as JSON, and its output. */
@@ -117,8 +127,26 @@ function RawCall({ item }: { item: ToolCallItem }) {
 
 const failed = (item: ToolCallItem) => item.status === 'error' || item.status === 'denied';
 
-/** A failed call's result on the row: its first line of output, else its status. */
+/** The row's tooltip: the tool, and the description a Bash call gives when its title is the command. */
+function rowTooltip(item: ToolCallItem, title: string): string {
+  const description = item.input.description;
+  if (
+    item.tool === 'Bash' &&
+    typeof description === 'string' &&
+    description &&
+    description !== title
+  )
+    return `${item.tool} · ${description}`;
+  return `${item.tool} · ${title}`;
+}
+
+/**
+ * A failed call's result on the row. A denied call says "denied": its output is the
+ * tool's reply to the refusal, which can read as success. Else the first line of output,
+ * else the status.
+ */
 function resultLine(item: ToolCallItem): string {
+  if (item.status === 'denied') return 'denied';
   const first = item.output?.trim().split('\n', 1)[0] ?? '';
   return first || item.status;
 }

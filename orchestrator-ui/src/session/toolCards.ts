@@ -1,5 +1,6 @@
 import { PLAN_TOOL, QUESTION_TOOL } from '../protocol/transcript';
 import type { ToolCallItem } from '../protocol/transcript';
+import type { IconName } from '../ui/Icon';
 
 export type ToolCardKind = 'bash' | 'edit' | 'write' | 'read' | 'wait' | 'generic';
 
@@ -28,8 +29,9 @@ export function toolCallTitle(item: ToolCallItem): string {
   const input = item.input;
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   switch (classifyToolCall(item)) {
+    // The command is what ran; the agent's description of it goes in the row's tooltip.
     case 'bash':
-      return s(input.description) || s(input.command);
+      return s(input.command) || s(input.description);
     case 'edit':
     case 'write':
     case 'read':
@@ -37,4 +39,16 @@ export function toolCallTitle(item: ToolCallItem): string {
     default:
       return s(input.url) || s(input.query) || s(input.description) || '';
   }
+}
+
+/** The icon of each kind of call. Each kind with no icon of its own is a terminal. */
+const KIND_ICON: Partial<Record<ToolCardKind, IconName>> = {
+  edit: 'edit',
+  write: 'file',
+  read: 'doc',
+};
+
+/** The icon that leads the call's row. */
+export function toolCallIcon(item: ToolCallItem): IconName {
+  return KIND_ICON[classifyToolCall(item)] ?? 'terminal';
 }

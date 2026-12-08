@@ -91,17 +91,6 @@ def test_a_denied_tool_call_is_marked_denied():
     assert [c["status"] for c in items_of(view, "tool_call")] == ["denied"]
 
 
-def test_bash_title_prefers_the_description():
-    item = {
-        "type": "tool_call",
-        "tool": "Bash",
-        "input": {"description": "List files", "command": "ls -la"},
-    }
-    assert classify_tool_call(item) == "bash"
-    assert tool_call_title(item) == "List files"
-    assert tool_call_title({**item, "input": {"command": "ls -la"}}) == "ls -la"
-
-
 def test_edit_title_is_the_file_path():
     item = {"type": "tool_call", "tool": "Edit", "input": {"file_path": "/tmp/a.py"}}
     assert classify_tool_call(item) == "edit"

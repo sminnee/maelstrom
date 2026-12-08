@@ -17,6 +17,7 @@ const GOLDEN = resolve(__dirname, '../../fixtures/tool-cards.json');
 const CASES: [string, Record<string, unknown>][] = [
   ['Bash', { description: 'List files', command: 'ls -la' }],
   ['Bash', { command: 'ls -la' }],
+  ['Bash', { description: 'List files' }],
   ['Bash', {}],
   ['Edit', { file_path: '/tmp/a.py', old_string: 'a', new_string: 'b' }],
   ['Write', { file_path: '/tmp/b.py', content: 'x' }],
