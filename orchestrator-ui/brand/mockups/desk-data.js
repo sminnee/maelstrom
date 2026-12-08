@@ -1006,5 +1006,9 @@ export const session = {
     ],
     prompt: 'Approve this plan?',
     later: 'waits for your answer.',
+    /** The kinds of the waits behind this one, which fold into one row below the Decision. */
+    more: ['Permission', 'Question'],
+    /** The note of the session's node while the Decision waits. */
+    note: 'The plan is ready. Read it, then approve it or ask for changes.',
   },
 };

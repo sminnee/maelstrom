@@ -101,7 +101,7 @@ export function buildModel(sessionState = 'works') {
         state: 'attention',
         phase: 'plan',
         wait: session.decision.wait,
-        note: 'The plan is ready. Read it, then approve it or ask for changes.',
+        note: session.decision.note,
       },
     );
   }
@@ -231,24 +231,41 @@ export const taskRefCard = (id, title) =>
   `<div class="ref-card">${icon({ zone: 'queued', state: 'queued' }, 12)}<b>${esc(title)}</b>${taskId(id)}</div>`;
 
 /**
+ * The Decision of the session's first wait. The other waits fold into one row below the actions.
+ * `said` is the count of things the agent said that the Decision shows. `later` adds Answer
+ * later, which the session has and the expanded node does not. `primary` gives the answer the
+ * view's one primary button.
+ */
+export function decisionBlock({ said = 3, later = true, primary = true } = {}) {
+  const { decision } = session;
+  const answer = primary ? 'btn' : 'btn ink';
+  const fold = decision.more.length
+    ? `<p class="fold">${decision.more.length} more ${decision.more.length === 1 ? 'wait' : 'waits'}: ${esc(decision.more.join(', '))}</p>`
+    : '';
+  return (
+    `<div class="decision"><div class="x-head"><span class="eyebrow needs">${esc(decision.wait)}</span>` +
+    (later
+      ? `<span class="tool-btn" data-session="later" title="Answer later">${glyph('close')}</span>`
+      : '') +
+    `</div>` +
+    decision.said
+      .slice(-said)
+      .map((s) => `<p class="said">${esc(s)}</p>`)
+      .join('') +
+    `<p class="prompt">${esc(decision.prompt)}</p>` +
+    `<div class="acts"><span class="${answer}">Review the plan</span><span class="btn ghost">Ask for changes</span></div>` +
+    `${fold}</div>`
+  );
+}
+
+/**
  * The foot of a session. The Decision takes the place of the composer: the agent takes no other
  * message while it waits. A dismissed Decision is one row above the composer.
  * `said` is the count of things the agent said that the Decision shows.
  */
 export function sessionFoot(sessionState, said = 3) {
   const { decision } = session;
-  if (sessionState === 'asks') {
-    return (
-      `<div class="decision"><div class="x-head"><span class="eyebrow needs">${esc(decision.wait)}</span>` +
-      `<span class="tool-btn" data-session="later" title="Answer later">${glyph('close')}</span></div>` +
-      decision.said
-        .slice(-said)
-        .map((s) => `<p class="said">${esc(s)}</p>`)
-        .join('') +
-      `<p class="prompt">${esc(decision.prompt)}</p>` +
-      `<div class="acts"><span class="btn">Review the plan</span><span class="btn ghost">Ask for changes</span></div></div>`
-    );
-  }
+  if (sessionState === 'asks') return decisionBlock({ said });
   const waits =
     sessionState === 'later'
       ? `<div class="waits-bar"><span class="eyebrow needs">${esc(decision.wait)}</span>` +
@@ -787,8 +804,9 @@ export function taskBar(t, w, colour, { omit = null, menu = false, variant = 'bt
 }
 
 /**
- * The head of a session tab. It keeps the session's own tools: Stop the turn, Compact and
- * Permission mode. Each other tool is in the Task bar.
+ * The head of a session tab: the node, the title and a facts row, then Stop the turn while the
+ * agent works, then a "more" menu. The menu holds Compact, the permission mode, the resume
+ * options and the end of the work. Each other tool is in the Task bar.
  */
 export function sessionHead(t, working = t.state === 'working') {
   return (
@@ -796,6 +814,6 @@ export function sessionHead(t, working = t.state === 'working') {
     `<div class="facts">${t.free ? '' : taskId(t.id)}${isLive(t) ? stateWords(t) : `<span>${t.state === 'done' ? 'Done' : 'Stopped'}</span>`}` +
     `<span class="soft">${esc(session.model)} · ${esc(session.context)} context · ${esc(session.cost)}</span></div></div>` +
     (working ? `<span class="act">${glyph('stop')}Stop the turn</span>` : '') +
-    `<span class="act">Compact</span><span class="act">Auto${glyph('down', 12)}</span></div>`
+    `<span class="tool-btn" title="More actions">${glyph('more')}</span></div>`
   );
 }

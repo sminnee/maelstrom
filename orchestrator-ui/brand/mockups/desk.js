@@ -23,6 +23,7 @@ import {
   nodeText,
   transcriptRow,
   sessionFoot,
+  decisionBlock,
   stageTools,
   toolRow,
   toolMenu,
@@ -312,8 +313,11 @@ function drawExpanded(model, desk) {
   const w = worktreeByKey.get(t.worktree);
   const holder = document.createElement('div');
   // A view has one primary button. The Decision of the panel has it when the session asks.
+  // The open session's node holds the same Decision, with its answer in Ink.
+  const asks = state.session === 'asks';
   holder.innerHTML = expandedCard(t, w, {
-    primary: state.session !== 'asks',
+    primary: !asks,
+    decision: asks && t.id === session.task,
     before: model.byId.get(t.follows),
   });
   const el = holder.firstElementChild;
@@ -501,19 +505,27 @@ function drawStages() {
 
   const card = (stageId, open = false) => {
     const s = STAGE_SAMPLES.find((x) => x.stage === stageId);
-    return `<div class="stage-cell"><span class="eyebrow">${esc(STAGES.find((stage) => stage.id === stageId).name)}${open ? ', the menu open' : ''}</span>${expandedCard(s.t, s.w, { menu: open })}</div>`;
+    return `<div class="stage-cell"><span class="eyebrow">${esc(STAGES.find((stage) => stage.id === stageId).name)}${open ? ', the menu open' : ''}</span>${expandedCard(s.t, s.w, { menu: open, decision: s.t.wait === 'Plan review' })}</div>`;
   };
   $('card-stages').innerHTML =
     ['next', 'works', 'attention-plan', 'built', 'done'].map((id) => card(id)).join('') +
     card('built', true);
 }
 
-/** The Expanded node of a task: its title, its facts, its note and its Stage tools. */
-function expandedCard(t, w, { menu = false, primary = true, before = null } = {}) {
+/**
+ * The Expanded node of a task: its title, its facts, its note and its Stage tools. With
+ * `decision`, the Decision of the agent's wait takes the place of the note, and the first tool
+ * is Ink.
+ */
+function expandedCard(
+  t,
+  w,
+  { menu = false, primary = true, decision = false, before = null } = {},
+) {
   const attention = t.state === 'attention';
   const tools = stageTools(t, w);
   const reply = tools.first?.id === 'reply';
-  const variant = attention && primary ? 'btn' : 'btn ink';
+  const variant = attention && primary && !decision ? 'btn' : 'btn ink';
   // The status of the task is a tag. The state of the agent is the node's mark and its words.
   const status = { queued: 'Todo', next: 'Todo', running: 'In progress', built: 'Built' };
   const tag = `<span class="tag">${t.free ? 'No task' : t.state === 'done' ? 'Merged' : status[t.zone]}</span>`;
@@ -544,7 +556,11 @@ function expandedCard(t, w, { menu = false, primary = true, before = null } = {}
     (pr || fixups ? `<div class="facts">${pr}${fixups}</div>` : '') +
     after +
     `</div>` +
-    (t.note ? `<p class="said">${esc(t.note)}</p>` : '') +
+    (decision
+      ? decisionBlock({ later: false, primary })
+      : t.note
+        ? `<p class="said">${esc(t.note)}</p>`
+        : '') +
     (reply
       ? `<div class="reply"><span class="field">Reply to the agent…</span><span class="tool-btn round">${glyph('send')}</span></div>`
       : '') +

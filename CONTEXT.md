@@ -1511,8 +1511,9 @@ level down. The wide layout pushes nothing: it expands a node and opens tabs.
 _Avoid_: Route, page, modal, drill-down
 
 **Decision**:
-The block that shows when an agent waits on the user: the last messages before the wait, then
-the prompt (question, permission or plan review). An expanded node, a document and the foot of a
+The block that shows when an agent waits on the user: the last things the agent said or did
+before the wait, then the prompt (question, permission or plan review). It is for the first
+wait. An expanded node, a document and the foot of a
 session show it. At the session foot it takes the place of the message composer.
 _Avoid_: Checkpoint UI, prompt card
 
