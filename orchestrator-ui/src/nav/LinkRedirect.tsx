@@ -1,26 +1,25 @@
-import { Navigate, useSearchParams } from 'react-router';
-import { useComms, useCommsById } from '../api/comms';
-import { useOwnHost } from '../api/host';
-import { useWorld } from '../api/useWorld';
-import { useLayoutMode } from '../layout/useLayoutMode';
-import { resolveLinkTarget } from '../selectors/linkTargets';
-import { defaultLoc, toHref, withLoc } from './location';
-import { linkLocPatch } from './linkLoc';
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router';
+import { useComms } from '../api/comms';
+import { useWorldStatus } from '../api/useWorld';
+import { useOpenLink } from './useOpenLink';
 
 /**
- * `/link?uri=<link URI>`: the place the **Link card** of that URI opens, in place of this
- * entry. A tap on a **Push notification** opens it. A target that is missing opens the desk.
+ * `/link?uri=<link URI>`: opens what the URI names in place of this entry, as `useOpenLink`
+ * does. A tap on a **Push notification** with no window open starts the app here.
  */
 export function LinkRedirect() {
   const [search] = useSearchParams();
-  const { world, status } = useWorld();
+  const { status } = useWorldStatus();
   const commsLoading = useComms().isPending;
-  const comms = useCommsById();
-  const { idPrefix } = useOwnHost();
-  const narrow = useLayoutMode() === 'narrow';
+  const openLink = useOpenLink();
+  const opened = useRef(false);
   // Until the world arrives, nothing is known to be missing.
-  if (status === 'loading' || commsLoading) return null;
-  const target = resolveLinkTarget(world, comms, search.get('uri') ?? '', idPrefix);
-  const patch = target.kind === 'missing' ? null : linkLocPatch(target, narrow);
-  return <Navigate to={toHref(withLoc(defaultLoc(), patch ?? {}))} replace />;
+  const ready = status !== 'loading' && !commsLoading;
+  useEffect(() => {
+    if (!ready || opened.current) return;
+    opened.current = true;
+    openLink(search.get('uri') ?? '', { replace: true });
+  }, [ready, openLink, search]);
+  return null;
 }

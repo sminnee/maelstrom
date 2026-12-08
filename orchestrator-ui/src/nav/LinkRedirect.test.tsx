@@ -1,11 +1,14 @@
 import { QueryClient } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ApiProvider } from '../api/ApiProvider';
 import { createFakeServer } from '../fake/fakeServer';
 import { makeAgent, makeDocument, makeTask, worldWith } from '../fake/fixtures';
 import { comm } from '../fake/seedWorld';
+import { documentTab } from '../selectors/tabs';
+import { useAppStore } from '../store/store';
+import type { BodyShow, PanelTab } from '../store/uiSlice';
 import { setViewportWidth } from '../test/setup';
 import { parseLocation, type Loc } from './location';
 import { NavRouter } from './NavRouter';
@@ -13,9 +16,17 @@ import { routesFor } from './routes';
 
 const TASK_ID = 'northwind/NORT-7';
 
-/** Open `/link?uri=<uri>` and wait for the redirect. The location it lands on, and its history. */
-async function openLink(uri: string) {
-  setViewportWidth(1920);
+/** The body and the open tabs the app had before the tap: persisted from the last visit. */
+function persisted(body: BodyShow, tabs: PanelTab[] = []) {
+  useAppStore.setState((s) => ({ ui: { ...s.ui, body, tabs } }));
+}
+
+/**
+ * Open `/link?uri=<uri>` at `width` and wait for the redirect. The location it lands on, and
+ * its history.
+ */
+async function openLink(uri: string, width = 1920) {
+  setViewportWidth(width);
   const world = worldWith({
     tasks: [makeTask({ id: TASK_ID, title: 'Add order export' })],
     agents: [makeAgent({ id: 'ag1', taskId: TASK_ID })],
@@ -38,6 +49,8 @@ async function openLink(uri: string) {
 }
 
 describe('/link', () => {
+  beforeEach(() => useAppStore.getState().reset());
+
   it.each<[string, string, (loc: Loc) => unknown, unknown]>([
     ['a task', 'mael:task/northwind/NORT-7', (l) => l.card, { kind: 'task', id: TASK_ID }],
     ['a session', 'mael:session/ag1', (l) => l.panel?.key, 'session:ag1'],
@@ -58,5 +71,26 @@ describe('/link', () => {
   it('replaces its own entry, so Back does not open it again', async () => {
     const { router } = await openLink('mael:task/northwind/NORT-7');
     expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  it('brings the desk beside a full-width panel, for a card on the wide layout', async () => {
+    persisted('rightOnly', [documentTab('doc-1')]);
+    const { loc } = await openLink('mael:task/northwind/NORT-7');
+    expect(loc.card).toEqual({ kind: 'task', id: TASK_ID });
+    expect(useAppStore.getState().ui.body).toBe('split');
+  });
+
+  it('shows the view in place of the panel, for a card on the medium layout', async () => {
+    persisted('split', [documentTab('doc-1')]);
+    const { loc } = await openLink('mael:task/northwind/NORT-7', 1100);
+    expect(loc.card).toEqual({ kind: 'task', id: TASK_ID });
+    expect(useAppStore.getState().ui.body).toBe('leftOnly');
+  });
+
+  it('shows the panel, for a document on the medium layout', async () => {
+    persisted('leftOnly');
+    const { loc } = await openLink('mael:doc/doc-1', 1100);
+    expect(loc.panel?.key).toBe('document:doc-1');
+    await waitFor(() => expect(useAppStore.getState().ui.body).toBe('split'));
   });
 });
