@@ -55,13 +55,13 @@ Before a PR, use `mael gh show-code --uncommitted`; use `--committed` for the br
 
 When the implementation is written, run this unattended sequence:
 
-1. Commit the implementation, then run the tests and checks that the change touches. Continue when they pass. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn.
-2. Write `.drafts/pr.md`: the decisions, the rationale, diagrams, and the test plan. Review reads it. For a diagram, follow the Diagrams section of `writing-for-humans`.
+1. Commit the implementation, then run the tests and checks that the change touches. Continue when they pass.
+2. Write `.drafts/pr.md`: the decisions, the rationale, diagrams, and the test plan. Review reads it. For a diagram, follow the Diagrams section of `writing-for-humans`. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="100k">Keep the task id, the .drafts/pr.md path, and that /code-review runs next.</compact-session>` and end your turn.
 3. Run `/code-review`, if the skill is available. It squashes the branch onto the current `main`, applies its fixes to the working tree, and commits them. A branch whose PR is already open gets an additive pass over the unpushed commits alone.
 4. Run the project gates on the clean tree. When a gate fails, fix it, commit the fix as `wip: gate fixes` with a body that names each fix, and run the gates again. Continue when they pass.
 5. Run `/present`, if the skill is available. It writes `<milestone>presented</milestone>`.
 6. Push with `mael gh create-pr --squash`, in the background. It rebases, runs the project's `pre_push_cmd`, then pushes. When the check fails, nothing is pushed: fix the failure and run step 6 again.
-7. Run `mael task status built`. Maelstrom moves the task to `merged` when the PR merges. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="200k">` and end your turn. When it teaches `<end-session on="pr.merged">`, write that marker in the same message.
+7. Run `mael task status built`. Maelstrom moves the task to `merged` when the PR merges. When the system prompt teaches `<compact-session>`, write `<compact-session min-tokens="100k">` and end your turn. When it teaches `<end-session on="pr.merged">`, write that marker in the same message.
 8. Run `/watch-pr` until CI passes or times out.
 
 When more work starts after step 6, run `mael gh withdraw-pr` first, then run the flow again from step 1. A CI fix inside `/watch-pr` does not withdraw.
