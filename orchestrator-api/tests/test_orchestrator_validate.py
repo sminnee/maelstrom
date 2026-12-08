@@ -118,17 +118,20 @@ def test_a_resume_of_a_running_agent_is_refused():
     assert code(validate_command(world_with(agents=[agent]), cmd)) == "invalid"
 
 
-def test_a_resume_that_compacts_takes_no_text():
-    # The compact must be the whole first turn, or the harness does not run it.
+def test_a_resume_that_compacts_may_take_text():
+    # The text is the first turn after the compaction.
     agent = make_agent(state="exited", exitCode=1)
     cmd = {"type": "agent.resume", "agentId": "agent-1", "compact": True, "text": "Go"}
-    assert code(validate_command(world_with(agents=[agent]), cmd)) == "invalid"
+    assert validate_command(world_with(agents=[agent]), cmd) is None
 
 
-def test_a_resume_compact_flag_is_a_bool():
+@pytest.mark.parametrize(
+    ("kind", "state"), [("agent.resume", "exited"), ("agent.say", "idle")]
+)
+def test_a_compact_flag_is_a_bool(kind, state):
     # "false" is truthy: read loosely, it would compact.
-    agent = make_agent(state="exited", exitCode=1)
-    cmd = {"type": "agent.resume", "agentId": "agent-1", "compact": "false"}
+    agent = make_agent(state=state, exitCode=1)
+    cmd = {"type": kind, "agentId": "agent-1", "text": "Go", "compact": "false"}
     assert code(validate_command(world_with(agents=[agent]), cmd)) == "invalid"
 
 

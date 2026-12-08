@@ -511,6 +511,8 @@ def normalise_stream_event(
         # replaces rather than adds — unlike the running total below.
         if context := context_of(raw):
             out.agent({"contextTokens": context})
+        # The time of the agent's newest model request: how warm its cache is.
+        out.agent({"lastRequestAt": out.event_ts or out.now})
         for block in _blocks(raw):
             if block.get("type") == "text" and _str(block.get("text")):
                 _assistant_text(
@@ -907,13 +909,13 @@ def _codex_event(
         # than adding to it. ``last`` is the newest request: the occupancy.
         total = _count(_dict(usage.get("total")).get("totalTokens"))
         last = _count(_dict(usage.get("last")).get("totalTokens"))
-        patch: Dict = {}
+        # Codex reports usage once per model request.
+        patch: Dict = {"lastRequestAt": out.event_ts or out.now}
         if total is not None:
             patch["totalTokens"] = total
         if last is not None:
             patch["contextTokens"] = last
-        if patch:
-            out.agent(patch)
+        out.agent(patch)
     elif method in _CODEX_WARNINGS:
         out.append({"type": "error", "message": _str(params.get("message"))})
     elif method == "item/autoApprovalReview/completed":

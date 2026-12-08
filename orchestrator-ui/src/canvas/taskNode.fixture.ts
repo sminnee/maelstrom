@@ -72,6 +72,7 @@ function agent(over: Partial<Agent> = {}): Agent {
     totalTokens: 148_000,
     subagentTokens: 0,
     contextTokens: 62_400,
+    lastRequestAt: '',
     taskId: 'MAEL-40',
     project: 'maelstrom',
     worktreeId: 'maelstrom-kilo',

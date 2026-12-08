@@ -91,6 +91,13 @@ def test_a_resume_takes_a_say_as_its_first_turn():
     assert first_turn([turn, rest]) == (turn, [rest])
 
 
+def test_a_say_with_an_image_is_no_first_turn():
+    """A spawn takes text only: the say runs as a step, image and all."""
+    turn = Say("a", [{"path": "/shot.png"}])
+
+    assert first_turn([turn]) == (None, [turn])
+
+
 def test_a_gated_step_is_no_first_turn():
     gated = Compact(gated=True)
 

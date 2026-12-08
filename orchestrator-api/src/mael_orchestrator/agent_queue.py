@@ -162,14 +162,15 @@ def first_turn(steps: list[AgentStep]) -> tuple[Say | Compact | None, list[Agent
     """The turn a resume gives its child at spawn, and the steps left.
 
     A compact at the head stays, marked sent: it waits for the outcome. A say
-    at the head is taken off. Else the child gets no turn, and the host picks
-    one.
+    at the head is taken off, unless it has attachments: a spawn takes text
+    only, so that say runs as a step. Else the child gets no turn, and the
+    host picks one.
     """
     head = runnable(steps)
     if isinstance(head, Compact):
         head.mark_sent()
         return head, steps
-    if isinstance(head, Say):
+    if isinstance(head, Say) and not head.attachments:
         return head, steps[1:]
     return None, steps
 
@@ -250,11 +251,18 @@ class AgentQueue:
         return holds_turns(self.running, self._steps)
 
     def put(self, *steps: AgentStep) -> None:
-        """Add ``steps`` in order, and run what can run."""
+        """Add ``steps`` in order, and run what can run.
+
+        A step that :func:`enqueue` does not add finishes at once: the stop
+        already queued covers it.
+        """
         new = self._steps
         for step in steps:
             new = enqueue(new, step)
         self._replace(new, "not queued")
+        for step in steps:
+            if not any(step is s for s in new):
+                step.finish(None)
         self._kick()
 
     def remove(self, unwanted: Callable[[AgentStep], bool]) -> None:

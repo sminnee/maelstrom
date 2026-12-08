@@ -127,6 +127,7 @@ export function makeAgent(over: Partial<Agent> = {}): Agent {
     totalTokens: 0,
     subagentTokens: 0,
     contextTokens: 0,
+    lastRequestAt: '',
     taskId: 'NORT-7',
     project: 'northwind',
     worktreeId: 'northwind-alpha',
