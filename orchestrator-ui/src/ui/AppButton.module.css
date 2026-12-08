@@ -84,10 +84,11 @@
   color: var(--seal-text);
 }
 
-/* On the narrow layout the icon sits over a caption. The width is only the
-   caption's, so five actions fit one row at 390px. An inline button keeps one line. */
+/* On the narrow layout a quiet button's icon sits over its caption. The width is
+   only the caption's, so five quiet actions fit one row at 390px. Each other
+   variant, and an inline button, keeps its icon and its word on one line. */
 @media (--narrow) {
-  .button[data-icon]:not([data-inline]) {
+  .button[data-icon][data-variant='quiet']:not([data-inline]) {
     flex-direction: column;
     gap: 0;
     min-width: var(--control);
@@ -95,7 +96,7 @@
     font-size: var(--text-caption);
     line-height: 1.3;
   }
-  .button[data-icon]:not([data-inline]) > :global(.truncate) {
+  .button[data-icon][data-variant='quiet']:not([data-inline]) > :global(.truncate) {
     max-width: 100%;
   }
 }
