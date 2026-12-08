@@ -1,5 +1,7 @@
 .error {
-  composes: error from '../newwork/NewWork.module.css';
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--seal-text);
 }
 .status {
   display: flex;

@@ -37,7 +37,9 @@
   color: var(--slate);
 }
 .error {
-  composes: error from '../newwork/NewWork.module.css';
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--seal-text);
 }
 /* The tab strip of the panel: Slate tabs, the active one in Ink at 700 over an Ink rule. */
 .tabs {

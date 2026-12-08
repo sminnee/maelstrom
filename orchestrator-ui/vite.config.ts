@@ -49,6 +49,19 @@ const serveFake: Plugin = {
   },
 };
 
+// Fails the build on a raw custom media query. See docs/dev/orchestrator-ui.md.
+const noRawCustomMedia: Plugin = {
+  name: 'mael-no-raw-custom-media',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    for (const [fileName, asset] of Object.entries(bundle)) {
+      if (asset.type !== 'asset' || !fileName.endsWith('.css')) continue;
+      const match = String(asset.source).match(/@media[^{]*\(--[\w-]+\)/);
+      if (match) this.error(`${fileName} holds a raw custom media query: ${match[0]}`);
+    }
+  },
+};
+
 export default defineConfig(({ command }) => {
   if (command === 'serve') {
     process.env.VITE_ORCHESTRATOR_PORT = new URL(orchestratorUrl).port;
@@ -59,6 +72,7 @@ export default defineConfig(({ command }) => {
       ...(fakeMode ? [serveFake] : []),
       // The jig (CONTEXT.md), on the dev server and Ladle.
       maelJig(),
+      noRawCustomMedia,
     ],
     css: {
       postcss: {

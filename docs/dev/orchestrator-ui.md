@@ -2134,7 +2134,9 @@ at a width each can be read at. The CSS names a layout by custom media: `@media 
 through `@csstools/postcss-global-data` and `postcss-custom-media`. `layout/useLayoutMode.ts`
 holds the same strings for the hook. `styles/mediaQueries.test.ts` holds the two copies equal. It
 fails on a CSS file that writes a layout breakpoint or names undefined custom media, and checks
-that each query names the same layout as the hook. In the suite, `setViewport` in `test/setup.ts` sets the width, the height and the pointer
+that each query names the same layout as the hook. Never `composes` a class from a file that uses
+custom media: the composed copy skips the plugins, so its `(--narrow)` stays raw and never matches.
+Import that file's classes and join them instead. `vite build` fails on a raw query. In the suite, `setViewport` in `test/setup.ts` sets the width, the height and the pointer
 kind that the `matchMedia` stub answers from.
 
 **The body.** On the wide and the medium layout, the top bar links Desk, Tasks, Comms, Projects
