@@ -82,8 +82,8 @@ function NodeTabs({ node, open }: { node: GraphNode; open: ScreenTab | null }) {
             aria-label={t.count ? `${t.label}, ${t.count} files` : undefined}
             onClick={() => go({ card: cardOf(node), panel: t.tab }, { replace: true })}
           >
-            <Icon name={t.icon} size={14} />
-            <span className="truncate">{t.label}</span>
+            <Icon name={t.icon} size="1em" />
+            <span>{t.label}</span>
             {!!t.count && <b>{t.count}</b>}
           </button>
         ))}

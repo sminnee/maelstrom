@@ -163,14 +163,12 @@
 /* A phone: the filters take two rows, and a row of the list puts the target
    and the time under the line, so the line keeps the width. */
 @media (--narrow) {
+  /* The row grows with its wrap, so the search does not cover the first row of the list. */
   .filters {
     flex-wrap: wrap;
-  }
-  .segments {
-    flex: 1;
-  }
-  .segment {
-    flex: 1;
+    height: auto;
+    min-height: var(--control);
+    padding-block: var(--u-half);
   }
   .search {
     flex-basis: 100%;

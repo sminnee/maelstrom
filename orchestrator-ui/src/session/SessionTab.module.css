@@ -63,6 +63,16 @@
 .state {
   flex: 0 1 auto;
 }
+/* On a phone the model and the context go first: the state is never cut. Stop is a small
+   act beside the 16px facts. */
+@media (--narrow) {
+  .state {
+    flex: none;
+  }
+  .stop {
+    font-size: var(--text-small);
+  }
+}
 .state[data-state^='awaiting'] {
   color: var(--seal-text);
 }

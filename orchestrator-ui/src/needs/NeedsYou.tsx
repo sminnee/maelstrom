@@ -108,7 +108,11 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
         <span className={look.waits === 'attention' ? styles.words : undefined}>
           {stateWords(node, look, now)}
         </span>
-        {node.task && <TaskId id={node.task.id} />}
+        {node.task && (
+          <span className="truncate">
+            <TaskId id={node.task.id} />
+          </span>
+        )}
       </div>
       {note && <p className={`${styles.said} wrap`}>{note}</p>}
       {look.waits === 'attention' ? (

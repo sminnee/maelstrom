@@ -35,3 +35,11 @@
 .field > input::placeholder {
   color: var(--slate);
 }
+
+/* On a phone the glyph is the action icon's size, as the buttons beside the field. */
+@media (--narrow) {
+  .field > svg {
+    width: var(--icon);
+    height: var(--icon);
+  }
+}

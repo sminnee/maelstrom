@@ -29,3 +29,11 @@
   border-color: var(--seal);
   color: var(--seal-text);
 }
+
+/* On a phone the glyph is the action icon's size, so Search, Back and More match Filter. */
+@media (--narrow) {
+  .button > svg {
+    width: var(--icon);
+    height: var(--icon);
+  }
+}

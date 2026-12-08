@@ -64,8 +64,10 @@
 .facts > * {
   flex: none;
 }
+/* The fact that can be cut ends in an ellipsis, not mid-glyph. */
 .facts > :global(.truncate) {
   flex: 0 1 auto;
+  min-width: 0;
 }
 .words {
   color: var(--seal-text);
