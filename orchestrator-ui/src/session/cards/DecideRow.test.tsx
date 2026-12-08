@@ -11,34 +11,29 @@ const field = () => screen.getByRole('textbox', { name: 'Deny reason' });
 
 describe('DecideRow', () => {
   // DOM order is the tab order, and it must match what the eye reads.
-  it('puts the field first, with the one button under it', () => {
+  it('puts Approve, then Deny, then the field under them', () => {
     render(<DecideRow onDecide={vi.fn()} />);
     const approve = screen.getByRole('button', { name: 'Approve' });
-    expect(precedes(field(), approve)).toBe(true);
-    expect(approve.parentElement).not.toContainElement(field());
+    const deny = screen.getByRole('button', { name: 'Deny' });
+    expect(precedes(approve, deny)).toBe(true);
+    expect(precedes(deny, field())).toBe(true);
   });
 
-  it('turns Approve into Deny while the field holds a comment, and back', async () => {
-    render(<DecideRow onDecide={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
-
-    await userEvent.type(field(), 'too risky');
-    expect(screen.getByRole('button', { name: 'Deny' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-
-    await userEvent.clear(field());
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+  it('denies with no reason while the field is empty', async () => {
+    const onDecide = vi.fn();
+    render(<DecideRow onDecide={onDecide} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    expect(onDecide).toHaveBeenCalledWith('deny', '');
   });
 
-  it('sends remember from its labelled button, and hides it while denying', async () => {
+  it('sends remember from its labelled button, and hides it while the field holds text', async () => {
     const onDecide = vi.fn();
     render(<DecideRow onDecide={onDecide} remember="Always allow `npm test`" />);
     await userEvent.click(screen.getByRole('button', { name: 'Always allow `npm test`' }));
     expect(onDecide).toHaveBeenCalledWith('remember', '');
 
     await userEvent.type(field(), 'too risky');
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Deny']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve', 'Deny']);
   });
 
   it('counts whitespace as no comment', async () => {
@@ -82,15 +77,22 @@ describe('DecideRow', () => {
   describe('on a plan review', () => {
     const planField = () => screen.getByRole('textbox', { name: 'Change or question' });
 
-    it('offers Approve alone while the field is empty', () => {
+    it('offers Approve and Change while the field is empty', () => {
       render(<DecideRow onDecide={vi.fn()} planReview />);
-      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve']);
+      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'Approve',
+        'Change',
+      ]);
     });
 
-    it('offers Ask, then Change, for a comment', async () => {
+    it('adds Ask for a comment', async () => {
       render(<DecideRow onDecide={vi.fn()} planReview />);
       await userEvent.type(planField(), 'why?');
-      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Ask', 'Change']);
+      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'Approve',
+        'Change',
+        'Ask',
+      ]);
     });
 
     it('sends Ask as ask and Change as deny, each trimmed', async () => {

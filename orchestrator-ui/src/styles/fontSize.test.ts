@@ -15,6 +15,7 @@ const TOKENS = [
   'small',
   'meta',
   'reading',
+  'prompt',
   'control',
   'code',
   'code-gutter',

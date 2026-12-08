@@ -11,15 +11,15 @@ describe('PermissionPrompt', () => {
   });
 
   // Ask is for a plan review: a question about a tool call is rare.
-  it('offers Deny alone for a comment, with no Ask', async () => {
+  it('offers no Ask for a comment', async () => {
     render(<PermissionPrompt item={item()} onDecide={vi.fn()} />);
     await userEvent.type(screen.getByRole('textbox', { name: 'Deny reason' }), 'why?');
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Deny']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve', 'Deny']);
   });
 
   it('offers remember only when the agent sent a label', () => {
     const { rerender } = render(<PermissionPrompt item={item()} onDecide={vi.fn()} />);
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve', 'Deny']);
     rerender(
       <PermissionPrompt item={item({ remember: 'Allow edits this session' })} onDecide={vi.fn()} />,
     );
