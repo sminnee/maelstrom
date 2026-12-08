@@ -3,18 +3,23 @@ import type { Document, DocumentDetail } from '../protocol/documents';
 import type { DocumentId, TaskId } from '../protocol/ids';
 import type { DocumentRow } from '../selectors/world';
 import { useApi } from './ApiProvider';
+import type { ApiClient } from './http';
 import { keys } from './keys';
 
 export interface DocumentsBody {
   documents: DocumentRow[];
 }
 
+/** The options of the documents list. */
+export const documentsQuery = (api: ApiClient) => ({
+  queryKey: keys.documents.list(),
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api.get<DocumentsBody>('/api/documents', { signal }),
+});
+
 export function useDocuments() {
   const api = useApi();
-  return useQuery({
-    queryKey: keys.documents.list(),
-    queryFn: ({ signal }) => api.get<DocumentsBody>('/api/documents', { signal }),
-  });
+  return useQuery(documentsQuery(api));
 }
 
 /** One document with its markdown, at `version`, else at its latest. */

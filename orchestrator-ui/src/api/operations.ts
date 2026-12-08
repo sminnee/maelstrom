@@ -27,7 +27,7 @@ export interface OperationStarted {
  */
 export const OPERATION_LIST_LIMIT = 200;
 
-const operationsQuery = (api: ApiClient) => ({
+export const operationsQuery = (api: ApiClient) => ({
   queryKey: keys.operations.list(),
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     api.get<OperationsBody>(`/api/operations?limit=${OPERATION_LIST_LIMIT}`, { signal }),

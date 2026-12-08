@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Worktree } from '../protocol/entities';
 import type { WorktreeId } from '../protocol/ids';
 import { useApi } from './ApiProvider';
-import { SLOW_CALL_TIMEOUT_MS } from './http';
+import { SLOW_CALL_TIMEOUT_MS, type ApiClient } from './http';
 import { keys } from './keys';
 import { useStartOperation, type OperationStarted } from './operations';
 
@@ -10,12 +10,16 @@ export interface WorktreesBody {
   worktrees: Worktree[];
 }
 
+/** The options of the worktrees list. */
+export const worktreesQuery = (api: ApiClient) => ({
+  queryKey: keys.worktrees(),
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api.get<WorktreesBody>('/api/worktrees', { signal }),
+});
+
 export function useWorktrees() {
   const api = useApi();
-  return useQuery({
-    queryKey: keys.worktrees(),
-    queryFn: ({ signal }) => api.get<WorktreesBody>('/api/worktrees', { signal }),
-  });
+  return useQuery(worktreesQuery(api));
 }
 
 const worktreeUrl = (worktreeId: WorktreeId, action = '') =>
