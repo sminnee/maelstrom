@@ -4,7 +4,10 @@ import { AppShell } from '../shell/AppShell';
 import { defaultDeskMode, FOREMAN_PATH, oldDeskRoutes, screenRoutes } from './location';
 import { LinkRedirect } from './LinkRedirect';
 
-/** The path a **Push notification** opens: `/link?uri=<link URI>`. `sw.js` names it too. */
+/**
+ * The path a **Push notification** opens when no window is open: `/link?uri=<link URI>`.
+ * `sw.js` names it too.
+ */
 const LINK_PATH = '/link';
 
 /**

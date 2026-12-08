@@ -2499,7 +2499,7 @@ uses Web Push with a Voluntary Application Server Identification (VAPID) key, th
 
 ```
 _apply ──▶ PushNotifier.mark ──2 s──▶ flush: waiting_on_user, diff
-   ──▶ PushSender ──▶ push service (Apple, Google, Mozilla) ──▶ sw.js ──▶ /link?uri=…
+   ──▶ PushSender ──▶ push service (Apple, Google, Mozilla) ──▶ sw.js ──▶ open-link, or /link?uri=…
 ```
 
 `_apply` calls `mark` when its notices name an `attention`, an `agent` or a `task`. The first
