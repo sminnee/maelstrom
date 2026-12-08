@@ -47,11 +47,15 @@ export function isOwnWorktree(worktree: Worktree, ownPrefix: string): boolean {
   return !owner || owner === ownPrefix;
 }
 
-/** The worktree's name as a reader sees it: `nato`, or `<owner>:<nato>` when another host owns it. */
+/** The worktree's name as a reader sees it: `nato`, or `<owner> / <nato>` when another host owns it. */
 export function worktreeName(worktree: Worktree, ownPrefix: string): string {
-  return isOwnWorktree(worktree, ownPrefix)
-    ? worktree.nato
-    : `${ownerOf(worktree.id)}:${worktree.nato}`;
+  const host = worktreeHost(worktree, ownPrefix);
+  return host ? `${host} / ${worktree.nato}` : worktree.nato;
+}
+
+/** The host that owns a worktree of another host, or `undefined` for this host's own. */
+export function worktreeHost(worktree: Worktree, ownPrefix: string): string | undefined {
+  return isOwnWorktree(worktree, ownPrefix) ? undefined : ownerOf(worktree.id);
 }
 
 /**

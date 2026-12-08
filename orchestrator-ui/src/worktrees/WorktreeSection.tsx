@@ -2,7 +2,8 @@ import type { Worktree } from '../protocol/entities';
 import { worktreePr, type PrReading } from '../selectors/cardPr';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
-import { branchLabel, usedByParent, worktreeName } from '../selectors/worktrees';
+import { branchLabel, usedByParent, worktreeHost } from '../selectors/worktrees';
+import { WorktreeName } from '../ui/meta/WorktreeChip';
 import { WorktreeCommands, WorktreeLinks } from './WorktreeControls';
 import styles from './WorktreeSection.module.css';
 
@@ -31,7 +32,9 @@ export function WorktreeSection({
     <section className={styles.section} aria-label="Worktree" data-testid="worktree-section">
       <span className={styles.head}>Worktree</span>
       <div className={`${styles.name} wrap`} data-testid="worktree-name" title={worktree.branch}>
-        <span className={styles.nato}>{worktreeName(worktree, idPrefix)}</span>
+        <span className={styles.nato}>
+          <WorktreeName name={worktree.nato} host={worktreeHost(worktree, idPrefix)} />
+        </span>
         {' · '}
         <span>{branchLabel(worktree)}</span>
         {parent && <span className={styles.usedBy}>{` · in use by ${parent}`}</span>}

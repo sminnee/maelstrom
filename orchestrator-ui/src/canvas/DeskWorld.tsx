@@ -5,7 +5,7 @@ import type { Worktree } from '../protocol/entities';
 import { worktreePr } from '../selectors/cardPr';
 import { attentionNodes } from '../selectors/attention';
 import { boxWords, endedBadly } from '../selectors/operations';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import { PrRef } from '../ui/meta/PrRef';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import { LaneHead } from './LaneHead';
@@ -263,6 +263,7 @@ const BoxLabel = memo(function BoxLabel({
   const { idPrefix } = useOwnHost();
   const op = useUnitOperation({ worktreeId: worktree.id });
   const pr = box.built ? worktreePr(worktree) : undefined;
+  const host = worktreeHost(worktree, idPrefix);
   return (
     <div
       className={styles.boxLabel}
@@ -282,7 +283,8 @@ const BoxLabel = memo(function BoxLabel({
           onOpen(worktree);
         }}
       >
-        {worktreeName(worktree, idPrefix)}
+        {host && <span className={styles.host}>{`${host} / `}</span>}
+        {worktree.nato}
       </button>
       {pr && <PrRef pr={pr} />}
       {op && (

@@ -9,7 +9,7 @@ import type { Worktree } from '../protocol/entities';
 import { worktreePr } from '../selectors/cardPr';
 import { nodeIdLine, nodeTitle } from '../selectors/graph';
 import { tabDeskId } from '../selectors/worktreeTabs';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import type { PanelTab } from '../store/uiSlice';
 import { CommandSet } from '../ui/CommandSet';
 import { BranchRef } from '../ui/meta/BranchRef';
@@ -54,7 +54,7 @@ export function TaskBar({
           aria-hidden="true"
         />
       )}
-      {worktree && <WorktreeChip name={worktreeName(worktree, idPrefix)} />}
+      {worktree && <WorktreeChip name={worktree.nato} host={worktreeHost(worktree, idPrefix)} />}
       {worktree?.branch && <BranchRef branch={worktree.branch} />}
       {pr && <PrRef pr={pr} />}
       {desk ? (

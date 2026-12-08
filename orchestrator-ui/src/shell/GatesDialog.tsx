@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useGateJobs } from '../api/gateJobs';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import { useAppStore } from '../store/store';
 import type { GateJob, Worktree } from '../protocol/entities';
 import { bytes } from '../protocol/bytes';
@@ -104,7 +104,7 @@ function JobRow({
       <div className={styles.line}>
         {/* Mono Means Literal: a path or a worktree name is an identifier. */}
         <span className={`${styles.where} truncate`} title={job.path}>
-          {worktree ? `${worktree.project}/${worktreeName(worktree, idPrefix)}` : job.path}
+          {worktree ? gateWhere(worktree, idPrefix) : job.path}
         </span>
         <span className={styles.head} title={job.head}>
           {job.head.slice(0, 7)}
@@ -143,4 +143,10 @@ export function GatesOverlay() {
   const closeGates = useAppStore((s) => s.closeGates);
   if (!open) return null;
   return <GatesDialog jobs={jobs} markedJobId={jobId} onClose={closeGates} />;
+}
+
+/** Where a gate job runs: `project/nato`, then the host when it is another. */
+function gateWhere(worktree: Worktree, idPrefix: string): string {
+  const host = worktreeHost(worktree, idPrefix);
+  return `${worktree.project}/${worktree.nato}${host ? ` on ${host}` : ''}`;
 }

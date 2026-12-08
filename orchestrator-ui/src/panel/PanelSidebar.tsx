@@ -1,6 +1,8 @@
+import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { laneColour, projectOrder } from '../selectors/laneColour';
 import type { ProjectGroup, TabGroup } from '../selectors/tabs';
+import { worktreeHost } from '../selectors/worktrees';
 import { usePanelNav } from './usePanelNav';
 import { actionIcon } from '../ui/actionIcons';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
@@ -25,6 +27,7 @@ export function PanelSidebar({
   const { selectGroup } = usePanelNav();
   const { world } = useWorld();
   const order = projectOrder(world);
+  const { idPrefix } = useOwnHost();
   const rows = groups.flatMap((p) => p.worktrees);
   if (rows.length === 0) return null;
 
@@ -90,7 +93,10 @@ export function PanelSidebar({
                   />
                   <span className={styles.name}>
                     {group.worktree ? (
-                      <WorktreeChip name={group.label} />
+                      <WorktreeChip
+                        name={group.worktree.nato}
+                        host={worktreeHost(group.worktree, idPrefix)}
+                      />
                     ) : (
                       <span className={styles.none}>{group.label}</span>
                     )}
