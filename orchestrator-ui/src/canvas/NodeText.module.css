@@ -27,10 +27,12 @@
   line-height: calc(16 / 13);
   color: var(--ink);
 }
+/* The facts wrap, so the state words are never the part that is cut. */
 .facts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: calc(var(--u) * 1.25);
+  gap: 0 calc(var(--u) * 1.25);
   min-width: 0;
   overflow: hidden;
   font-family: var(--font-ui);

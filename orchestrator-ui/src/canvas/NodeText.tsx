@@ -130,7 +130,7 @@ export function NodeText({
     return (
       <>
         <div className={styles.quietTitle} title={title}>
-          {look.cleanUp && <CleanUpFlag kind={look.cleanUp} iconOnly />}
+          {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
           <DriftFlag node={node} />
           {tag}
           {title}

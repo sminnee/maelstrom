@@ -1,4 +1,4 @@
-import type { DocumentLink, DocumentStatus } from '../protocol/documents';
+import type { DocumentKind, DocumentLink, DocumentStatus } from '../protocol/documents';
 import type { TaskId } from '../protocol/ids';
 import { describeDocumentStatus } from './status';
 import type { DocumentRow, WorldView } from './world';
@@ -79,9 +79,38 @@ export function nodeDocuments(
   ].filter(({ doc }) => !doc.archived);
 }
 
-/** How a document reads in the **Tab picker** and on the **Expanded node**. */
+/** How a document reads in the **Tab picker**, and as the hover words of a short label. */
 export const documentLabel = ({ doc, title }: CardDocument) =>
   `${title} v${doc.version} · ${describeDocumentStatus(doc.status)}`;
+
+/** A document's kind, as its meta line, its outline and a short label name it. */
+export const KIND_WORDS: Record<DocumentKind, string> = {
+  plan: 'Plan',
+  tasks: 'Task set',
+  pr: 'PR',
+  review: 'Review',
+  verification: 'Verification',
+  other: 'Document',
+};
+
+/**
+ * The short labels of a node's documents, in a Stage menu or on the **Expanded node**: the kind
+ * and the version, "Plan · v3". Two documents with the same words add their title, so that they
+ * stay apart: "Task set · v1 · Task 1", and two with the same title add the document id.
+ */
+export function documentMenuLabels(docs: readonly CardDocument[]): string[] {
+  const short = docs.map(({ doc }) => `${KIND_WORDS[doc.kind] ?? 'Document'} · v${doc.version}`);
+  const titled = apart(short, (label, i) => `${label} · ${docs[i]!.title}`);
+  // A menu keys its busy state on the label, so two equal titles still part: by the document id.
+  return apart(titled, (label, i) => `${label} · ${docs[i]!.doc.id}`);
+}
+
+/** `labels`, with each label that is not unique made longer by `more`. */
+function apart(labels: string[], more: (label: string, i: number) => string): string[] {
+  return labels.map((label, i) =>
+    labels.indexOf(label) !== labels.lastIndexOf(label) ? more(label, i) : label,
+  );
+}
 
 /** The current members of `doc`'s review group, in tag order. */
 export function groupOf(world: WorldView, doc: DocumentRow): DocumentRow[] {

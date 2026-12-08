@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
+import { statusWords } from '../selectors/status';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { useCardOperation } from '../console/useConsole';
 import { DecisionCard } from '../decisions/DecisionCard';
 import { useDecisionWaits } from '../decisions/useDecisionWaits';
 import { useAgentStream } from '../live/useAgentStream';
-import type { Agent, PrState, TaskStatus } from '../protocol/entities';
+import type { Agent, PrState } from '../protocol/entities';
 import { phaseLabel } from '../protocol/phase';
 import { buildEnded } from '../protocol/entities';
 import { ago, clockTime, silentFor } from '../protocol/time';
@@ -16,8 +17,8 @@ import { isLive, nodeIdLine, nodeTitle, nodeWorktree } from '../selectors/graph'
 import { endedBadly, nodeUnit, unitWords } from '../selectors/operations';
 import { documentTab } from '../selectors/tabs';
 import { recentItems, type RecentItem } from '../selectors/transcript';
-import { worktreeName } from '../selectors/worktrees';
-import { documentLabel, nodeDocuments } from '../selectors/documents';
+import { worktreeHost } from '../selectors/worktrees';
+import { documentLabel, documentMenuLabels, nodeDocuments } from '../selectors/documents';
 import { ReplyField } from '../session/ReplyField';
 import { RecentItems } from '../session/RecentItems';
 import { toolCallTitle } from '../session/toolCards';
@@ -136,7 +137,7 @@ function WorkCard({
       <div className={`${styles.facts} ${styles.statusLine}`} data-testid="node-id-line">
         {showProject && task && <span className={styles.project}>{task.project}</span>}
         <TaskId id={nodeIdLine(node)} />
-        {task && <Tag>{STATUS_WORDS[task.status] ?? task.status}</Tag>}
+        {task && <Tag>{statusWords(task.status)}</Tag>}
         <span
           className={`${styles.agentState} ${
             op
@@ -159,7 +160,7 @@ function WorkCard({
         <div className={styles.where}>
           {where && (
             <div className={styles.facts} data-testid="node-worktree">
-              <WorktreeChip name={worktreeName(where, idPrefix)} />
+              <WorktreeChip name={where.nato} host={worktreeHost(where, idPrefix)} />
               <BranchRef branch={where.branch || 'detached'} />
             </div>
           )}
@@ -208,15 +209,6 @@ function WorkCard({
   );
 }
 
-/** The words of each task status, as the tag of the card says them. */
-const STATUS_WORDS: Partial<Record<TaskStatus, string>> = {
-  todo: 'Todo',
-  'in-progress': 'In progress',
-  built: 'Built',
-  merged: 'Merged',
-  cancelled: 'Cancelled',
-};
-
 /** The words of each **PR state** that needs no clean-up. */
 const PR_WORDS: Partial<Record<PrState | '', string>> = {
   'ci-running': 'Checks run',
@@ -252,17 +244,22 @@ function Documents({ node }: { node: GraphNode }) {
   const { world } = useWorld();
   const docs = nodeDocuments(world, node.task?.id ?? null, node.agent?.id ?? null);
   if (docs.length === 0) return null;
+  const labels = documentMenuLabels(docs);
   return (
     <nav className={styles.documents} data-testid="node-documents" aria-label="Documents">
-      {docs.map((d) => (
+      {docs.map((d, i) => (
         <PanelLink
           key={`${d.doc.id}#${d.fragment ?? ''}`}
           tab={documentTab(d.doc.id, { fragment: d.fragment })}
           className={styles.document}
           icon={false}
+          // The short words are the link. Its name stays the full label.
+          aria-label={documentLabel(d)}
         >
           <Icon name="doc" />
-          <span className="truncate">{documentLabel(d)}</span>
+          <span className="truncate" title={documentLabel(d)}>
+            {labels[i]}
+          </span>
         </PanelLink>
       ))}
     </nav>

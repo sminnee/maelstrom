@@ -24,10 +24,6 @@
   flex: 1;
   min-width: 0;
 }
-.live .text > [data-testid='node-facts'] {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
 .quietTitle {
   font-family: var(--font-ui);
   font-size: var(--text-small);

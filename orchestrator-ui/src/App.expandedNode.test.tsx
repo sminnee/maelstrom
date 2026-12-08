@@ -136,8 +136,11 @@ describe('the expanded node', () => {
     expect(
       within(row)
         .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(['What is red on PR #118 v1 · draft', 'Iteration 2 v1 · awaiting review']);
+        .map((l) => [l.textContent, l.getAttribute('aria-label')]),
+    ).toEqual([
+      ['Document · v1', 'What is red on PR #118 v1 · draft'],
+      ['Task set · v1', 'Iteration 2 v1 · awaiting review'],
+    ]);
 
     await user.click(within(row).getByRole('link', { name: 'What is red on PR #118 v1 · draft' }));
 
@@ -486,7 +489,7 @@ describe('the facts and the tools of the expanded node', () => {
     );
   });
 
-  it("has the worktree's actions in its menu, and Sync and squash syncs the worktree", async () => {
+  it("has the worktree's actions in its menu, and Sync's squash option syncs the worktree", async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     // NORT-12 waits on a document review: its row names the session and the changes.
@@ -494,13 +497,9 @@ describe('the facts and the tools of the expanded node', () => {
     await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
     expect(groupLabels('Open')).toContain('Open in cmux');
     expect(groupLabels('Env')).toContain('Restart the env');
-    expect(groupLabels('Branch').slice(0, 3)).toEqual([
-      'Sync',
-      'Sync and squash',
-      'Sync and autorepair',
-    ]);
+    expect(groupLabels('Branch').slice(0, 3)).toEqual(['Sync', 'and squash', 'and autorepair']);
 
-    await user.click(menuGroup('Branch').getByRole('menuitem', { name: 'Sync and squash' }));
+    await user.click(menuGroup('Branch').getByRole('menuitem', { name: 'and squash' }));
     await waitFor(() => expect(posted(server, '/sync')).toEqual([{ mode: 'squash' }]));
   });
 
@@ -519,7 +518,10 @@ describe('the facts and the tools of the expanded node', () => {
     clickNode('MAEL-52');
     const row = within(within(expanded()).getByTestId('node-commands'));
     await user.click(await row.findByRole('button', { name: /Documents/ }));
-    await user.click(row.getByRole('menuitem', { name: /^What is red on PR #118/ }));
+    const item = row.getByRole('menuitem', { name: 'Document · v1' });
+    // The short label stands in the menu; the full label describes it.
+    expect(item).toHaveAccessibleDescription('What is red on PR #118 v1 · draft');
+    await user.click(item);
     await waitFor(() =>
       expect(
         within(tabStrip()).getByRole('tab', { selected: true }).getAttribute('data-tab-key'),

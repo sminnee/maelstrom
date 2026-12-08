@@ -25,6 +25,8 @@ export interface MenuItem {
   disabled?: boolean;
   /** A second line under the item. A disabled item says why here. */
   detail?: ReactNode;
+  /** What the item runs, with no second line: its hover words and its description. */
+  hint?: string;
   /** An option of the item above it: it has an indent and no icon. */
   sub?: boolean;
   /** The item removes work: its words are Seal text. */
@@ -122,8 +124,8 @@ export function Menu({
         </div>
       )}
       {group.items.map((item, i) => {
-        // The detail describes the item: why it is held, or what it runs.
-        const detailId = item.detail ? `${ids}-${g}-${i}` : undefined;
+        // The detail or the hint describes the item: why it is held, or what it runs.
+        const detailId = item.detail || item.hint ? `${ids}-${g}-${i}` : undefined;
         const body = (
           <>
             <span className={styles.label}>
@@ -131,10 +133,16 @@ export function Menu({
               {busy && run.item.label === item.label && <Spinner />}
               <span className={styles.words}>{words(item)}</span>
             </span>
-            {item.detail && (
+            {item.detail ? (
               <span id={detailId} className={styles.detail}>
                 {item.detail}
               </span>
+            ) : (
+              item.hint && (
+                <span id={detailId} className="srOnly">
+                  {item.hint}
+                </span>
+              )
             )}
           </>
         );
@@ -165,7 +173,10 @@ export function Menu({
             aria-disabled={held || undefined}
             aria-busy={run?.item.label === item.label && busy ? true : undefined}
             // A cut label shows in full on hover; a failed run shows its error instead.
-            title={(run?.item.label === item.label ? run.failed : undefined) ?? item.label}
+            title={
+              (run?.item.label === item.label ? run.failed : undefined) ??
+              (item.hint ? `${item.label}: ${item.hint}` : item.label)
+            }
             className={`${menuStyles.item} ${styles.item}`}
             data-sub={item.sub || undefined}
             data-danger={item.danger || undefined}

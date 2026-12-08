@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { driftFixLabel } from '../protocol/progress';
-import { documentLabel } from '../selectors/documents';
+import { documentLabel, documentMenuLabels } from '../selectors/documents';
 import type { GraphNode } from '../selectors/graph';
 import { changesTab, devEnvTab, documentTab } from '../selectors/tabs';
 import { canClose } from '../selectors/worktrees';
@@ -155,7 +155,13 @@ export function StageToolRow({
         return prLink(styles.beside!);
       case 'edit':
         return task ? (
-          <AppButton key={tool} variant="quiet" icon={<Icon name="edit" />} onClick={editTask}>
+          <AppButton
+            key={tool}
+            variant="quiet"
+            className={styles.beside}
+            icon={<Icon name="edit" />}
+            onClick={editTask}
+          >
             Edit
           </AppButton>
         ) : null;
@@ -178,6 +184,7 @@ export function StageToolRow({
           <AppButton
             key={tool}
             variant="quiet"
+            className={styles.beside}
             icon={<Icon name="play" />}
             processingChildren="Starting…"
             onClick={() => startEnv.onSelect?.()}
@@ -201,14 +208,18 @@ export function StageToolRow({
           />
         );
       case 'auto-merge':
-        return open ? <AutoMergeControl key={tool} worktree={open} /> : null;
+        return open ? (
+          <AutoMergeControl key={tool} worktree={open} className={styles.beside} />
+        ) : null;
       default:
         return null;
     }
   };
 
-  const documentItems: MenuItem[] = docs.map((d) => ({
-    label: documentLabel(d),
+  const docLabels = documentMenuLabels(docs);
+  const documentItems: MenuItem[] = docs.map((d, i) => ({
+    label: docLabels[i]!,
+    hint: documentLabel(d),
     icon: 'doc',
     onSelect: () => openTab(documentTab(d.doc.id, { fragment: d.fragment })),
   }));
