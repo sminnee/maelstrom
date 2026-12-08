@@ -721,11 +721,14 @@ The Dev env tool opens the Dev env tab of the first service that serves a page. 
 stopped, it reads "Start the env" and starts the env. The Documents tool lists the documents of
 the node in the order of the **Tab picker**, and opens the one the user picks.
 
-An unanswered node's first tool is a reply field, under the agent's recent messages.
-`recentMessages` in `selectors/transcript.ts` selects them: the last three agent messages, of any
-rank, with no tool calls. `session/RecentMessages.tsx` draws them, and a decision shows the same
-list. Until the transcript arrives, the card shows the agent's `lastMessage`, which the server
-cuts short.
+An unanswered node's first tool is a reply field, under the agent's recent items.
+`recentItems` in `selectors/transcript.ts` selects them: the last three things the agent said or
+did. These are its messages of any rank and its tool calls, and not what the user said. A call
+that raises a wait, such as `AskUserQuestion` or `ExitPlanMode`, is left out: the wait's prompt
+says it. When the list stops at a wait, the tool call just before the wait is left out too,
+because it is the call the wait asks about. `session/RecentItems.tsx` draws them, and a decision
+shows the same list. Until the transcript arrives, the card shows the agent's `lastMessage`,
+which the server cuts short.
 
 The reply field is the session tab's `MessageInput`, drawn `inline`. `useSendMessage` in
 `session/useSendMessage.ts` gives both surfaces the same send. Each holds its unsent text under
@@ -941,7 +944,7 @@ A partial message is a `message` item with `partial: true`; see "A partial messa
 - The scroll effect also keys on the length of the partial message, because it grows and adds no
   item. It is not always the last item: a message sent while the agent writes lands after it.
 - `MarkdownContent` is memoised on its source, so an unchanged card skips the markdown parse.
-- `recentMessages` skips a partial message, so the node card and the decision card show whole
+- `recentItems` skips a partial message, so the node card and the decision card show whole
   messages.
 - A message that opens with `<user-attention low>` shows in full, in small Slate text.
 
@@ -1001,15 +1004,17 @@ markdown. It does not fold: a change comment or a request for changes is the use
 and the agent acts on every event — see
 [orchestrator-server.md](orchestrator-server.md#external-events).
 
-A decision shows the last three things the agent said, then the prompt. A question
+A decision shows the last three things the agent said or did, then the prompt. A question
 follows AskUserQuestion's shape; `session/cards/QuestionPrompt.tsx` says why every answer
 sends together. A split button at the row's right end refuses the question — see `CONTEXT.md`, "Decline".
 Decline sends `agent.deny` with a fixed reason. Decline & stop sends `agent.interrupt`. A permission shows the tool input, and a plan review links to the plan. Both use one control,
-`session/cards/DecideRow.tsx`. It shows one button: Approve while the field is empty, Deny once
-it holds a comment. A plan review shows two instead, Ask then Change — see `CONTEXT.md`, "Ask".
-`decisionCall` in `session/cards/decision.ts` maps each act to the request it sends. Deny sends
-the reason as the agent's tool result, and the
-agent carries on with it. The expanded node and the document tab render the same
+`session/cards/DecideRow.tsx`. It shows Approve, then Deny, then the reason field. Deny always
+shows. A plan review names Deny "Change", and adds Ask while the field holds text — see
+`CONTEXT.md`, "Ask". `decisionCall` in `session/cards/decision.ts` maps each act to the request
+it sends. Deny sends the reason as the agent's tool result, and the agent carries on with it.
+The server refuses a deny with no reason, so `decisionCall` sends a default reason when the
+field is empty. `useDecisionWaits` in `decisions/useDecisionWaits.ts` selects the waits to draw.
+`DecisionCard` draws the first, and folds the others into one Slate row. The expanded node and the document tab render the same
 `DecisionCard`, so the two agree. A `variant` prop says which surface it draws on: `block` is the
 card, where the decision is read and the context rail is inline and open; `dock` is the band
 under a document, where the context becomes a control and the prompt loses its own border;

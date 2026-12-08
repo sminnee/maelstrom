@@ -210,6 +210,7 @@ does not call a third party for a style sheet.
 | UI text         | `--text-ui`          | UI 400          | 15/24              | 20     | Bold is 700                                       |
 | Small UI text   | `--text-small`       | UI 400          | 13/18              | 16     | Rows, buttons at 700, the low rank of agent prose |
 | Reading         | `--text-reading`     | Reading 400     | 16.5/24            | 20     | A measure of 78ch, spaced paragraphs              |
+| Prompt          | `--text-prompt`      | UI 700          | 16/24              | 20     | The question of a Decision                        |
 | Block code      | `--text-code`        | Mono 400        | 12.5/18            | 13     |                                                   |
 | Inline code     | `--text-code-inline` | Mono 400        | 0.86em             | 0.86em | On a ground-colour chip                           |
 | Label           | `--text-label`       | Mono 500        | 10.5 to 12 px / 18 | 16     | Upper case, 0.08 to 0.12em tracking, Slate        |
@@ -311,6 +312,9 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   no task, or a detached head) is one chip below its lane, in a "can close" row.
 - An expanded node is a block that floats, with the one shadow. When it holds an attention item, it
   has a Seal outline and a label in Seal text.
+- **An expanded node that waits on an agent's answer holds the Decision.** The Decision takes the
+  place of the note, and the first tool is Ink. When no Decision draws, the note and a Seal first
+  tool show. Answer later does not apply in the card.
 - The card of a node shows the tools of its stage. The first tool is the one the user most often
   needs then, as a button. The tools beside it are quiet actions, and the rest are in the menu.
   `src/canvas/stageTools.ts` holds the table of `desk.html`.
@@ -341,9 +345,12 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 ### Decision
 
 - A decision is a block with a Seal outline and a label in Seal text that names the wait kind.
+- **A Decision is for the first wait.** The other waits fold into one row below it: the count and
+  their kinds, in Slate. When the user answers the first wait or puts it aside, the next wait is
+  the Decision.
 - The last three things the agent said or did come first: small UI text in Slate, each with a
   Spray rule on its left.
-- The prompt is in the UI face at 700, 16/24.
+- The prompt is Prompt text (`--text-prompt`).
 - The action that answers is the primary button. A second action is a ghost button. Deny is a
   danger button.
 - A permission shows its command in a mono block. The deny reason is a field below the actions.
@@ -362,6 +369,9 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - The Task bar has the lane tick, the worktree, its branch and its PR, then the task id and its
   title, then the Stage tools of the node of the tab in view. It leaves out the tool that opens
   that tab.
+- The session head has the node, the title and a facts row, then Stop, then a "more" menu. The
+  menu holds Compact, the permission mode, the resume options and the end of the work. Resume
+  takes the place of Stop once the agent exited. Stop hides while a Decision shows.
 - A collapsed node that waits on the user shows its first Stage tool below its title: a 12 px
   icon and a word at 500. It is Slate on a small node, and Ink at 700 on a card. On the first
   attention item of the view it is Seal text.

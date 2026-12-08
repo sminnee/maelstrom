@@ -1719,3 +1719,15 @@ body {
   margin-top: 18px;
   padding-top: 0;
 }
+
+/* The other waits behind a Decision: one Slate row below its actions. */
+.fold {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+/* An expanded node holds the Decision in place of its note: the card's edges are the Decision's. */
+.expanded > .decision {
+  margin: 14px 0 0;
+}
