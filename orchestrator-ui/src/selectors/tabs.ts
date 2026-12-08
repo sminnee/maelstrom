@@ -202,6 +202,8 @@ export const devEnvTab = (worktreeId: WorktreeId, service: string): TabOf<'deven
 export const foremanTab: TabOf<'foreman'> = { key: 'foreman', kind: 'foreman' };
 
 export interface TabAttribution {
+  /** What `id` names: a task (or a free agent), or a worktree, which draws as its chip. */
+  kind: 'task' | 'worktree';
   /**
    * What the tab is, in one string the operator can match against: the
    * task's bare notebook id, or — for an agent with no task — its own agent
@@ -229,6 +231,7 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
       const agent = world.agents[tab.agentId];
       const task = taskForTab(world, tab);
       return {
+        kind: 'task',
         id: task?.notebookId || agent?.taskId || tab.agentId,
         agentId: tab.agentId,
         label: '',
@@ -239,6 +242,7 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
       const doc = world.documents[tab.documentId];
       const task = taskForTab(world, tab);
       return {
+        kind: 'task',
         // `tab.documentId` is the last resort, as `tab.agentId` is for a
         // session: a tab the world can tell nothing about still names itself.
         id: task?.notebookId || doc?.taskId || doc?.agentId || tab.documentId,
@@ -253,6 +257,7 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
       // By id, not nato: every project has a delta. See docs/dev/orchestrator-ui.md.
       const worktree = world.worktrees[tab.worktreeId];
       return {
+        kind: 'worktree',
         id: tab.worktreeId,
         agentId: null,
         label: 'changes',
@@ -261,6 +266,7 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
     }
     case 'devenv':
       return {
+        kind: 'worktree',
         id: tab.worktreeId,
         agentId: null,
         label: tab.service,
@@ -268,6 +274,7 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
       };
     case 'foreman':
       return {
+        kind: 'task',
         id: '',
         agentId: foremanOf(world.agents)?.id ?? null,
         label: 'Foreman',
