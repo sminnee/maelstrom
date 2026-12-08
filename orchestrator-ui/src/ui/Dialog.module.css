@@ -38,6 +38,7 @@
   display: flex;
   align-items: center;
   gap: var(--u);
+  min-width: 0;
   /* Room for the corner close, which sits outside the flow. */
   min-height: calc(var(--u) * 3.5);
   padding-right: calc(var(--edge-small) + var(--u) * 3.5 + var(--u) - var(--u-2));

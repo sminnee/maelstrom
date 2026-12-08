@@ -84,6 +84,19 @@ export function progressOf(
   };
 }
 
+/** The first open attention item of the task or its agent: the one that makes a node need the user. */
+export function openAttention(
+  task: Pick<Task, 'id'> | undefined,
+  agent: Agent | undefined,
+  attention: readonly Attention[],
+): Attention | undefined {
+  return attention.find(
+    (item) =>
+      isShown(item, agent) &&
+      ((task && item.taskId === task.id) || (agent && item.agentId === agent.id)),
+  );
+}
+
 function nodeState(
   task: TaskFacts | undefined,
   agent: Agent | undefined,
@@ -101,13 +114,8 @@ function nodeState(
   const live = agent !== undefined && isTurning(agent);
   if (task && isTerminal(task) && !live) return task.done ? 'done' : 'cancelled';
   if (agent?.state === 'exited' && agent.exitCode !== 0 && agent.exitCode !== null) return 'exited';
-  const open = attention.some(
-    (item) =>
-      isShown(item, agent) &&
-      ((task && item.taskId === task.id) || (agent && item.agentId === agent.id)),
-  );
   // A running agent asking for the user reaches them however the task is filed.
-  if (open) return 'needs-attention';
+  if (openAttention(task, agent, attention)) return 'needs-attention';
   // A built task's agent is still about: it watches CI, or does post-merge work.
   if (task && isPastBuild(task) && live) return 'finalising';
   // Awaiting merge: see docs/specs/tasks/CONTEXT.md. A merged task with

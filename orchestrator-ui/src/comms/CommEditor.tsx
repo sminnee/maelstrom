@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { TaskId } from '../ui/meta/TaskId';
 import {
   useComm,
   useComms,
@@ -477,7 +478,7 @@ function LinkedTasks({ comm }: { comm: Comm }) {
         <ul className={styles.taskList}>
           {linked.map((task) => (
             <li key={task.id} className={styles.task} data-task-id={task.id}>
-              <span className={`${styles.taskId} nowrap`}>{task.id}</span>
+              <TaskId id={task.id} />
               <span className={`${styles.taskTitle} wrap`}>{task.title}</span>
               <LandingStrip task={task} />
               <AppButton

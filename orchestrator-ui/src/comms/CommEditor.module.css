@@ -69,10 +69,6 @@
 .task:last-child {
   border-bottom: 1px solid var(--hairline);
 }
-.taskId {
-  font-family: var(--font-mono);
-  color: var(--slate);
-}
 .taskTitle {
   flex: 1 1 12rem;
   color: var(--ink);

@@ -740,7 +740,7 @@ describe('the narrow layout', () => {
     await renderApp({ viewport: 'narrow' });
     await goToPlace(userEvent.setup(), 'Tasks');
     const row = screen.getByTestId('task-list').querySelector('[data-task-id="NORT-7"]');
-    await userEvent.click(within(row as HTMLElement).getByRole('link', { name: /needs you/i }));
+    await userEvent.click(within(row as HTMLElement).getByRole('link', { name: 'Plan review' }));
     expect(await screen.findByTestId('session-tab')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ProjectRef } from '../ui/meta/ProjectRef';
+import { waitWords } from '../selectors/status';
 import type { TaskRow } from '../api/types';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
@@ -7,11 +9,11 @@ import { CommRefs } from '../canvas/NodeText';
 import type { Attention } from '../protocol/attention';
 import type { Agent, WorktreeGate } from '../protocol/entities';
 import type { TaskId as TaskIdValue } from '../protocol/ids';
-import { driftLabel, progressOf } from '../protocol/progress';
+import { driftLabel, openAttention, progressOf } from '../protocol/progress';
 import { gateOf } from '../selectors/gate';
 import { sessionTab } from '../selectors/tabs';
 import { listTasks, OPEN_STATUSES, type ListRow } from '../selectors/taskList';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import { PanelLink } from '../shell/PanelLink';
 import { Link } from 'react-router';
 import { toHref, withLoc } from '../nav/location';
@@ -301,20 +303,12 @@ function Row({
         </div>
       </td>
       <td>
-        <span className={styles.project}>
-          <span
-            className={styles.tick}
-            style={{ background: tick.colour }}
-            data-dashed={tick.dashed || undefined}
-            aria-hidden="true"
-          />
-          {task.project}
-        </span>
+        <ProjectRef name={task.project} lane={tick} />
       </td>
       <td className={styles.where}>
         <span className={styles.line}>
           {worktree ? (
-            <WorktreeChip name={worktreeName(worktree, idPrefix)} />
+            <WorktreeChip name={worktree.nato} host={worktreeHost(worktree, idPrefix)} />
           ) : (
             task.branch && <BranchRef branch={task.branch} />
           )}
@@ -323,7 +317,7 @@ function Row({
       </td>
       <td className={styles.status}>{stateCell}</td>
       <td>
-        <DeskToggle taskId={task.id} onDesk={onDesk} />
+        <DeskToggle taskId={task.id} onDesk={onDesk} hideLabel />
       </td>
     </tr>
   );
@@ -340,11 +334,14 @@ function stateCell(
   gate: WorktreeGate | null,
 ) {
   const progress = progressOf(task, agent, attention, gate);
-  const words = progress.echoesStatus ? '' : progress.words;
+  const needsYou = progress.state === 'needs-attention';
+  // The tag says "Needs you" already, so the words name the wait.
+  const wait = needsYou ? openAttention(task, agent, attention) : undefined;
+  const words = wait ? waitWords(wait.kind) : progress.echoesStatus ? '' : progress.words;
   return (
     <StatusState
       status={task.status}
-      needsYou={progress.state === 'needs-attention'}
+      needsYou={needsYou}
       // The list's one way into the panel: the state is the agent's, so it
       // opens the agent's session.
       words={agent && words ? <PanelLink tab={sessionTab(agent.id)}>{words}</PanelLink> : words}

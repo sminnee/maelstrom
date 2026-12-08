@@ -34,9 +34,24 @@
   gap: calc(var(--u) * 1.5);
 }
 .advanced summary {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.375);
+  width: max-content;
   font-size: var(--text-small);
   color: var(--slate);
   cursor: pointer;
+  list-style: none;
+}
+.advanced summary::-webkit-details-marker {
+  display: none;
+}
+/* The chevron points right while Advanced is closed, and down once open. */
+.chevron {
+  transition: transform var(--duration-fast) ease;
+}
+.advanced:not([open]) .chevron {
+  transform: rotate(-90deg);
 }
 .row {
   display: flex;

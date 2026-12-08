@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { projectLaneColour, projectOrder } from '../selectors/laneColour';
+import { FactsRow } from '../ui/meta/FactsRow';
+import { ProjectRef } from '../ui/meta/ProjectRef';
+import { statusWords } from '../selectors/status';
 import { TaskComms } from '../comms/TaskComms';
 import { ApiError, describeError } from '../api/http';
 import { useDeleteTask, useSetStatus, useTask, useUpdateTask } from '../api/tasks';
@@ -257,21 +261,25 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
         ) : (
           <>
             <DialogHeader title={task.title} onClose={leave} />
-            <div className={styles.facts}>
+            <FactsRow>
               <TaskId id={task.notebookId} />
-              <span>{task.project}</span>
+              <ProjectRef
+                className="truncate"
+                name={task.project}
+                lane={projectLaneColour(projectOrder(world), task.project)}
+              />
               {editing ? (
-                <Tag>{task.status}</Tag>
+                <Tag>{statusWords(task.status)}</Tag>
               ) : (
                 // Plain in edit mode: a Save would overwrite a menu pick with the form's older status.
                 <Menu
                   label="Set status"
-                  text={<Tag>{task.status}</Tag>}
+                  text={<Tag>{statusWords(task.status)}</Tag>}
                   groups={[
                     {
                       heading: 'Move to',
                       items: TASK_STATUSES.map((status) => ({
-                        label: status,
+                        label: statusWords(status),
                         disabled: status === task.status,
                         onSelect: () => setStatus.mutateAsync({ taskId: task.id, status }),
                       })),
@@ -281,7 +289,7 @@ function OpenTask({ task, content, place }: { task: Task; content: string; place
               )}
               {pager}
               {more}
-            </div>
+            </FactsRow>
           </>
         )}
       </OpenItemHead>

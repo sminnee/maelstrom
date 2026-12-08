@@ -69,6 +69,18 @@ export function clockTime(ts: string, now: number): string {
   return sameDay ? time : `${format(then, { weekday: 'short' })} ${time}`;
 }
 
+/**
+ * A moment as its date and time on the clock: `31 Aug, 09:18`, in the reader's locale. For a
+ * fact that holds still, such as when a task was created. An empty or unreadable `ts` gives an
+ * empty string, as `ago` does.
+ */
+export function dateTime(ts: string): string {
+  const at = parse(ts);
+  if (at === null) return '';
+  const then = new Date(at);
+  return `${format(then, { day: 'numeric', month: 'short' })}, ${format(then, { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 /** One formatted part, with the meridiem lower-cased: `7:31 pm`, not `7:31 PM`. */
 function format(at: Date, options: Intl.DateTimeFormatOptions): string {
   return (

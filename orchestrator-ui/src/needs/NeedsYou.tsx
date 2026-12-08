@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { FactsRow } from '../ui/meta/FactsRow';
 import { useOwnHost } from '../api/host';
-import { LaneTick } from '../canvas/LaneTick';
+import { useWorld } from '../api/useWorld';
 import { nodeLook, type NodeLook } from '../canvas/nodeLook';
 import { nodeNote, stateWords } from '../canvas/NodeText';
 import { NodeAction } from '../canvas/NodeAction';
@@ -8,7 +9,7 @@ import { useWaitingTool } from '../canvas/useWaitingTool';
 import { cardPr } from '../selectors/cardPr';
 import { isLive, nodeTitle, type GraphNode } from '../selectors/graph';
 import { documentTab, sessionTab } from '../selectors/tabs';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import { ReplyField } from '../session/ReplyField';
 import { PanelLink } from '../shell/PanelLink';
 import { useWaits } from '../shell/useWaits';
@@ -16,6 +17,8 @@ import { Icon } from '../ui/Icon';
 import { NodeIcon } from '../ui/NodeIcon';
 import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
 import { PrRef } from '../ui/meta/PrRef';
+import { ProjectRef } from '../ui/meta/ProjectRef';
+import { projectLaneColour, projectOrder } from '../selectors/laneColour';
 import { TaskId } from '../ui/meta/TaskId';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { useNow } from '../ui/useNow';
@@ -65,14 +68,16 @@ function Group({
   );
 }
 
-/** The lane tick and the project, then the worktree. */
+/** The project, then the worktree. */
 function Where({ node }: { node: GraphNode }) {
   const { idPrefix } = useOwnHost();
+  const { world } = useWorld();
   return (
     <>
-      <LaneTick project={node.groupId} />
-      <span className="truncate">{node.groupId}</span>
-      {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
+      <ProjectRef name={node.groupId} lane={projectLaneColour(projectOrder(world), node.groupId)} />
+      {node.worktree && (
+        <WorktreeChip name={node.worktree.nato} host={worktreeHost(node.worktree, idPrefix)} />
+      )}
     </>
   );
 }
@@ -99,12 +104,12 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
         <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={20} decorative />
         <div className={styles.headText}>
           <h3 className={styles.title}>{nodeTitle(node, idPrefix)}</h3>
-          <div className={styles.facts}>
+          <FactsRow className={styles.facts}>
             <Where node={node} />
-          </div>
+          </FactsRow>
         </div>
       </div>
-      <div className={styles.facts}>
+      <FactsRow className={styles.facts}>
         <span className={look.waits === 'attention' ? styles.words : undefined}>
           {stateWords(node, look, now)}
         </span>
@@ -113,7 +118,7 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
             <TaskId id={node.task.id} />
           </span>
         )}
-      </div>
+      </FactsRow>
       {note && <p className={`${styles.said} wrap`}>{note}</p>}
       {look.waits === 'attention' ? (
         <Answer node={node} primary={primary} />
@@ -164,11 +169,13 @@ function CleanUpRow({ node }: { node: GraphNode }) {
       <NodeIcon state={look.mark} built={look.built} waits={look.waits} size={14} decorative />
       <div className={styles.rowText}>
         <span className={styles.rowTitle}>{nodeTitle(node, idPrefix)}</span>
-        <span className={styles.facts}>
+        <FactsRow className={styles.facts} as="span">
           {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
           {pr && <PrRef pr={pr} />}
-          {node.worktree && <WorktreeChip name={worktreeName(node.worktree, idPrefix)} />}
-        </span>
+          {node.worktree && (
+            <WorktreeChip name={node.worktree.nato} host={worktreeHost(node.worktree, idPrefix)} />
+          )}
+        </FactsRow>
       </div>
       {first && <NodeAction node={node} look={look} first={first} primary={false} />}
     </div>

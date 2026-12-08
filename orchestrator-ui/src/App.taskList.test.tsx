@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { chipCount, listChips, nodeState, tabStrip, paneItem, isShowing } from './test/appHelpers';
 import { renderApp } from './test/renderApp';
 import { seedWorld } from './fake/seedWorld';
+import { makeAttention } from './fake/fixtures';
 
 describe('the task list', () => {
   const goToList = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -125,7 +126,7 @@ describe('the task list', () => {
     await goToList(user);
     expect(filterChips()).toEqual([]);
 
-    await toggleStatuses(user, 'built');
+    await toggleStatuses(user, 'Built');
     expect(screen.getByRole('radio', { name: 'Open' })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: 'All' })).not.toBeChecked();
     expect(filterChips()).toEqual(['Status: todo, in-progress']);
@@ -158,11 +159,29 @@ describe('the task list', () => {
 
   it('puts the status and the state words in one cell, an attention item as Needs you', async () => {
     await renderApp({ url: '/tasks' });
-    expect(statusOf('NORT-9')).toBe('in-progress');
+    expect(statusOf('NORT-9')).toBe('In progress');
     // NORT-7 holds a plan review: its tag reads Needs you, and its words follow in the cell.
     const cell = listRow('NORT-7')!.querySelector<HTMLElement>('[data-needs-you]')!;
     expect(cell.firstChild).toHaveTextContent('Needs you');
-    expect(within(cell).getByRole('link', { name: /needs you/i })).toBeInTheDocument();
+    // The tag says Needs you, so the words name the wait.
+    expect(within(cell).getByRole('link', { name: 'Plan review' })).toBeInTheDocument();
+  });
+
+  it('names the open wait, not an item already cleared', async () => {
+    const { server } = await renderApp({ url: '/tasks' });
+    const ids = [...Object.keys(server.world.attention), 'att-q'];
+    server.change({ kind: 'attention', ids }, (w) => {
+      const plan = Object.values(w.attention).find((a) => a.taskId === 'NORT-7')!;
+      plan.clearedAt = '2026-09-01T01:00:00Z';
+      w.attention['att-q'] = makeAttention({
+        ...plan,
+        id: 'att-q',
+        kind: 'question',
+        clearedAt: null,
+      });
+    });
+    const row = () => listRow('NORT-7') as HTMLElement;
+    expect(await within(row()).findByRole('link', { name: 'Question' })).toBeInTheDocument();
   });
 
   it('adds a task to the desk, and it is then drawn on the canvas', async () => {
@@ -227,14 +246,14 @@ describe('the task list', () => {
     await goToList(user);
 
     await user.click(screen.getByRole('checkbox', { name: 'Select NORT-9' }));
-    await bulkStatus(user, 'merged');
+    await bulkStatus(user, 'Merged');
 
     // The default filter hides done work, so the row goes. That is the filter
     // doing its job, not the move failing.
     await waitFor(() => expect(listRow('NORT-9')).toBeNull());
-    await toggleStatuses(user, 'merged');
+    await toggleStatuses(user, 'Merged');
     expect(listRow('NORT-9')).not.toBeNull();
-    expect(statusOf('NORT-9')).toBe('merged');
+    expect(statusOf('NORT-9')).toBe('Merged');
   });
 
   it('opens the editor seeded from the task, and saving writes the new title', async () => {
@@ -481,20 +500,31 @@ describe('the task list', () => {
     expect(server.world.tasks['NORT-9']?.status).toBe('todo');
   });
 
+  it("says the open task's mode and priority in words, and its creation as a date and a time", async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await goToList(user);
+    const open = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
+    const fact = (term: string) => within(open).getByText(term).nextElementSibling;
+    expect(fact('Mode')).toHaveTextContent('Auto');
+    expect(fact('Priority')).toHaveTextContent('Medium');
+    expect(fact('Created')).toHaveTextContent(/\d{1,2}:\d{2}/);
+  });
+
   it("sets the status from the open task's status tag, with no Save", async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     await goToList(user);
 
     const open = await openTask(user, 'NORT-9', 'Migrate to Postgres 16');
-    expect(within(open).getByTitle('Set status')).toHaveTextContent('in-progress');
+    expect(within(open).getByTitle('Set status')).toHaveTextContent('In progress');
     await user.click(within(open).getByTitle('Set status'));
     // The task's own status is listed, but picking it would change nothing.
-    expect(screen.getByRole('menuitem', { name: 'in-progress' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: 'In progress' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
-    await user.click(screen.getByRole('menuitem', { name: 'todo' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Todo' }));
 
     await waitFor(() => expect(server.world.tasks['NORT-9']?.status).toBe('todo'));
     const statusPosts = server.requests.filter(
@@ -503,7 +533,7 @@ describe('the task list', () => {
     expect(statusPosts.map((r) => r.body)).toEqual([{ status: 'todo' }]);
     expect(server.requests.some((r) => r.method === 'PATCH')).toBe(false);
     expect(openItem()).not.toBeNull();
-    await waitFor(() => expect(within(open).getByTitle('Set status')).toHaveTextContent('todo'));
+    await waitFor(() => expect(within(open).getByTitle('Set status')).toHaveTextContent('Todo'));
 
     // Edit starts from the status the menu set, not the one the task opened with.
     await user.click(within(open).getByRole('button', { name: 'Edit' }));
@@ -592,7 +622,7 @@ describe('the task list', () => {
     await renderApp();
     await goToList(user);
     await user.click(
-      within(listRow('NORT-7') as HTMLElement).getByRole('link', { name: /needs you/i }),
+      within(listRow('NORT-7') as HTMLElement).getByRole('link', { name: 'Plan review' }),
     );
     expect(within(tabStrip()).getByRole('tab', { selected: true })).toHaveAccessibleName(/NORT-7/);
     expect(openItem()).toBeNull();
@@ -620,6 +650,18 @@ describe('the task list', () => {
     expect(within(editor).queryByRole('textbox')).toBeNull();
     expect(within(editor).queryByRole('button', { name: 'Save' })).toBeNull();
     expect(within(editor).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('names a follows id of its own project without the project', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    server.change({ kind: 'task', ids: ['NORT-7.1'] }, (w) => {
+      w.tasks['NORT-7.1']!.follows = ['northwind/NORT-7', 'maelstrom/MAEL-40'];
+    });
+    await goToList(user);
+    const editor = await openTask(user, 'NORT-7.1', 'Build the order export');
+    const follows = within(editor).getByText('Follows').nextElementSibling as HTMLElement;
+    expect(follows).toHaveTextContent(/^NORT-7\s*maelstrom\/MAEL-40$/);
   });
 
   it('reads the command a task runs before it starts', async () => {
@@ -903,11 +945,11 @@ describe('the task list', () => {
       // NORT-9 is already in progress.
       for (const id of ['NORT-9', 'NORT-9.1', 'NORT-15']) await tick(user, id);
 
-      await bulkStatus(user, 'in-progress');
+      await bulkStatus(user, 'In progress');
 
       await waitFor(noBar);
       for (const id of ['NORT-9.1', 'NORT-15']) {
-        await waitFor(() => expect(statusOf(id)).toBe('in-progress'));
+        await waitFor(() => expect(statusOf(id)).toBe('In progress'));
       }
       const posts = server.requests.filter(
         (r) => r.method === 'POST' && r.path.endsWith('/status'),
@@ -930,7 +972,7 @@ describe('the task list', () => {
       // NORT-9 goes first, so NORT-7 moving proves the run did not stop.
       for (const id of ['NORT-9', 'NORT-7']) await tick(user, id);
 
-      await bulkStatus(user, 'todo');
+      await bulkStatus(user, 'Todo');
 
       expect(await within(bar()).findByRole('alert')).toHaveTextContent(
         '1 of 2 failed: NORT-9 has a running agent',
@@ -961,7 +1003,7 @@ describe('the task list', () => {
       expect(bar()).toHaveTextContent(`${live.length} selected`);
       expect(all).toBeChecked();
       // A hidden row is not ticked with the rest.
-      await toggleStatuses(user, 'merged');
+      await toggleStatuses(user, 'Merged');
       expect(screen.getByRole('checkbox', { name: 'Select NORT-3' })).not.toBeChecked();
 
       await user.click(all);
@@ -984,7 +1026,7 @@ describe('the task list', () => {
 
       await waitFor(() => expect(listRow('NORT-9')).toBeNull());
       noBar();
-      await toggleStatuses(user, 'merged');
+      await toggleStatuses(user, 'Merged');
       expect(screen.getByRole('checkbox', { name: 'Select NORT-9' })).not.toBeChecked();
     });
   });

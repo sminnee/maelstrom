@@ -1,4 +1,5 @@
 import { useOwnHost } from '../api/host';
+import { FactsRow } from '../ui/meta/FactsRow';
 import { useWorld } from '../api/useWorld';
 import { LaneTick } from '../canvas/LaneTick';
 import { cardOf } from '../nav/useCard';
@@ -6,7 +7,7 @@ import { useGo } from '../nav/useNav';
 import { nodeTabs, type ScreenTab } from '../panel/nodeTabs';
 import { TabPicker } from '../panel/TabPicker';
 import { nodeWorktree, type GraphNode } from '../selectors/graph';
-import { worktreeName } from '../selectors/worktrees';
+import { worktreeHost } from '../selectors/worktrees';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { BranchRef } from '../ui/meta/BranchRef';
@@ -42,11 +43,11 @@ export function ScreenHead({
             {title}
           </h1>
           {node && (
-            <div className={styles.facts}>
+            <FactsRow className={styles.facts}>
               <LaneTick project={node.groupId} />
-              {where && <WorktreeChip name={worktreeName(where, idPrefix)} />}
+              {where && <WorktreeChip name={where.nato} host={worktreeHost(where, idPrefix)} />}
               {where?.branch && <BranchRef branch={where.branch} />}
-            </div>
+            </FactsRow>
           )}
         </div>
         <IconButton

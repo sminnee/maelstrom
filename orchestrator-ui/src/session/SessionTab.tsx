@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { FactsRow } from '../ui/meta/FactsRow';
 import type { TranscriptHandlers } from './Transcript';
 import {
   useAgent,
@@ -358,7 +359,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
     </>
   );
   const facts = (
-    <div className={styles.facts} data-testid="session-head-row">
+    <FactsRow className={styles.facts} testId="session-head-row">
       {!isChild && task && <TaskId id={chrome ? task.notebookId || task.id : task.id} />}
       {!isChild && !task && <TaskId id={agent.id} />}
       <span
@@ -375,7 +376,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
           {chrome ? statusText : metaText}
         </span>
       )}
-    </div>
+    </FactsRow>
   );
   return (
     <div className={styles.session} data-testid="session-tab">

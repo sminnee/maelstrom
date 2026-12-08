@@ -1,5 +1,37 @@
+import type { AttentionKind } from '../protocol/attention';
 import type { ChipTone } from '../protocol/chipTone';
-import type { PrState } from '../protocol/entities';
+import type { PrState, TaskStatus } from '../protocol/entities';
+
+/** The words of each task status, as a tag says them. */
+const STATUS_WORDS: Record<TaskStatus, string> = {
+  todo: 'Todo',
+  'in-progress': 'In progress',
+  built: 'Built',
+  merged: 'Merged',
+  published: 'Published',
+  cancelled: 'Cancelled',
+  template: 'Template',
+};
+
+/** A task status in words: `in-progress` becomes "In progress". A value off the wire stays as it is. */
+export function statusWords(status: string): string {
+  return STATUS_WORDS[status as TaskStatus] ?? status;
+}
+
+/** The words of each kind of wait, as the state beside a "Needs you" tag says them. */
+const WAIT_WORDS: Record<AttentionKind, string> = {
+  question: 'Question',
+  permission: 'Permission',
+  plan_review: 'Plan review',
+  document_review: 'Document review',
+  agent_exited: 'Agent exited',
+  ci_failed: 'CI failed',
+};
+
+/** An attention item's kind in words: `document_review` becomes "Document review". */
+export function waitWords(kind: AttentionKind): string {
+  return WAIT_WORDS[kind] ?? kind;
+}
 
 /** A document's status in words: `awaiting-review` becomes "awaiting review". */
 export function describeDocumentStatus(status: string): string {

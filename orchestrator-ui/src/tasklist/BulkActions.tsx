@@ -1,4 +1,5 @@
 import { usePutOnDesk, useTakeOffDesk } from '../api/desk';
+import { statusWords } from '../selectors/status';
 import { useSetStatus } from '../api/tasks';
 import { deskIdForTask } from '../protocol/deskId';
 import { TASK_STATUSES } from '../protocol/entities';
@@ -66,7 +67,7 @@ export function BulkActions({
             {
               heading: 'Move to',
               items: TASK_STATUSES.map((status) => ({
-                label: status,
+                label: statusWords(status),
                 disabled: busy,
                 onSelect: () =>
                   run(

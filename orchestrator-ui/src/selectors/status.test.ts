@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { describeDocumentStatus, describePrState, prStateKey, prTone } from './status';
+import { describeDocumentStatus, describePrState, prStateKey, prTone, statusWords } from './status';
+
+describe('statusWords', () => {
+  it('keeps a value off the wire as it is', () => {
+    expect(statusWords('sideways')).toBe('sideways');
+  });
+});
 
 describe('describeDocumentStatus', () => {
   it('says a hyphenated status in words', () => {

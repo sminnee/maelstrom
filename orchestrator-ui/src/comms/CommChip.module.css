@@ -1,6 +1,6 @@
 /*
- * A comm's pill. One colour for every comm: the chip says "this feeds a comm"
- * and the codename says which. A wash of `--comm` for the fill, and no border.
+ * A comm: the `CommRef` look, one colour for every comm, with no fill. The chip says "this feeds
+ * a comm" and the codename says which.
  */
 .chip {
   display: inline-flex;
@@ -8,25 +8,18 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  box-sizing: border-box;
-  height: var(--chip);
-  padding: 0 var(--u);
-  border-radius: var(--radius-pill);
+  padding: 0;
   border: none;
-  background: color-mix(in srgb, var(--comm) 13%, transparent);
+  background: none;
   color: var(--comm);
-  font-family: var(--font-ui);
-  font-size: var(--text-meta);
-  font-weight: 700;
-  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  /* A button, but a chip: it takes the chip height, not a control's. */
+  /* A button, but a fact: it takes the line height, not a control's. */
   min-height: 0;
 }
-/* Only a button chip washes on hover: a static chip takes no click. */
 button.chip:hover {
-  background: color-mix(in srgb, var(--comm) 23%, transparent);
+  background: none;
+  text-decoration: underline;
 }
 .static {
   cursor: inherit;
