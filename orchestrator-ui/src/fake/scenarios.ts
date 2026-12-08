@@ -1453,6 +1453,19 @@ function hostDown(): Seed {
   return seed;
 }
 
+/** NORT-9's agent at rest with 152k of context, its last request an hour and a half ago. */
+function coldCache(state: 'idle' | 'exited'): Seed {
+  const seed = seedWorld();
+  const agent = seed.world.agents['d9a4c7f1']!;
+  seed.world.agents['d9a4c7f1'] = {
+    ...agent,
+    state,
+    exitCode: state === 'exited' ? 0 : null,
+    lastRequestAt: T(90),
+  };
+  return seed;
+}
+
 function signedOut(): Seed {
   const seed = seedWorld();
   seed.world.auth = { state: 'anonymous' };
@@ -1508,6 +1521,16 @@ export const SCENARIOS = {
       tabs: [sessionTab('e5b1d8c3'), devEnvTab('northwind-delta', 'web')],
       splitTabs: { 'northwind-delta': devEnvTab('northwind-delta', 'web').key },
     },
+  },
+  'cold-cache': {
+    about: 'An idle agent with a large context and a cold cache: Compact first is on.',
+    build: () => coldCache('idle'),
+    screen: at({ panel: sessionTab('d9a4c7f1') }),
+  },
+  'stopped-session': {
+    about: 'A Stopped session with a cold cache: a send resumes it, and compacts first.',
+    build: () => coldCache('exited'),
+    screen: at({ panel: sessionTab('d9a4c7f1') }),
   },
   empty: { about: 'An empty desk, with no worktree.', build: empty },
   'first-run': { about: 'A fresh install with no project: the About box.', build: firstRun },
