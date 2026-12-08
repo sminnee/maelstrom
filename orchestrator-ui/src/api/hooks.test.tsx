@@ -3,7 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { makeAgent, makeQuestionItem, makeTask, makeWorktree, worldWith } from '../fake/fixtures';
-import { createFakeServer } from '../fake/fakeServer';
+import { createFakeServer, type FakeServer } from '../fake/fakeServer';
+import type { WorldView } from '../selectors/world';
 import { useAgent, useAgents } from './agents';
 import { ApiProvider } from './ApiProvider';
 import { useAttention } from './attention';
@@ -12,7 +13,8 @@ import { useDocument, useDocuments } from './documents';
 import { useMarkSeen, useOperationLog, useOperations, useRetryOperation } from './operations';
 import { useProjects } from './projects';
 import { useTask, useTasks } from './tasks';
-import { useWorld } from './useWorld';
+import { useWorld, useWorldStatus } from './useWorld';
+import { useWorldSelect } from './worldStore';
 import { useWorktrees } from './worktrees';
 
 function harness() {
@@ -111,14 +113,14 @@ describe('useWorld', () => {
     expect(result.current.world).toBe(before);
   });
 
-  it('two readers share one table per response', async () => {
+  it('shares its tables with useWorldSelect', async () => {
     const { wrapper } = harness();
-    const { result } = renderHook(() => [useWorld(), useWorld()] as const, { wrapper });
-    await waitFor(() => expect(result.current[0].status).toBe('ready'));
-    const [first, second] = result.current;
-    for (const table of Object.keys(first.world) as (keyof typeof first.world)[]) {
-      expect(second.world[table]).toBe(first.world[table]);
-    }
+    const { result } = renderHook(
+      () => ({ read: useWorld(), agents: useWorldSelect((w) => w.agents) }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.read.status).toBe('ready'));
+    expect(result.current.agents).toBe(result.current.read.world.agents);
   });
 
   it('reports an error with its message when a required table fails', async () => {
@@ -127,6 +129,107 @@ describe('useWorld', () => {
     const { result } = renderHook(() => useWorld(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('error'));
     expect(result.current.errors[0]?.message).toBe('bad gateway');
+  });
+});
+
+describe('useWorldSelect', () => {
+  /** A reader of `select` that counts its renders. */
+  function reader<T>(select: (w: WorldView) => T) {
+    const h = harness();
+    let renders = 0;
+    const { result } = renderHook(
+      () => {
+        renders++;
+        return useWorldSelect(select);
+      },
+      { wrapper: h.wrapper },
+    );
+    /** Change the world on the server, read every list again, and give the renders since. */
+    const change = async (mutate: (world: FakeServer['world']) => void) => {
+      const before = renders;
+      mutate(h.server.world);
+      await act(async () => {
+        await h.queryClient.refetchQueries();
+      });
+      return renders - before;
+    };
+    return { ...h, result, change };
+  }
+
+  const title = (w: WorldView) => w.tasks['northwind/NORT-7']?.title;
+
+  it('a lone reader loads its slice once the lists arrive', async () => {
+    const { result } = reader(title);
+    expect(result.current).toBeUndefined();
+    await waitFor(() => expect(result.current).toBe('Add order export'));
+  });
+
+  it("a reader of one task's title does not re-render when an agent changes", async () => {
+    const { result, change } = reader(title);
+    await waitFor(() => expect(result.current).toBeDefined());
+    const renders = await change((world) => {
+      world.agents['ag1']!.lastMessage = 'Reading the tests.';
+    });
+    expect(renders).toBe(0);
+  });
+
+  it('a reader re-renders with the new value when its slice changes', async () => {
+    const { result, change } = reader(title);
+    await waitFor(() => expect(result.current).toBeDefined());
+    await change((world) => {
+      world.tasks['northwind/NORT-7']!.title = 'A new title';
+    });
+    expect(result.current).toBe('A new title');
+  });
+
+  it('an equal slice built as a new array keeps the last object', async () => {
+    const { result, change } = reader((w) => Object.keys(w.agents));
+    await waitFor(() => expect(result.current).toEqual(['ag1']));
+    const before = result.current;
+    await change((world) => {
+      world.agents['ag1']!.lastMessage = 'Reading the tests.';
+    });
+    expect(result.current).toBe(before);
+  });
+
+  it('a new select over the same world gives its own slice', async () => {
+    const { wrapper } = harness();
+    const { result, rerender } = renderHook(
+      ({ field }: { field: 'title' | 'status' }) =>
+        useWorldSelect((w) => w.tasks['northwind/NORT-7']?.[field]),
+      { wrapper, initialProps: { field: 'title' as 'title' | 'status' } },
+    );
+    await waitFor(() => expect(result.current).toBe('Add order export'));
+    rerender({ field: 'status' });
+    expect(result.current).toBe('todo');
+  });
+
+  it('a removed list empties its slice', async () => {
+    const { result, queryClient } = reader((w) => Object.keys(w.agents));
+    await waitFor(() => expect(result.current).toEqual(['ag1']));
+    act(() => queryClient.removeQueries());
+    expect(result.current).toEqual([]);
+  });
+});
+
+describe('useWorldStatus', () => {
+  it('does not re-render when the data of a loaded list changes', async () => {
+    const { server, queryClient, wrapper } = harness();
+    let renders = 0;
+    const { result } = renderHook(
+      () => {
+        renders++;
+        return useWorldStatus();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const before = renders;
+    server.world.agents['ag1']!.lastMessage = 'Reading the tests.';
+    await act(async () => {
+      await queryClient.refetchQueries();
+    });
+    expect(renders).toBe(before);
   });
 });
 
