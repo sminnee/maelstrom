@@ -84,6 +84,26 @@ describe('deriveDeck', () => {
       done: 0,
     });
   });
+
+  it('leaves out the done nodes of a worktree that can close, as the graph does', () => {
+    const closable = makeWorktree({ id: 'northwind-alpha', project: 'northwind', branch: 'old' });
+    const world = drawnWorld({
+      tasks: [
+        makeTask({ id: 'N1', project: 'northwind', status: 'merged', branch: 'old' }),
+        makeTask({ id: 'N2', project: 'northwind', status: 'merged' }),
+        makeTask({ id: 'A1', project: 'aurora', status: 'todo' }),
+      ],
+      worktrees: [closable],
+    });
+    const deck = deriveDeck(world, opts);
+    expect(deck.counts.done).toBe(1);
+    expect(
+      deck.lanes.map((l) => ({ id: l.id, count: l.count, done: l.zones.done.map((n) => n.id) })),
+    ).toEqual([
+      { id: 'aurora', count: 1, done: [] },
+      { id: 'northwind', count: 1, done: ['N2'] },
+    ]);
+  });
 });
 
 describe('deriveDeck lanes', () => {

@@ -69,6 +69,42 @@ export interface GraphGroup {
   emptyWorktrees: Worktree[];
 }
 
+/**
+ * The worktrees of a lane that can close, by nato: each worktree whose nodes are all done,
+ * then each empty worktree. The desk draws no node of a worktree that can close.
+ */
+export function closingWorktrees(
+  group: GraphGroup,
+  byId: ReadonlyMap<string, GraphNode>,
+): Worktree[] {
+  const done = new Map<Worktree, boolean>();
+  for (const id of group.nodeIds) {
+    const node = byId.get(id);
+    if (!node?.worktree) continue;
+    const settled =
+      !node.operation && (node.progress.state === 'done' || node.progress.state === 'cancelled');
+    done.set(node.worktree, (done.get(node.worktree) ?? true) && settled);
+  }
+  return [
+    ...[...done].filter(([w, all]) => all && !w.isClosed && w.nato !== '_main').map(([w]) => w),
+    ...group.emptyWorktrees,
+  ].sort((a, b) => a.nato.localeCompare(b.nato));
+}
+
+/** The ids of the nodes the desk draws: each node, less those of a worktree that can close. */
+export function drawnNodeIds(graph: Graph): Set<string> {
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const drawn = new Set<string>();
+  for (const group of graph.groups) {
+    const closing = new Set(closingWorktrees(group, byId));
+    for (const id of group.nodeIds) {
+      const node = byId.get(id);
+      if (node && !(node.worktree && closing.has(node.worktree))) drawn.add(id);
+    }
+  }
+  return drawn;
+}
+
 export interface GraphEdge {
   id: string;
   source: TaskId;

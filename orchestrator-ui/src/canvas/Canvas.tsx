@@ -1,3 +1,5 @@
+import { activeFilterCount } from '../selectors/filterCount';
+import { noListFilters } from '../selectors/taskList';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
@@ -215,6 +217,19 @@ export function Canvas() {
         <AppButton icon={actionIcon('retry')} onClick={retry}>
           Retry
         </AppButton>
+      </div>
+    );
+  }
+
+  // An empty desk draws no graph: its zone columns alone would scroll sideways.
+  if (packed.stops.length === 0 && packed.lanes.every((lane) => lane.closable.length === 0)) {
+    return (
+      <div className={styles.canvas} data-testid="canvas">
+        <div className={`${styles.frame} ${styles.empty}`} data-testid="canvas-empty">
+          {activeFilterCount('desk', filters, noListFilters()) > 0
+            ? 'Nothing matches the filters.'
+            : 'Nothing on the desk.'}
+        </div>
       </div>
     );
   }
