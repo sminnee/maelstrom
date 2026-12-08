@@ -23,16 +23,20 @@ self.addEventListener('push', (event) => {
   event.waitUntil(Promise.all([shown, badge.catch(() => {})]));
 });
 
-// A tap opens `/link?uri=…`, which the app resolves as a link card does.
+// A tap with a window open brings it to the front and sends it `{type: 'open-link', uri}`:
+// `push/openLinkMessages.ts` opens the URI in place, with no page load. With no window open,
+// it opens `/link?uri=…`, which the app resolves as a link card does.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const uri = event.notification.data && event.notification.data.uri;
-  const url = uri ? `/link?uri=${encodeURIComponent(uri)}` : '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      const open = windows.find((w) => 'navigate' in w);
-      if (open) return open.navigate(url).then((w) => (w || open).focus());
-      return self.clients.openWindow(url);
+      const open = windows.find((w) => w.focused) || windows[0];
+      if (open) {
+        if (uri) open.postMessage({ type: 'open-link', uri });
+        return open.focus();
+      }
+      return self.clients.openWindow(uri ? `/link?uri=${encodeURIComponent(uri)}` : '/');
     }),
   );
 });

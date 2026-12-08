@@ -13,6 +13,7 @@ import { useLayoutMode } from '../layout/useLayoutMode';
 import { useBody } from '../layout/useBody';
 import { useLocSync } from '../nav/useLocSync';
 import { usePushSync } from '../push/usePushSync';
+import { useOpenLinkMessages } from '../push/openLinkMessages';
 import { usePresenceReports } from '../push/presence';
 import { useLoc } from '../nav/useNav';
 import { useAppStore } from '../store/store';
@@ -45,6 +46,7 @@ const clamp = (width: number) =>
 export function AppShell() {
   useLocSync();
   usePushSync();
+  useOpenLinkMessages();
   usePresenceReports();
   if (useLayoutMode() === 'narrow') return <MobileShell />;
   return <BodyShell />;
