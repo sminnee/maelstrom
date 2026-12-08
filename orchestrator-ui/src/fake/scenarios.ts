@@ -26,6 +26,7 @@ import {
 import { askReason } from '../session/cards/decision';
 import { faultKey } from './operations';
 import { mockupWorld } from './mockupWorld';
+import { session as mockSession } from '../../brand/mockups/desk-data.js';
 import { comm, seedWorld, T, task, type Seed } from './seedWorld';
 import { defaultLoc, toHref, withLoc, type LocPatch } from '../nav/location';
 import { changesTab, devEnvTab, sessionTab } from '../selectors/tabs';
@@ -1571,6 +1572,12 @@ export const SCENARIOS = {
   mockup: {
     about: 'The desk of the brand mockups, from their data file, for the fidelity check.',
     build: mockupWorld,
+  },
+  'mockup-asks': {
+    about:
+      "The mockups' asks state: the session waits on its plan review, a permission and a question.",
+    build: () => mockupWorld({ asks: true }),
+    screen: at({ panel: sessionTab(mockSession.agent) }),
   },
 } satisfies Record<string, Scenario>;
 

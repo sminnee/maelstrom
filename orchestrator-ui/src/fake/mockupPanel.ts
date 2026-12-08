@@ -7,7 +7,13 @@ import {
 } from '../../brand/mockups/views-data.js';
 import type { Document } from '../protocol/documents';
 import type { BranchCommit, FileDiff, FileGroup, WorktreeChanges } from '../protocol/entities';
-import type { Transcript, TranscriptItem } from '../protocol/transcript';
+import type {
+  PermissionRequestItem,
+  PlanReviewItem,
+  QuestionItem,
+  Transcript,
+  TranscriptItem,
+} from '../protocol/transcript';
 import { makeDocument } from './fixtures';
 import { T } from './seedWorld';
 
@@ -89,6 +95,77 @@ function itemOf(entry: MockEntry, id: string, ts: string): TranscriptItem {
     case 'link':
       return say(`[${entry.title}](mael:task/maelstrom/${entry.id})`);
   }
+}
+
+/** A wait of the asks state: its attention kind, the words of its item, and its item. */
+export interface MockupWait {
+  kind: 'plan_review' | 'permission' | 'question';
+  summary: string;
+  item: PlanReviewItem | PermissionRequestItem | QuestionItem;
+}
+
+/**
+ * The asks state of the session: what the agent said, then three waits. The first is the
+ * plan review of `session.decision`; a permission and a question wait behind it.
+ */
+export function mockupWaits(planId: string): { said: TranscriptItem[]; waits: MockupWait[] } {
+  const { decision } = session;
+  const said = decision.said.map((markdown, i): TranscriptItem => ({
+    id: `mock-said-${i}`,
+    ts: T(0),
+    type: 'message',
+    role: 'assistant',
+    markdown,
+  }));
+  const waits: MockupWait[] = [
+    {
+      kind: 'plan_review',
+      summary: decision.wait,
+      item: {
+        id: 'mock-wait-plan',
+        ts: T(0),
+        type: 'plan_review',
+        requestId: `req-${session.agent}`,
+        documentId: planId,
+      },
+    },
+    {
+      kind: 'permission',
+      summary: 'Screenshot the asks state',
+      item: {
+        id: 'mock-wait-perm',
+        ts: T(0),
+        type: 'permission_request',
+        requestId: `req-${session.agent}-perm`,
+        tool: 'Bash',
+        input: { command: 'agent-browser screenshot desk.html#session=asks' },
+        description: 'Screenshot the asks state',
+        remember: 'Always allow Bash(agent-browser screenshot:*)',
+      },
+    },
+    {
+      kind: 'question',
+      summary: 'Which view opens first?',
+      item: {
+        id: 'mock-wait-q',
+        ts: T(0),
+        type: 'question',
+        requestId: `req-${session.agent}-q`,
+        questions: [
+          {
+            question: 'Which view opens first?',
+            header: 'View',
+            multiSelect: false,
+            options: [
+              { label: 'Graph', description: 'The desk as lanes and nodes.' },
+              { label: 'Kanban', description: 'The desk as columns of zones.' },
+            ],
+          },
+        ],
+      },
+    },
+  ];
+  return { said, waits };
 }
 
 /** The plan's blocks as Markdown. */
