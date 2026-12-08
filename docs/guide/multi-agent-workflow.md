@@ -75,8 +75,8 @@ mael task next --run --parent "$MAEL_TASK_PARENT"   # head now actionable — la
 Then the session writes `<end-session>`, and the orchestrator terminates it.
 
 A task session that has pushed its PR writes `<end-session on="pr.merged">` instead. The
-orchestrator terminates it when the PR merges. A message from you clears that request, so a
-session you resume or talk to stays open after the merge.
+orchestrator terminates it when the PR merges, with no last turn. A message from you clears that
+request, so a session you resume or talk to stays open after the merge.
 
 Promotion consumes each draft file and wires the chain at the moment ids exist. With no follow
 flag, the set [splices](planning.md#expanding-a-chain-mid-way) in after the planning task, so
@@ -272,13 +272,30 @@ agent's spend at each one, so `mael agent cost` answers which stage the tokens w
 stopped agent as well as a live one. The orchestrator UI shows the same reading: a bar in the session transcript where each stage
 closed, and the latest stage on the agent's expanded card.
 
-At the break points — a build phase closed, review finished, PR pushed — the session writes a
-`<compact-session min-tokens="200k">` marker. When the session holds 200k tokens or more,
-Maelstrom compacts it, so the build's context does not ride into review and the CI watch.
+At the break points, the session writes a `<compact-session>` marker with a threshold:
+
+| Break point | Threshold |
+| --- | --- |
+| A build phase closed | 200k |
+| `.drafts/pr.md` written, before review | 100k |
+| A gate job runs in the background | 150k |
+| Review finished | 150k |
+| PR pushed | 100k |
+
+When the session holds that many tokens or more, Maelstrom compacts it, so the build's context
+does not ride into review and the CI watch.
 Maelstrom holds what it tells the agent (gate, PR, jig and document results) until the compact
 ends, and then delivers them in order.
 
-To compact a stopped agent as it comes back, open the menu on its Resume button and choose
+To bring a stopped agent back, type in its composer and send. The message is its first turn.
+
+When the agent is idle or stopped and holds 100k tokens or more, the composer shows a **Compact
+first** toggle. The toggle
+is on once the agent's cache has gone cold, 58 minutes after its last request: a message then
+rebuilds the whole cache, and a compaction is cheaper. With it on, the agent compacts first, and
+your message follows. You can turn it off before you send.
+
+To compact a stopped agent with no message, open the menu on its Resume button and choose
 **Resume and compact**. The agent compacts first, and then gets "Continue."
 
 To start the task again on a clean context, choose **New session** in the same menu. The new

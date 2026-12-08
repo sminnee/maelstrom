@@ -174,11 +174,17 @@ on the task session id, stops a task from being re-run. A Codex thread runs in n
 
 **Stopped session**:
 A session the daemon started whose `claude` process has ended, and which `mael agent resume` or
-the node card's Resume can bring back. The Resume menu's **Resume and compact** compacts the
+the node card's Resume can bring back. A message sent from its composer also resumes it, and is
+its first turn. The Resume menu's **Resume and compact** compacts the
 session as its first turn. A stopped session keeps its spawn record, which is what a resume reads, and its
 transcript, which says what it was doing. A session started by hand has no record and is not a
 stopped session. `mael agent list --stopped` lists them.
 _Avoid_: Closed session (a closed worktree is a different thing), ended session, dead session
+
+**Compact first**:
+The session composer's choice to compact the session before the message goes. The composer offers
+it for an idle or stopped agent with 100k tokens of context or more. It is on once the agent's
+prompt cache has gone cold: 58 minutes after its last model request. The user can turn it off.
 
 **Session id**:
 The id of the conversation running now, reported by Claude Code as `CLAUDE_CODE_SESSION_ID`. A
@@ -1109,10 +1115,11 @@ _Avoid_: session end (the removed command)
 **Conditional end**:
 An **End-session request** that waits for an **External event**, written as
 `<end-session on="pr.merged">`. The agent writes it after it pushes its PR, when it waits only for
-the merge. The orchestrator stores it per agent. When the PR watch tells `pr.merged` to that agent,
-the orchestrator ends the session at the end of that turn. A stop, an exit, or a user message
-clears it, so a session the user resumes or talks to does not end on the merge. See
-`docs/dev/orchestrator-server.md`, "An end-session request".
+the merge. The orchestrator stores it per agent. When the PR merges, the orchestrator ends the
+session and does not tell the agent of the merge: an idle agent stops at once, one mid-turn at
+the end of that turn. A stop, an exit, or a user message clears it, so a session the user resumes
+or talks to does not end on the merge. See `docs/dev/orchestrator-server.md`, "The conditional
+end".
 _Avoid_: end gate, deferred end
 
 **Milestone snapshot**:

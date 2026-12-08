@@ -666,6 +666,8 @@ joined as `AgentStep`. The rules are pure functions over the step list:
   sent is dropped: no `/compact` goes to an agent that is stopping. A stop taken out before the
   turn end, such as a merge's stop that a user message cancels, lets the compact run.
 - A gated compact replaces the gated compact already queued: the last request of a turn wins.
+- A queue holds one stop. A second stop is not added, and its waiting caller is told it went:
+  the stop already queued covers it.
 - Only a `compact` or a `say` step holds turns. `_tell` says a turn now to an agent whose queue
   holds only a gated stop or a resume, and a `say` step goes ahead of a gated stop. Before it
   stops, the agent hears what it was told. A tell to an agent not yet resumed is refused.
@@ -734,13 +736,18 @@ agent as delivered. Its callers (the gate watch, the PR watch, document verdicts
 as an error, and the queue will deliver the turn. `_tell_now` skips the queue. The compaction's
 own replies use it, so the agent hears the outcome before the queued turns.
 
-Three paths queue a compact step:
+Four paths queue a compact step:
 
 | Path | When | Reply on the outcome |
 | --- | --- | --- |
 | A compaction request | At the marker, gated on the turn end | Yes |
 | `agent.say` with `/compact` or `/compact <instructions>` | On an agent with no queue. The step sends the relay. On an agent with a queue, the relay goes now, with no step | No: the user asked, not the agent |
-| `agent.resume` with `compact: true` | Behind the `resume` step. The child gets `/compact` as its first turn | Yes |
+| `agent.say` with `compact: true` (**Compact first**) | A relay step, then a `say` step with the message. The reply comes once `/compact` is sent. When the host refuses the `/compact`, the message goes at once, and the reply is the message's | No: the message is the next turn |
+| `agent.resume` with `compact: true` | Behind the `resume` step. The child gets `/compact` as its first turn. A `say` step follows when the resume has text or attachments | Only when no `say` follows |
+
+A turn told during a Compact first waits behind its message, because the `say` step was queued
+first. A resume's text is a spawn's first turn only when it has no attachments: the spawn takes
+text only. A resume with attachments spawns with no text, and its `say` step follows.
 
 The runner waits for the outcome off the watch, so a long compaction never stops the agent's
 stream. These events end a compact step:
@@ -806,7 +813,7 @@ These events clear the condition:
 | The user sends a message from the UI | `_say`, at once |
 | The user sends a message from the TUI or `mael agent say` | `_normalise`, on `Normalised.user_said` |
 | The agent writes a plain `<end-session>` | `_normalise` |
-| The agent takes the merge | `_tell_pr_event` |
+| The merge stops the agent | `_merge_end` |
 
 An External event goes through `_tell`, shows as an `external_event` item, and keeps the
 condition.
@@ -818,23 +825,25 @@ because the first agent read may have failed.
 The PR watch tells `pr.merged` through `_tell_pr_event`. An agent with no condition gets the
 neutral body "PR #N has merged. No action needed." An armed agent whose task links another PR
 that the PR cache reads as open gets the neutral body too, and stays armed. The cache holds one
-PR per branch, so an older PR it does not hold does not count as open. An armed agent gets the body from
-`external_event.pr_merged_ending`. The server queues a gated `Stop` step with `merge=True`
-before the tell, then clears the stored condition once the agent takes the event. The
-step stops the agent at the turn end, as for a plain request. An agent mid-turn when the merge is
-told ends at that turn's end, before it reads the event.
+PR per branch, so an older PR it does not hold does not count as open.
 
-The merge tell reaches the agent, because a gated stop holds no turns (see "The agent queue"). So
-`_tell_pr_event` learns whether the host took it.
+Any other armed agent is not told. `_merge_end` queues a `Stop` step with `merge=True` and
+clears the stored condition:
 
-A user message through `_say` before that turn ends cancels the stop: `merge` marks the stop
-as the merge's, not the agent's. A TUI message shows in the stream only when its turn starts,
-which is after the stop. An agent's own `<end-session>` makes the stop its own, and a user
-message then does not cancel it.
+| Agent state | Stop |
+| --- | --- |
+| `idle` or `background`: no turn end will come | Ungated: it runs now |
+| Any other: a turn runs, or waits on the user | Gated: it runs at that turn's end |
 
-The ledger rule does not change: the merge counts as told when any agent took it. So an armed
-agent that refused the tell, while another agent of the PR took it, is not told again and stays
-armed.
+A turn told to wake the agent would rewrite its whole cache only to stop it, so the merge sends
+none. A refused ungated stop takes the step out and keeps the condition, for a redelivery.
+
+A user message through `_say` before a gated stop runs cancels it: `merge` marks the stop as the
+merge's, not the agent's. A TUI message shows in the stream only when its turn starts, which is
+after the stop. An agent's own `<end-session>` makes the stop its own, and a user message then
+does not cancel it.
+
+The merge counts as told when any agent took it or stopped.
 
 Compaction and a conditional end can share a message. The conditional end does not end the
 turn's session, so the "end wins" rule above applies only to the plain marker.
@@ -2299,11 +2308,11 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/agents/{id}/approve` | `{requestId, remember?}` | `agent.approve` | `{}` |
 | `POST /api/agents/{id}/deny` | `{requestId, reason}` | `agent.deny` | `{}` |
 | `POST /api/agents/{id}/answer` | `{requestId, answers}` | `agent.answer` | `{}` |
-| `POST /api/agents/{id}/say` | `{text, attachments?}` | `agent.say` | `{}` |
+| `POST /api/agents/{id}/say` | `{text, attachments?, compact?}` | `agent.say` | `{}` |
 | `POST /api/agents/{id}/set-mode` | `{mode}` | `agent.setMode` | `{}` |
 | `POST /api/agents/{id}/interrupt` | | `agent.interrupt` | `{}` |
 | `POST /api/agents/{id}/stop` | | `agent.stop` | `202 {operationId}` |
-| `POST /api/agents/{id}/resume` | `{text?}` | `agent.resume` | `202 {operationId}` |
+| `POST /api/agents/{id}/resume` | `{text?, attachments?, compact?}` | `agent.resume` | `202 {operationId}` |
 | `POST /api/tasks/{project}/{id}/launch` | `{model?, host?, newSession?}` | `agent.launch` | `202 {operationId}`. `host` names a **Remote host** to delegate to. `newSession` starts a **New session**, which may reopen a done task |
 | `POST /api/tasks/infer` | `{project, draft}` | `task.infer` | `{title, branch, command, mode}` |
 | `POST /api/tasks` | `{project, title?, content?, branch?, command?, mode?, priority?, model?, executeModel?, comms?, parent?, follows?, followEnds?, preAction?, postAction?, status?, schedule?, trigger?, from?, source?, launch?, host?}` | `task.create` | `202 {taskId, operationId}`, or `{taskId}` when every name is typed and there is no launch. `host` names a **Remote host** to delegate the launch to, and needs `launch` |
