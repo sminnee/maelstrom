@@ -841,13 +841,19 @@ describe('the stop button', () => {
     );
   });
 
-  it('is not offered while the agent waits on a person, whose ask comes first', async () => {
+  it('hides while a Decision shows, whose ask comes first', async () => {
     const user = userEvent.setup();
     await renderApp();
     // MAEL-52's agent is blocked on a question in the seed.
     clickNode('MAEL-52');
     await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Answer' }));
+    await user.keyboard('{Escape}');
 
+    expect(await sessionTab().findByTestId('decision')).toBeInTheDocument();
+    expect(sessionTab().queryByRole('button', { name: 'Stop' })).toBeNull();
+
+    // Put aside, the ask still comes first: Stop is back, but not to be pressed.
+    await user.click(sessionTab().getByRole('button', { name: 'Answer later' }));
     const stop = sessionTab().getByRole('button', { name: 'Stop' });
     expect(stop).toBeDisabled();
     expect(stop).toHaveAttribute(

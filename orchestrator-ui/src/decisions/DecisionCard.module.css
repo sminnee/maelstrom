@@ -6,7 +6,7 @@
 /*
  * What the agent said before it asked. This is context for the
  * decision, so it must never outrank the decision or the document under it.
- * `recentMessages` caps it at three items, but one item can be a whole message,
+ * `recentItems` caps it at three items, but one item can be a whole message,
  * so the count alone does not bound the height — the clamp below does.
  */
 .context {
@@ -189,11 +189,17 @@
 }
 .decision[data-variant='session'] [data-role='prompt-text'] {
   font-family: var(--font-ui);
-  font-size: var(--text-ui);
+  font-size: var(--text-prompt);
   font-weight: 700;
-  line-height: var(--leading-ui);
+  line-height: var(--leading-prompt);
 }
 .decision[data-variant='session'] [data-role='prompt-actions'] textarea {
   max-height: 30vh;
   overflow-y: auto;
+}
+/* The other waits, folded to one Slate line under the actions. */
+.moreWaits {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--slate);
 }

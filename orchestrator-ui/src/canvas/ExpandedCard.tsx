@@ -3,22 +3,23 @@ import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { useCardOperation } from '../console/useConsole';
 import { DecisionCard } from '../decisions/DecisionCard';
+import { useDecisionWaits } from '../decisions/useDecisionWaits';
 import { useAgentStream } from '../live/useAgentStream';
 import type { Agent, PrState, TaskStatus } from '../protocol/entities';
 import { phaseLabel } from '../protocol/phase';
 import { buildEnded } from '../protocol/entities';
 import { ago, clockTime, silentFor } from '../protocol/time';
-import type { MessageItem, TranscriptItem } from '../protocol/transcript';
+import type { TranscriptItem } from '../protocol/transcript';
 import { cardPr } from '../selectors/cardPr';
 import type { GraphNode } from '../selectors/graph';
 import { isLive, nodeIdLine, nodeTitle, nodeWorktree } from '../selectors/graph';
 import { endedBadly, nodeUnit, unitWords } from '../selectors/operations';
 import { documentTab } from '../selectors/tabs';
-import { recentMessages } from '../selectors/transcript';
+import { recentItems, type RecentItem } from '../selectors/transcript';
 import { worktreeName } from '../selectors/worktrees';
 import { documentLabel, nodeDocuments } from '../selectors/documents';
 import { ReplyField } from '../session/ReplyField';
-import { RecentMessages } from '../session/RecentMessages';
+import { RecentItems } from '../session/RecentItems';
 import { toolCallTitle } from '../session/toolCards';
 import { PanelLink } from '../shell/PanelLink';
 import { useAppStore } from '../store/store';
@@ -121,7 +122,8 @@ function WorkCard({
   // The worktree is where the agent runs, so its branch beats the frontmatter.
   const where = nodeWorktree(world, node);
   const pr = cardPr(node, where);
-  const deciding = !!agent && agent.pendingRequestIds.length > 0;
+  // A Decision draws once the agent's detail holds a wait. Until then the note shows.
+  const deciding = useDecisionWaits(agent, 'block').length > 0;
   const unanswered = node.progress.state === 'unanswered';
   // A view has at most one primary button: the first tool of an attention
   // card. A Decision on the card holds the answer, so it takes the primary.
@@ -338,11 +340,11 @@ function UnansweredBox({
   items: TranscriptItem[];
   clock: number;
 }) {
-  const recent = recentMessages(items);
+  const recent = recentItems(items);
   const age = ago(agent.lastMessageAt, clock);
   // Until the transcript arrives the agent's `lastMessage` stands in. It is
   // one message, and the server cuts it short.
-  const said: MessageItem[] =
+  const said: RecentItem[] =
     recent.length > 0
       ? recent
       : [
@@ -369,7 +371,7 @@ function UnansweredBox({
         )}
       </div>
       <div className={styles.recent} data-testid="recent-messages">
-        <RecentMessages items={said} />
+        <RecentItems items={said} />
       </div>
       <ReplyField agent={agent} />
     </section>

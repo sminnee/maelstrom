@@ -1,0 +1,23 @@
+/* Quiet prose at `--text-small`: its gaps follow the size, not `--prose-row`. */
+.said {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+
+  --prose-gap: var(--text-small);
+  --prose-gap-tight: calc(var(--text-small) / 2);
+  --prose-gap-loose: calc(var(--text-small) * 2);
+}
+/* A tool call: the tool's icon, then its command, on one mono line. */
+.call {
+  display: flex;
+  gap: var(--u-half);
+  align-items: center;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--slate);
+}
+.call > svg {
+  flex: none;
+}

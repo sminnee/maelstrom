@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TranscriptItem } from '../protocol/transcript';
-import { answeredOnCanvas, recentMessages } from './transcript';
+import { answeredOnCanvas, recentItems } from './transcript';
 
 const said = (id: string, role: 'user' | 'assistant', markdown: string): TranscriptItem => ({
   id,
@@ -30,22 +30,39 @@ const items: TranscriptItem[] = [
   said('m3', 'assistant', 'After the wait.'),
 ];
 
-describe('the recent messages', () => {
-  const ids = (opts?: Parameters<typeof recentMessages>[1]) =>
-    recentMessages(items, opts).map((i) => i.id);
+describe('the recent items', () => {
+  const ids = (opts?: Parameters<typeof recentItems>[1]) =>
+    recentItems(items, opts).map((i) => i.id);
 
-  it('returns the last three agent messages, in order', () => {
-    const long = [said('m0', 'assistant', 'Starting.'), ...items];
-    expect(recentMessages(long).map((i) => i.id)).toEqual(['m1', 'm2', 'm3']);
+  it('returns the last three things the agent said or did, in order', () => {
+    expect(ids()).toEqual(['m2', 't2', 'm3']);
   });
 
-  // `items` holds three tool calls and a user message among its messages.
-  it('leaves out tool calls and what the user said', () => {
-    expect(ids()).toEqual(['m1', 'm2', 'm3']);
+  // `items` holds a user message among the agent's messages and tool calls.
+  it('keeps tool calls and leaves out what the user said and a call that raises a wait', () => {
+    expect(ids({ count: 9 })).toEqual(['m1', 't1', 'm2', 't2', 'm3']);
   });
 
   it('stops at the wait when one is named', () => {
-    expect(ids({ before: 'req-1' })).toEqual(['m1', 'm2']);
+    expect(ids({ before: 'req-1', count: 9 })).toEqual(['m1', 't1', 'm2', 't2']);
+  });
+
+  // A permission follows the call it asks about, and its prompt shows that call.
+  it('leaves out the call a permission asks about', () => {
+    const asked: TranscriptItem[] = [
+      said('m1', 'assistant', 'Running the suite.'),
+      called('t1', 'Bash'),
+      {
+        id: 'p1',
+        ts: '',
+        type: 'permission_request',
+        requestId: 'req-2',
+        tool: 'Bash',
+        input: {},
+        description: '',
+      },
+    ];
+    expect(recentItems(asked, { before: 'req-2' }).map((i) => i.id)).toEqual(['m1']);
   });
 
   it('is empty when the named wait is unknown', () => {

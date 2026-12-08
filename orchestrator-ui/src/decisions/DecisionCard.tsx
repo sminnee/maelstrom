@@ -1,20 +1,20 @@
 import { useEffect, useId, useState } from 'react';
-import { useAgent, useAnswer, useApprove, useDeny, useInterrupt } from '../api/agents';
+import { useAnswer, useApprove, useDeny, useInterrupt } from '../api/agents';
 import type { PendingRequest } from '../api/agents';
 import { useAgentStream } from '../live/useAgentStream';
-import { Markdown } from '../markdown/Markdown';
 import type { Agent } from '../protocol/entities';
-import type { MessageItem, PlanReviewItem, TranscriptItem } from '../protocol/transcript';
+import type { PlanReviewItem, TranscriptItem } from '../protocol/transcript';
 import { documentTab, sessionTab } from '../selectors/tabs';
-import { recentMessages } from '../selectors/transcript';
+import { recentItems, type RecentItem } from '../selectors/transcript';
 import { DecideRow } from '../session/cards/DecideRow';
 import { decisionCall, type Decision } from '../session/cards/decision';
 import { PermissionPrompt } from '../session/cards/PermissionPrompt';
 import { DECLINE_REASON, QuestionPrompt } from '../session/cards/QuestionPrompt';
-import { RecentMessages } from '../session/RecentMessages';
+import { RecentItems } from '../session/RecentItems';
 import { PanelLink } from '../shell/PanelLink';
 import { useOpenPanelTab } from '../shell/useOpenPanelTab';
 import { useAppStore } from '../store/store';
+import { useDecisionWaits, type DecisionVariant as Variant } from './useDecisionWaits';
 import { waitWords } from './waitWords';
 import { AppButton } from '../ui/AppButton';
 import { IconButton } from '../ui/IconButton';
@@ -23,10 +23,10 @@ import cards from '../session/cards/cards.module.css';
 import styles from './DecisionCard.module.css';
 
 /**
- * Every decision an agent is waiting on, oldest first. Both the expanded node
- * and the document tab render this. The waits come from the agent's detail, so
- * they render with no transcript open; the context before each comes from the
- * transcript.
+ * The Decision for the first wait of an agent, then one row that names how many more wait and
+ * their kinds. The expanded node, the session and the document tab render this. When the user
+ * answers the first wait or puts it aside, the next one becomes the Decision. The waits come
+ * from `useDecisionWaits`; the context before the wait comes from the transcript.
  *
  * An agent can be blocked on several at once — see `docs/dev/agent-daemon.md`,
  * "A subagent's permission ask" — and each is answered on its own.
@@ -41,38 +41,42 @@ export function DecisionCard({
   variant?: Variant;
   /** The document this is drawn in, so a link back to it can be dropped. */
   inDocumentId?: string;
-  /** How many of the agent's last messages show before the wait. A phone shows one. */
+  /** How many of the agent's last messages and tool calls show before the wait. A phone shows one. */
   said?: number;
 }) {
   const transcript = useAgentStream(agent.id);
-  const detail = useAgent(agent.id);
-  const later = useAppStore((s) => s.ui.later);
-  const held = new Set(agent.pendingRequestIds);
-  // In the session and the dock, a wait the user put aside folds to one row instead.
-  const waits = (detail.data?.pendingRequests ?? []).filter(
-    (w) => held.has(w.requestId) && !(variant !== 'block' && later.includes(w.requestId)),
-  );
-  if (waits.length === 0) return null;
+  const [wait, ...more] = useDecisionWaits(agent, variant);
+  if (!wait) return null;
   return (
-    <>
-      {waits.map((wait) => (
-        <OneDecision
-          key={wait.requestId}
-          agent={agent}
-          wait={wait}
-          items={transcript.items}
-          variant={variant}
-          inDocumentId={inDocumentId}
-          said={said}
-        />
-      ))}
-    </>
+    <OneDecision
+      // A new wait is a new form: the answers typed for the last one do not carry over.
+      key={wait.requestId}
+      agent={agent}
+      wait={wait}
+      more={more}
+      items={transcript.items}
+      variant={variant}
+      inDocumentId={inDocumentId}
+      said={said}
+    />
+  );
+}
+
+/** The fold row: how many more waits there are, and their kinds. In Slate, with no button. */
+function MoreWaits({ waits }: { waits: PendingRequest[] }) {
+  const kinds = [...new Set(waits.map(waitWords))].join(', ');
+  const count = waits.length === 1 ? '1 more wait' : `${waits.length} more waits`;
+  return (
+    <div className={styles.moreWaits} data-testid="more-waits">
+      {count}: {kinds}
+    </div>
   );
 }
 
 function OneDecision({
   agent,
   wait,
+  more,
   items,
   variant,
   inDocumentId,
@@ -80,6 +84,7 @@ function OneDecision({
 }: {
   agent: Agent;
   wait: PendingRequest;
+  more: PendingRequest[];
   items: TranscriptItem[];
   variant: Variant;
   inDocumentId?: string;
@@ -92,7 +97,7 @@ function OneDecision({
   const openPanelTab = useOpenPanelTab();
   const answerLater = useAppStore((s) => s.answerLater);
   const requestId = wait.requestId;
-  const before = recentMessages(items, { before: requestId, count: said });
+  const before = recentItems(items, { before: requestId, count: said });
   const decide = async (decision: Decision, reason: string) => {
     const call = decisionCall(decision, reason);
     if (call.act === 'approve')
@@ -121,9 +126,7 @@ function OneDecision({
             </span>
             <IconButton icon="close" label="Answer later" onClick={() => answerLater(requestId)} />
           </div>
-          {before.map((m) => (
-            <Markdown key={m.id} source={m.markdown} className={styles.said} />
-          ))}
+          <RecentItems items={before} className={styles.said} />
         </>
       ) : (
         before.length > 0 && <ContextRail items={before} variant={variant} />
@@ -140,6 +143,7 @@ function OneDecision({
       {wait.type === 'plan_review' && (
         <PlanReview item={wait} onDecide={decide} inDocumentId={inDocumentId} />
       )}
+      {more.length > 0 && <MoreWaits waits={more} />}
       {variant === 'dock' && (
         <IconButton icon="close" label="Answer later" onClick={() => answerLater(requestId)} />
       )}
@@ -148,18 +152,13 @@ function OneDecision({
 }
 
 /**
- * Which surface the decision is drawn on. `block` is the expanded node card,
- * where the context explains the ask on sight. `dock` is the band under a
- * document, where the context is a control. `session` is the foot of a session,
- * in place of the composer: the wait kind and Answer later, then the last
- * things the agent said, each on a rule.
- */
-type Variant = 'block' | 'dock' | 'session';
-
-/**
- * The context before a wait: the last things the agent said.
+ * The context before a wait: the last things the agent said or did.
  *
- * `recentMessages` caps this at three items, but an item may be a whole message,
+ * On the `block`, the expanded node card, the context explains the ask on sight. On the `dock`,
+ * the band under a document, it is a control. The `session` draws it itself: the wait kind and
+ * Answer later, then the last things the agent said or did, each on a rule.
+ *
+ * `recentItems` caps this at three items, but an item may be a whole message,
  * so three items can still fill the pane. Each surface bounds that differently:
  * the block clamps the rail to about ten lines, and the dock opens it as a sheet.
  *
@@ -167,7 +166,7 @@ type Variant = 'block' | 'dock' | 'session';
  * not: view state is not held. Unsent input is — see `docs/dev/orchestrator-ui.md`,
  * "Holding what was typed".
  */
-function ContextRail({ items, variant }: { items: MessageItem[]; variant: Variant }) {
+function ContextRail({ items, variant }: { items: RecentItem[]; variant: Variant }) {
   return variant === 'dock' ? <DockedContext items={items} /> : <InlineContext items={items} />;
 }
 
@@ -178,7 +177,7 @@ function ContextRail({ items, variant }: { items: MessageItem[]; variant: Varian
  * Overlap Test. Escape closes it, because anything that covers the page must
  * give the page back from the keyboard.
  */
-function DockedContext({ items }: { items: MessageItem[] }) {
+function DockedContext({ items }: { items: RecentItem[] }) {
   const [open, setOpen] = useState(false);
   const sheetId = useId();
 
@@ -209,7 +208,7 @@ function DockedContext({ items }: { items: MessageItem[] }) {
       </AppButton>
       {open && (
         <div className={styles.sheet} id={sheetId} data-testid="decision-context">
-          <RecentMessages items={items} />
+          <RecentItems items={items} />
         </div>
       )}
     </div>
@@ -223,7 +222,7 @@ function DockedContext({ items }: { items: MessageItem[] }) {
  * `<details>` removes context they have already read. Distinct from expanding
  * the clamp, which `useExpandableClamp` owns.
  */
-function InlineContext({ items }: { items: MessageItem[] }) {
+function InlineContext({ items }: { items: RecentItem[] }) {
   const { expanded, collapse, bodyProps } = useExpandableClamp([items]);
 
   return (
@@ -237,7 +236,7 @@ function InlineContext({ items }: { items: MessageItem[] }) {
     >
       <summary className={styles.contextHead}>Before this</summary>
       <div className={styles.contextBody} {...bodyProps}>
-        <RecentMessages items={items} />
+        <RecentItems items={items} />
       </div>
       {expanded && (
         <AppButton

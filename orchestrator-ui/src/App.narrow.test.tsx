@@ -546,7 +546,7 @@ describe('the narrow layout', () => {
     expect(status).not.toHaveTextContent('maelstrom/zcxi');
   });
 
-  it('hides Stop while a Decision shows, and the Decision shows the last message alone', async () => {
+  it('hides Stop while a Decision shows, with the last thing said alone, and folds a second wait', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp({ viewport: 'narrow' });
     // MAEL-52 waits on a question in the seed.
@@ -557,8 +557,11 @@ describe('the narrow layout', () => {
     expect(
       within(screen.getByTestId('session-status')).queryByRole('button', { name: 'Stop' }),
     ).toBeNull();
+    // The message before the question, and not the Read call before that.
+    expect(tab.getByTestId('decision')).toHaveTextContent('Two grouping defaults are plausible');
+    expect(tab.getByTestId('decision')).not.toHaveTextContent('PRODUCT.md');
 
-    // A second wait, after a second message: its Decision shows that message alone.
+    // A second wait folds to one row under the first Decision.
     const agentId = 'b7d2e4a0';
     act(() => {
       server.append(agentId, {
@@ -582,9 +585,11 @@ describe('the narrow layout', () => {
         w.agents[agentId] = { ...a, pendingRequestIds: [...a.pendingRequestIds, 'req-new'] };
       });
     });
-    const second = () => tab.getAllByTestId('decision')[1]!;
-    await waitFor(() => expect(second()).toHaveTextContent('Branch first reads well'));
-    expect(second()).not.toHaveTextContent('Two grouping defaults are plausible');
+    await waitFor(() =>
+      expect(tab.getByTestId('more-waits')).toHaveTextContent('1 more wait: Permission'),
+    );
+    expect(tab.getAllByTestId('decision')).toHaveLength(1);
+    expect(tab.getByTestId('decision')).toHaveTextContent('Should the canvas group');
   });
 
   it('answers a waiting agent from the deck, so a checkpoint is clearable on a phone', async () => {

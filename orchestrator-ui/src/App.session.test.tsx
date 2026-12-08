@@ -195,18 +195,43 @@ describe('the session tab', () => {
     await waitFor(() => expect(nodeState('MAEL-52')).not.toBe('needs-attention'));
   });
 
+  it('draws one Decision for the first of three waits, folds the others, and answering draws the next', async () => {
+    const user = userEvent.setup();
+    await renderApp({ scenario: 'mockup-asks', url: '/desk/graph?panel=session/a7f3c210' });
+    const tab = within(await screen.findByTestId('session-tab'));
+    const decision = await tab.findByTestId('decision');
+    expect(tab.getAllByTestId('decision')).toHaveLength(1);
+    expect(decision).toHaveAttribute('data-kind', 'plan_review');
+    expect(tab.getByTestId('more-waits')).toHaveTextContent('2 more waits: Permission, Question');
+
+    await user.click(within(decision).getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(tab.getByTestId('decision')).toHaveAttribute('data-kind', 'permission_request'),
+    );
+    expect(tab.getByTestId('more-waits')).toHaveTextContent('1 more wait: Question');
+  });
+
   it('puts a wait aside with Answer later, and Review brings it back; a new wait shows at once', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
+    // MAEL-52's agent.
+    const agentId = 'b7d2e4a0';
+    // The agent row names another wait than the question put aside.
+    server.change({ kind: 'agent', ids: [agentId] }, (w) => {
+      w.agents[agentId] = { ...w.agents[agentId]!, waitingOn: 'Run the tests' };
+    });
     clickNode('MAEL-52');
     await user.click(within(expanded()).getByRole('link', { name: 'Answer' }));
     await user.keyboard('{Escape}');
     const tab = within(tabBody());
 
     await user.click(tab.getByRole('button', { name: 'Answer later' }));
-    // The composer comes back below one row that names the wait.
+    // The composer comes back below one row that names the wait: its kind and its own words.
     expect(tab.queryByTestId('decision')).toBeNull();
-    expect(tab.getByTestId('waits-row')).toHaveTextContent('Question');
+    const row = tab.getByTestId('waits-row');
+    expect(row).toHaveTextContent('Question');
+    expect(row).toHaveTextContent('Should the canvas group by project or by branch first?');
+    expect(row).not.toHaveTextContent('Run the tests');
     expect(tab.getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
     // Put aside, not answered: the node still needs the user.
     expect(nodeState('MAEL-52')).toBe('needs-attention');
@@ -218,8 +243,6 @@ describe('the session tab', () => {
     // Put aside again; a new wait has a new request id, so its Decision shows.
     await user.click(tab.getByRole('button', { name: 'Answer later' }));
     expect(tab.getByTestId('waits-row')).toBeInTheDocument();
-    // MAEL-52's agent.
-    const agentId = 'b7d2e4a0';
     server.append(agentId, {
       id: 'b7d2e4a0-perm',
       ts: '',
@@ -253,14 +276,12 @@ describe('the session tab', () => {
         w.agents[agentId] = {
           ...a,
           pendingRequestIds: [...a.pendingRequestIds, 'req-unread'],
-          waitingOn: 'Run the migration',
+          contextTokens: 91_000,
         };
       });
     });
-    // The world list has landed once the waits row says what the agent now waits on.
-    await waitFor(() =>
-      expect(tab.getByTestId('waits-row')).toHaveTextContent('Run the migration'),
-    );
+    // The world list has landed once the head shows the new context size.
+    await waitFor(() => expect(tab.getByTestId('session-head-row')).toHaveTextContent('91k ctx'));
     expect(tab.getByRole('textbox', { name: 'Message to agent' })).toBeInTheDocument();
     expect(tab.queryByTestId('decision')).toBeNull();
   });
