@@ -66,6 +66,13 @@
 .beside:hover {
   color: var(--ink);
 }
+/* A tool that is a button (Edit, Start the env, Auto-merge) drops the button's padding and
+   fill, so it sits as the links do. */
+.named button.beside {
+  padding: 0;
+  border: 0;
+  background: none;
+}
 /* The Task bar's row: one line that does not shrink, so the task's title gives way. */
 .tools[data-one-line] {
   flex: none;

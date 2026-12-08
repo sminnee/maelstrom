@@ -29,7 +29,7 @@ export const TOOL_WORDS: Partial<
   'review-plan': { icon: 'doc', label: 'Review the plan' },
   review: { icon: 'doc', label: 'Review' },
   answer: { icon: 'comment', label: 'Answer' },
-  reply: { icon: 'comment', label: 'Reply' },
+  reply: { icon: 'send', label: 'Reply' },
 };
 
 /** Each tool that opens a panel tab: the Task bar leaves out the one whose tab is in view. */

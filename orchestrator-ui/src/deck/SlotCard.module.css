@@ -16,6 +16,10 @@
   box-shadow: var(--shadow-float);
   color: var(--ink);
 }
+/* The card takes focus only to receive keys. Its border shows that it is open. */
+.card:focus-visible {
+  outline: none;
+}
 .card[data-waits='attention'] {
   border-color: var(--seal);
 }

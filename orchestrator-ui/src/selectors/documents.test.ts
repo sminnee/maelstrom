@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeDocument, worldWith } from '../fake/fixtures';
-import { documentLabel, linksByFragment, nodeDocuments } from './documents';
+import { documentLabel, documentMenuLabels, linksByFragment, nodeDocuments } from './documents';
 
 describe('linksByFragment', () => {
   it('lists the whole document first, then each fragment in heading order', () => {
@@ -69,5 +69,37 @@ describe('nodeDocuments', () => {
     expect(read(nodeDocuments(world, null, 'free'))).toEqual([
       ['Scan v1 · awaiting review', false, undefined],
     ]);
+  });
+});
+
+describe('documentMenuLabels', () => {
+  const card = (over: Parameters<typeof makeDocument>[0]) => {
+    const doc = makeDocument(over);
+    return { doc, title: doc.title, linked: false };
+  };
+
+  it('names a document by its kind and version', () => {
+    expect(
+      documentMenuLabels([card({ id: 'p', kind: 'plan', version: 3, title: 'A long plan' })]),
+    ).toEqual(['Plan · v3']);
+  });
+
+  it('adds the title to two documents of one kind and version, so they stay apart', () => {
+    expect(
+      documentMenuLabels([
+        card({ id: 't1', kind: 'tasks', title: 'Task 1' }),
+        card({ id: 't2', kind: 'tasks', title: 'Task 2' }),
+        card({ id: 'p', kind: 'plan' }),
+      ]),
+    ).toEqual(['Task set · v1 · Task 1', 'Task set · v1 · Task 2', 'Plan · v1']);
+  });
+
+  it('adds the document id to two documents of one title, so they still stay apart', () => {
+    expect(
+      documentMenuLabels([
+        card({ id: 't1', kind: 'tasks', title: 'Tasks' }),
+        card({ id: 't2', kind: 'tasks', title: 'Tasks' }),
+      ]),
+    ).toEqual(['Task set · v1 · Tasks · t1', 'Task set · v1 · Tasks · t2']);
   });
 });

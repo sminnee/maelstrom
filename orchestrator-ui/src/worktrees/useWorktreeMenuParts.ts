@@ -49,10 +49,16 @@ export interface WorktreeMenuParts {
   close: MenuItem[];
 }
 
-/** The plain Sync, then each other sync mode as its option. */
+/** The sync modes past the plain Sync, in menu order: the words after "Sync and". */
+const SYNC_MODES = [
+  { mode: 'squash', words: 'squash', processing: 'Squashing…' },
+  { mode: 'autorepair', words: 'autorepair', processing: 'Syncing…' },
+] as const;
+
+/** The plain Sync, then each other sync mode as its option: "and squash". */
 export const syncItems = (parts: WorktreeMenuParts): MenuItem[] => [
   ...parts.syncPlain,
-  ...parts.sync.map((item) => ({ ...item, sub: true })),
+  ...parts.sync.map((item, i) => ({ ...item, label: `and ${SYNC_MODES[i]!.words}`, sub: true })),
 ];
 
 /**
@@ -210,20 +216,12 @@ export function useWorktreeMenuParts(worktree: Worktree | undefined): WorktreeMe
         onSelect: () => sync.mutateAsync({ worktreeId: worktree.id, mode: 'plain' }),
       },
     ];
-    parts.sync = [
-      {
-        label: 'Sync and squash',
-        icon: 'sync',
-        processing: 'Squashing…',
-        onSelect: () => sync.mutateAsync({ worktreeId: worktree.id, mode: 'squash' }),
-      },
-      {
-        label: 'Sync and autorepair',
-        icon: 'sync',
-        processing: 'Syncing…',
-        onSelect: () => sync.mutateAsync({ worktreeId: worktree.id, mode: 'autorepair' }),
-      },
-    ];
+    parts.sync = SYNC_MODES.map(({ mode, words, processing }) => ({
+      label: `Sync and ${words}`,
+      icon: 'sync' as const,
+      processing,
+      onSelect: () => sync.mutateAsync({ worktreeId: worktree.id, mode }),
+    }));
   }
 
   const mr = worktree.mergeRequest;

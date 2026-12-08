@@ -192,7 +192,7 @@ function Board({ control, heading }: { control: string; heading: string }) {
             options={[
               { label: 'Terminate', icon: actionIcon('terminate'), run: later },
               {
-                label: '…and take off desk',
+                label: 'and take off desk',
                 isDefault: true,
                 buttonLabel: 'Dismiss',
                 run: later,
@@ -307,35 +307,35 @@ const terminateAt = (corner: CSSProperties) => (
       options={[
         { label: 'Terminate', icon: actionIcon('terminate'), run: later },
         {
-          label: '…and take off desk',
+          label: 'and take off desk',
           icon: <OffDeskIcon />,
           isDefault: true,
           buttonLabel: 'Dismiss',
           run: later,
         },
         {
-          label: '…and close charlie',
+          label: 'and close charlie',
           icon: <OffDeskIcon />,
           disabled: true,
           detail: '2 other agents still running in charlie',
           run: later,
         },
         {
-          label: '…shelving the branch',
+          label: 'and shelve the branch',
           icon: <OffDeskIcon />,
           disabled: true,
           detail: '2 other agents still running in charlie',
           run: later,
         },
         {
-          label: '…or trashing the branch',
+          label: 'and trash the branch',
           icon: <OffDeskIcon />,
           disabled: true,
           detail: '2 other agents still running in charlie',
           run: later,
         },
         {
-          label: '…or ignoring the branch',
+          label: 'and ignore the branch',
           icon: <OffDeskIcon />,
           disabled: true,
           detail: '2 other agents still running in charlie',

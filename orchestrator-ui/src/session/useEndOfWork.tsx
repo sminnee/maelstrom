@@ -7,7 +7,6 @@ import type { DeskId, TaskId, WorktreeId } from '../protocol/ids';
 import { isLive, workDeskId, worktreeHolders } from '../selectors/graph';
 import { canClose } from '../selectors/worktrees';
 import type { WorldView } from '../selectors/world';
-import { OffDeskIcon } from '../shell/OffDeskIcon';
 import { actionIcon } from '../ui/actionIcons';
 import type { MenuItem } from '../ui/Menu';
 import type { SplitOption } from '../ui/SplitButton';
@@ -173,8 +172,8 @@ function endOfWorkOptions({
           run: stop,
         },
         {
-          label: '…and take off desk',
-          icon: <OffDeskIcon />,
+          label: 'and take off desk',
+          icon: actionIcon('dismiss'),
           processing: 'Terminating…',
           run: () => dismiss('terminate'),
         },
@@ -182,7 +181,7 @@ function endOfWorkOptions({
     : [
         {
           label: 'Off desk',
-          icon: <OffDeskIcon />,
+          icon: actionIcon('dismiss'),
           processing: 'Taking off desk…',
           run: takeOffDesk,
         },
@@ -191,9 +190,9 @@ function endOfWorkOptions({
   let byDefault = options.at(-1)!;
   if (where && canClose(where)) {
     const detail = heldDetail(others, where.nato);
-    const held = { icon: <OffDeskIcon />, disabled: detail !== undefined, detail };
+    const held = { icon: actionIcon('dismiss'), disabled: detail !== undefined, detail };
     const closeChain: SplitOption = {
-      label: `…and close ${where.nato}`,
+      label: `and close ${where.nato}`,
       processing: 'Closing…',
       ...held,
       run: () => dismiss('close'),
@@ -202,21 +201,21 @@ function endOfWorkOptions({
     options.push(
       closeChain,
       {
-        label: '…shelving the branch',
+        label: 'and shelve the branch',
         processing: 'Shelving…',
         ...held,
         confirm: shelveConfirm(where),
         run: () => dismiss('shelve'),
       },
       {
-        label: '…or trashing the branch',
+        label: 'and trash the branch',
         processing: 'Trashing…',
         ...held,
         confirm: trashConfirm(where),
         run: () => dismiss('trash'),
       },
       {
-        label: '…or ignoring the branch',
+        label: 'and ignore the branch',
         processing: 'Deleting…',
         ...held,
         confirm: removeConfirm(where),
@@ -229,26 +228,31 @@ function endOfWorkOptions({
   );
 }
 
-/** A split button's option as a menu item. A `label` of its own puts the option's in the detail. */
+/** A split button's option as a menu item. A `label` of its own puts the option's in the hint. */
 export function menuItemOf(o: SplitOption, label = o.label): MenuItem {
   return {
     label,
     processing: typeof o.processing === 'string' ? o.processing : undefined,
     disabled: o.disabled,
-    detail: o.detail ?? (label !== o.label ? o.label : undefined),
+    detail: o.detail,
+    hint: label !== o.label ? o.label : undefined,
     confirm: o.confirm,
     onSelect: o.run,
   };
 }
 
 /**
- * The end-of-work options as menu items. Dismiss, the default chain, is the
- * last item; the other ways to end the work come before it.
+ * The end-of-work options as menu items: Terminate, then Dismiss, the default
+ * chain, with each other way to end the work as an option of it.
  */
 export function endOfWorkItems(options: SplitOption[]): MenuItem[] {
   const byDefault = options.find((o) => o.isDefault);
+  const terminate = options.filter((o) => o.label === TERMINATE && o !== byDefault);
   return [
-    ...options.filter((o) => o !== byDefault).map((o) => menuItemOf(o)),
+    ...terminate.map((o) => menuItemOf(o)),
     ...(byDefault ? [menuItemOf(byDefault, 'Dismiss')] : []),
+    ...options
+      .filter((o) => o !== byDefault && !terminate.includes(o))
+      .map((o) => ({ ...menuItemOf(o), sub: true })),
   ];
 }

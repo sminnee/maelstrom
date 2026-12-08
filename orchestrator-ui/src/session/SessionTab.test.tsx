@@ -906,7 +906,16 @@ describe('the stop button', () => {
     );
     expect(within(head()).queryByRole('button', { name: 'Stop' })).toBeNull();
     await user.click(within(head()).getByRole('button', { name: 'More session actions' }));
-    expect(within(head()).getByRole('group', { name: 'End the work' })).toBeInTheDocument();
+    const endOfWork = within(within(head()).getByRole('group', { name: 'End the work' }));
+    // Dismiss leads, so each "and …" option reads as an option of it.
+    const items = endOfWork.getAllByRole('menuitem');
+    expect(items.map((i) => [i.getAttribute('aria-label'), i.hasAttribute('data-sub')])).toEqual([
+      ['Dismiss', false],
+      ['and close bravo', true],
+      ['and shelve the branch', true],
+      ['and trash the branch', true],
+      ['and ignore the branch', true],
+    ]);
   });
 
   it('is not offered to a subagent, which has no pipe of its own', async () => {

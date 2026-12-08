@@ -7,7 +7,13 @@ import { autoMergeApplies } from './useWorktreeMenuParts';
  * Turns **Auto-merge** on or off for a worktree's pull request. When it draws:
  * `docs/dev/orchestrator-ui.md`, "The worktree area".
  */
-export function AutoMergeControl({ worktree }: { worktree: Worktree }) {
+export function AutoMergeControl({
+  worktree,
+  className,
+}: {
+  worktree: Worktree;
+  className?: string;
+}) {
   const setAutoMerge = useSetAutoMerge();
   const on = worktree.prAutoMerge;
   if (!autoMergeApplies(worktree)) return null;
@@ -16,6 +22,7 @@ export function AutoMergeControl({ worktree }: { worktree: Worktree }) {
   return (
     <Toggle
       label="Auto-merge"
+      className={className}
       on={on}
       disabled={differs}
       title={
