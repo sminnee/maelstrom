@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useComms } from '../api/comms';
-import { useWorld } from '../api/useWorld';
+import { useWorldStatus } from '../api/useWorld';
+import { useWorldSelect } from '../api/worldStore';
 import { useGo, useLoc } from '../nav/useNav';
 import { TASK_STATUSES } from '../protocol/entities';
 import { commLabel } from '../selectors/comms';
@@ -102,19 +103,21 @@ export function FilterTools({
   view: Extract<View, 'desk' | 'list'>;
   search?: boolean;
 }) {
-  const { world, status } = useWorld();
+  const { status } = useWorldStatus();
   const { filters, listFilters } = useLoc();
   const go = useGo();
   const comms = useComms().data?.comms ?? [];
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
   const { project, branch } = filters;
   const popout = usePopout();
-  // The desk options run the graph over every task, so build them only on a change, and
-  // only while the popout shows them or a branch chip names one.
+  // The desk options run the graph over every task, so build them only on a change of the
+  // world or the filters, and only while the popout shows them or a branch chip names one.
   const needed = popout.open || branch !== null;
-  const options = useMemo(
-    () => (needed ? filterOptions(world, { project, branch }, [view]) : NO_OPTIONS),
-    [needed, world, project, branch, view],
+  const options = useWorldSelect(
+    useCallback(
+      (world) => (needed ? filterOptions(world, { project, branch }, [view]) : NO_OPTIONS),
+      [needed, project, branch, view],
+    ),
   );
   // Not while the world loads: a branch from a copied link names work that has not arrived.
   const stale =
