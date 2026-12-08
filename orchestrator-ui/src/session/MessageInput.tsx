@@ -5,6 +5,7 @@ import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { AttachField } from '../ui/AttachField';
 import { IconButton } from '../ui/IconButton';
+import { KeyHint } from '../ui/KeyHint';
 import { retainedKey } from '../ui/retained';
 import { TextArea } from '../ui/TextArea';
 import { useRetained } from '../ui/useRetained';
@@ -110,6 +111,12 @@ export function MessageInput({
         actions={
           <>
             {voice?.available && <VoiceButtons voice={voice} disabled={disabled} />}
+            {/* A soft keyboard's Enter is a newline, so the hint shows only where Enter sends. */}
+            {enterSends && !disabled && (
+              <span className={styles.enterHint} title="Enter sends; Shift+Enter is a new line">
+                <KeyHint>Enter</KeyHint>
+              </span>
+            )}
             <IconButton
               icon="send"
               label="Send"
@@ -146,9 +153,7 @@ export function MessageInput({
               ? 'The agent has exited.'
               : inline
                 ? 'Reply to the agent…'
-                : enterSends
-                  ? 'Say something to the agent, or !run a command… (Enter to send)'
-                  : 'Say something to the agent, or !run a command…'
+                : 'Say something to the agent, or !run a command…'
           }
           value={text}
           disabled={disabled}

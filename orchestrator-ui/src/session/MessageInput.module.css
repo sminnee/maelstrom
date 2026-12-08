@@ -89,3 +89,8 @@
     animation: none;
   }
 }
+/* The Enter hint sits on Send's centre line. */
+.enterHint {
+  display: inline-flex;
+  align-items: center;
+}
