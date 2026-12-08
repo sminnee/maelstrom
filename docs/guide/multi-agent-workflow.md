@@ -206,7 +206,8 @@ browser turns them on the same way, with no Home Screen step.
 
 Maelstrom notifies only the device you are at:
 
-- While you use the app, and it is in front, no notification goes out.
+- While you use the app, and it is in front, no notification goes out. The app shows a toast
+  under the "N need you" tag instead. Click the toast to open the item.
 - When you used maelstrom in a desktop browser with notifications on in the last 10 minutes, only
   that desktop gets it.
 - Else every device gets it, your phone too.

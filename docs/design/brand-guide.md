@@ -583,6 +583,9 @@ chip use the same colours:
   opens the Budget chart.
 - The attention tag reads "N needs you" or "N need you". It counts the attention items and the
   unanswered agents, as the foot bar and Needs you do. It is hidden at 0.
+- The **Attention toast** hangs under the attention tag, at its right edge: a Panel card with a
+  3 px Seal rule on its left, the title in bold and the summary in Slate on two lines at most.
+  The tag bounces once for each toast, except under reduced motion.
 
 ### The icon set
 

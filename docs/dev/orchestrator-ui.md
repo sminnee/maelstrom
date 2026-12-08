@@ -2088,20 +2088,25 @@ A document version past the latest is missing too: the document tab cannot open 
 ## Push notifications
 
 The server sends a **Push notification** for each new shown **Attention item**: see "Push
-notifications" in `docs/dev/orchestrator-server.md`. The UI has five parts.
+notifications" in `docs/dev/orchestrator-server.md`. The UI has seven parts.
 
 | Part | File | What it does |
 | --- | --- | --- |
-| Service worker | `public/sw.js` | Shows each push, sets the badge, and opens `/link?uri=…` on a tap |
+| Service worker | `public/sw.js` | Shows each push, sets the badge, and opens the push's link URI on a tap |
 | Notifications block | `about/NotificationsBlock.tsx` | Turns push on and off, picks the kinds, sends a test |
 | Push sync | `push/usePushSync.ts` | Keeps the badge and the open notifications right while the app is open |
 | Presence reporter | `push/presence.ts` | Tells the server whether the user is at this app, so it pushes to the right device |
-| `/link` route | `nav/LinkRedirect.tsx` | Opens the place a link URI names |
+| `/link` route | `nav/LinkRedirect.tsx` | Opens the place a link URI names, on a cold start |
+| Link opener | `nav/useOpenLink.ts` | Opens a link URI in front: the desk for a card, the panel for a tab |
+| Attention toast | `shell/AttentionTag.tsx`, `shell/useAttentionToasts.ts` | Shows a new item in a focused app |
 
 **The service worker.** `main.tsx` registers `/sw.js` with scope `/`. The worker has no fetch
 handler, so it caches nothing and cannot hide a new build from the new-build check. It calls `skipWaiting`
 and `clients.claim`, so a new build's worker takes over at once. A tap focuses an open window and
-moves it to `/link?uri=<uri>`, else it opens a window. The server serves `sw.js` with `no-cache`,
+sends it `{type: 'open-link', uri}`. `push/openLinkMessages.ts` hears the message and calls
+`useOpenLink`, so the window opens the item in place, with no page load. With no window open, a
+tap opens a window at `/link?uri=<uri>`. A tab that runs an older build ignores the message, and
+only comes to the front. The server serves `sw.js` with `no-cache`,
 as every file outside `/assets/`.
 
 **The Notifications block.** Its state is in `data-state`:
@@ -2149,10 +2154,29 @@ it. `startPresence` takes a `PresenceEnv`, so a test drives the clock, the focus
 ignores its idle state: it has a 60 s minimum, which would hand off to the phone while the user
 reads. A hidden tab reports less often: Chrome throttles its timers to once a minute.
 
-**The `/link` route.** `LinkRedirect` resolves the URI with `resolveLinkTarget`, then replaces its
-own history entry with the place the **Link card** opens (`nav/linkLoc.ts`). A target that is
-missing opens the desk. It waits for the world, so a cold start from a tap does not land on the
-desk.
+**The link opener.** `useOpenLink` resolves a link URI with `resolveLinkTarget`, and moves to the
+place the **Link card** opens (`nav/linkLoc.ts`). It then puts that place in front:
+
+| Target | Wide and medium | Narrow |
+| --- | --- | --- |
+| Card | Shows the desk: `useShowView` | The card's screen over its zone's list, with no panel screen |
+| Session or document | Opens the tab and shows the panel | The tab's screen |
+| Comm | Opens the comm | Opens the comm |
+| Missing, or out of the app | Shows the desk | The desk |
+
+The tab branch calls `openTab` itself: `useLocSync` opens a tab only when the location's panel
+changes, so a move to the tab already open would not show the panel. `useOpenCard` holds the card
+branch, and the attention tag uses it too.
+
+**The `/link` route.** `LinkRedirect` waits for the world and the comms, then calls `useOpenLink`
+once, with `replace`, so Back does not open `/link` again. It waits so that a cold start from a
+tap does not land on the desk. A full-width panel kept from the last visit does not hide the
+card: the opener shows the desk.
+
+**The Attention toast.** `TopBar` draws `AttentionTag`: the attention tag, with the toast under
+it. `useAttentionToasts` holds the queue and its rules: see its docstring. A click calls
+`useOpenLink` with `attentionUri`, the rule of `item_uri` in the server's `push.py`. The tag
+bounces for each toast, except under `prefers-reduced-motion`.
 
 To try it on an iPhone, follow "Notifications on your phone" in
 `docs/guide/multi-agent-workflow.md`. The phone must be on the tailnet to turn push on and to

@@ -1042,6 +1042,13 @@ at, from the **Presence reports**: none while an app in use is focused. A tap op
 notifications".
 _Avoid_: Alert, web notification
 
+**Attention toast**:
+A short note under the attention tag for a new **Attention item** that a surface shows, in a
+focused app. It takes the place of a **Push notification** while the user is at the app. A
+click opens the place the item's **Link card** opens. See
+`docs/dev/orchestrator-ui.md`, "Push notifications".
+_Avoid_: Snackbar, alert
+
 **Push device**:
 One browser that gets **Push notifications**: its push subscription, the attention kinds it
 pushes, and its **Device form**. The user turns it on in the **About box**. The server deletes a
