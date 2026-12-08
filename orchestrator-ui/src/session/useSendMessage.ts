@@ -16,15 +16,20 @@ export function useSendMessage(agentId: AgentId) {
   const streams = useContext(AgentStreamsContext);
   if (!streams) throw new Error('useSendMessage outside LiveProvider');
   return {
-    onSend: (text: string, attachments: Attachment[]) => {
-      const standIn = text ? streams.sendLocal(agentId, text) : undefined;
-      return say.mutateAsync({ agentId, text, attachments }).then(
+    onSend: (text: string, attachments: Attachment[], compact = false) => {
+      // **Compact first** sends `/compact` before the message. Its echo comes
+      // first and takes the oldest stand-in, so the `/compact` gets one too.
+      const standIns = [
+        ...(compact ? [streams.sendLocal(agentId, '/compact')] : []),
+        ...(text ? [streams.sendLocal(agentId, text)] : []),
+      ];
+      return say.mutateAsync({ agentId, text, attachments, compact }).then(
         (reply) => {
-          standIn?.confirm();
+          for (const standIn of standIns) standIn.confirm();
           return reply;
         },
         (err: unknown) => {
-          standIn?.remove();
+          for (const standIn of standIns) standIn.remove();
           throw err;
         },
       );

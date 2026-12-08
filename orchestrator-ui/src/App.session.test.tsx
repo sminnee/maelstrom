@@ -507,14 +507,16 @@ describe('voice mode in the session tab', () => {
     expect(screen.queryByRole('button', { name: 'Voice' })).toBeNull();
   });
 
-  it('disables the toggle for an exited agent', async () => {
+  it('turns off and hides when the agent exits: a send there resumes it', async () => {
     const user = userEvent.setup();
-    const { server } = await renderApp();
-    const toggle = await open(user);
+    const { server, voice } = await renderApp();
+    await turnOn(user);
     server.change({ kind: 'agent', ids: [AGENT] }, (w) => {
       w.agents[AGENT]!.state = 'exited';
     });
-    await waitFor(() => expect(toggle).toBeDisabled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Voice' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    expect(voice.recording).toBe(false);
   });
 
   it('records on a tap, and a second tap sends the transcript as the user message', async () => {
