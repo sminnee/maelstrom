@@ -29,7 +29,9 @@ from mael_domain.ports import get_port_allocation, record_port_allocation
 from mael_domain.rebase_repair import _REPAIR_TIMEOUT, run_resolve_rebase_session
 from mael_domain.task_launch import LaunchBlocked, check_synced
 from mael_domain.worktree import (
+    find_worktree_by_branch,
     get_current_branch,
+    merged_sync,
     rebase_in_progress,
     rebase_worktree,
     rebase_worktree_with_autorepair,
@@ -906,6 +908,26 @@ class TestSetupWorktreeSyncOnOpen:
         with pytest.raises(LaunchBlocked):
             check_synced("t1", "feature/work", result)
 
+    def test_a_rebase_in_progress_is_not_rebased_again(
+        self, project_with_worktree, quiet_finalize
+    ):
+        """A free agent's open, started on a sync's conflict, finds it unmoved."""
+        project_path, worktree_path, remote_path = project_with_worktree
+        make_conflict(project_path, worktree_path, remote_path)
+        run_git(worktree_path, "rebase", "origin/main", check=False)
+        assert rebase_in_progress(worktree_path)
+
+        result = setup_worktree_for_branch(
+            project_path, "test-repo", "feature/work", run_install=False
+        )
+
+        assert (result.action, result.path, result.sync) == (
+            "reused",
+            worktree_path,
+            None,
+        )
+        assert rebase_in_progress(worktree_path)
+
     def _conflicting_branch(self, project_path, worktree_path, remote_path):
         """A pushed branch whose README edit conflicts with a later origin/main edit."""
         branch = "feature/conflicting"
@@ -954,3 +976,113 @@ class TestSyncNoPushAgainstRealGit:
             run_git(worktree_path, "rev-parse", "origin/feature/work").stdout.strip()
             == remote_before
         )
+
+
+# ---------------------------------------------------------------------------
+# merged_sync
+# ---------------------------------------------------------------------------
+
+
+class TestMergedSync:
+    """The **Merged sync**: onto origin/main, past the merged PR's head."""
+
+    def _squash_merged(self, project_path, worktree_path, remote_path) -> str:
+        """Two commits on the branch, squash-merged into origin's main.
+
+        A plain rebase replays the first commit onto the squash and conflicts.
+        Returns the merged head.
+        """
+        create_commit(worktree_path, "work.txt", "one\n", "Work, part one")
+        head = create_commit(worktree_path, "work.txt", "two\n", "Work, part two")
+        push_branch(worktree_path, "feature/work")
+        push_to_origin_main(project_path, remote_path, "work.txt", "two\n")
+        return head
+
+    def test_a_branch_with_nothing_new_ends_at_origin_main(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        head = self._squash_merged(project_path, worktree_path, remote_path)
+
+        result = merged_sync(worktree_path, head, max_age=math.inf)
+
+        assert result.success, result.message
+        assert rev_parse(worktree_path) == rev_parse(worktree_path, "origin/main")
+        assert get_current_branch(worktree_path) == "feature/work"
+
+    def test_a_commit_after_the_merged_head_stays(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        head = self._squash_merged(project_path, worktree_path, remote_path)
+        create_commit(worktree_path, "later.txt", "later\n", "Later work")
+
+        result = merged_sync(worktree_path, head, max_age=math.inf)
+
+        assert result.success, result.message
+        assert rev_parse(worktree_path, "HEAD~1") == rev_parse(
+            worktree_path, "origin/main"
+        )
+        assert (worktree_path / "later.txt").read_text() == "later\n"
+
+    def test_dirty_files_survive(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        head = self._squash_merged(project_path, worktree_path, remote_path)
+        (worktree_path / "notes.txt").write_text("draft\n")
+        (worktree_path / "work.txt").write_text("three\n")
+
+        result = merged_sync(worktree_path, head, max_age=math.inf)
+
+        assert result.success, result.message
+        assert (worktree_path / "notes.txt").read_text() == "draft\n"
+        assert (worktree_path / "work.txt").read_text() == "three\n"
+
+    def test_a_conflict_stays_in_progress(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        head = self._squash_merged(project_path, worktree_path, remote_path)
+        create_commit(worktree_path, "README.md", "# Feature\n", "Feature README")
+        push_to_origin_main(project_path, remote_path, "README.md", "# Upstream\n")
+
+        result = merged_sync(worktree_path, head, max_age=math.inf)
+
+        assert (result.success, result.had_conflicts) == (False, True)
+        assert "CONFLICT" in result.message
+        assert rebase_in_progress(worktree_path)
+
+    def test_a_worktree_mid_rebase_is_not_touched(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        make_conflict(project_path, worktree_path, remote_path)
+        run_git(worktree_path, "rebase", "origin/main", check=False)
+        stopped_at = rev_parse(worktree_path)
+
+        result = merged_sync(worktree_path, "0" * 40, max_age=math.inf)
+
+        assert (result.success, result.had_conflicts) == (False, False)
+        assert rev_parse(worktree_path) == stopped_at
+
+    def test_nothing_is_pushed(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        head = self._squash_merged(project_path, worktree_path, remote_path)
+
+        merged_sync(worktree_path, head, max_age=math.inf)
+
+        run_git(worktree_path, "fetch", "origin")
+        assert rev_parse(worktree_path, "origin/feature/work") == head
+
+    def test_a_head_not_in_the_branch_is_a_plain_rebase(self, project_with_worktree):
+        project_path, worktree_path, remote_path = project_with_worktree
+        create_commit(worktree_path, "work.txt", "work\n", "Branch work")
+        push_to_origin_main(project_path, remote_path)
+
+        result = merged_sync(worktree_path, "0" * 40, max_age=math.inf)
+
+        assert result.success, result.message
+        assert rev_parse(worktree_path, "HEAD~1") == rev_parse(
+            worktree_path, "origin/main"
+        )
+
+
+def test_a_worktree_mid_rebase_is_found_by_its_branch(project_with_worktree):
+    """Git lists it as detached; the open must still find it, not make another."""
+    project_path, worktree_path, remote_path = project_with_worktree
+    make_conflict(project_path, worktree_path, remote_path)
+    run_git(worktree_path, "rebase", "origin/main", check=False)
+    assert rebase_in_progress(worktree_path)
+
+    assert find_worktree_by_branch(project_path, "feature/work") == worktree_path

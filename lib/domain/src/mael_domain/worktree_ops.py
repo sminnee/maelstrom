@@ -21,7 +21,13 @@ from pathlib import Path
 
 from .env import start_env, stop_env
 from .env_store import JsonEnvStore
-from .worktree import SyncResult, sync_worktree, sync_worktree_with_autorepair
+from .worktree import (
+    SyncResult,
+    merged_sync,
+    rebase_in_progress,
+    short_head,
+    sync_worktree,
+)
 from .worktree_steps import (
     Scope,
     SequenceResult,
@@ -31,9 +37,8 @@ from .worktree_steps import (
     run_sequence,
 )
 
-#: The three settings ``mael sync`` has, which the one sync operation chooses
-#: between. Mirrored by ``validate.SYNC_MODES``.
-AUTOREPAIR = "autorepair"
+#: The sync setting that autosquashes; the other is ``plain``. Mirrored by
+#: ``validate.SYNC_MODES``.
 SQUASH = "squash"
 
 #: What an environment can be asked to do. Mirrored by ``validate.ENV_ACTIONS``.
@@ -44,20 +49,14 @@ RESTART = "restart"
 
 # No pre-push check: the sync runs in a locked step, and a long check would
 # hold the worktree lock and hide its output from the UI.
-def _sync(
-    worktree_path: Path, squash: bool, abort: bool, token: str | None
-) -> SyncResult:
+def _sync(worktree_path: Path, squash: bool, token: str | None) -> SyncResult:
     return sync_worktree(
         worktree_path,
         squash=squash,
-        abort_on_conflict=abort,
+        abort_on_conflict=False,
         pre_push=False,
         token=token,
     )
-
-
-def _autorepair(worktree_path: Path, token: str | None) -> SyncResult:
-    return sync_worktree_with_autorepair(worktree_path, pre_push=False, token=token)
 
 
 def _start(
@@ -85,12 +84,35 @@ def _stop(
     )
 
 
+@dataclass(frozen=True)
+class SyncReport:
+    """Where a sync left the worktree, for the agent the server tells.
+
+    ``conflict`` is git's message when the rebase stopped on a conflict and
+    stays in progress; ``None`` when the rebase is done. ``head`` is the
+    short SHA of ``HEAD`` after the sync.
+    """
+
+    branch: str
+    head: str
+    conflict: str | None = None
+
+
+@dataclass
+class SyncRun(SequenceResult):
+    """A sync's sequence result, with its report when the rebase ran."""
+
+    report: SyncReport | None = None
+
+
 @dataclass
 class SyncSteps:
     """The collaborators the sync drives. Swapped whole in tests."""
 
-    sync: Callable[[Path, bool, bool, str | None], SyncResult] = _sync
-    autorepair: Callable[[Path, str | None], SyncResult] = _autorepair
+    sync: Callable[[Path, bool, str | None], SyncResult] = _sync
+    merged: Callable[[Path, str], SyncResult] = merged_sync
+    head: Callable[[Path], str] = short_head
+    in_progress: Callable[[Path], bool] = rebase_in_progress
 
 
 @dataclass
@@ -99,6 +121,69 @@ class EnvSteps:
 
     start: Callable[[str, str, Path, list[str] | None], list[str]] = _start
     stop: Callable[[str, str, Path, list[str] | None], list[str]] = _stop
+
+
+def _report(
+    result: SyncResult, worktree_path: Path, steps: SyncSteps
+) -> SyncReport | None:
+    """The report of a rebase that ran, or ``None`` when it did not start."""
+    if result.success:
+        return SyncReport(result.branch, steps.head(worktree_path))
+    # ``had_conflicts`` is any non-zero rebase exit: only a rebase left in
+    # progress is a conflict for an agent.
+    if result.had_conflicts and steps.in_progress(worktree_path):
+        return SyncReport(result.branch, steps.head(worktree_path), result.message)
+    return None
+
+
+async def _run_rebase(
+    rebase: Callable[[], SyncResult],
+    worktree_path: Path,
+    project_path: Path,
+    steps: SyncSteps,
+    *,
+    announce: Callable[[str], None],
+    executor: Executor | None,
+    hook: StepHook | None,
+) -> SyncRun:
+    """Run ``rebase`` as the one step of a sync, and keep its report.
+
+    A conflict is a result, not a refusal: the step is done, and the report
+    names the conflict. A rebase that did not start, or a refused push,
+    blocks the step.
+    """
+    reports: list[SyncReport] = []
+
+    def step() -> StepOutcome:
+        result = rebase()
+        report = _report(result, worktree_path, steps)
+        if report is not None:
+            reports.append(report)
+        if not result.success and report is None:
+            return StepOutcome(blocked=result.message)
+        if not result.success:
+            return StepOutcome(
+                messages=[f"Rebase stopped on a conflict: {result.message}"]
+            )
+        if result.push_failed:
+            return StepOutcome(blocked=f"{result.message}. {result.push_message}")
+        pushed = [result.push_message] if result.push_message else []
+        return StepOutcome(messages=[result.message, *pushed])
+
+    ran = await run_sequence(
+        [Step(name="rebase", run=step, scopes=(Scope.WORKTREE,))],
+        announce=announce,
+        repo=project_path,
+        worktree=worktree_path,
+        executor=executor,
+        hook=hook,
+    )
+    return SyncRun(
+        messages=ran.messages,
+        blocked=ran.blocked,
+        blocked_step=ran.blocked_step,
+        report=reports[0] if reports else None,
+    )
 
 
 async def run_sync(
@@ -113,12 +198,11 @@ async def run_sync(
     announce: Callable[[str], None] = lambda line: None,
     executor: Executor | None = None,
     hook: StepHook | None = None,
-) -> SequenceResult:
+) -> SyncRun:
     """Rebase ``worktree`` onto ``origin/main``, then push it.
 
-    ``mode`` is ``plain``, ``autorepair`` or ``squash``. ``abort_on_conflict``
-    is implied on the two non-repairing modes: only autorepair wants the
-    conflicted tree left standing, because its repair session is what reads it.
+    ``mode`` is ``plain`` or ``squash``. A conflict stays in progress, and
+    ``result.report`` names it: an agent resolves it, so nothing is pushed.
 
     The worktree scope, not the repo scope: the sync's own fetch takes the repo
     scope where it belongs, and declaring it here as well would deadlock — see
@@ -131,24 +215,37 @@ async def run_sync(
     Never raises for a refusal: read ``result.ok``.
     """
     steps = steps or SyncSteps()
-
-    def rebase() -> StepOutcome:
-        if mode == AUTOREPAIR:
-            result = steps.autorepair(worktree_path, token)
-        else:
-            result = steps.sync(worktree_path, mode == SQUASH, True, token)
-        if not result.success:
-            return StepOutcome(blocked=result.message)
-        if result.push_failed:
-            return StepOutcome(blocked=f"{result.message}. {result.push_message}")
-        pushed = [result.push_message] if result.push_message else []
-        return StepOutcome(messages=[result.message, *pushed])
-
-    return await run_sequence(
-        [Step(name="rebase", run=rebase, scopes=(Scope.WORKTREE,))],
+    return await _run_rebase(
+        lambda: steps.sync(worktree_path, mode == SQUASH, token),
+        worktree_path,
+        project_path,
+        steps,
         announce=announce,
-        repo=project_path,
-        worktree=worktree_path,
+        executor=executor,
+        hook=hook,
+    )
+
+
+async def run_merged_sync(
+    worktree_path: Path,
+    project_path: Path,
+    merged_head: str,
+    *,
+    steps: SyncSteps | None = None,
+    executor: Executor | None = None,
+    hook: StepHook | None = None,
+) -> SyncRun:
+    """The **Merged sync** of one worktree, as a step under the worktree scope.
+
+    See :func:`mael_domain.worktree.merged_sync`. Never pushes.
+    """
+    steps = steps or SyncSteps()
+    return await _run_rebase(
+        lambda: steps.merged(worktree_path, merged_head),
+        worktree_path,
+        project_path,
+        steps,
+        announce=lambda line: None,
         executor=executor,
         hook=hook,
     )

@@ -52,6 +52,12 @@ SESSION_NOT_COMPACTED = "session.not_compacted"
 TASK_UPDATED = "task.updated"
 TASK_QUEUED = "task.queued"
 DOCUMENT_NOT_STORED = "document.not_stored"
+SYNC_SUCCEEDED = "sync.succeeded"
+SYNC_FAILED = "sync.failed"
+
+#: What started a sync: a PR merge (a **Merged sync**), or the user's Sync.
+SYNC_BY_MERGE = "merge"
+SYNC_BY_USER = "user"
 
 #: The task fields whose change tells the task's agent. See "Task edits" in
 #: ``docs/dev/orchestrator-server.md``.
@@ -206,6 +212,44 @@ def _gate_summary(gates: list[dict[str, Any]]) -> list[str]:
         if names:
             lines.append(f"{label}: {', '.join(names)}")
     return lines
+
+
+def sync_event(
+    worktree: str,
+    branch: str,
+    head: str,
+    *,
+    trigger: str,
+    conflict: str | None = None,
+    pr: int | None = None,
+) -> ExternalEvent:
+    """``sync.succeeded``, or ``sync.failed`` when ``conflict`` holds git's message."""
+    attrs = {"worktree": worktree, "branch": branch, "trigger": trigger}
+    if pr is not None:
+        attrs["pr"] = str(pr)
+    attrs["head"] = head
+    what = (
+        f"PR #{pr} merged, so {branch} was rebased onto origin/main past its "
+        "merged commits"
+        if trigger == SYNC_BY_MERGE
+        else f"{branch} was rebased onto origin/main"
+    )
+    if conflict is None:
+        tail = " It was not pushed." if trigger == SYNC_BY_MERGE else ""
+        return ExternalEvent(
+            ORCHESTRATOR,
+            SYNC_SUCCEEDED,
+            attrs,
+            f"{what}. HEAD is now {head}.{tail} No action needed.",
+        )
+    return ExternalEvent(
+        ORCHESTRATOR,
+        SYNC_FAILED,
+        attrs,
+        f"{what}, and the rebase stopped on a conflict. The rebase is still in "
+        "progress in this worktree. Run /resolve-rebase-conflicts to finish it. "
+        f"Git said:\n\n{conflict}",
+    )
 
 
 def gate_failure_lines(job: dict[str, Any]) -> list[str]:

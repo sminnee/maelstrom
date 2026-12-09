@@ -13,6 +13,8 @@ from mael_domain.external_event import (
     MERGE,
     MERGE_MERGED,
     ORCHESTRATOR,
+    SYNC_BY_MERGE,
+    SYNC_BY_USER,
     TASK_QUEUED,
     TASK_UPDATED,
     ExternalEvent,
@@ -25,6 +27,7 @@ from mael_domain.external_event import (
     pr_events,
     rebase_event,
     render,
+    sync_event,
     task_edit_event,
 )
 from mael_domain.github_model import PrStatus
@@ -498,4 +501,74 @@ class TestTaskEditEvent:
             "Commit your work, "
             "write `<end-session>`, and end your turn. The user resumes the task "
             "when that build ends."
+        )
+
+
+class TestSyncEvent:
+    """What a worktree's agents hear when a sync ends."""
+
+    @pytest.mark.parametrize(
+        "trigger, conflict, type_, attrs, body",
+        [
+            (
+                SYNC_BY_MERGE,
+                None,
+                "sync.succeeded",
+                {"pr": "118"},
+                "PR #118 merged, so feat/x was rebased onto origin/main past its "
+                "merged commits. HEAD is now abc1234. It was not pushed. "
+                "No action needed.",
+            ),
+            (
+                SYNC_BY_USER,
+                None,
+                "sync.succeeded",
+                {},
+                "feat/x was rebased onto origin/main. HEAD is now abc1234. "
+                "No action needed.",
+            ),
+            (
+                SYNC_BY_MERGE,
+                "CONFLICT in a.py",
+                "sync.failed",
+                {"pr": "118"},
+                "PR #118 merged, so feat/x was rebased onto origin/main past its "
+                "merged commits, and the rebase stopped on a conflict. The rebase "
+                "is still in progress in this worktree. Run "
+                "/resolve-rebase-conflicts to finish it. Git said:\n\n"
+                "CONFLICT in a.py",
+            ),
+            (
+                SYNC_BY_USER,
+                "CONFLICT in a.py",
+                "sync.failed",
+                {},
+                "feat/x was rebased onto origin/main, and the rebase stopped on a "
+                "conflict. The rebase is still in progress in this worktree. Run "
+                "/resolve-rebase-conflicts to finish it. Git said:\n\n"
+                "CONFLICT in a.py",
+            ),
+        ],
+        ids=["merge-succeeded", "user-succeeded", "merge-failed", "user-failed"],
+    )
+    def test_the_event_names_the_trigger_and_the_outcome(
+        self, trigger, conflict, type_, attrs, body
+    ):
+        pr = 118 if trigger == SYNC_BY_MERGE else None
+
+        event = sync_event(
+            "alpha", "feat/x", "abc1234", trigger=trigger, conflict=conflict, pr=pr
+        )
+
+        assert event == ExternalEvent(
+            ORCHESTRATOR,
+            type_,
+            {
+                "worktree": "alpha",
+                "branch": "feat/x",
+                "trigger": trigger,
+                **attrs,
+                "head": "abc1234",
+            },
+            body,
         )

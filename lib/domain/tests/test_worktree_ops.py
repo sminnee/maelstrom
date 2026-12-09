@@ -9,8 +9,17 @@ sequences for the same reason the teardown is — so the scope comes with them.
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from mael_domain.worktree import SyncResult
-from mael_domain.worktree_ops import EnvSteps, SyncSteps, run_env, run_sync
+from mael_domain.worktree_ops import (
+    EnvSteps,
+    SyncReport,
+    SyncSteps,
+    run_env,
+    run_merged_sync,
+    run_sync,
+)
 from mael_domain.worktree_steps import StepHook
 
 WORKTREE_PATH = Path("/Users/dev/Projects/myproject/myproject-alpha")
@@ -19,12 +28,14 @@ PROJECT_PATH = Path("/Users/dev/Projects/myproject")
 
 def sync_steps(**over) -> SyncSteps:
     defaults = dict(
-        sync=lambda path, squash, abort, token: SyncResult(
+        sync=lambda path, squash, token: SyncResult(
             success=True, branch="feat/x", message="Rebased"
         ),
-        autorepair=lambda path, token: SyncResult(
+        merged=lambda path, head: SyncResult(
             success=True, branch="feat/x", message="Rebased"
         ),
+        head=lambda path: "abc1234",
+        in_progress=lambda path: True,
     )
     return SyncSteps(**{**defaults, **over})
 
@@ -52,70 +63,54 @@ class Planned(StepHook):
 
 
 class TestSyncModes:
-    """One operation with three settings, the three ``mael sync`` has."""
+    """One operation with two settings. A conflict is left for an agent."""
 
-    async def test_autorepair_runs_the_repairing_sync(self):
-        seen: list[str] = []
+    async def test_plain_does_not_squash_and_squash_does(self):
+        seen: list[bool] = []
+        for mode in ("plain", "squash"):
+            await run_sync(
+                "myproject",
+                "alpha",
+                WORKTREE_PATH,
+                PROJECT_PATH,
+                mode,
+                steps=sync_steps(
+                    sync=lambda path, squash, token: (
+                        seen.append(squash)
+                        or SyncResult(success=True, branch="feat/x", message="Rebased")
+                    )
+                ),
+            )
+        assert seen == [False, True]
+
+    async def test_a_conflict_is_a_report_not_a_block(self):
+        """The rebase stays in progress, and the report names git's message."""
         result = await run_sync(
             "myproject",
             "alpha",
             WORKTREE_PATH,
             PROJECT_PATH,
-            "autorepair",
+            "plain",
             steps=sync_steps(
-                autorepair=lambda path, token: (
-                    seen.append("autorepair")
-                    or SyncResult(success=True, branch="feat/x", message="Rebased")
-                ),
-                sync=lambda path, squash, abort, token: (
-                    seen.append("plain")
-                    or SyncResult(success=True, branch="feat/x", message="Rebased")
-                ),
+                sync=lambda path, squash, token: SyncResult(
+                    success=False,
+                    branch="feat/x",
+                    message="CONFLICT in a.py",
+                    had_conflicts=True,
+                )
             ),
         )
-        assert seen == ["autorepair"]
         assert result.ok
+        assert result.report == SyncReport("feat/x", "abc1234", "CONFLICT in a.py")
 
-    async def test_plain_aborts_on_conflict_and_does_not_squash(self):
-        seen: list[tuple[bool, bool]] = []
-        await run_sync(
-            "myproject",
-            "alpha",
-            WORKTREE_PATH,
-            PROJECT_PATH,
-            "plain",
-            steps=sync_steps(
-                sync=lambda path, squash, abort, token: (
-                    seen.append((squash, abort))
-                    or SyncResult(success=True, branch="feat/x", message="Rebased")
-                )
-            ),
-        )
-        assert seen == [(False, True)]
-
-    async def test_squash_autosquashes_and_still_aborts_on_conflict(self):
-        """`abort_on_conflict` is implied on both non-repairing modes.
-
-        Only autorepair wants the conflicted tree left standing, because its
-        repair session is what reads it.
-        """
-        seen: list[tuple[bool, bool]] = []
-        await run_sync(
-            "myproject",
-            "alpha",
-            WORKTREE_PATH,
-            PROJECT_PATH,
-            "squash",
-            steps=sync_steps(
-                sync=lambda path, squash, abort, token: (
-                    seen.append((squash, abort))
-                    or SyncResult(success=True, branch="feat/x", message="Rebased")
-                )
-            ),
-        )
-        assert seen == [(True, True)]
-
-    async def test_a_failed_sync_is_blocked_with_the_model_s_message(self):
+    @pytest.mark.parametrize(
+        "had_conflicts, in_progress",
+        [(False, False), (True, False)],
+        ids=["no-rebase", "failed-rebase-left-nothing-in-progress"],
+    )
+    async def test_a_rebase_that_did_not_start_is_blocked(
+        self, had_conflicts, in_progress
+    ):
         result = await run_sync(
             "myproject",
             "alpha",
@@ -123,13 +118,31 @@ class TestSyncModes:
             PROJECT_PATH,
             "plain",
             steps=sync_steps(
-                sync=lambda path, squash, abort, token: SyncResult(
-                    success=False, branch="feat/x", message="Rebase conflicted"
-                )
+                sync=lambda path, squash, token: SyncResult(
+                    success=False,
+                    branch="feat/x",
+                    message="Failed to fetch",
+                    had_conflicts=had_conflicts,
+                ),
+                in_progress=lambda path: in_progress,
             ),
         )
-        assert not result.ok
-        assert result.blocked == "Rebase conflicted"
+        assert (result.ok, result.blocked, result.report) == (
+            False,
+            "Failed to fetch",
+            None,
+        )
+
+    async def test_a_sync_that_succeeds_reports_where_head_is(self):
+        result = await run_sync(
+            "myproject",
+            "alpha",
+            WORKTREE_PATH,
+            PROJECT_PATH,
+            "plain",
+            steps=sync_steps(),
+        )
+        assert result.report == SyncReport("feat/x", "abc1234")
 
     async def test_the_push_is_reported(self):
         """The UI shows a push's outcome, as the CLI does."""
@@ -140,7 +153,7 @@ class TestSyncModes:
             PROJECT_PATH,
             "plain",
             steps=sync_steps(
-                sync=lambda path, squash, abort, token: SyncResult(
+                sync=lambda path, squash, token: SyncResult(
                     success=True,
                     branch="feat/x",
                     message="Rebased",
@@ -168,7 +181,7 @@ class TestSyncPush:
             PROJECT_PATH,
             "plain",
             steps=sync_steps(
-                sync=lambda path, squash, abort, token: SyncResult(
+                sync=lambda path, squash, token: SyncResult(
                     success=True,
                     branch="feat/x",
                     message="Rebased",
@@ -187,7 +200,7 @@ class TestSyncPush:
             seen.append(token)
             return SyncResult(success=True, branch="feat/x", message="Rebased")
 
-        for mode in ("plain", "squash", "autorepair"):
+        for mode in ("plain", "squash"):
             await run_sync(
                 "myproject",
                 "alpha",
@@ -195,12 +208,27 @@ class TestSyncPush:
                 PROJECT_PATH,
                 mode,
                 token="ghp_orch",
-                steps=sync_steps(
-                    sync=lambda path, squash, abort, token: record(token),
-                    autorepair=lambda path, token: record(token),
-                ),
+                steps=sync_steps(sync=lambda path, squash, token: record(token)),
             )
-        assert seen == ["ghp_orch"] * 3
+        assert seen == ["ghp_orch"] * 2
+
+
+class TestMergedSyncStep:
+    async def test_it_passes_the_merged_head(self):
+        heads: list[str] = []
+        result = await run_merged_sync(
+            WORKTREE_PATH,
+            PROJECT_PATH,
+            "def5678",
+            steps=sync_steps(
+                merged=lambda path, head: (
+                    heads.append(head)
+                    or SyncResult(success=True, branch="feat/x", message="Rebased")
+                )
+            ),
+        )
+        assert heads == ["def5678"]
+        assert result.report == SyncReport("feat/x", "abc1234")
 
 
 class TestEnvActions:

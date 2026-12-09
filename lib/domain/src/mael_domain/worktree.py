@@ -1266,6 +1266,68 @@ def sync_worktree(
     )
 
 
+def merged_sync(
+    worktree_path: Path, merged_head: str, max_age: float | None = None
+) -> SyncResult:
+    """The **Merged sync**: rebase onto ``origin/main``, dropping the merged commits.
+
+    ``merged_head`` is the head commit of the PR that merged. When it is in the
+    branch, the commits up to it drop out; when it is not, the sync is a plain
+    rebase. Never pushes. A conflict stays in progress. Dirty files are kept by
+    ``--autostash``. A worktree already mid-rebase is not touched. See "The
+    merged sync" in ``docs/dev/orchestrator-server.md``.
+    """
+    worktree_path = worktree_path.resolve()
+    branch = get_current_branch(worktree_path)
+    if rebase_in_progress(worktree_path):
+        return SyncResult(
+            success=False, branch=branch, message="A rebase is already in progress"
+        )
+    try:
+        ensure_fetched(worktree_path.parent, max_age=max_age)
+    except FETCH_ERRORS as e:
+        stderr = getattr(e, "stderr", None)
+        return SyncResult(
+            success=False,
+            branch=branch,
+            message=f"Failed to fetch from origin: {stderr or e}",
+        )
+    onto = (
+        ["--onto", ORIGIN_MAIN, merged_head]
+        if _ref_exists(worktree_path, f"{merged_head}^{{commit}}")
+        and _is_ancestor(worktree_path, merged_head)
+        else [ORIGIN_MAIN]
+    )
+    result = run_cmd(
+        ["git", "rebase", "--autostash", *onto],
+        cwd=worktree_path,
+        check=False,
+    )
+    if result.returncode != 0:
+        return SyncResult(
+            success=False,
+            branch=branch,
+            # The CONFLICT lines are on stdout, and git's error on stderr.
+            message="\n".join(
+                part.strip() for part in (result.stdout, result.stderr) if part.strip()
+            ),
+            had_conflicts=rebase_in_progress(worktree_path),
+        )
+    return SyncResult(
+        success=True,
+        branch=branch,
+        message=f"Rebased {branch} onto {ORIGIN_MAIN}, past its merged pull request",
+    )
+
+
+def short_head(worktree_path: Path) -> str:
+    """The short SHA of ``HEAD``, or ``""`` when it cannot be read."""
+    found = run_git(
+        ["rev-parse", "--short", "HEAD"], cwd=worktree_path, quiet=True, check=False
+    )
+    return found.stdout.strip() if found.returncode == 0 else ""
+
+
 def _repair_conflicted_rebase(
     worktree_path: Path,
     first: SyncResult,
@@ -2162,6 +2224,31 @@ async def list_worktrees_async(project_path: Path) -> list[WorktreeInfo]:
     return _parse_worktree_list(result.stdout, project_path)
 
 
+def _rebasing_branch(worktree_path: Path) -> str:
+    """The branch a rebase in progress in ``worktree_path`` rebases, or ``""``.
+
+    Git lists a worktree mid-rebase as detached, but the branch is still its:
+    git refuses to check it out elsewhere. A file read, not a git call, since
+    the list runs on every world read.
+    """
+    dot_git = worktree_path / ".git"
+    try:
+        if dot_git.is_file():
+            gitdir = Path(dot_git.read_text().removeprefix("gitdir:").strip())
+            if not gitdir.is_absolute():
+                gitdir = worktree_path / gitdir
+        else:
+            gitdir = dot_git
+        for state_dir in ("rebase-merge", "rebase-apply"):
+            head_name = gitdir / state_dir / "head-name"
+            if head_name.is_file():
+                ref = head_name.read_text().strip()
+                return ref.removeprefix("refs/heads/") if ref != "detached HEAD" else ""
+    except OSError:
+        return ""
+    return ""
+
+
 def _parse_worktree_list(stdout: str, project_path: Path) -> list[WorktreeInfo]:
     """``git worktree list --porcelain`` output as :class:`WorktreeInfo` rows.
 
@@ -2172,16 +2259,19 @@ def _parse_worktree_list(stdout: str, project_path: Path) -> list[WorktreeInfo]:
     worktrees = []
     current: dict[str, str] = {}
 
+    def row(current: dict[str, str]) -> WorktreeInfo:
+        path = Path(current.get("worktree", ""))
+        branch = current.get("branch", "").replace("refs/heads/", "")
+        return WorktreeInfo(
+            path=path,
+            branch=branch or _rebasing_branch(path),
+            commit=current.get("HEAD", ""),
+        )
+
     for line in stdout.strip().split("\n"):
         if not line:
             if current:
-                worktrees.append(
-                    WorktreeInfo(
-                        path=Path(current.get("worktree", "")),
-                        branch=current.get("branch", "").replace("refs/heads/", ""),
-                        commit=current.get("HEAD", ""),
-                    )
-                )
+                worktrees.append(row(current))
                 current = {}
             continue
 
@@ -2193,13 +2283,7 @@ def _parse_worktree_list(stdout: str, project_path: Path) -> list[WorktreeInfo]:
             current["branch"] = line[7:]
 
     if current:
-        worktrees.append(
-            WorktreeInfo(
-                path=Path(current.get("worktree", "")),
-                branch=current.get("branch", "").replace("refs/heads/", ""),
-                commit=current.get("HEAD", ""),
-            )
-        )
+        worktrees.append(row(current))
 
     # Filter out stale worktrees whose directories no longer exist
     valid_worktrees = []
@@ -3190,13 +3274,21 @@ def _rebase_reused_worktree(
     the window rather than closing it.
 
     Returns:
-        The rebase's result, or ``None`` when a live session skipped it.
+        The rebase's result, or ``None`` when a live session or a rebase in
+        progress skipped it.
     """
     sessions = (live or LiveSessionSet()).all_for(worktree_path)
     if sessions:
         announce(
             f"Warning: {len(sessions)} live session(s) in {worktree_path.name}; "
             "skipping the rebase. Run `mael sync --no-push` there when it is idle."
+        )
+        return None
+    if rebase_in_progress(worktree_path):
+        # A sync left a conflict for an agent; the agent this open starts
+        # resolves it. A second rebase would refuse, and an abort lose it.
+        announce(
+            f"A rebase is in progress in {worktree_path.name}; skipping the rebase."
         )
         return None
     # The rebase's own fetch finds this one fresh, and skips.
