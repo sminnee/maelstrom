@@ -61,7 +61,8 @@ export const syncItems = (parts: WorktreeMenuParts): MenuItem[] => [
 /**
  * The worktree's menu groups: Open, Env, Branch and Close. With `syncGroup`, Sync and its modes
  * lead as a group of their own; without it, the Task bar names Sync, and the other modes are in
- * Branch.
+ * Branch. In a menu with columns, Branch and Close are the second column: what changes the
+ * work, beside what opens it.
  */
 export function worktreeGroups(parts: WorktreeMenuParts, syncGroup: boolean): MenuGroup[] {
   return [
@@ -71,8 +72,9 @@ export function worktreeGroups(parts: WorktreeMenuParts, syncGroup: boolean): Me
     {
       heading: 'Branch',
       items: [...(syncGroup ? [] : parts.sync), ...parts.autoMerge, ...parts.merge],
+      column: 2 as const,
     },
-    { heading: 'Close', items: parts.close },
+    { heading: 'Close', items: parts.close, column: 2 as const },
   ].filter((g) => g.items.length > 0);
 }
 
