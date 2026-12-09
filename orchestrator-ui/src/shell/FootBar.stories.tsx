@@ -23,12 +23,6 @@ export const Desk = phone('/desk/list');
 export const Tasks = phone('/tasks');
 
 /**
- * The mobile graph: each project is one line down the screen. Compare it with the second phone
- * of `/brand/mockups/mobile.html`. Tap a fold line to show every node of its lane.
- */
-export const Graph = phone('/desk/graph');
-
-/**
  * Needs you: the attention items, the unanswered agents with a reply field, then the clean-up.
  * Compare it with the Needs you phone of `/brand/mockups/mobile.html`.
  */

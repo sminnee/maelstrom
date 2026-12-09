@@ -36,7 +36,8 @@ export function AttentionChip({ bounce }: { bounce?: string | undefined }) {
     if (next) openCard(cardOf(next), zoneForState('needs-attention'));
   };
 
-  const words = `${count} ${count === 1 ? 'needs' : 'need'} you`;
+  const rest = `${count === 1 ? 'needs' : 'need'} you`;
+  const words = `${count} ${rest}`;
   return (
     <button
       type="button"
@@ -44,11 +45,15 @@ export function AttentionChip({ bounce }: { bounce?: string | undefined }) {
       data-testid="attention-chip"
       data-count={count}
       data-bounce={bounce}
+      aria-label={words}
       onClick={onClick}
     >
       {/* A new key draws the tag again, so its bounce plays again. */}
       <Tag key={bounce} tone="attention">
-        <span data-testid="attention-count">{words}</span>
+        <span data-testid="attention-count">
+          {count}
+          <span className={styles.rest}> {rest}</span>
+        </span>
       </Tag>
     </button>
   );

@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useHref, useLinkClickHandler } from 'react-router';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { useBody, useShowView } from '../layout/useBody';
@@ -36,8 +36,11 @@ const PANES: { pane: Pane; label: string }[] = [
   { pane: 'chat', label: 'Chat' },
 ];
 
-/** The top bar. On the narrow layout it is one row over a view; a pushed screen has its own head. */
-export function TopBar() {
+/**
+ * The top bar. On the narrow layout it is one row over a view; a pushed screen has its own head.
+ * On the narrow desk, `tools` sit between the usage reading and the attention tag.
+ */
+export function TopBar({ tools }: { tools?: ReactNode }) {
   const newWork = useNewWork();
   const { view } = useLoc();
   const narrow = useLayoutMode() === 'narrow';
@@ -45,11 +48,16 @@ export function TopBar() {
     return (
       <header className={styles.bar} data-narrow data-testid="top-bar">
         <div className={styles.row}>
-          {/* The lockup on the desk, which opens the About box; the place's name elsewhere. */}
-          {view === 'desk' ? <Brand word /> : <h1 className={styles.place}>{PLACE_NAMES[view]}</h1>}
-          <div className={styles.spacer} />
+          {/* The mark on the desk, which opens the About box; the place's name elsewhere. */}
+          {view === 'desk' ? (
+            <Brand word={false} />
+          ) : (
+            <h1 className={styles.place}>{PLACE_NAMES[view]}</h1>
+          )}
           {/* The one reading: its popout holds the rest. */}
           <UsageReading />
+          <div className={styles.spacer} />
+          {tools}
           <AttentionTag />
         </div>
       </header>

@@ -1,0 +1,22 @@
+/* The icon and its count badge, on the icon's top right corner. */
+.badged {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+.badge {
+  position: absolute;
+  top: calc(var(--u) * -0.25);
+  right: calc(var(--u) * -0.5);
+  min-width: var(--u-2);
+  height: var(--u-2);
+  padding: 0 var(--u-half);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: var(--u-2);
+  text-align: center;
+  color: var(--ground);
+  background: var(--ink);
+  pointer-events: none;
+}
