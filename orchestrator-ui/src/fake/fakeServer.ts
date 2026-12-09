@@ -950,7 +950,7 @@ const WAIT_NAMES: Record<string, string> = {
 const waitName = (kind: string) => WAIT_NAMES[kind] ?? kind;
 
 /** The worktree command vocabularies, mirroring `orchestrator/validate.py`. */
-const SYNC_MODES: readonly string[] = ['plain', 'autorepair', 'squash'];
+const SYNC_MODES: readonly string[] = ['plain', 'squash'];
 const ENV_ACTIONS: readonly string[] = ['start', 'stop', 'restart'];
 /** What an environment operation reads, by action: while it runs, and once done. */
 const ENV_WORDS: Record<string, [string, string]> = {
@@ -2143,7 +2143,7 @@ function command(
     const worktree = world.worktrees[id];
     if (!worktree) return notFound(`worktree ${id}`);
     if (worktree.isClosed) return error(400, 'invalid', `Worktree ${id} is closed`);
-    const mode = str('mode') ?? 'autorepair';
+    const mode = str('mode') ?? 'plain';
     if (!SYNC_MODES.includes(mode)) {
       return error(400, 'invalid', `Unknown sync mode: ${mode}`);
     }

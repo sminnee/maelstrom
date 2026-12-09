@@ -59,9 +59,9 @@ export function useRemoveWorktree() {
   );
 }
 
-export type SyncMode = 'plain' | 'autorepair' | 'squash';
+export type SyncMode = 'plain' | 'squash';
 
-/** Sync a worktree: the same `mael sync` runs, in one of its three modes, as an operation. */
+/** Sync a worktree onto `origin/main`, in one of its two modes, as an operation. */
 export function useSyncWorktree() {
   return useStartOperation((api, vars: { worktreeId: WorktreeId; mode: SyncMode }) =>
     api.post<OperationStarted>(worktreeUrl(vars.worktreeId, 'sync'), { mode: vars.mode }),
