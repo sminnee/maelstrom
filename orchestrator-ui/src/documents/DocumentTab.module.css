@@ -4,7 +4,7 @@
  * transcript's gutter.
  */
 .document {
-  container-type: inline-size;
+  container: document / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -236,6 +236,14 @@
   --prose-gap: var(--unit);
   --prose-gap-tight: 0;
   --prose-gap-loose: var(--line);
+}
+/* While the outline shows, a wide table stops short of it. The outline and its gap take 244 px
+   (`OUTLINE_WIDTH` and `OUTLINE_GAP` of `outlinePlace.ts`) from the panel's left edge, and the
+   scroll box's own gutter gives some of that. A centred table gives up the same on each side. */
+@container document (min-width: 1000px) {
+  .prose {
+    --table-breakout: calc(100cqi - 2 * (244px - var(--u) * 6));
+  }
 }
 .prose :is(h1, h2, h3, h4, h5, h6, pre, code) {
   font-family: var(--font-ui);

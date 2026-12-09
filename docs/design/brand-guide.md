@@ -411,8 +411,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   mono line of Slate below it gives the kind, the task, the version menu, the status and the
   reading time.
 - A table has mono upper-case headers above a 1.5 px Ink rule, and hairlines between rows. A wide
-  table breaks out of the 78ch measure, up to the panel's width, and the outline floats left of
-  it.
+  table breaks out of the 78ch measure, up to the panel's width. While the outline shows, the
+  table stops short of it.
 - A quote has a Spray rule on its left, and Slate text.
 - A line of a diff with a comment has the `--highlight` fill and a 2 px Lamp rule below it, while
   the comment is written and after it is added. The comment is a block below its lines with a
