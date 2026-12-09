@@ -268,9 +268,10 @@ describe('usageChip', () => {
     };
     // The whole sentence, as a reader sees it. 17% is the budget the window
     // allows for by now: one working Thursday out of sixty weighted hours.
-    expect(usageChip(h, 'sevenDay', NOW)?.title).toBe(
-      '7-day limit: 24% consumed compared to 17% budget. 6d 1h remaining',
-    );
+    expect(usageChip(h, 'sevenDay', NOW)).toMatchObject({
+      title: '7-day limit: 24% consumed compared to 17% budget. 6d 1h remaining',
+      budget: '17%',
+    });
   });
 
   it('says when the window resets, so the number has somewhere to go', () => {
@@ -353,9 +354,10 @@ describe('usageChip', () => {
       sevenDay: null,
       at: '2026-09-11T08:00:00.000Z',
     };
-    expect(usageChip(h, 'fiveHour', NOW)?.title).toBe(
-      '5-hour limit: 10% consumed in a window that has reset, as of 2h ago',
-    );
+    expect(usageChip(h, 'fiveHour', NOW)).toMatchObject({
+      title: '5-hour limit: 10% consumed in a window that has reset, as of 2h ago',
+      budget: null,
+    });
   });
 });
 
@@ -365,6 +367,7 @@ describe('isNotable', () => {
     tone: 'neutral',
     stale: false,
     title: '',
+    budget: null,
     ...over,
   });
 

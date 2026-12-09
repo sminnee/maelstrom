@@ -93,6 +93,11 @@ export interface UsageChip {
   /** The window has reset since the reading, so the chip goes faint. Age alone never sets it. */
   stale: boolean;
   title: string;
+  /**
+   * The share of the window's budget the schedule allows by now, such as `30%`. `null` for a
+   * window with no reset, or one that has reset: neither has a schedule to compare against.
+   */
+  budget: string | null;
 }
 
 /** Where a window starts and resets, in ms, and what it measures elapsed time against. */
@@ -214,6 +219,7 @@ export function usageChip(
   const percent = `${Math.round(window.utilization * 100)}%`;
   const { quotient, timeLeft } = budgetReading(key, window.utilization, window.resetsAt, now);
   const tone = usageTone(quotient);
+  const budget = stale || !(window.resetsAt > 0) ? null : budgetPercent(timeLeft);
   return {
     percent,
     // What the reading deserves, said plainly. `Reading` is what refuses to
@@ -227,9 +233,15 @@ export function usageChip(
       usage.at,
       now,
       stale,
-      timeLeft,
+      budget,
     ),
+    budget,
   };
+}
+
+/** The share of the budget the schedule allows by now, rounded as the spend is. */
+function budgetPercent(timeLeft: number): string {
+  return `${Math.round((1 - timeLeft) * 100)}%`;
 }
 
 /** The window's name, such as `7-day limit` or `Codex 7-day limit`. Empty `account` is Claude. */
@@ -271,7 +283,7 @@ function titleFor(
   at: string,
   now: number,
   stale: boolean,
-  timeLeft: number,
+  budget: string | null,
 ): string {
   const head = `${name}: ${percent} consumed`;
   const aged = asOf(at, now);
@@ -280,8 +292,7 @@ function titleFor(
   // A window the source gave no reset for says nothing about one, the same way
   // a window with no figure draws no chip. Without a window there is also no
   // budget figure to compare the spend against.
-  if (!resets) return aged ? `${head}, ${aged}` : head;
-  const budget = `${Math.round((1 - timeLeft) * 100)}%`;
+  if (!resets || !budget) return aged ? `${head}, ${aged}` : head;
   const sentence = `${head} compared to ${budget} budget. ${resets} remaining`;
   return aged ? `${sentence}. Reading ${aged}` : sentence;
 }

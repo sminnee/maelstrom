@@ -202,7 +202,7 @@ that is told not to change code. It reports what it finds, and writes only under
 The server names an empty title or branch from the prose you type, and the node draws hatched
 while it does. It uses OpenAI when `OPENAI_API_KEY` is set, and a slug of the prose's first line
 otherwise.
-The view you pick is on the left, and the panel of tabs is on the right. The panel shows when a tab opens; the button at the end of its tab strip hides it. The top bar's reading is the usage of the week: click it to see the 5-hour window, the agents and the gates. "N needs you" opens the next item that waits on you.
+The view you pick is on the left, and the panel of tabs is on the right. The panel shows when a tab opens; the button at the end of its tab strip hides it. The top bar's reading is the usage of the week: click it to see the 5-hour window, the agents and the gates. A Week line reads the spend against the budget, such as "45% vs 30%"; click it to open the Budget chart. "N needs you" opens the next item that waits on you.
 The top bar's **Chat** link opens a chat with the **Foreman**, as the first tab of the panel: one long-lived agent that manages
 your work. Ask it what waits on you, or tell it to make a task, steer an agent, approve a
 document or edit a comm. It uses the `mael` CLI to do these: `mael attention` lists what waits on

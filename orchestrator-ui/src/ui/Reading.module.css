@@ -23,9 +23,9 @@
 .trigger .value {
   color: inherit;
 }
-/* Ahead of pace is Ink and bold. Far ahead of pace is Seal. */
+/* Ahead of pace is Lamp and bold. Far ahead of pace is Seal. */
 .value[data-tone='busy'] {
-  color: var(--ink);
+  color: var(--tone-busy);
   font-weight: 700;
 }
 .value[data-tone='bad'] {
