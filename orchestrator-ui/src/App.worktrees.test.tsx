@@ -309,7 +309,7 @@ describe("the Project dialog's Worktrees tab", () => {
     );
   });
 
-  it('offers a squash and an autorepair sync from the sync menu', async () => {
+  it('offers a squash sync from the sync menu', async () => {
     const user = userEvent.setup();
     const { server } = await openWorktrees('northwind');
     const alpha = within(row('northwind-alpha')!);
@@ -322,17 +322,9 @@ describe("the Project dialog's Worktrees tab", () => {
     expect(alpha.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
       'Sync',
       'Sync & squash',
-      'Sync & autorepair',
     ]);
     await user.click(alpha.getByRole('menuitem', { name: 'Sync & squash' }));
     await waitFor(() => expect(syncBodies()).toEqual([{ mode: 'squash' }]));
-
-    await waitFor(() =>
-      expect(alpha.getByRole('button', { name: 'More sync actions' })).toBeEnabled(),
-    );
-    await user.click(alpha.getByRole('button', { name: 'More sync actions' }));
-    await user.click(alpha.getByRole('menuitem', { name: 'Sync & autorepair' }));
-    await waitFor(() => expect(syncBodies()).toEqual([{ mode: 'squash' }, { mode: 'autorepair' }]));
   });
 
   it('refuses a sync on a closed worktree, as the server does', async () => {

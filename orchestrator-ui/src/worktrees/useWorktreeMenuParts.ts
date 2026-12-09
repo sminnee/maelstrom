@@ -50,10 +50,7 @@ export interface WorktreeMenuParts {
 }
 
 /** The sync modes past the plain Sync, in menu order: the words after "Sync and". */
-const SYNC_MODES = [
-  { mode: 'squash', words: 'squash', processing: 'Squashing…' },
-  { mode: 'autorepair', words: 'autorepair', processing: 'Syncing…' },
-] as const;
+const SYNC_MODES = [{ mode: 'squash', words: 'squash', processing: 'Squashing…' }] as const;
 
 /** The plain Sync, then each other sync mode as its option: "and squash". */
 export const syncItems = (parts: WorktreeMenuParts): MenuItem[] => [

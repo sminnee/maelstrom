@@ -497,7 +497,7 @@ describe('the facts and the tools of the expanded node', () => {
     await user.click(within(expanded()).getByRole('button', { name: 'More actions' }));
     expect(groupLabels('Open')).toContain('Open in cmux');
     expect(groupLabels('Env')).toContain('Restart the env');
-    expect(groupLabels('Branch').slice(0, 3)).toEqual(['Sync', 'and squash', 'and autorepair']);
+    expect(groupLabels('Branch').slice(0, 2)).toEqual(['Sync', 'and squash']);
 
     await user.click(menuGroup('Branch').getByRole('menuitem', { name: 'and squash' }));
     await waitFor(() => expect(posted(server, '/sync')).toEqual([{ mode: 'squash' }]));
