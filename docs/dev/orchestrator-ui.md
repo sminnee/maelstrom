@@ -268,7 +268,8 @@ the desk. The top bar links Desk, Tasks, Comms, Projects and Chat, and a phone's
 links its places; see "The three layouts". The
 filters are at the top of the desk and the task list: `shell/FilterTools.tsx` draws a Filter
 button with a popout, a chip for each chosen filter with a remove control, and a search button
-that opens the search field. A field with text stays open. `shell/DeskTools.tsx` adds the
+that opens the search field. A field with text stays open. While a filter or a search is set,
+"Clear filters" clears them all, and sets Tasks' status back to Open. `shell/DeskTools.tsx` adds the
 **Desk mode** switch, and the zoom tools in graph mode. Project and Branch apply to Desk and Tasks
 only. The Project and Branch options are what the views on
 screen draw. `filterOptions` in `selectors/filterOptions.ts` reads the Desk's options off
