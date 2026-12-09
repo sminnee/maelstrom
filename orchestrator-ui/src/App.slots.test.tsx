@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useAppStore } from './store/store';
 import userEvent from '@testing-library/user-event';
 
 import { expanded, tabStrip, paneItem, isShowing, openSession, touchDrag } from './test/appHelpers';
@@ -83,6 +84,17 @@ describe('the wide layout: the main view and the panel', () => {
     expect(panelWidth()).toBe(900);
     resizeTo(2000);
     expect(panelWidth()).toBe(900);
+  });
+
+  it('moves the panel edge during a drag, and the store takes the width once, on release', async () => {
+    await renderApp({ url: SESSION });
+    const grip = screen.getByTestId('grip');
+    const from = { x: VIEWPORTS.wide / 2, y: 0 };
+    touchDrag(grip, { from, by: { x: 200 }, pointerType: 'mouse', release: false });
+    await waitFor(() => expect(panelWidth()).toBe(VIEWPORTS.wide / 2 - 200));
+    expect(useAppStore.getState().ui.panelWidth).toBeNull();
+    fireEvent.pointerUp(grip, { pointerId: 1, pointerType: 'mouse', clientX: from.x + 200 });
+    expect(useAppStore.getState().ui.panelWidth).toBe(VIEWPORTS.wide / 2 - 200);
   });
 
   it('takes the full width for every tab, and "Show the desk" gives the split back', async () => {

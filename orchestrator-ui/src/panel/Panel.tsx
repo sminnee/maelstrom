@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { useAppStore } from '../store/store';
 import type { PanelTab } from '../store/uiSlice';
 import { ChangesTab } from '../changes/ChangesTab';
@@ -22,10 +22,13 @@ export function Panel({
   hidden = false,
   className,
   style,
+  ref,
 }: {
   hidden?: boolean;
   className?: string;
   style?: CSSProperties;
+  /** The panel element. The pane divider sets its width while a drag runs. */
+  ref?: Ref<HTMLElement>;
 }) {
   const tabs = useAppStore((s) => s.ui.tabs);
   const { groups, activeGroup, close } = usePanelGroups();
@@ -43,6 +46,7 @@ export function Panel({
       data-testid="panel"
       hidden={hidden}
       style={style}
+      ref={ref}
     >
       <PanelSidebar groups={groups} activeGroup={activeGroup} onClose={close} />
       <div

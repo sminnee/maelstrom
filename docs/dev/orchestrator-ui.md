@@ -2188,7 +2188,8 @@ whether a tab is open into what the body draws:
 Opening a tab sets `leftOnly` to `split`. `useShowView` is "Show the desk": the wide layout
 sets `rightOnly` to `split`, and the medium layout sets `leftOnly`. On the wide layout only
 "Full width" and "Hide the panel" close a side: see `BodyShow`. While both
-draw, the panel takes half the window until a drag sets `ui.panelWidth`.
+draw, the panel takes half the window until a drag sets `ui.panelWidth`. During a drag the grip
+writes the width to the panel element alone, and sets `ui.panelWidth` on release.
 
 `layout/useLayoutMode.ts` makes the choice. The decision is read in TypeScript rather than only in a
 media query, because `orchestrator-ui/vite.config.ts` sets `css: false` — a media query is invisible
