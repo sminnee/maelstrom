@@ -11,8 +11,11 @@ import styles from './cards.module.css';
  * in the same shape. A permission the agent can remember adds approve and remember, labelled
  * with what it remembers. A plan review adds Ask, which needs a question in the field.
  *
- * Deny always shows: an empty field denies with no reason. While the field holds text, Ask
- * shows and approve-and-remember hides, so the text goes with an act that sends it.
+ * On a permission, Deny always shows: an empty field denies with no reason. While the field
+ * holds text, approve-and-remember hides, so the text goes with an act that sends it.
+ *
+ * A plan review hides Approve while the field holds text, so the text cannot be lost under an
+ * approve.
  */
 export function DecideRow({
   onDecide,
@@ -28,25 +31,31 @@ export function DecideRow({
 }) {
   const [reason, setReason] = useState('');
   const commented = reason.trim() !== '';
+  const approves = !planReview || !commented;
+  const denies = !planReview || commented;
   return (
     <div className={`${styles.options} ${styles.decide}`} data-role="prompt-actions">
       <div className={styles.buttons}>
-        <AppButton
-          icon={actionIcon('approve')}
-          variant="primary"
-          disabled={!onDecide}
-          onClick={() => onDecide?.('approve', '')}
-        >
-          Approve
-        </AppButton>
-        <AppButton
-          icon={actionIcon('deny')}
-          variant="danger"
-          disabled={!onDecide}
-          onClick={() => onDecide?.('deny', reason.trim())}
-        >
-          {planReview ? 'Change' : 'Deny'}
-        </AppButton>
+        {approves && (
+          <AppButton
+            icon={actionIcon('approve')}
+            variant="primary"
+            disabled={!onDecide}
+            onClick={() => onDecide?.('approve', '')}
+          >
+            Approve
+          </AppButton>
+        )}
+        {denies && (
+          <AppButton
+            icon={actionIcon('deny')}
+            variant="danger"
+            disabled={!onDecide}
+            onClick={() => onDecide?.('deny', reason.trim())}
+          >
+            {planReview ? 'Change' : 'Deny'}
+          </AppButton>
+        )}
         {planReview && commented && (
           <AppButton
             icon={actionIcon('ask')}
