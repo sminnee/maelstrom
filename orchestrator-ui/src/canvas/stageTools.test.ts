@@ -52,8 +52,8 @@ const group = (node: GraphNode, heading: string, facts: Partial<ToolFacts> = {})
 
 describe('stageTools', () => {
   it.each([
-    ['queued', nodeOf({ status: 'todo', actionable: false }), {}, 'edit', [], false],
-    ['next', nodeOf({ status: 'todo', actionable: true }), {}, 'start', ['edit'], true],
+    ['queued', nodeOf({ status: 'todo', actionable: false }), {}, 'edit', ['dismiss'], false],
+    ['next', nodeOf({ status: 'todo', actionable: true }), {}, 'start', ['edit', 'dismiss'], true],
     [
       'works',
       nodeOf(open, { state: 'processing' }),
@@ -141,14 +141,14 @@ describe('stageTools', () => {
     expect(tools(node)).toMatchObject({
       stage: 'built-checks',
       first: 'changes',
-      beside: ['auto-merge', 'dev-env'],
+      beside: ['open-session', 'auto-merge'],
       waitsOnUser: false,
     });
     const ready = { prReady: true, canMerge: true, autoMergeAllowed: false };
     expect(tools(node, ready)).toMatchObject({
       stage: 'built',
       first: 'merge',
-      beside: ['changes', 'dev-env'],
+      beside: ['open-session', 'changes'],
       waitsOnUser: true,
     });
   });
@@ -161,8 +161,8 @@ describe('stageTools', () => {
 
   it('names the next tool in rank beside the first tool when one does not apply', () => {
     const node = nodeOf(built);
-    // No auto-merge: the dev env takes its place, and the row has one tool less.
-    expect(tools(node, { autoMergeAllowed: false }).beside).toEqual(['dev-env']);
+    // No agent: auto-merge moves up, and the row has one tool less.
+    expect(tools(node, { hasAgent: false }).beside).toEqual(['auto-merge']);
     // An unanswered agent with no document names the session alone.
     const unanswered = nodeOf(open, { state: 'idle', lastMessage: 'Done?' });
     expect(tools(unanswered, { hasDocuments: false }).beside).toEqual(['open-session']);
@@ -179,12 +179,12 @@ describe('stageTools', () => {
     ]);
   });
 
-  it('gives a task with no worktree, no agent and no PR the Task group and the end of work', () => {
+  it('gives a queued task with no worktree, no agent and no PR Dismiss beside, and Cancel', () => {
     const node = nodeOf({ status: 'todo', actionable: false });
     const none = Object.fromEntries(Object.keys(all).map((k) => [k, false]));
-    expect(tools(node, none).menu).toEqual([
-      { heading: 'End the work', tools: ['dismiss', 'cancel'] },
-    ]);
+    const got = tools(node, none);
+    expect(got.beside).toEqual(['dismiss']);
+    expect(got.menu).toEqual([{ heading: 'End the work', tools: ['cancel'] }]);
   });
 
   it.each([
@@ -243,7 +243,7 @@ describe('stageTools', () => {
 
   it('leaves an omitted tool beside out of the row and the menu', () => {
     const omitted = tools(nodeOf(built), {}, ['auto-merge']);
-    expect(omitted.beside).toEqual(['dev-env']);
+    expect(omitted.beside).toEqual(['open-session']);
     expect(omitted.menu.flatMap((g) => g.tools)).not.toContain('auto-merge');
   });
 });

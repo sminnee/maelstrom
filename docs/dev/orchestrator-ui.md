@@ -666,16 +666,16 @@ caller gives it `ToolFacts`: what the node holds that a tool needs, such as an o
 
 | Stage | When | First tool | Beside, in rank |
 |---|---|---|---|
-| `queued` | Not actionable yet | Edit | none |
-| `next` | Not started | Start | Edit |
+| `queued` | Not actionable yet | Edit | Dismiss |
+| `next` | Not started | Start | Edit, Dismiss |
 | `works` | The agent works | Open the session | Changes, Dev env |
 | `attention-plan` | A plan awaits review | Review the plan | Session, Dev env |
 | `attention-document` | A document awaits review | Review | Session, Changes |
 | `attention-question` | A question or a permission waits | Answer | Changes, Documents |
 | `unanswered` | The agent ended its turn and waits for a reply | The reply field | Session, Documents |
 | `stopped` | The agent is terminated or has exited | Resume | Session, Documents |
-| `built-checks` | The PR is not ready, or the **Merge request** did not pass | Changes | Auto-merge, Dev env |
-| `built` | The PR is ready, or the **Merge request** passed | Merge | Changes, Dev env |
+| `built-checks` | The PR is not ready, or the **Merge request** did not pass | Changes | Session, Auto-merge |
+| `built` | The PR is ready, or the **Merge request** passed | Merge | Session, Changes |
 | `built-clean-up` | CI failed, a conflict, or the agent exited with an error | Open the session | Changes, PR |
 | `built-works` | The agent works after the PR | Open the session | Changes, PR |
 | `done` | Merged | Dismiss | Session, Documents |

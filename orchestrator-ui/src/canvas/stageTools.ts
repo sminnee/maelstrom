@@ -80,16 +80,16 @@ const BESIDE = 2;
  */
 const TABLE: Record<Stage, { first: ToolId; beside: ToolId[] }> = {
   // "Start now" on a task that is not actionable waits for a command: task zcxi.6.
-  queued: { first: 'edit', beside: [] },
-  next: { first: 'start', beside: ['edit'] },
+  queued: { first: 'edit', beside: ['dismiss'] },
+  next: { first: 'start', beside: ['edit', 'dismiss'] },
   works: { first: 'open-session', beside: ['changes', 'dev-env'] },
   'attention-plan': { first: 'review-plan', beside: ['open-session', 'dev-env'] },
   'attention-document': { first: 'review', beside: ['open-session', 'changes'] },
   'attention-question': { first: 'answer', beside: ['changes', 'documents'] },
   unanswered: { first: 'reply', beside: ['open-session', 'documents'] },
   stopped: { first: 'resume', beside: ['open-session', 'documents'] },
-  'built-checks': { first: 'changes', beside: ['auto-merge', 'dev-env'] },
-  built: { first: 'merge', beside: ['changes', 'dev-env'] },
+  'built-checks': { first: 'changes', beside: ['open-session', 'auto-merge'] },
+  built: { first: 'merge', beside: ['open-session', 'changes'] },
   'built-clean-up': { first: 'open-session', beside: ['changes', 'pr'] },
   'built-works': { first: 'open-session', beside: ['changes', 'pr'] },
   done: { first: 'dismiss', beside: ['open-session', 'documents'] },
