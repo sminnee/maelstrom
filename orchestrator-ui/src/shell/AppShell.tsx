@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useWorld } from '../api/useWorld';
 import { Desk } from './Desk';
 import { CommList } from '../comms/CommList';
@@ -77,6 +77,7 @@ function BodyShell() {
   // On its own pane the open task sits in a slot beside the list; elsewhere it is a side sheet.
   const slotted = body.view && view === 'list';
   const width = clamp(panelWidth ?? window.innerWidth / 2);
+  const panelRef = useRef<HTMLElement>(null);
   return (
     <div className={styles.shell}>
       <TopBar />
@@ -104,10 +105,11 @@ function BodyShell() {
             )}
           </section>
         )}
-        {split && <Grip width={width} />}
+        {split && <Grip width={width} panel={panelRef} />}
         {/* Hidden rather than unmounted: a session tab holds its scroll
             position, window floor and pending waits across a hide. */}
         <Panel
+          ref={panelRef}
           hidden={!body.panel}
           className={styles.panel}
           style={split ? { flex: 'none', width } : undefined}
@@ -131,20 +133,35 @@ function BodyShell() {
   );
 }
 
-/** The gap between the main view and the panel. A drag on it resizes the panel. */
-function Grip({ width }: { width: number }) {
+/**
+ * The gap between the main view and the panel. A drag on it resizes the panel.
+ *
+ * During a drag it sets the panel element's width once a frame, and sets the store once, on
+ * release: a store write re-renders the whole shell. Container queries still reflow the panel.
+ */
+function Grip({ width, panel }: { width: number; panel: RefObject<HTMLElement | null> }) {
   const setPanelWidth = useAppStore((s) => s.setPanelWidth);
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       const grip = e.currentTarget;
       const startX = e.clientX;
       const startWidth = width;
+      let next: number | null = null;
+      let frame = 0;
       // Capturing the pointer keeps the drag alive when it leaves the window.
       grip.setPointerCapture?.(e.pointerId);
       const onMove = (ev: PointerEvent) => {
-        setPanelWidth(clamp(startWidth - (ev.clientX - startX)));
+        next = clamp(startWidth - (ev.clientX - startX));
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (panel.current && next !== null) panel.current.style.width = `${next}px`;
+        });
       };
       const onEnd = () => {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        if (next !== null) setPanelWidth(next);
         grip.removeEventListener('pointermove', onMove);
         grip.removeEventListener('pointerup', onEnd);
         grip.removeEventListener('pointercancel', onEnd);
@@ -153,7 +170,7 @@ function Grip({ width }: { width: number }) {
       grip.addEventListener('pointerup', onEnd);
       grip.addEventListener('pointercancel', onEnd);
     },
-    [width, setPanelWidth],
+    [width, panel, setPanelWidth],
   );
   return (
     <div
