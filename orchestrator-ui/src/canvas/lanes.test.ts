@@ -13,6 +13,7 @@ import {
 import type { Attention } from '../protocol/attention';
 import type { Agent, Project, Task, Worktree } from '../protocol/entities';
 import { GEOMETRY, packLanes } from './lanes';
+import { waitingTool } from './useWaitingTool';
 
 function packed(
   parts: {
@@ -26,7 +27,12 @@ function packed(
 ) {
   const tasks = parts.tasks ?? [];
   const world = worldWith({ ...parts, tasks, desk: onDesk(tasks) });
-  return packLanes(deriveGraph(world, { filters }), order);
+  // The rule the desk uses: a node card has an action row while the user can act on it.
+  return packLanes(
+    deriveGraph(world, { filters }),
+    order,
+    (node, look) => waitingTool(world, node, look) !== null,
+  );
 }
 
 const queued = (id: string, project = 'p1', branch = `b-${id}`, follows: string[] = []) =>
@@ -351,6 +357,43 @@ describe('packLanes', () => {
     expect(encloses(linked, stopOf(linked.p, 'b').x)).toBe(true);
     expect(encloses(linked, stopOf(linked.p, 'c').x)).toBe(false);
     expect(stopOf(linked.p, 'a').y).toBe(stopOf(linked.p, 'c').y);
+  });
+
+  it('makes each worktree box hold its node cards, and starts the next row below it', () => {
+    // Three unanswered agents in Running, each in its own worktree: two in the first row, one
+    // in the next. Each card has a two-line title and a note, and no action row: the reply
+    // field is in the Expanded node. The worktree of c runs a gate, so its facts line holds a
+    // Gate lozenge.
+    const ids = ['a', 'b', 'c'];
+    const title = 'A task title long enough to take the two lines of its card';
+    const tasks = ids.map((id) =>
+      makeTask({ id, title, project: 'p1', branch: `b-${id}`, status: 'in-progress' }),
+    );
+    const agents = ids.map((id) =>
+      makeAgent({ id: `agent-${id}`, taskId: id, state: 'idle', lastMessage: 'Done. Merge?' }),
+    );
+    const worktrees = ids.map((id) =>
+      makeWorktree({
+        id: `p1-${id}`,
+        project: 'p1',
+        nato: id,
+        branch: `b-${id}`,
+        gate:
+          id === 'c' ? { jobId: '1', state: 'running', gate: 'web', queuePosition: null } : null,
+      }),
+    );
+    const p = packed({ tasks, agents, worktrees });
+    const boxOf = (id: string) => p.boxes.find((b) => b.worktree.branch === `b-${id}`)!;
+    const bottomOf = (id: string) => boxOf(id).y + boxOf(id).height;
+    // How far below the node each card ends: 115 px, and 129 px with a Gate lozenge.
+    const card = { a: 115, b: 115, c: 129 } as const;
+    for (const id of ids) {
+      expect(bottomOf(id)).toBeGreaterThan(stopOf(p, id).y + card[id as keyof typeof card]);
+    }
+    const [first, second] = [...new Set(ids.map((id) => stopOf(p, id).y))].sort((x, y) => x - y);
+    const lower = ids.find((id) => stopOf(p, id).y === second)!;
+    const upper = ids.filter((id) => stopOf(p, id).y === first);
+    for (const id of upper) expect(boxOf(lower).y).toBeGreaterThan(bottomOf(id));
   });
 
   it('lists each worktree with no node, or only done nodes, in the Can close row', () => {

@@ -6,6 +6,7 @@ import { projectOrder } from '../selectors/laneColour';
 import type { Filters } from '../selectors/filters';
 import type { WorldView } from '../selectors/world';
 import { packLanes, type Packed, type Stop } from './lanes';
+import { waitingTool } from './useWaitingTool';
 
 export interface DeskLayout {
   packed: Packed;
@@ -59,4 +60,8 @@ export function useDeskLayout(world: WorldView, filters: Filters): DeskLayout {
 }
 
 const layout = (world: WorldView, filters: Filters): Packed =>
-  packLanes(deriveGraph(world, { filters }), projectOrder(world));
+  packLanes(
+    deriveGraph(world, { filters }),
+    projectOrder(world),
+    (node, look) => waitingTool(world, node, look) !== null,
+  );

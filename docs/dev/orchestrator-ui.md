@@ -1675,8 +1675,13 @@ page `brand/mockups/desk.html` keeps an older packing:
   - **Zone width.** Columns are 160 px apart. A zone has the largest of three numbers: its least
     columns (Queued 3, the others 2), its longest run of linked tasks in any line, and the step
     for the Loose nodes of its fullest lane (3 columns above 12 nodes, 4 above 30).
-  - **Row height.** A row is 120 px high, or 160 px when it holds a card. The first Loose row is
-    80 px below the trunk. A free agent sits below the Loose rows of its zone, on no line.
+  - **Row height.** A row of quiet titles is 120 px high. The first Loose row is 80 px below the
+    trunk. A free agent sits below the Loose rows of its zone, on no line.
+  - **Box height.** `nodeCardBottom` sums the parts a node card draws: the title, the facts line
+    (taller with a **Gate lozenge**), the note and the action row. A **Worktree box** ends below
+    its lowest card, and a row of cards grows so the next box starts below it. The layout stays a
+    pure function of the world, so the card's facts line keeps to one line: see
+    `TaskNode.module.css`.
 
 `canvas/DeskWorld.tsx` draws the world: one SVG holds the zone rules, the train lines by
 segment, the trunks and the worktree boxes, and placed `div`s hold the nodes, the lane heads, the box labels and the Can close

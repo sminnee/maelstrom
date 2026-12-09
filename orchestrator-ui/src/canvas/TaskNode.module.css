@@ -29,6 +29,18 @@
   width: 140px;
   padding: calc(var(--u) * 0.75) calc(var(--u) * 1.25) calc(var(--u) * 0.875);
 }
+/* The facts keep to one line, so the card's height is the sum `nodeCardBottom` in `lanes.ts`
+   lays the box out by. The state words come first and give way. */
+.card > [data-testid='node-facts'] {
+  flex-wrap: nowrap;
+}
+.card > [data-testid='node-facts'] > * {
+  flex: none;
+}
+.card > [data-testid='node-facts'] > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 /* Each other node is one quiet title. */
 .quiet {
   left: -10px;
