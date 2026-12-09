@@ -321,8 +321,8 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   focus ring: its border shows that it is open.
 - An expanded node opens with a "Now" head: the mono label and the age of the state. Below the
   state lines, a quiet Documents line lists the documents of the node by their kind and version.
-- On the kanban, a card opens in a fixed slot, not beside its node. The Worktree card shares the
-  slot.
+- On the kanban, a node's card opens beside the clicked card: to its right when it fits, else to
+  its left. The Worktree card opens at the right edge of the desk.
 - **An expanded node that waits on an agent's answer holds the Decision.** The Decision takes the
   place of the note, and the first tool is Ink. When no Decision draws, the note and a Seal first
   tool show. Answer later does not apply in the card.
