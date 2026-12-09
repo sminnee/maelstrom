@@ -83,11 +83,14 @@ from mael_domain.external_event import (
     PR_MERGED,
     SESSION_COMPACTED,
     SESSION_NOT_COMPACTED,
+    SYNC_BY_MERGE,
+    SYNC_BY_USER,
     TASK_UPDATED,
     ExternalEvent,
     gate_event,
     ledger_without,
     pr_events,
+    sync_event,
     task_edit_event,
 )
 from mael_domain.external_event import render as render_event
@@ -197,11 +200,12 @@ from mael_domain.task_metadata_generator import lead_with_number
 from mael_domain.worktree import WorktreeSetup
 from mael_domain.worktree_changes import format_change_comments
 from mael_domain.worktree_model import extract_project_name, get_worktree_folder_name
+from mael_domain.worktree_ops import SyncReport
 from mael_domain.worktree_steps import Step, StepHook, StepOutcome, run_sequence
 
 from . import desk as desk_model
 from . import linear_source
-from .agent_queue import AgentQueue, AgentStep, Compact, Resume, Say, Stop
+from .agent_queue import AgentQueue, AgentStep, Compact, Resume, Say, Stop, Sync
 from .build_queue import BuildHost, BuildQueue, Run, run_process
 from .clients import normal_ip
 from .daemon_bridge import (
@@ -856,6 +860,9 @@ class Orchestrator:
         self._closed_prs: set[str] = set()
         #: The PR checks in flight, kept so a stop can cancel them.
         self._pr_watches: set[asyncio.Task[None]] = set()
+        #: Agents whose stop ran and whose exit has not come yet. A sync does
+        #: not count them as live.
+        self._stopping: set[str] = set()
         #: The stores of each file a delegated agent left: see :meth:`_exit`.
         self._exit_syncs: set[asyncio.Task[None]] = set()
         self.clock = clock
@@ -2800,6 +2807,8 @@ class Orchestrator:
                     {"type": "agent.stop", "agentId": agent_id}
                 )
                 step.finish(None if reply.get("ok") else reply)
+                if reply.get("ok"):
+                    self._stopping.add(agent_id)
                 if not reply.get("ok"):
                     log.warning(
                         "agent %s: end-session not acted on: %s",
@@ -2811,6 +2820,9 @@ class Orchestrator:
                 return await self._run_resume(queue, step)
             case Compact():
                 return await self._run_compact(queue, step)
+            case Sync():
+                step.finish(None)
+                return True
 
     async def _run_resume(self, queue: AgentQueue, step: Resume) -> bool:
         """Start the child, with the next turn step as its first turn."""
@@ -3392,6 +3404,7 @@ class Orchestrator:
             watch.ctx = out.ctx
         self._apply(out.events)
         self._drop_queue(agent_id)
+        self._stopping.discard(agent_id)
         await self.orchestrator_data.update(agent_id, end_on=None)
         self._sessions_sent.pop(agent_id, None)
         self._sessions_refused.pop(agent_id, None)
@@ -4456,17 +4469,26 @@ class Orchestrator:
                 self._closed_prs.add(before.url)
             return
         self._closed_prs.discard(after.url)
-        self._schedule_pr_watch(after)
+        watch = self._schedule_pr_watch(after)
         if after.state == "merged" and (before is None or before.state != "merged"):
             # The merge moves the task to ``merged`` now, not at the next landing tick.
             sync = asyncio.create_task(self.refresh_landings())
             self._pr_watches.add(sync)
             sync.add_done_callback(self._pr_watches.discard)
+            # Only when the merge is news: a PR first read as merged, as at a
+            # server start, syncs nothing.
+            if before is not None:
+                merged = asyncio.create_task(
+                    self._merged_sync(project, branch, after, watch)
+                )
+                self._pr_watches.add(merged)
+                merged.add_done_callback(self._pr_watches.discard)
 
-    def _schedule_pr_watch(self, pr: PrStatus) -> None:
+    def _schedule_pr_watch(self, pr: PrStatus) -> asyncio.Task[None]:
         task = asyncio.create_task(self._pr_watch(pr))
         self._pr_watches.add(task)
         task.add_done_callback(self._pr_watches.discard)
+        return task
 
     async def _pr_watch(self, pr: PrStatus) -> None:
         """Tell ``pr``'s agents what is news in it, and write the ledger.
@@ -4497,6 +4519,127 @@ class Orchestrator:
                     await self.pr_ledger.save(pr.url, ledger)
         except Exception:  # noqa: BLE001 — nothing awaits this task
             log.exception("the PR watch failed for %s", pr.url)
+
+    # -- the merged sync --
+
+    async def _merged_sync(
+        self, project: str, branch: str, pr: PrStatus, watch: asyncio.Task[None]
+    ) -> None:
+        """Run the **Merged sync** of each open local worktree on ``branch``.
+
+        After the PR watch: an agent armed to end on the merge has its stop
+        queued by then, so the sync comes after it. See orchestrator-server.md,
+        "The merged sync".
+        """
+        try:
+            await asyncio.wait({watch})
+            rows = [
+                row
+                for row in self.world["worktrees"].values()
+                if row["project"] == project
+                and row["branch"] == branch
+                and self.ids.is_own(row["id"])
+            ]
+            await asyncio.gather(
+                *(self._sync_after_turn(row["id"], pr) for row in rows)
+            )
+        except Exception:  # noqa: BLE001 — nothing awaits this task
+            log.exception("the merged sync failed for %s", pr.url)
+
+    async def _sync_after_turn(self, worktree_id: str, pr: PrStatus) -> None:
+        """Sync now, or at the turn end of an agent working in the worktree."""
+        working = next(
+            (
+                agent
+                for agent in agents_in_worktree(self.world, worktree_id)
+                if agent["state"] not in _NO_TURN_STATES
+                and agent["id"] not in self._stopping
+            ),
+            None,
+        )
+        if working is None:
+            await self._run_merged_sync(worktree_id, pr.head_oid, pr.number)
+            return
+        done = asyncio.get_running_loop().create_future()
+        self._enqueue(working["id"], Sync(gated=True, done=done))
+        # The step is only a gate: a turn end and a drop both release it. The
+        # sync runs here, so the agent's exit cannot cancel it.
+        await done
+        await self._run_merged_sync(worktree_id, pr.head_oid, pr.number)
+
+    async def _run_merged_sync(
+        self, worktree_id: str, merged_head: str, pr: int
+    ) -> None:
+        """Run the git work of one merged sync, then tell its outcome."""
+        fn = self.worktrees.merged_sync
+        row = self.world["worktrees"].get(worktree_id)
+        if fn is None or row is None:
+            return
+        try:
+            report = await self._run_worktree(
+                fn, row["project"], row["nato"], row["path"], merged_head
+            )
+        except CloseBlocked as exc:
+            log.warning("merged sync of %s did not run: %s", worktree_id, exc)
+            return
+        await self.refresh_worktrees()
+        await self._sync_outcome(worktree_id, report, SYNC_BY_MERGE, pr=pr)
+
+    def _sync_agents(self, worktree_id: str) -> list[str]:
+        """The live top-level agents a sync outcome goes to. A stopping agent is not one."""
+        agents = []
+        for agent in agents_in_worktree(self.world, worktree_id):
+            queue = self._queues.get(agent["id"])
+            if agent["id"] in self._stopping or (
+                queue is not None and any(isinstance(s, Stop) for s in queue.steps)
+            ):
+                continue
+            agents.append(agent["id"])
+        return agents
+
+    async def _sync_outcome(
+        self,
+        worktree_id: str,
+        report: SyncReport,
+        trigger: str,
+        *,
+        pr: int | None = None,
+    ) -> None:
+        """Tell the worktree's live agents how a sync ended.
+
+        A conflict with no agent to take it starts a free agent on the
+        worktree, whose first turn is the ``sync.failed`` event.
+        """
+        row = self.world["worktrees"].get(worktree_id)
+        nato = row["nato"] if row else worktree_id
+        event = sync_event(
+            nato,
+            report.branch,
+            report.head,
+            trigger=trigger,
+            conflict=report.conflict,
+            pr=pr,
+        )
+        agents = self._sync_agents(worktree_id)
+        if agents and await self._tell_logged(agents, event):
+            return
+        if report.conflict is None or row is None:
+            return
+        reply = await self.handle_command(
+            {
+                "type": "agent.start",
+                "project": row["project"],
+                "branch": report.branch,
+                "prompt": render_event(event),
+                "mode": "auto",
+            }
+        )
+        if not reply.get("ok"):
+            log.warning(
+                "no agent started for the failed sync of %s: %s",
+                worktree_id,
+                reply["error"]["message"],
+            )
 
     async def _tell_pr_event(
         self, agent_ids: list[str], event: ExternalEvent, *, quiet: bool
@@ -5924,7 +6067,22 @@ class Orchestrator:
 
             refresh = shelve_refresh
         elif kind == "worktree.sync":
-            run, refresh = work(command["mode"]), sync_refresh
+            refresh = sync_refresh
+
+            async def sync_run(hook: StepHook) -> None:
+                report = await self._run_worktree_op(
+                    fn, project, nato, path, command["mode"], hook=hook
+                )
+                if report is not None:
+                    # Off the operation: a tell or a free agent's start must
+                    # not hold the worktree's lock.
+                    told = asyncio.create_task(
+                        self._sync_outcome(worktree_id, report, SYNC_BY_USER)
+                    )
+                    self._pr_watches.add(told)
+                    told.add_done_callback(self._pr_watches.discard)
+
+            run = sync_run
         elif kind == "worktree.mergePr":
             subject = f"the pull request of {nato}"
             refresh = merge_refresh

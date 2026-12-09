@@ -95,7 +95,18 @@ class Stop(_Step):
     merge: bool = False
 
 
-AgentStep = Say | Compact | Resume | Stop
+@dataclass(eq=False)
+class Sync(_Step):
+    """A turn-end gate for a **Merged sync** of the agent's worktree.
+
+    The step holds no git work: its caller runs the sync when ``done``
+    resolves, after the turn end or after the step is dropped.
+    """
+
+    kind: ClassVar[str] = "sync"
+
+
+AgentStep = Say | Compact | Resume | Stop | Sync
 
 
 # --- the decisions --------------------------------------------------------------

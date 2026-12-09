@@ -1613,7 +1613,7 @@ async def _sync_worktree(request: web.Request) -> web.StreamResponse:
         lambda body: {
             "type": "worktree.sync",
             "worktreeId": worktree_id,
-            "mode": body.get("mode", "autorepair"),
+            "mode": body.get("mode", "plain"),
         },
         status=202,
     )
