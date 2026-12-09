@@ -55,10 +55,11 @@ describe('the usage reading', () => {
     await waitFor(() => expect(reading()).toHaveTextContent('24%'));
     expect(reading()).toHaveAccessibleName(/^7-day limit: 24% consumed/);
     const { lines } = await popout(user);
+    // A Week line reads the spend against the share the schedule allows by now.
     expect(lines.filter(([group]) => group !== 'Work')).toEqual([
-      ['Claude', 'Week', '24%'],
+      ['Claude', 'Week', expect.stringMatching(/^24% vs \d+%$/)],
       ['Claude', '5 h window', '7%'],
-      ['GPT', 'Week', '31%'],
+      ['GPT', 'Week', expect.stringMatching(/^31% vs \d+%$/)],
       ['GPT', '5 h window', '50%'],
     ]);
   });
@@ -100,15 +101,17 @@ describe('the usage reading', () => {
   });
 
   it.each([
-    { action: 'Budget', dialog: '7-day limit', spent: '24%' },
-    { action: 'GPT budget', dialog: 'Codex 7-day limit', spent: '31%' },
-  ])('opens the Budget chart on its own account from $action', async (row) => {
+    { group: 'Claude', dialog: '7-day limit', spent: '24%' },
+    { group: 'GPT', dialog: 'Codex 7-day limit', spent: '31%' },
+  ])('opens the Budget chart on its own account from the $group Week line', async (row) => {
     const user = userEvent.setup();
     const { server } = await renderApp();
     await report(server, usage(null, 0.24), usage(null, 0.31));
     await waitFor(() => expect(reading()).toHaveTextContent('24%'));
     const { menu } = await popout(user);
-    await user.click(menu.getByRole('menuitem', { name: row.action }));
+    expect(menu.queryByRole('menuitem', { name: /budget/i })).toBeNull();
+    const group = within(menu.getByRole('group', { name: row.group }));
+    await user.click(group.getByRole('menuitem', { name: /^Week/ }));
     const dialog = screen.getByRole('dialog', { name: row.dialog });
     expect(dialog).toHaveTextContent(
       new RegExp(`^${row.dialog}.*${row.spent} spent, \\d+% budgeted by now`),

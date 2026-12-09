@@ -577,7 +577,10 @@ chip use the same colours:
   Comms, Projects and Chat. A pane link is plain text; the view in front has a 3 px Ink rule
   below it.
 - The top bar has one reading: the usage of the week, the reading the user watches most. The
-  5-hour window, the GPT readings, the agents and the gates are in its popout.
+  5-hour window, the GPT readings, the agents and the gates are in its popout. With a **budget
+  quotient** above one, the figure is `--lamp-text` 700; at 1.5 and above, `--seal-text` 700. The
+  popout's Week line reads the spend against the **budget schedule**, such as "45% vs 30%", and
+  opens the Budget chart.
 - The attention tag reads "N needs you" or "N need you". It counts the attention items and the
   unanswered agents, as the foot bar and Needs you do. It is hidden at 0.
 

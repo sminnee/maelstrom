@@ -15,6 +15,8 @@ export interface ReadingLine {
   tone?: ChipTone;
   /** The value is about a window that has ended, so it goes quiet. */
   stale?: boolean;
+  /** The line opens what is behind it, such as a chart. The line is then a menu item. */
+  onSelect?: () => void;
 }
 
 /** A group of lines under a mono heading. */
@@ -79,23 +81,47 @@ export function Reading({
             <div className={menuStyles.group} aria-hidden="true">
               {group.heading}
             </div>
-            {group.lines.map((line) => (
-              <div
-                key={line.label}
-                className={styles.line}
-                role="none"
-                title={line.title}
-                data-testid="reading-line"
-              >
-                <span>{line.label}</span>
-                <span
-                  className={styles.value}
-                  data-tone={line.stale ? 'quiet' : (line.tone ?? 'neutral')}
+            {group.lines.map((line) => {
+              const body = (
+                <>
+                  <span>{line.label}</span>
+                  <span
+                    className={styles.value}
+                    data-tone={line.stale ? 'quiet' : (line.tone ?? 'neutral')}
+                  >
+                    {line.value}
+                  </span>
+                </>
+              );
+              const { onSelect } = line;
+              return onSelect ? (
+                <button
+                  key={line.label}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={`${menuStyles.item} ${styles.line}`}
+                  title={line.title}
+                  data-testid="reading-line"
+                  onClick={() => {
+                    menu.close();
+                    onSelect();
+                  }}
                 >
-                  {line.value}
-                </span>
-              </div>
-            ))}
+                  {body}
+                </button>
+              ) : (
+                <div
+                  key={line.label}
+                  className={styles.line}
+                  role="none"
+                  title={line.title}
+                  data-testid="reading-line"
+                >
+                  {body}
+                </div>
+              );
+            })}
           </div>
         ))}
         {actions.length > 0 && (
