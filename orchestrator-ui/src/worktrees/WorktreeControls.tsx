@@ -83,12 +83,16 @@ export function WorktreeCommands({
 
 /**
  * The worktree menu of the **Task bar**: the dev env, cmux, the env, auto-merge and the merge, then the
- * close actions, each ending with its confirm. The named actions of the bar, Changes and
+ * close actions, each ending with its confirm, in two columns. The named actions of the bar, Changes and
  * Sync, are not in it; the other two sync modes are.
  */
 export function WorktreeMenu({ worktree }: { worktree: Worktree }) {
   return (
-    <Menu label="Worktree actions" groups={worktreeGroups(useWorktreeMenuParts(worktree), false)} />
+    <Menu
+      label="Worktree actions"
+      groups={worktreeGroups(useWorktreeMenuParts(worktree), false)}
+      columns
+    />
   );
 }
 

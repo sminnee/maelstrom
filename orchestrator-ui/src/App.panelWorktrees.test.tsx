@@ -174,6 +174,10 @@ describe('the panel sidebar groups tabs by worktree', () => {
     const bar = within(screen.getByTestId('task-bar'));
     await user.click(bar.getByRole('button', { name: 'Worktree actions' }));
     const menu = within(screen.getByRole('menu', { name: 'Worktree actions' }));
+    // Branch and Close are the second column, beside Open and Env.
+    const columnOf = (name: string) => menu.getByRole('group', { name }).parentElement;
+    expect(columnOf('Close')).toBe(columnOf('Branch'));
+    expect(columnOf('Branch')).not.toBe(columnOf('Open'));
     await waitFor(() =>
       expect(menu.getByRole('menuitem', { name: 'Trash' })).not.toHaveAttribute('aria-disabled'),
     );
