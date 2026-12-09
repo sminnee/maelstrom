@@ -71,6 +71,7 @@ from mael_domain.worktree import (
     current_branch_or_none,
     get_head_sha_async,
 )
+from mael_domain.worktree_ops import SyncReport
 from mael_domain.worktree_steps import StepHook
 
 from .validate import CREATABLE, EDITABLE, WIRE_RENAMES
@@ -122,16 +123,29 @@ class ForceCloseWorktree(Protocol):
 
 
 class SyncWorktree(Protocol):
-    """Rebases one worktree: ``(project, nato, path, mode, *, hook) -> None``.
+    """Rebases one worktree and pushes it: ``(project, nato, path, mode, *, hook)``.
 
-    ``mode`` is ``plain``, ``autorepair`` or ``squash``, the three settings
-    ``mael sync`` already has. One callable rather than three: it is one
-    operation the user chooses a setting for, not three operations.
+    ``mode`` is ``plain`` or ``squash``. One callable rather than two: it is
+    one operation the user chooses a setting for. A conflict stays in
+    progress, and the report names it. Raises :class:`CloseBlocked` when the
+    rebase did not start, or the push was refused. ``None`` means no report.
     """
 
     def __call__(
         self, project: str, nato: str, path: str, mode: str, *, hook: StepHook
-    ) -> Awaitable[None] | None: ...
+    ) -> Awaitable[SyncReport | None] | SyncReport | None: ...
+
+
+class MergedSyncWorktree(Protocol):
+    """The **Merged sync** of one worktree: ``(project, nato, path, merged_head)``.
+
+    Never pushes. A conflict stays in progress, and the report names it.
+    Raises :class:`CloseBlocked` when the rebase did not start.
+    """
+
+    def __call__(
+        self, project: str, nato: str, path: str, merged_head: str
+    ) -> Awaitable[SyncReport] | SyncReport: ...
 
 
 #: Merges one worktree's pull request: ``(project, branch, path) -> None``.
@@ -524,6 +538,9 @@ class WorktreeSource(Protocol):
 
     #: Rebases a worktree, or ``None`` on a source that cannot.
     sync: SyncWorktree | None
+
+    #: Runs the **Merged sync** of a worktree, or ``None`` on a source that cannot.
+    merged_sync: MergedSyncWorktree | None
 
     #: Merges a worktree's pull request, or ``None`` on a source that cannot.
     merge: MergeWorktreePr | None
@@ -1532,6 +1549,7 @@ class InMemoryWorktreeSource:
         force_close: ForceCloseWorktree | None = None,
         trash: CloseWorktree | None = None,
         sync: SyncWorktree | None = None,
+        merged_sync: MergedSyncWorktree | None = None,
         merge: MergeWorktreePr | None = None,
         remove: RemoveWorktree | None = None,
         env: EnvWorktree | None = None,
@@ -1551,6 +1569,7 @@ class InMemoryWorktreeSource:
         self.force_close = force_close
         self.trash = trash
         self.sync = sync
+        self.merged_sync = merged_sync
         self.merge = merge
         self.auto_merge = auto_merge
         self.remove = remove
@@ -1632,6 +1651,7 @@ class ListAllWorktreeSource:
         force_close: ForceCloseWorktree | None = None,
         trash: CloseWorktree | None = None,
         sync: SyncWorktree | None = None,
+        merged_sync: MergedSyncWorktree | None = None,
         merge_pr: MergePr | None = None,
         auto_merge: SetAutoMerge | None = None,
         remove: RemoveWorktree | None = None,
@@ -1659,6 +1679,7 @@ class ListAllWorktreeSource:
             self._trash_and_refresh if trash is not None else None
         )
         self.sync = sync
+        self.merged_sync = merged_sync
         self._merge_pr = merge_pr
         self.merge: MergeWorktreePr | None = (
             self._merge if merge_pr is not None else None

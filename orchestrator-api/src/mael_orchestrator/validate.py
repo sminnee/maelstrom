@@ -158,9 +158,9 @@ DISMISS_CHAINS: dict[str, str | None] = {
     "delete": "worktree.remove",
 }
 
-#: The three settings ``mael sync`` has, which the one sync command chooses
-#: between. ``--abort`` is implied on ``plain`` and ``squash``.
-SYNC_MODES = ("plain", "autorepair", "squash")
+#: The two settings of the one sync command. A conflict stays in progress,
+#: for an agent to resolve. Mirrors ``worktree_ops.SQUASH``.
+SYNC_MODES = ("plain", "squash")
 
 #: What an environment can be asked to do. ``restart`` is the other two in order.
 ENV_ACTIONS = ("start", "stop", "restart")

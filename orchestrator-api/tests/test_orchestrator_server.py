@@ -94,6 +94,7 @@ from mael_domain.worktree import CloseResult, WorktreeSetup
 from mael_domain.worktree_changes import format_change_comments
 from mael_domain.worktree_close import reopen_task_fields
 from mael_domain.worktree_model import extract_project_name
+from mael_domain.worktree_ops import SyncReport
 from mael_domain.worktree_steps import Step, StepOutcome, run_sequence
 from mael_orchestrator import linear_source, server
 from mael_orchestrator.auth import AuthParty
@@ -9677,6 +9678,215 @@ def test_a_user_message_clears_the_conditional_end(harness):
     assert merged_bodies(harness) == [NEUTRAL]
 
 
+# --- the merged sync ---------------------------------------------------------
+
+
+def merged_syncs(harness, conflict: str | None = None) -> list[tuple]:
+    """Record each merged sync the server asks for; each reports ``conflict``."""
+    calls: list[tuple] = []
+
+    def merged_sync(project, nato, path, merged_head):
+        calls.append((project, nato, path, merged_head))
+        return SyncReport("feat/orders", "ccc3333", conflict)
+
+    harness.worktrees.merged_sync = merged_sync
+    return calls
+
+
+def sync_events(harness, agent_id: str = "ag1") -> list:
+    return [
+        event
+        for c in said(harness)
+        if c["id"] == agent_id
+        and (event := parse_external_event(c["text"]))
+        and event.type.startswith("sync.")
+    ]
+
+
+def started_prompts(harness) -> list[str]:
+    return [c["prompt"] for c in harness.daemon.calls if c["cmd"] == "start"]
+
+
+def test_a_merge_syncs_the_worktree_and_tells_each_agent_in_it(harness):
+    """A free agent hears it too: the sync goes by the worktree, not the task."""
+    prs = a_watched_pr(harness)
+    harness.daemon.rows["ag3"] = agent_row("ag3")
+    synced = merged_syncs(harness)
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            prs.answer = {"feat/orders": a_pr("merged", head="bbb2222")}
+            await wait_until(lambda: sync_events(harness, "ag3"))
+            await wait_until(lambda: sync_events(harness))
+
+    run(scenario())
+    assert synced == [(PROJECT, "alpha", WORKTREE_PATH, "bbb2222")]
+    for agent_id in ("ag1", "ag3"):
+        [event] = sync_events(harness, agent_id)
+        assert (event.type, event.attrs) == (
+            "sync.succeeded",
+            {
+                "worktree": "alpha",
+                "branch": "feat/orders",
+                "trigger": "merge",
+                "pr": "118",
+                "head": "ccc3333",
+            },
+        )
+
+
+def test_a_merge_syncs_no_worktree_on_another_branch(harness):
+    prs = a_watched_pr(harness)
+    other = dict(harness.worktrees.worktrees[0])
+    other.update(id="northwind-bravo", nato="bravo", branch="feat/other")
+    harness.worktrees.worktrees.append(other)
+    synced = merged_syncs(harness)
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            prs.answer = {"feat/orders": a_pr("merged")}
+            await wait_until(lambda: sync_events(harness))
+
+    run(scenario())
+    assert [call[1] for call in synced] == ["alpha"]
+
+
+def test_the_merged_sync_waits_for_a_working_agent_s_turn_end(harness):
+    prs = a_watched_pr(harness)
+    synced = merged_syncs(harness)
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            harness.daemon.push("ag1", tag_event("Working."))
+            await wait_until(
+                lambda: harness.orch.world["agents"]["ag1"]["state"] == "processing"
+            )
+            prs.answer = {"feat/orders": a_pr("merged")}
+            await wait_until(
+                lambda: (
+                    "ag1" in harness.orch._queues
+                    and any(s.kind == "sync" for s in harness.orch._queues["ag1"].steps)
+                )
+            )
+            before = list(synced)
+            harness.daemon.push("ag1", end_turn())
+            await wait_until(lambda: sync_events(harness))
+            return before
+
+    assert run(scenario()) == []
+    assert len(synced) == 1
+
+
+def test_a_failed_merged_sync_tells_the_live_agent_to_resolve_it(harness):
+    prs = a_watched_pr(harness)
+    merged_syncs(harness, conflict="CONFLICT (content): Merge conflict in a.py")
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            prs.answer = {"feat/orders": a_pr("merged")}
+            await wait_until(lambda: sync_events(harness))
+
+    run(scenario())
+    assert [event.type for event in sync_events(harness)] == ["sync.failed"]
+    assert started_prompts(harness) == []
+
+
+def test_a_failed_merged_sync_after_an_armed_stop_starts_a_free_agent(harness):
+    """The armed agent stops at the merge, so it is not live for the sync,
+    even when the host has not yet ended it.
+    """
+    prs = a_watched_pr(harness)
+    synced = merged_syncs(harness, conflict="CONFLICT in a.py")
+    request = harness.daemon.request
+
+    async def slow_stop(payload):
+        if payload.get("cmd") == "stop":
+            await wait_until(lambda: started_prompts(harness) or sync_events(harness))
+        return await request(payload)
+
+    harness.daemon.request = slow_stop
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            await armed(harness)
+            await idle(harness)
+            prs.answer = {"feat/orders": a_pr("merged")}
+            await wait_until(lambda: started_prompts(harness))
+
+            await wait_until(lambda: stopped(harness))
+
+    run(scenario())
+    assert len(synced) == 1
+    assert sync_events(harness) == []
+    [prompt] = started_prompts(harness)
+    event = parse_external_event(prompt)
+    assert event is not None and event.type == "sync.failed"
+    start = next(c for c in harness.daemon.calls if c["cmd"] == "start")
+    assert start["cwd"] == WORKTREE_PATH
+
+
+def test_an_armed_agent_s_exit_during_its_merged_sync_loses_no_outcome(harness):
+    """The armed agent works at the merge: its stop runs at the turn end, then
+    the sync, and the exit comes while the git work runs.
+    """
+    from mael_agent.agent_wire import AGENT_EXITED
+
+    prs = a_watched_pr(harness)
+    calls = merged_syncs(harness, conflict="CONFLICT in a.py")
+    refresh = harness.orch.refresh_worktrees
+
+    async def exit_mid_sync():
+        """The sync's own await: the agent's exit lands here."""
+        if calls and harness.orch.world["agents"]["ag1"]["state"] != "exited":
+            harness.daemon.push("ag1", {"type": AGENT_EXITED, "exit_code": 0})
+            harness.daemon.end_stream("ag1")
+            await wait_until(
+                lambda: harness.orch.world["agents"]["ag1"]["state"] == "exited"
+            )
+        await refresh()
+
+    harness.orch.refresh_worktrees = exit_mid_sync
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: events_said(harness) == ["pr.watching"])
+            await armed(harness)
+            harness.daemon.push("ag1", tag_event("Working."))
+            await wait_until(
+                lambda: harness.orch.world["agents"]["ag1"]["state"] == "processing"
+            )
+            prs.answer = {"feat/orders": a_pr("merged")}
+            await end_cleared(harness.orch.orchestrator_data)
+            harness.daemon.push("ag1", end_turn())
+            await wait_until(lambda: started_prompts(harness))
+
+    run(scenario())
+    assert stopped(harness)
+    assert len(calls) == 1
+    [prompt] = started_prompts(harness)
+    event = parse_external_event(prompt)
+    assert event is not None and event.type == "sync.failed"
+
+
+def test_a_pr_first_read_as_merged_syncs_nothing(harness):
+    """At a server start, a merged PR is not news."""
+    a_watched_pr(harness, state="merged")
+    synced = merged_syncs(harness)
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: "pr.merged" in events_said(harness))
+            await wait_until(lambda: not harness.orch._pr_watches)
+
+    run(scenario())
+    assert synced == []
+
+
 def user_turn(text: str) -> dict:
     """A user message, as the host echoes one sent from any path."""
     return {
@@ -10005,7 +10215,7 @@ def test_a_server_that_cannot_remove_worktrees_says_so(harness):
 
 
 def test_syncing_a_worktree_passes_the_mode_and_refreshes_the_world(harness):
-    """One operation, three settings: the mode reaches the model verbatim."""
+    """One operation, two settings: the mode reaches the model verbatim."""
     synced: list[tuple[str, str]] = []
 
     def sync(project: str, nato: str, path: str, mode: str, **_) -> None:
@@ -10031,8 +10241,7 @@ def test_syncing_a_worktree_passes_the_mode_and_refreshes_the_world(harness):
     assert harness.worktrees.prs_refreshed == [(PROJECT, "feat/orders")]
 
 
-def test_a_sync_with_no_mode_autorepairs(harness):
-    """The default is the mode that resolves a conflict rather than refusing."""
+def test_a_sync_with_no_mode_is_plain(harness):
     synced: list[str] = []
     harness.worktrees.sync = lambda p, n, path, mode, **_: synced.append(mode)
 
@@ -10042,7 +10251,50 @@ def test_a_sync_with_no_mode_autorepairs(harness):
 
     op = run(scenario())
     assert op["state"] == "done"
-    assert synced == ["autorepair"]
+    assert synced == ["plain"]
+
+
+@pytest.mark.parametrize(
+    ("conflict", "told"), [(None, "sync.succeeded"), ("CONFLICT", "sync.failed")]
+)
+def test_a_sync_tells_the_worktree_s_agent_how_it_ended(harness, conflict, told):
+    """A conflict is not a refusal: the operation is done, and the agent resolves it."""
+    harness.daemon.rows["ag1"] = agent_row()
+    harness.worktrees.sync = lambda p, n, path, mode, **_: SyncReport(
+        "feat/orders", "ccc3333", conflict
+    )
+
+    async def scenario():
+        async with harness.client() as api:
+            op = await operated(
+                api, "/api/worktrees/northwind-alpha/sync", {"mode": "plain"}
+            )
+            await wait_until(lambda: sync_events(harness))
+            return op
+
+    op = run(scenario())
+    assert op["state"] == "done"
+    [event] = sync_events(harness)
+    assert (event.type, event.attrs["trigger"]) == (told, "user")
+    assert "pr" not in event.attrs
+
+
+def test_a_sync_conflict_with_no_agent_starts_a_free_agent(harness):
+    harness.worktrees.sync = lambda p, n, path, mode, **_: SyncReport(
+        "feat/orders", "ccc3333", "CONFLICT"
+    )
+
+    async def scenario():
+        async with harness.client() as api:
+            await operated(
+                api, "/api/worktrees/northwind-alpha/sync", {"mode": "plain"}
+            )
+            await wait_until(lambda: started_prompts(harness))
+
+    run(scenario())
+    [prompt] = started_prompts(harness)
+    event = parse_external_event(prompt)
+    assert event is not None and event.type == "sync.failed"
 
 
 def test_an_unknown_sync_mode_is_refused_before_the_model_runs(harness):
@@ -10063,7 +10315,7 @@ def test_an_unknown_sync_mode_is_refused_before_the_model_runs(harness):
 
 def test_a_refused_sync_says_what_the_model_said(harness):
     def sync(project: str, nato: str, path: str, mode: str, **_) -> None:
-        raise CloseBlocked("Rebase conflicted in 2 files")
+        raise CloseBlocked("Rebased. Push failed: denied")
 
     harness.worktrees.sync = sync
 
@@ -10075,7 +10327,7 @@ def test_a_refused_sync_says_what_the_model_said(harness):
 
     op = run(scenario())
     assert op["state"] == "refused"
-    assert "conflicted in 2 files" in op["words"]
+    assert "Push failed: denied" in op["words"]
 
 
 def test_a_server_that_cannot_sync_worktrees_says_so(harness):

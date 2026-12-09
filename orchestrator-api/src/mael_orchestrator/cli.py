@@ -80,7 +80,7 @@ from mael_domain.worktree_close import (
     reopen_task_fields,
 )
 from mael_domain.worktree_model import WorktreeError, get_worktree_folder_name
-from mael_domain.worktree_ops import run_env, run_sync
+from mael_domain.worktree_ops import SyncReport, run_env, run_merged_sync, run_sync
 from mael_domain.worktree_steps import StepHook
 from mael_domain.worktree_trash import trash_worktree_fully
 
@@ -289,7 +289,7 @@ def build_orchestrator(
 
     async def sync_worktree(
         project: str, nato: str, path: str, mode: str, *, hook: StepHook
-    ) -> None:
+    ) -> SyncReport | None:
         # A sequence like the teardowns, so it takes the worktree scope: a
         # rebase must not reach a checkout a close is already detaching.
         ran = await run_sync(
@@ -304,6 +304,20 @@ def build_orchestrator(
         )
         if not ran.ok:
             raise CloseBlocked(ran.blocked or "The sync did not finish")
+        return ran.report
+
+    async def merged_sync_worktree(
+        project: str, nato: str, path: str, merged_head: str
+    ) -> SyncReport:
+        ran = await run_merged_sync(
+            Path(path),
+            projects_dir / project,
+            merged_head,
+            executor=worktree_executor,
+        )
+        if ran.report is None:
+            raise CloseBlocked(ran.blocked or "The merged sync did not run")
+        return ran.report
 
     def merge_worktree_pr(path: str, number: int, head_oid: str) -> None:
         try:
@@ -406,6 +420,7 @@ def build_orchestrator(
         trash=trash_worktree,
         remove=remove_worktree,
         sync=sync_worktree,
+        merged_sync=merged_sync_worktree,
         merge_pr=merge_worktree_pr,
         auto_merge=auto_merge_worktree_pr,
         env=env_worktree,

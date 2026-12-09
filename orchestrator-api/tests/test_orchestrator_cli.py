@@ -506,7 +506,9 @@ async def test_each_port_that_writes_to_github_uses_the_orchestrator_token(
     )
     worktrees = _worktree_source(tmp_path, monkeypatch)
     done = SimpleNamespace(
-        ok=True, close=CloseResult(success=True, message="ok", branch="feat/x")
+        ok=True,
+        close=CloseResult(success=True, message="ok", branch="feat/x"),
+        report=None,
     )
     with patch(f"mael_orchestrator.cli.{model}", new=AsyncMock(return_value=done)) as m:
         await getattr(worktrees, port)(

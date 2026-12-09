@@ -14,6 +14,7 @@ from mael_orchestrator.agent_queue import (
     Resume,
     Say,
     Stop,
+    Sync,
     enqueue,
     first_turn,
 )
@@ -132,6 +133,19 @@ async def test_a_gated_step_waits_for_a_live_turn_end():
 
     assert before == []
     assert await runner.until_idle() == ["stop"]
+
+
+async def test_a_gated_sync_runs_at_the_turn_end_after_a_stop_queued_before_it():
+    """A merge's stop ends the armed agent first; the sync then has no agent."""
+    runner = Runner()
+    runner.queue.put(Stop(merge=True, gated=True), Sync(gated=True))
+    await settled()
+    before = list(runner.ran)
+
+    await runner.queue.turn_ended(live=True)
+
+    assert before == []
+    assert await runner.until_idle() == ["stop", "sync"]
 
 
 async def test_a_live_turn_end_returns_once_the_compact_is_sent():

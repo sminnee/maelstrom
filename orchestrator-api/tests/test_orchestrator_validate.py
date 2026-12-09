@@ -1408,10 +1408,10 @@ class TestSync:
     def test_an_unknown_mode_is_refused(self):
         world = world_with(worktrees=[make_worktree()])
         error = validate_command(
-            world, worktree_cmd("worktree.sync", "northwind-alpha", mode="rewrite")
+            world, worktree_cmd("worktree.sync", "northwind-alpha", mode="autorepair")
         )
         assert code(error) == "invalid"
-        assert "rewrite" in error["message"]
+        assert "autorepair" in error["message"]
 
 
 class TestEnv:
