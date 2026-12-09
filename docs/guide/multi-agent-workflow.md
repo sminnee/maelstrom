@@ -100,7 +100,9 @@ mael task next --run
 
 The next task is actionable as soon as the task before it is `built`: it does not wait for the
 merge. It adds its commits to the same branch. When the PR merges, the orchestrator server moves
-each `built` task of it to `merged`.
+each `built` task of it to `merged`. It also runs a **Merged sync** of each open worktree on
+the branch, so the branch moves onto `origin/main` without the merged commits. See
+[Worktrees](worktrees.md#after-a-merge).
 
 A task whose plan finds more than one session's work drafts the rest as tasks and promotes
 them. They splice in after it, so the chain grows in the middle. A `plan-next-step` tail, when

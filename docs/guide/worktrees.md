@@ -114,6 +114,9 @@ and can be many commits behind. A conflict is handed to a headless Claude sessio
 resolves it — see [the sync section](#keeping-worktrees-current). If the rebase cannot be
 completed, `mael add` reports the failure and does not start the session.
 
+A worktree with a rebase in progress, as a merged sync leaves one on a conflict, is not rebased
+again. The session starts mid-rebase.
+
 A new worktree gets a full `mael sync`, so **opening one force-pushes the rebased branch
 to origin** when the branch is already on the remote. The push uses `--force-with-lease`,
 so it refuses to overwrite remote commits maelstrom has not seen. The push still rewrites
@@ -312,6 +315,23 @@ instead of starting a second session to do it.
 Opening a worktree is the exception: it always repairs, with no flag to ask for it. An open
 runs unattended — `mael task run` starts a session nobody is watching — so a conflict that
 stopped and waited would strand the task.
+
+## After a merge
+
+When a pull request merges, Maelstrom runs a **Merged sync** of each open worktree on its
+branch. The sync rebases the branch onto `origin/main` and drops the commits the pull request
+held. A worktree with nothing new ends at `origin/main`. Commits made after the merged head
+stay, on top of `origin/main`. Uncommitted files stay too.
+
+The merged sync never pushes. The pull request is merged, and a push would bring a deleted
+branch back.
+
+An agent that is working in the worktree finishes its turn first. Each live agent in the
+worktree then hears a `sync.succeeded` or `sync.failed` event. On a conflict the rebase stays
+in progress, and the agent resolves it with `/resolve-rebase-conflicts`. With no live agent,
+Maelstrom starts a free agent on the worktree to resolve it. That agent shows on the desk.
+
+The Sync button in the UI works the same way: a conflict goes to an agent, and nothing aborts.
 
 ## Tidying branches
 

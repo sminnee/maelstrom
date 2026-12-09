@@ -546,9 +546,9 @@ The `comm` notice invalidates per id, as `task` does: `perId(keys.comms, …)` i
 each landing step. `c1` holds one sent update, so it queues only the steps that update does not
 hold. The fake keeps no step rows: it reads a task's steps off its landing.
 
-The sync control is `worktrees/SyncControl.tsx`. Its main segment, "Sync", sends `plain`,
-so a conflict aborts the rebase and leaves the worktree as it was. Its menu adds "Sync & squash"
-(`squash`) and "Sync & autorepair" (`autorepair`, which starts a repair session on a conflict).
+The sync control is `worktrees/SyncControl.tsx`. Its main segment, "Sync", sends `plain`.
+Its menu adds "Sync & squash" (`squash`). A conflict goes to an agent: see "The merged sync" in
+`orchestrator-server.md`.
 `_main` gets "Sync" alone. The chevron is named "More sync actions", apart from the other
 split buttons' "More actions", so a row with two menus stays readable to a screen reader.
 
@@ -694,7 +694,7 @@ The menu holds each other tool that applies, in five groups:
 |---|---|
 | Open | Session, Changes, each document, each running dev env service, the PR, Open in cmux |
 | Env | Start, Stop and Restart the env, then each optional service |
-| Branch | Sync, with the options "Sync and squash" and "Sync and autorepair"; auto-merge on or off; the merge, or the next action of a **Merge request** |
+| Branch | Sync, with the option "Sync and squash"; auto-merge on or off; the merge, or the next action of a **Merge request** |
 | Task | Edit the task, Reopen the task, the fix of a drift |
 | End the work | Terminate, Dismiss with its options, Cancel the task |
 

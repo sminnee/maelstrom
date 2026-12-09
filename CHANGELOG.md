@@ -30,6 +30,11 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Added
 
+- **A merge syncs its worktrees.** When a pull request merges, each open worktree on its
+  branch rebases onto `origin/main` and drops the merged commits. The sync never pushes. A
+  working agent finishes its turn first. On a conflict the rebase stays in progress: the
+  worktree's agent hears `sync.failed`, or Maelstrom starts a free agent to resolve it. See
+  [After a merge](docs/guide/worktrees.md#after-a-merge).
 - **minnstack runs infrastructure operations as ops tasks.** `ops-toolkit-design` builds a
   project's permanent ops tools, whose verbs are marked `[read-only]` or `[mutating]` in
   `--help`, and the ops index at `docs/ops.md`. `ops-runbook` plans an operation as an ops task
@@ -148,6 +153,9 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **The UI Sync no longer aborts on a conflict.** The rebase stays in progress, and the
+  worktree's agent, or a new free agent, resolves it. "Sync & autorepair" is removed from the
+  sync menu.
 - **The panel's bar is the Task bar, with the Stage tools of the tab in view.** It shows the task
   of the tab and the same tools as the Expanded node, less the tool that opens the tab. A tab with
   no one node keeps the worktree's own controls. A session with a node has the end of work in the

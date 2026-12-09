@@ -67,6 +67,13 @@ does not push. A recycled or reused worktree gets its `.env` rebuilt from the pr
 `.env`.
 _Avoid_: Set up (a worktree), provision. "Set up" names **Project setup**.
 
+**Merged sync**:
+The rebase of a worktree onto `origin/main` after its branch's PR merges, dropping the merged
+commits. It never pushes. A conflict stays in progress for an agent: the worktree's live agent,
+or a free agent the orchestrator starts. An agent working in the worktree finishes its turn
+first. See `docs/dev/orchestrator-server.md`, "The merged sync".
+_Avoid_: Post-merge sync. Autorepair is the headless repair of `mael sync --autorepair`, a different thing.
+
 **Close**:
 Return a worktree to an empty slot: detach to `origin/main`, free the port allocation, keep the
 folder and keep the branch. `close --force` commits outstanding work as `wip: uncommitted
@@ -1092,8 +1099,9 @@ request".
 _Avoid_: Auto-compact (that is the harness's own), self-compact
 
 **Agent queue**:
-The orchestrator's ordered steps for one agent: `say`, `compact`, `resume` and `stop`. A
-**Compaction request** and an **End-session request** add a step that waits for the turn to end.
+The orchestrator's ordered steps for one agent: `say`, `compact`, `resume`, `stop` and `sync`. A
+**Compaction request**, an **End-session request** and a **Merged sync** add a step that waits for
+the turn to end.
 See `docs/dev/orchestrator-server.md`, "The agent queue".
 _Avoid_: Chain (a task chain), Build queue (the `merge: local` queue), hold
 

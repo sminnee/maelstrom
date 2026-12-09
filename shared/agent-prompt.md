@@ -222,6 +222,10 @@ body says what to do: do it. The sources are:
   - `task.queued`: the task now follows unfinished work, so it is parked.
   - `document.not_stored`: a document you presented was not stored on the parent server.
     Present it again.
+  - `sync.succeeded`: Maelstrom rebased your worktree onto `origin/main`, after a PR merge or
+    a Sync in the UI. `head` is where `HEAD` now is. No action is needed.
+  - `sync.failed`: that rebase stopped on a conflict and is still in progress. Run
+    `/resolve-rebase-conflicts`.
 - `gate`: a gate job in your worktree ended. The `job` attribute is its number.
   - `gate.passed`: every gate passed.
   - `gate.failed`: a gate failed. A `--fail-fast` job that stopped at a failure is also
