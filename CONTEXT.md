@@ -1464,14 +1464,13 @@ _Avoid_: Worktree popover, box card, worktree panel
 The desk in its list **Desk mode**: one row per node, tabbed by zone and opening on running. It
 draws what the canvas draws — a node per task and per free agent — laid out down the screen
 instead of across it. When the drawn nodes come from two or more projects, a subheading names
-each project above its rows in the open tab. The narrow layout has no room for a board, so it
-draws the desk as the deck list or the **Mobile graph**. A phone opens on the list.
+each project above its rows in the open tab.
 _Avoid_: Mobile canvas, card list, feed
 
 **Desk mode**:
 How the desk draws its nodes: graph (the **Canvas**), kanban, or list (the **Deck list**). Each
 mode has its own path, such as `/desk/kanban`, and all three use the same zones. A phone has
-list and graph only. Kanban draws
+the list only. Kanban draws
 one column of cards per zone, with no boxes or follows wires. When the drawn nodes come from two
 or more projects, one lane per project crosses the five columns. A drag of a card to another
 column sets the task status that puts the card in that column: Next sets `todo`, Built sets `built`, Done moves
@@ -1609,16 +1608,10 @@ agent. Its path is `/needs` on every layout; only the **Foot bar** links it. The
 counts the same waits.
 _Avoid_: Inbox, queue, notifications
 
-**Mobile graph**:
-The desk's graph mode on a phone. Each project is one line down the screen in its lane colour:
-the live nodes in rank order, up to three built nodes with clean-up first, then one fold line of
-counts. A tap on the fold shows every node of the lane.
-_Avoid_: Phone canvas, mini graph
-
 **Side sheet**:
 The narrow layout's overlay from the right edge. The **Screen head**'s More opens it on a pushed
-screen, for that screen's secondary content and the worktree's actions. Filter and search in a
-view's tools row open it for that view's filters. A swipe in from the right edge opens either.
+screen, for that screen's secondary content and the worktree's actions. Filter and search open it
+for that view's filters: in the top bar on the desk, in the tools row on Tasks. A swipe in from the right edge opens either.
 Its head row starts with a bare × that closes it.
 _Avoid_: Drawer, panel
 
