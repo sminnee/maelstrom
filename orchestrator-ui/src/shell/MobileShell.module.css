@@ -28,13 +28,6 @@
   display: flex;
   flex-direction: column;
 }
-/* The desk: the tools row over the list or the mobile graph, which fills the rest. */
-.desk {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  flex: 1;
-  min-height: 0;
-}
 /* A pushed screen. The top bar carries Close. */
 .screen {
   display: flex;

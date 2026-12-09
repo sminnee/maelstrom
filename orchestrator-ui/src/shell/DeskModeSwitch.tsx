@@ -4,14 +4,14 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 
 const MODE_LABELS: Record<DeskMode, string> = { graph: 'Graph', kanban: 'Kanban', list: 'List' };
 
-/** The **Desk mode** switch: one icon segment for each of `modes`. */
-export function DeskModeSwitch({ modes = DESK_MODES }: { modes?: readonly DeskMode[] }) {
+/** The **Desk mode** switch: one icon segment for each mode. */
+export function DeskModeSwitch() {
   const { mode, card } = useLoc();
   const go = useGo();
   return (
     <SegmentedControl
       label="Desk mode"
-      items={modes.map((m) => ({ id: m, label: MODE_LABELS[m], icon: m }))}
+      items={DESK_MODES.map((m) => ({ id: m, label: MODE_LABELS[m], icon: m }))}
       pressed={mode}
       onPress={(next) =>
         go({

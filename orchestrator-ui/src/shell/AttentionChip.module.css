@@ -31,3 +31,10 @@
     transform: translateY(calc(var(--u) / 8));
   }
 }
+
+/* A 320px phone: the count alone keeps Filter and Search on the bar. */
+@media (max-width: 359px) {
+  .rest {
+    display: none;
+  }
+}

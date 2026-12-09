@@ -75,7 +75,7 @@ describe('the narrow layout', () => {
     expect(deckRows()).toContain('NORT-9.1');
   });
 
-  it('turns a kanban path into the list, and switches between List and Graph', async () => {
+  it('turns a kanban or a graph path into the list, and has no Desk mode switch', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({
       viewport: 'narrow',
@@ -92,86 +92,14 @@ describe('the narrow layout', () => {
       'built',
       'done',
     ]);
-    // A phone has no kanban: the switch holds List and Graph.
-    const modes = within(screen.getByRole('group', { name: 'Desk mode' }));
-    expect(modes.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'List',
-      'Graph',
-    ]);
-    await user.click(modes.getByRole('button', { name: 'Graph' }));
-    expect(router.state.location.pathname).toBe('/desk/graph');
-    expect(screen.getByTestId('mobile-graph')).toBeInTheDocument();
-    expect(screen.queryByTestId('deck-list')).toBeNull();
-  });
+    // A phone has the list only: no switch.
+    expect(screen.queryByRole('group', { name: 'Desk mode' })).toBeNull();
 
-  describe('the mobile graph', () => {
-    const lane = (id: string) =>
-      document.querySelector<HTMLElement>(`[data-testid="mobile-graph"] [data-lane="${id}"]`)!;
-    const stops = (id: string) => [
-      ...lane(id).querySelectorAll<HTMLElement>('[data-testid="graph-stop"]'),
-    ];
-
-    it('draws each project as a line: its live nodes, three built nodes, then the counts', async () => {
-      await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/desk/graph' });
-      const lanes = [...screen.getByTestId('mobile-graph').querySelectorAll('section')];
-      expect(lanes.map((l) => l.getAttribute('data-lane'))).toEqual([
-        'askastro',
-        'askastrowww',
-        'aws-infra',
-        'elastane',
-        'maelstrom',
-        'mathgame',
-        'talkback',
-      ]);
-      // The live nodes as cards in rank order, the unanswered agent first. Then three quiet built
-      // nodes, a clean-up first.
-      expect(
-        stops('askastro').map(
-          (s) =>
-            `${s.dataset.taskId} ${s.dataset.prominence}${s.hasAttribute('data-clean-up') ? ' clean-up' : ''}`,
-        ),
-      ).toEqual([
-        'askastro/6tcg card',
-        'askastro/bper.2 card clean-up',
-        'askastro/mwyg.3 card',
-        'askastro/uuev.1 card',
-        'askastro/tx69 card',
-        'askastro/hyuq card',
-        'askastro/hyuq.1.9 card',
-        'askastro/hyuq.1.10 card',
-        'askastro/53yd.1 card',
-        'askastro/vh2p.2026-12-02 card',
-        'askastro/uio6 ink clean-up',
-        'askastro/y1sd ink clean-up',
-        'askastro/yo0w ink clean-up',
-      ]);
-      expect(within(lane('askastro')).getByTestId('lane-fold')).toHaveTextContent(
-        '1 more built · 2 stopped · 8 next · 12 queued · 4 done',
-      );
+    act(() => {
+      void router.navigate('/desk/graph');
     });
-
-    it('unfolds a lane to every node on a tap of its fold, and folds it on a second', async () => {
-      const user = userEvent.setup();
-      await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/desk/graph' });
-      const fold = within(lane('askastro')).getByTestId('lane-fold');
-      await user.click(fold);
-      expect(fold).toHaveAttribute('aria-expanded', 'true');
-      // 13 shown, then the 27 the fold counted.
-      expect(stops('askastro')).toHaveLength(40);
-      await user.click(fold);
-      expect(stops('askastro')).toHaveLength(13);
-    });
-
-    it("opens a node's card on a tap", async () => {
-      const user = userEvent.setup();
-      const { router } = await renderApp({
-        viewport: 'narrow',
-        scenario: 'mockup',
-        url: '/desk/graph',
-      });
-      await user.click(within(stops('talkback')[0]!).getByRole('link', { name: /Investigate/ }));
-      expect(router.state.location.pathname).toBe('/desk/graph/task/talkback/q2b3');
-    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/desk/list'));
+    expect(screen.getByTestId('deck-list')).toBeInTheDocument();
   });
 
   describe('Needs you', () => {

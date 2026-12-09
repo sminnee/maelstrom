@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWorld } from '../api/useWorld';
 import { useOwnHost } from '../api/host';
 import { DeckList } from '../deck/DeckList';
-import { DeskListTools } from '../deck/DeskListTools';
-import { MobileGraph } from '../deck/MobileGraph';
 import { ChangesTab } from '../changes/ChangesTab';
 import { CommList } from '../comms/CommList';
 import { ForemanTab } from '../foreman/ForemanTab';
@@ -34,6 +32,8 @@ import { NeedsYou } from '../needs/NeedsYou';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FootBar } from './FootBar';
 import { FilterBar } from './FilterBar';
+import { FilterIconButton } from './FilterButton';
+import { IconButton } from '../ui/IconButton';
 import { HostBanner } from './HostBanner';
 import { NewBuildBanner } from './NewBuildBanner';
 import { GatesOverlay } from './GatesDialog';
@@ -56,12 +56,12 @@ import styles from './MobileShell.module.css';
  * A swipe in from the right edge opens the screen's side sheet: Filters on a view, More on a
  * pushed screen.
  *
- * The desk is the deck list in list mode and the **Mobile graph** in graph mode. A phone has no
- * kanban, so a kanban path is replaced with the same location in list mode. The viewport is
- * only known at render, so a route cannot do it.
+ * The desk is the deck list. A phone has no other **Desk mode**, so a graph or a kanban path is
+ * replaced with the same location in list mode. The viewport is only known at render, so a
+ * route cannot do it.
  */
 export function MobileShell() {
-  const { view, mode, panel, edit: editingTaskId, newWork: newWorkOpen } = useLoc();
+  const { view, mode, card, panel, edit: editingTaskId, newWork: newWorkOpen } = useLoc();
   const { expandedNodeId } = useCard();
   const { status } = useWorld();
   // A worktree's card has no narrow screen, nor has a dev env tab.
@@ -76,10 +76,12 @@ export function MobileShell() {
   // The console is pushed over whatever screen is up, and closes back to it.
   const top = consoleOpen ? CONSOLE_SCREEN : panel && panel.kind !== 'devenv' ? panel : detail;
   const go = useGo();
-  const kanban = view === 'desk' && mode === 'kanban';
+  const notList = view === 'desk' && mode !== 'list';
+  const worktreeCard = card?.kind === 'worktree';
   useEffect(() => {
-    if (kanban) go({ mode: 'list' }, { replace: true });
-  }, [kanban, go]);
+    // Only the graph draws a worktree card, so the list drops it.
+    if (notList) go({ mode: 'list', ...(worktreeCard && { card: null }) }, { replace: true });
+  }, [notList, worktreeCard, go]);
   const onBack = useCallback(() => {
     if (consoleOpen) closeConsole();
     else go({ card: null, panel: null }, { close: true });
@@ -119,7 +121,21 @@ export function MobileShell() {
             onMore={chrome.openSheet}
           />
         ) : (
-          <TopBar />
+          <TopBar
+            tools={
+              view === 'desk' && (
+                <>
+                  <FilterIconButton open={filtersOpen} onOpen={() => openFilters(false)} />
+                  <IconButton
+                    label="Search"
+                    icon="search"
+                    aria-haspopup="dialog"
+                    onClick={() => openFilters(true)}
+                  />
+                </>
+              )
+            }
+          />
         )}
         <ConnectionBanner hasData={status === 'ready'} />
         <HostBanner />
@@ -136,14 +152,7 @@ export function MobileShell() {
           {top ? (
             <Screen screen={top} onBack={onBack} />
           ) : view === 'desk' ? (
-            <div className={styles.desk}>
-              <DeskListTools
-                filtersOpen={filtersOpen}
-                onFilters={() => openFilters(false)}
-                onSearch={() => openFilters(true)}
-              />
-              {mode === 'graph' ? <MobileGraph /> : <DeckList />}
-            </div>
+            <DeckList />
           ) : view === 'comms' ? (
             <CommList place="centre" />
           ) : view === 'projects' ? (
