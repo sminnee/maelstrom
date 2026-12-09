@@ -210,6 +210,7 @@ does not call a third party for a style sheet.
 | Section heading | `--text-heading`     | UI 700          | 18/24              | 24     |                                                   |
 | UI text         | `--text-ui`          | UI 400          | 15/24              | 20     | Bold is 700                                       |
 | Small UI text   | `--text-small`       | UI 400          | 13/18              | 16     | Rows, buttons at 700, the low rank of agent prose |
+| Row title       | `--text-row-title`   | UI 400 or 700   | 13/18              | 18     | A deck row's title: on a phone, a rank above its facts |
 | Reading         | `--text-reading`     | Reading 400     | 16.5/24            | 20     | A measure of 78ch, spaced paragraphs              |
 | Prompt          | `--text-prompt`      | UI 700          | 16/24              | 20     | The question of a Decision                        |
 | Block code      | `--text-code`        | Mono 400        | 12.5/18            | 13     |                                                   |
@@ -472,7 +473,9 @@ Each kind of fact has one look, in each place it shows. `src/ui/meta/` draws eac
 | Project          | The lane tick, then the name in Ink (`ProjectRef`)                                         |
 | Status and state | A tag in words ("Todo", "In progress", "Built"), then the state words                      |
 
-The graph keeps its dashed worktree box. Each other place shows the worktree in the chip.
+The graph keeps its dashed worktree box. A deck row names the worktree as plain Slate text after a
+"·": the whole row is a link, so a chip there reads as a control. A deck row shows no comm: the
+comm's own view lists its tasks. Each other place shows the worktree in the chip.
 
 The state colour of a PR comes from `prTone` in `src/selectors/status.ts`. The PR number and the PR
 chip use the same colours:
@@ -520,9 +523,13 @@ chip use the same colours:
 
 ### Narrow layout
 
-- The list has one tab for each zone. An attention item has a Seal rule on its left.
-- The mobile graph is a second mode of the list. A project is one line down the screen, with the
-  nodes of its tasks on it: what lives, then three built tasks, then counts.
+- The desk is the list only. It has one tab for each zone. An attention item has a Seal rule on
+  its left.
+- The desk's top bar has the mark, the usage reading, Filter and Search as icons, then the
+  attention tag. Filter shows the count of filters in force as an Ink badge. Below 360 px the
+  attention tag is the count alone.
+- A project's head in the list is the lane tick, then the name in Ink 700. On a phone a row has
+  12 px above and below, and 4 px between its title and its facts.
 - A bar at the foot has Desk, Needs you, Tasks and More, then the New button. More is a menu of
   Comms, Projects, Chat, the console and About. The count on "Needs you" is the attention items
   and the unanswered agents.

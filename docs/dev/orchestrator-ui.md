@@ -289,7 +289,7 @@ under it.
 A filter change takes the canvas view back to the top left. A world update never moves the view
 of the canvas.
 
-The narrow layout has no room for the desk tools. Filter and search in a view's tools row open
+The narrow layout has no room for the desk tools. Filter and search open
 `shell/FilterBar.tsx` in a side sheet, as `<FilterBar layout="stack" />`: one control a row. The
 location's view is the one main view there, so the sheet holds only that view's controls. Filter
 counts the filters off their default (`selectors/filterCount.ts`). Needs you holds the Desk
@@ -2234,18 +2234,18 @@ The CSS carries cosmetic sizing only. `renderApp({ viewport: 'narrow' })` render
 no board it cannot use.
 
 **The places of a phone.** `shell/FootBar.tsx` draws the **Foot bar** under each view; More is a
-`ui/Menu`. The top bar of a view is the lockup on the desk, else the place's name, then the usage
-reading and the attention tag. `shell/useWaits.ts` gives the waits to the tag, the foot bar and
+`ui/Menu`. The top bar of a view is the mark on the desk, else the place's name, then the usage
+reading and the attention tag. On the desk, Filter and search sit before the tag. `shell/useWaits.ts` gives the waits to the tag, the foot bar and
 `needs/NeedsYou.tsx`. Needs you has its own path,
 `/needs`, and `BodyShell` draws it too. A path with no screen redirects to `defaultDeskMode()`
 in `nav/location.ts`: `list` on a phone, else `graph`. The redirect reads `matchMedia`, because
 it runs in a route loader before any component.
 
-**The desk on a phone.** `deck/DeskListTools.tsx` is the tools row: the List or Graph switch,
-Filter with its count (`shell/FilterButton.tsx`), and search, which opens the Filters sheet with
-its Search field focused. A kanban path turns into the list in `MobileShell`, because the
-viewport is known only at render. `/desk/graph` draws `deck/MobileGraph.tsx` over `deskLanes`.
-The task list has the same tools row, with the Open or All switch in place of the mode switch.
+**The desk on a phone.** `MobileShell` passes Filter (`FilterIconButton` in
+`shell/FilterButton.tsx`, with its count) and search to the top bar. Search opens the Filters sheet
+with its Search field focused. The desk is the list only: a kanban or a graph path turns into the
+list in `MobileShell`, because the viewport is known only at render. The task list has its own
+tools row, with the Open or All switch and the text `FilterButton`.
 
 **The deck list** (`deck/`) tabs the desk by zone and opens on running. `selectors/deck.ts`
 derives it from `deriveGraph` and `drawnNodeIds`, so the list and the canvas draw the same nodes in
