@@ -527,8 +527,8 @@ chip use the same colours:
   Comms, Projects, Chat, the console and About. The count on "Needs you" is the attention items
   and the unanswered agents.
 - "Needs you" has three groups: attention items, unanswered agents, then the PRs that need
-  clean-up. Only the first card's Review is the Seal button. The user can reply to an unanswered
-  agent from its card. Its path works on every layout; only the phone links it.
+  clean-up. Only the first card's Review is the Seal button. An unanswered agent's card shows Last
+  said, a reply field and Session. Its path works on every layout; only the phone links it.
 - Each screen of a node has one head (Back, the title, the lane tick, the worktree, the branch,
   More) and one tab row: Task, Session, Plan, Changes with its count, then `+`. Back goes to the
   view.

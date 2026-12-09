@@ -1597,7 +1597,7 @@ _Avoid_: Tab bar, bottom nav, pane links
 
 **Needs you**:
 The place that lists what waits on the user, under the Desk filters: the attention items, the
-unanswered agents with a reply field, then the built nodes that need a clean-up and have no live
+unanswered agents with what each last said, a reply field and Session, then the built nodes that need a clean-up and have no live
 agent. Its path is `/needs` on every layout; only the **Foot bar** links it. The attention tag
 counts the same waits.
 _Avoid_: Inbox, queue, notifications

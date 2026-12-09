@@ -10,6 +10,8 @@ import { cardPr } from '../selectors/cardPr';
 import { isLive, nodeTitle, type GraphNode } from '../selectors/graph';
 import { documentTab, sessionTab } from '../selectors/tabs';
 import { worktreeHost } from '../selectors/worktrees';
+import { useAgentStream } from '../live/useAgentStream';
+import { LastSaid } from '../session/LastSaid';
 import { ReplyField } from '../session/ReplyField';
 import { PanelLink } from '../shell/PanelLink';
 import { useWaits } from '../shell/useWaits';
@@ -83,9 +85,9 @@ function Where({ node }: { node: GraphNode }) {
 }
 
 /**
- * One wait: the node, the title and where it is, the wait words and the id, what the agent last
- * said, then the answer. An attention item has Review and Session; an unanswered agent has a
- * reply field.
+ * One wait: the node, the title and where it is, the wait words and the id, then the answer. An
+ * attention item has its note, Review and Session. An unanswered agent has Last said, a reply
+ * field and Session.
  */
 function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
   const { idPrefix } = useOwnHost();
@@ -93,6 +95,9 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
   const look = nodeLook(node);
   const note = nodeNote(node);
   const { agent } = node;
+  const unanswered = look.waits === 'unanswered' && agent;
+  // Only the card of an unanswered agent opens a stream: it needs the full text.
+  const transcript = useAgentStream(unanswered ? agent.id : null);
   return (
     <article
       className={styles.card}
@@ -119,11 +124,22 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
           </span>
         )}
       </FactsRow>
-      {note && <p className={`${styles.said} wrap`}>{note}</p>}
-      {look.waits === 'attention' ? (
-        <Answer node={node} primary={primary} />
+      {unanswered ? (
+        <>
+          <LastSaid agent={unanswered} items={transcript.items} clock={now} />
+          <ReplyField agent={unanswered} />
+          <div className={styles.acts} data-lead="ghost">
+            <PanelLink tab={sessionTab(unanswered.id)} className={styles.session} icon={false}>
+              <Icon name="session" />
+              Session
+            </PanelLink>
+          </div>
+        </>
       ) : (
-        agent && <ReplyField agent={agent} />
+        <>
+          {note && <p className={`${styles.said} wrap`}>{note}</p>}
+          <Answer node={node} primary={primary} />
+        </>
       )}
     </article>
   );
