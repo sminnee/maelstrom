@@ -870,6 +870,24 @@ describe('grouping and filters', () => {
     expect(chips()).toEqual(['Agent state: Idle']);
   });
 
+  it.each([
+    ['the desk', 'wide', '/desk?project=northwind&agents=idle&q=orders'],
+    ['the desk', 'narrow', '/desk?project=northwind&agents=idle&q=orders'],
+    ['Tasks, back to Open', 'wide', '/tasks?project=northwind&status=merged'],
+    ['Tasks, back to Open', 'narrow', '/tasks?project=northwind&status=merged'],
+  ] as const)(
+    'shows Clear filters while a filter or a search is set on %s (%s), and a click clears them all',
+    async (_view, viewport, url) => {
+      const user = userEvent.setup();
+      const { router } = await renderApp({ viewport, url });
+      // The narrow layout holds its filters in the Filters side sheet.
+      if (viewport === 'narrow') await user.click(screen.getByRole('button', { name: /^Filter/ }));
+      await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
+      expect(router.state.location.search).toBe('');
+      expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    },
+  );
+
   it('uses one Project and Branch filter in Desk and Tasks', async () => {
     const user = userEvent.setup();
     await renderApp();

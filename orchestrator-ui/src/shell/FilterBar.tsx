@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { statusWords } from '../selectors/status';
 import type { AgentStatusFilter, Filters } from '../selectors/filters';
 import { AGENT_STATUS_LABELS } from '../selectors/filters';
+import { clearedFilters, filtersSet } from '../selectors/taskList';
+import { AppButton } from '../ui/AppButton';
 import { filterOptions, filterView } from '../selectors/filterOptions';
 import { useComms } from '../api/comms';
 import { commLabel } from '../selectors/comms';
@@ -55,6 +57,7 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
 
   // The Comms and Projects views do not filter by project, so they have no use for this control.
   const projectApplies = !views.every((v) => v === 'comms' || v === 'projects');
+  const filtered = filtersSet(filters, listFilters, filterView(view));
 
   return (
     <div className={layout === 'stack' ? styles.stack : styles.bar}>
@@ -122,6 +125,11 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
       )}
       {(showing.includes('desk') || showing.includes('list')) && (
         <SearchField className={styles.field} />
+      )}
+      {filtered && (
+        <AppButton variant="quiet" onClick={() => go(clearedFilters(filterView(view)))}>
+          Clear filters
+        </AppButton>
       )}
     </div>
   );

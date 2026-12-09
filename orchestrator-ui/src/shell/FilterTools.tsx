@@ -8,7 +8,7 @@ import { TASK_STATUSES } from '../protocol/entities';
 import { commLabel } from '../selectors/comms';
 import { filterOptions } from '../selectors/filterOptions';
 import { AGENT_STATUS_LABELS, type AgentStatusFilter, type Filters } from '../selectors/filters';
-import { OPEN_STATUSES } from '../selectors/taskList';
+import { OPEN_STATUSES, clearedFilters, filtersSet, statusPicked } from '../selectors/taskList';
 import type { View } from '../store/uiSlice';
 import { AppButton } from '../ui/AppButton';
 import { Icon } from '../ui/Icon';
@@ -25,9 +25,6 @@ const TASK_STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
   value: status,
   label: statusWords(status),
 }));
-
-const sameStatuses = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((s) => b.includes(s));
 
 /** One chosen filter: its field, its value in words, and how it comes off. */
 interface Chip {
@@ -163,13 +160,14 @@ export function FilterTools({
       remove: () => setFilters({ comm: null }),
     },
     view === 'list' &&
-      listFilters.statuses.length > 0 &&
-      !sameStatuses(listFilters.statuses, OPEN_STATUSES) && {
+      statusPicked(listFilters) && {
         field: 'Status',
         value: listFilters.statuses.join(', '),
         remove: () => go({ listFilters: { statuses: [...OPEN_STATUSES] } }),
       },
   ].filter((chip): chip is Chip => !!chip);
+  const clearable = filtersSet(filters, listFilters, view);
+  const clear = () => go(clearedFilters(view));
 
   return (
     <div className={styles.tools}>
@@ -266,6 +264,11 @@ export function FilterTools({
           </button>
         </span>
       ))}
+      {clearable && (
+        <AppButton variant="quiet" className={styles.clear} onClick={clear}>
+          Clear filters
+        </AppButton>
+      )}
       {search && <Search />}
     </div>
   );

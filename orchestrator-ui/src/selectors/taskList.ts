@@ -4,7 +4,7 @@ import type { Agent, TaskStatus, Worktree } from '../protocol/entities';
 import { cardPr, worktreePr, type PrReading } from './cardPr';
 import type { WorldView } from './world';
 import type { Filters } from './filters';
-import { branchKey, matchesText } from './filters';
+import { branchKey, matchesText, searching } from './filters';
 import {
   agentsByTask,
   deriveGraph,
@@ -28,6 +28,35 @@ export interface ListFilters {
 
 export function noListFilters(): ListFilters {
   return { statuses: [...OPEN_STATUSES] };
+}
+
+const sameStatuses = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((s) => b.includes(s));
+
+/** Whether Tasks' status pick is neither Open nor All: a filter, not the switch. */
+export const statusPicked = (list: ListFilters) =>
+  list.statuses.length > 0 && !sameStatuses(list.statuses, OPEN_STATUSES);
+
+/**
+ * Whether a filter or a search is in force on `view`, so "Clear filters" shows. The Agent state
+ * filters only the desk, and the status pick only Tasks.
+ */
+export function filtersSet(filters: Filters, list: ListFilters, view: string): boolean {
+  return (
+    filters.project !== null ||
+    filters.branch !== null ||
+    filters.comm !== null ||
+    searching(filters) ||
+    (view === 'desk' && (filters.agentStatus ?? 'all') !== 'all') ||
+    (view === 'list' && statusPicked(list))
+  );
+}
+
+/** What "Clear filters" sets on `view`: no filters, and on Tasks the Open statuses. */
+export function clearedFilters(view: string): { filters: Filters; listFilters?: ListFilters } {
+  return view === 'list'
+    ? { filters: noFilters(), listFilters: noListFilters() }
+    : { filters: noFilters() };
 }
 
 /** One row of the task list. */
