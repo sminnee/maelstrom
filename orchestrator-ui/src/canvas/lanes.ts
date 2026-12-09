@@ -4,7 +4,7 @@ import { closingWorktrees, type Graph, type GraphNode } from '../selectors/graph
 import { laneColour, type LaneColour } from '../selectors/laneColour';
 import { assignColumns } from './columns';
 import { packFollowsRows } from './followsRows';
-import { nodeLook, type NodeLook } from './nodeLook';
+import { nodeLook, nodeNote, type NodeLook } from './nodeLook';
 import { reduceEdges } from './reduce';
 
 /** The geometry of the desk graph. */
@@ -36,7 +36,43 @@ export const GEOMETRY = {
   quietWidth: 128,
   /** The height of the zone heads above the plane. */
   headHeight: 32,
+  /** From a box's top edge down to the line of its nodes. */
+  boxTop: 32,
+  /** From a node down to the bottom of its quiet title, and of a free agent's. */
+  quietDepth: 64,
+  freeDepth: 118,
+  /** From a box's lowest card to its bottom edge. */
+  boxFoot: 12,
+  /** The least space between a box and the box of the next row. */
+  boxGap: 10,
 } as const;
+
+/**
+ * The parts of a node card, in px, as `TaskNode.module.css` and `NodeText.module.css` draw
+ * them. The card's top is 20 px below the node; the padding and the border frame the rest.
+ */
+const CARD = {
+  top: 20,
+  frame: 6 + 7 + 2,
+  title: 2 * 16,
+  facts: 18,
+  /** The facts line with a **Gate lozenge** in it: the lozenge is taller than the words. */
+  factsWithGate: 32,
+  note: 2 * 15,
+  action: 3 + 16,
+} as const;
+
+/** How far below the node its card ends, from the parts in `CARD`. A quiet node has no card. */
+function nodeCardBottom(node: GraphNode, look: NodeLook, acts: boolean): number {
+  return (
+    CARD.top +
+    CARD.frame +
+    CARD.title +
+    (node.worktree?.gate ? CARD.factsWithGate : CARD.facts) +
+    (nodeNote(node) ? CARD.note : 0) +
+    (acts && look.prominence === 'card' ? CARD.action : 0)
+  );
+}
 
 /** Why a worktree in the "Can close" row can close, then its count of dirty files when it has any. */
 export function closeReason(worktree: Worktree): string {
@@ -313,8 +349,38 @@ function thinPath(from: { x: number; y: number }, to: { x: number; y: number }):
  * **Follows link** of the desk graph its place. The terms, and the lane that
  * holds a **Train line**, are those of `CONTEXT.md`.
  */
-export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed {
+export function packLanes(
+  graph: Graph,
+  projectOrder: readonly string[],
+  /** Whether the card of a node shows its action row: the next move is the user's. */
+  acts: (node: GraphNode, look: NodeLook) => boolean,
+): Packed {
   const G = GEOMETRY;
+  // `acts` reads the node's tools, and `depth` asks it from several passes.
+  const acting = new Map<string, boolean>();
+  const actsOnce = (node: GraphNode, look: NodeLook) => {
+    let on = acting.get(node.id);
+    if (on === undefined) acting.set(node.id, (on = acts(node, look)));
+    return on;
+  };
+  /** How far below a node its row needs room: its card, or its quiet title. */
+  const depth = ({ node, look }: Item, free = false): number =>
+    look.prominence === 'card'
+      ? nodeCardBottom(node, look, actsOnce(node, look)) + G.boxFoot
+      : free
+        ? G.freeDepth
+        : G.quietDepth;
+  /**
+   * The pitch from a row to the next. A row of cards grows so the next box starts below its
+   * lowest card. A row of quiet titles keeps `least`.
+   */
+  const pitch = (row: readonly Item[], least: number, lift: number) =>
+    Math.max(
+      least,
+      ...row
+        .filter((item) => item.look.prominence === 'card')
+        .map((item) => depth(item) + G.boxGap + G.boxTop + lift),
+    );
   const desk = deskLanes(graph, projectOrder);
   const laneOf = new Map(desk.flatMap((lane) => lane.nodes.map(({ node }) => [node.id, lane])));
   const tasks = zoneOrder(
@@ -374,8 +440,7 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
   const put = (item: Item, px: number, py: number, free = false, foreign: string | null = null) => {
     stops.push({ ...item, x: px, y: py, free, foreign });
     placeOf.set(item.node.id, { x: px, y: py });
-    const live = item.look.prominence === 'card';
-    bottom = Math.max(bottom, py + (live || free ? 118 : 64));
+    bottom = Math.max(bottom, py + depth(item, free));
   };
 
   /** One box round each run of one worktree, side by side in one zone. `row` is left to right. */
@@ -392,13 +457,12 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
         end += 1;
       }
       const run = row.slice(i, end + 1);
-      const live = run.some((item) => item.look.prominence === 'card');
       boxes.push({
         worktree: node.worktree,
         x: row[i]!.x - 24,
-        y: y - 32 - lift,
+        y: y - G.boxTop - lift,
         width: row[end]!.x - row[i]!.x + 152,
-        height: (live ? 150 : 96) + lift,
+        height: G.boxTop + lift + Math.max(...run.map((item) => depth(item))),
         built: run.some((item) => item.look.built),
       });
       i = end;
@@ -424,10 +488,11 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
     const rowY: number[] = [y0];
     const rowCount = Math.max(0, ...packed.rows.map((r) => r.row + 1));
     for (let r = 0; r < rowCount; r += 1) {
-      const live = packed.rows.some(
-        (row) => row.row === r && row.ids.some((id) => itemOf.get(id)!.look.prominence === 'card'),
-      );
-      rowY.push(rowY[r]! + (live ? G.liveRow : G.quietRow));
+      const items = packed.rows
+        .filter((row) => row.row === r)
+        .flatMap((row) => row.ids.map((id) => itemOf.get(id)!));
+      const live = items.some((item) => item.look.prominence === 'card');
+      rowY.push(rowY[r]! + pitch(items, live ? G.liveRow : G.quietRow, 0));
     }
     /** Each piece of the line, owned by the follower at its left end. */
     const pieces: { d: string; lane: DeskLane }[] = [];
@@ -523,7 +588,7 @@ export function packLanes(graph: Graph, projectOrder: readonly string[]): Packed
           rowsPath += `M${z.turn + 40} ${ry - 40}L${z.turn + 40 - 16} ${line}H${items.at(-1)!.x}`;
           for (const item of items) rowsPath += `M${item.x} ${line}V${ry}`;
           riser.set(zone, Math.max(riser.get(zone) ?? 0, ry - 40));
-          ry += live ? G.looseLiveRow : G.quietRow;
+          ry += pitch(row, live ? G.looseLiveRow : G.quietRow, G.looseBoxLift);
         }
         // A free agent is on no line: it sits below the rows of its zone.
         free
