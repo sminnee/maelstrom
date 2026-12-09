@@ -455,12 +455,10 @@ describe('the comm chips', () => {
   const row = (taskId: string) =>
     document.querySelector(`[data-testid="deck-row"][data-task-id="${taskId}"]`) as HTMLElement;
 
-  it("ends a list row with its comm's codename, in place of the phase word", async () => {
+  it('names no comm on a list row: the comm lists its own tasks', async () => {
     await renderApp({ scenario: 'comms', url: '/desk/list' });
     await waitFor(() => expect(row('NORT-12')).not.toBeNull());
-    // The row is a link, so its chip is text, not a button.
-    expect(row('NORT-12')).toHaveTextContent('Night Owl');
-    expect(within(row('NORT-12')).queryByRole('button', { name: 'Night Owl' })).toBeNull();
+    expect(row('NORT-12')).not.toHaveTextContent('Night Owl');
     expect(row('NORT-12')).not.toHaveTextContent(/SHAPE|PLAN|BUILD|LAND/);
   });
 

@@ -1,7 +1,7 @@
 import { useOwnHost } from '../api/host';
 import { FactsRow } from '../ui/meta/FactsRow';
 import { useWorld } from '../api/useWorld';
-import { LaneTick } from '../canvas/LaneTick';
+import { ProjectLaneTick } from '../canvas/LaneTick';
 import { cardOf } from '../nav/useCard';
 import { useGo } from '../nav/useNav';
 import { nodeTabs, type ScreenTab } from '../panel/nodeTabs';
@@ -44,7 +44,7 @@ export function ScreenHead({
           </h1>
           {node && (
             <FactsRow className={styles.facts}>
-              <LaneTick project={node.groupId} />
+              <ProjectLaneTick project={node.groupId} />
               {where && <WorktreeChip name={where.nato} host={worktreeHost(where, idPrefix)} />}
               {where?.branch && <BranchRef branch={where.branch} />}
             </FactsRow>

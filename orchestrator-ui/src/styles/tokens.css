@@ -31,6 +31,8 @@
   --text-ui: 15px;
   /* Small UI: a row in a list, table or menu; a button; a chip's text; quiet prose. */
   --text-small: 13px;
+  /* The title of a deck row: Small UI here, a rank above its facts on the phone. */
+  --text-row-title: var(--text-small);
   /* A fact in a facts row, a PR, a Comm, the clean-up flag: the Metadata table. */
   --text-meta: 12px;
   /* Prompt: the question or the ask of a Decision, at 700. */
@@ -149,6 +151,7 @@
     --text-ui: 20px;
     --text-small: 16px;
     --text-meta: 16px;
+    --text-row-title: 18px;
     --text-reading: 20px;
     --text-prompt: 20px;
     --text-control: 22px;
