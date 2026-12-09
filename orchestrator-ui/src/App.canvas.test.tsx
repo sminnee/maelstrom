@@ -222,7 +222,8 @@ describe('App', () => {
     const card = screen.getByRole('dialog', { name: 'Watch the migration PR' });
 
     const before = server.requests.length;
-    await dismiss(user, card);
+    // Dismiss is beside the first tool of a queued task.
+    await user.click(commands(card).getByRole('button', { name: 'Dismiss' }));
     await waitFor(() =>
       expect(document.querySelector('[data-task-id="NORT-9.1"]')).not.toBeInTheDocument(),
     );
@@ -335,14 +336,38 @@ describe('App', () => {
     },
   );
 
-  it('ends the work of a task with no worktree to close with Dismiss alone', async () => {
+  it('ends the work of a queued task with no worktree with Dismiss on its row, and Cancel in its menu', async () => {
     const user = userEvent.setup();
     await renderApp();
     clickNode('NORT-15');
     const card = screen.getByRole('dialog', { name: 'Shape the reporting module' });
 
+    expect(commands(card).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
     await openMenu(user, card);
-    expect(menuLabels(card)).toEqual(['Dismiss']);
+    expect(
+      endTheWork(card)
+        .getAllByRole('menuitem')
+        .map((i) => i.textContent),
+    ).toEqual(['Cancel the task']);
+  });
+
+  it('keeps the other ways to end the work on the row Dismiss of a queued task with a worktree', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    server.change({ kind: 'worktree', ids: ['northwind-golf'] }, (w) => {
+      w.worktrees['northwind-golf'] = makeWorktree({
+        id: 'northwind-golf',
+        project: 'northwind',
+        nato: 'golf',
+        branch: 'feat/reporting',
+      });
+    });
+    clickNode('NORT-15');
+    const card = screen.getByRole('dialog', { name: 'Shape the reporting module' });
+    await user.click(
+      await commands(card).findByRole('button', { name: 'More ways to end the work' }),
+    );
+    expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(1);
   });
 
   it('ends the work with Dismiss, or deletes the worktree, when the worktree is closed already', async () => {

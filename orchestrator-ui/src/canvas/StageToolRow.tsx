@@ -211,6 +211,30 @@ export function StageToolRow({
         return open ? (
           <AutoMergeControl key={tool} worktree={open} className={styles.beside} />
         ) : null;
+      // One way to end the work is a quiet word. More ways keep the chevron of the first tool's
+      // Dismiss, as the ⋯ menu leaves out a tool the row shows.
+      case 'dismiss':
+        if (endOfWork.length > 1)
+          return (
+            <SplitButton
+              key={tool}
+              variant="quiet"
+              menuLabel="More ways to end the work"
+              options={endOfWork}
+            />
+          );
+        return dismissDefault ? (
+          <AppButton
+            key={tool}
+            variant="quiet"
+            className={styles.beside}
+            icon={<Icon name="close" />}
+            processingChildren={dismissDefault.processing}
+            onClick={dismissDefault.run}
+          >
+            Dismiss
+          </AppButton>
+        ) : null;
       default:
         return null;
     }
