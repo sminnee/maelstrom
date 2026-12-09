@@ -52,7 +52,7 @@ built in `worktree_close.py`; `worktree_steps.py` holds `Step`, `StepOutcome` an
 | `rename_remote` | `worktree.rename_remote_branch` | repo |
 | `detach` | `worktree.detach_and_free_ports` | worktree |
 | `rename` | `worktree.rename_branch` | repo |
-| `rebase` | `worktree.sync_worktree` / `sync_worktree_with_autorepair` | worktree |
+| `rebase` | `worktree.sync_worktree` / `merged_sync` | worktree |
 | `start_env` | `env.start_env` | worktree |
 | `stop_env` (as an operation) | `env.stop_env` | worktree |
 

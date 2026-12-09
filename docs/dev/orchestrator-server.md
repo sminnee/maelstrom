@@ -261,6 +261,7 @@ tag says the turn is from outside, the attributes are its facts, and the body is
 | `orchestrator` | `session.compacted`, `session.not_compacted` | A compaction request |
 | `orchestrator` | `task.updated`, `task.queued` | A task edit |
 | `orchestrator` | `document.not_stored` | A delegated agent's presentation the parent did not store |
+| `orchestrator` | `sync.succeeded`, `sync.failed` | A **Merged sync**, or the UI's Sync |
 
 **One delivery path.** `Orchestrator._tell` renders the event and sends it as a `say` to each
 agent in turn, and answers who took it and who refused. `_tell_worktree` wraps it for the
@@ -335,6 +336,44 @@ checks, so two reads cannot tell the same news.
 **Fast acknowledgement.** A live `<link rel="gh-pr">` tag reads its branch's PR at once, as
 `POST /api/worktrees/refresh` does. Every maelstrom push re-reads too; see "A write reads straight
 away".
+
+### The merged sync
+
+When a PR merges, each open local worktree with its branch checked out gets one **Merged sync**.
+`_pr_changed` starts `_merged_sync` on a merge that is news: the PR was in the cache before,
+and not merged. A PR first read as merged, as at a server start, syncs nothing.
+
+`_merged_sync` waits for the PR watch first. An agent armed with `<end-session on="pr.merged">`
+has its stop queued by then, so the sync comes after the stop.
+
+| Step | What happens |
+| --- | --- |
+| Wait | When a live top-level agent in the worktree is working, a gated `Sync` step goes on its Agent queue. Else the sync runs now |
+| Rebase | `merged_sync` in `worktree.py`: `git rebase --autostash --onto origin/main <PR head>`. With the head not in the branch, a plain rebase onto `origin/main` |
+| Tell | `_sync_outcome` tells the worktree's live agents `sync.succeeded` or `sync.failed` |
+| Start | A `sync.failed` that no agent took starts a free agent on the branch, in `auto` mode, with the event as its prompt |
+
+The rebase drops the PR's commits by the head SHA. A squash merge does not match the branch's
+commits by patch, so a plain rebase replays them onto `main` and conflicts with itself. The
+sync never pushes: the PR is merged, and GitHub may have deleted the branch.
+
+A conflict stays in progress. The event body tells the agent to run
+`/resolve-rebase-conflicts`. The free agent's open finds the worktree by the branch the rebase
+names, and does not rebase it again. A merged sync does not touch a worktree that is already
+mid-rebase.
+
+The wait holds the sync, not the agent. While the git work runs, a new turn can still reach the
+agent. A merged sync that does not start, such as on a fetch failure, is logged and not tried
+again.
+
+**Who hears it.** The recipients go by worktree, not by task, so a free agent hears the outcome.
+An agent that is stopping is not a recipient: one whose stop ran and whose exit has not come
+(`_stopping`), or one with a stop in its queue. The armed agent's stop and the sync race
+otherwise, and a conflict told to an agent that is ending is lost.
+
+A worktree on a **Remote host** gets no merged sync. Its row names the host's paths.
+
+The UI's Sync uses the same `_sync_outcome`, with `trigger="user"`. See "Closing a worktree".
 
 ### Task edits
 
@@ -653,13 +692,15 @@ A queue holds steps, and one runner task runs them in order:
 | `compact` | `/compact`, unless it was already sent | The boundary or the refusal comes, or the backstop |
 | `resume` | The host's `resume`, with a `compact` or `say` step at the head as the child's first turn | The host accepts the spawn |
 | `stop` | `agent.stop` through `handle_command`: a **Terminate** | The operation starts |
+| `sync` | A **Merged sync** of the agent's worktree; see "The merged sync" | The sync is told |
 
 A **gated** step waits for the agent's current turn to end. The compaction request and the
-end-session request are gated, because the agent may still be writing the turn. A live turn end
+end-session request are gated, because the agent may still be writing the turn. A merged sync is
+gated on a working agent, because the rebase moves files under it. A live turn end
 opens the gates. A turn end in replay drops the gated steps, because the run that read it live
 acted on them.
 
-Each step kind is its own dataclass in `agent_queue.py`: `Say`, `Compact`, `Resume` and `Stop`,
+Each step kind is its own dataclass in `agent_queue.py`: `Say`, `Compact`, `Resume`, `Stop` and `Sync`,
 joined as `AgentStep`. The rules are pure functions over the step list:
 
 - The end wins. When a live turn end opens the gates with a stop queued, each compact not yet
@@ -671,6 +712,9 @@ joined as `AgentStep`. The rules are pure functions over the step list:
 - Only a `compact` or a `say` step holds turns. `_tell` says a turn now to an agent whose queue
   holds only a gated stop or a resume, and a `say` step goes ahead of a gated stop. Before it
   stops, the agent hears what it was told. A tell to an agent not yet resumed is refused.
+- A sync goes at the end, after a gated stop. The step is only a gate: a turn end or a drop
+  releases it, and the caller runs the git work outside the queue. So an armed agent's exit,
+  which drops its queue, cannot cancel the sync halfway.
 - A failed resume drops the rest of the queue. A failed or refused compact keeps the rest, so the
   turns behind it are still delivered.
 
@@ -1313,7 +1357,7 @@ also what tells the agent. These paths follow the rule:
 |---|---|
 | `mael gh create-pr`, `mael git merge`, `mael close --trash` | `tell_pr_changed` posts `{project, branch}` |
 | `mael sync`, `mael sync-all`, `mael tidy-branches` | `tell_pr_changed`, for each branch the command pushed |
-| The server's sync operation | `refresh_prs` after the sync. Every mode pushes |
+| The server's sync operation | `refresh_prs` after the sync. A sync with no conflict pushes |
 | The server's merge and trash | `ListAllWorktreeSource._merge` and `_trash_and_refresh` |
 | The server's auto-merge | `ListAllWorktreeSource._auto_merge` |
 
@@ -1837,8 +1881,10 @@ Six commands share that shape: close, force close, trash, remove, sync and env. 
 callable on `WorktreeSource`, so a source built without one serves the world read-only for that
 operation rather than half-doing it. Each is a step sequence — close and remove in
 `worktree_close.py`, trash in `worktree_trash.py`, sync and env in `worktree_ops.py` — so each takes the worktree scope and
-cannot reach a checkout another operation is rewriting. `sync` takes a mode — `plain`, `autorepair` or `squash` —
-because it is one operation with the three settings `mael sync` has, not three operations. `env`
+cannot reach a checkout another operation is rewriting. `sync` takes a mode, `plain` or `squash`,
+because it is one operation with two settings, not two operations. A conflict is not a refusal:
+the rebase stays in progress, the operation ends done, and `_sync_outcome` tells the worktree's
+agent `sync.failed`, or starts a free agent. A refused push blocks the operation. `env`
 takes an action, and `restart` is `stop` then `start` rather than a third code path. `env` also
 takes an optional `service`, which names one optional service to start or stop alone. The
 validator refuses a `service` that is not an optional service in the worktree's `env.services`,
