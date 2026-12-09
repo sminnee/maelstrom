@@ -958,14 +958,15 @@ async def add_task(
     ``run`` launches on the server, on the daemon, unless ``cli`` runs it in
     this shell. ``edit`` opens the new task in ``$EDITOR`` first.
     """
-    proj = resolve_project(project)
-    if from_id is None and not (title and title.strip()):
-        raise click.ClickException("A title is required (or pass --from <task-id>).")
-    # Each refusal comes before the create, so none leaves a task behind.
+    # Each refusal comes before the project and the create: none needs a
+    # project directory, and none leaves a task behind.
     if edit:
         refuse_with_parent("task add --edit")
     if run and cli:
         refuse_with_parent("task add --run --cli")
+    proj = resolve_project(project)
+    if from_id is None and not (title and title.strip()):
+        raise click.ClickException("A title is required (or pass --from <task-id>).")
     host = launch_host() if run else ""
     fields = {
         "title": title,
@@ -1607,12 +1608,13 @@ async def task_run(
     host with a parent it is the default, as ``--cli`` needs the local table.
     """
     resolved = resolve_harness_or_fail(cli, daemon or (not cli and bool(parent_url())))
+    if resolved != TRANSPORT_DAEMON:
+        refuse_with_parent("task run --cli")
     proj = resolve_project(project)
     if resolved == TRANSPORT_DAEMON:
         operation_id = _launch_on_server(proj, id, new_session=new_session)
         _echo_started(id, operation_id)
         return
-    refuse_with_parent("task run --cli")
     table = await _table()
     try:
         t = await model.load(table, proj, id)
