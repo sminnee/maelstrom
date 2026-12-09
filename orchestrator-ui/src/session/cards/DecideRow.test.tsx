@@ -77,22 +77,15 @@ describe('DecideRow', () => {
   describe('on a plan review', () => {
     const planField = () => screen.getByRole('textbox', { name: 'Change or question' });
 
-    it('offers Approve and Change while the field is empty', () => {
+    it('offers Approve alone while the field is empty', () => {
       render(<DecideRow onDecide={vi.fn()} planReview />);
-      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-        'Approve',
-        'Change',
-      ]);
+      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve']);
     });
 
-    it('adds Ask for a comment', async () => {
+    it('offers Change and Ask, and no Approve, while the field holds text', async () => {
       render(<DecideRow onDecide={vi.fn()} planReview />);
       await userEvent.type(planField(), 'why?');
-      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-        'Approve',
-        'Change',
-        'Ask',
-      ]);
+      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Change', 'Ask']);
     });
 
     it('sends Ask as ask and Change as deny, each trimmed', async () => {

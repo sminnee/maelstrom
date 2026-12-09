@@ -1035,8 +1035,9 @@ A decision shows the last three things the agent said or did, then the prompt. A
 follows AskUserQuestion's shape; `session/cards/QuestionPrompt.tsx` says why every answer
 sends together. A split button at the row's right end refuses the question — see `CONTEXT.md`, "Decline".
 Decline sends `agent.deny` with a fixed reason. Decline & stop sends `agent.interrupt`. A permission shows the tool input, and a plan review links to the plan. Both use one control,
-`session/cards/DecideRow.tsx`. It shows Approve, then Deny, then the reason field. Deny always
-shows. A plan review names Deny "Change", and adds Ask while the field holds text — see
+`session/cards/DecideRow.tsx`. It shows Approve, then Deny, then the reason field. On a
+permission, Deny always shows. A plan review names Deny "Change", and offers one kind of act at a
+time: Approve while the field is empty, and Change and Ask while it holds text — see
 `CONTEXT.md`, "Ask". `decisionCall` in `session/cards/decision.ts` maps each act to the request
 it sends. Deny sends the reason as the agent's tool result, and the agent carries on with it.
 The server refuses a deny with no reason, so `decisionCall` sends a default reason when the
