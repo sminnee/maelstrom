@@ -15,7 +15,7 @@ import { CleanUpFlag } from '../ui/meta/CleanUpFlag';
 import { CommRef } from '../ui/meta/CommRef';
 import { PrRef } from '../ui/meta/PrRef';
 import { useNow } from '../ui/useNow';
-import type { NodeLook } from './nodeLook';
+import { nodeNote, type NodeLook } from './nodeLook';
 import { GateLozenge } from '../shell/GateLozenge';
 import styles from './NodeText.module.css';
 
@@ -39,11 +39,6 @@ export function stateWords(node: GraphNode, look: NodeLook, now: number): string
   const phase = node.phase ? phaseLabel(node.phase) : null;
   const extra = progress.words !== 'Working' ? progress.words : null;
   return [phase, extra].filter(Boolean).join(' · ') || progress.words;
-}
-
-/** The note of a node: the agent's own note, else what it last said. */
-export function nodeNote(node: GraphNode): string {
-  return node.agent?.lastNote || node.agent?.lastMessage || '';
 }
 
 /**

@@ -99,3 +99,8 @@ export function offDeskLook(task: Pick<TaskRow, 'status'>): NodeLook {
     cleanUp: undefined,
   };
 }
+
+/** The note of a node: the agent's own note, else what it last said. */
+export function nodeNote(node: GraphNode): string {
+  return node.agent?.lastNote || node.agent?.lastMessage || '';
+}

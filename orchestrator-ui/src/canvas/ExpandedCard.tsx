@@ -38,8 +38,8 @@ import { StepMeter } from '../ui/StepMeter';
 import { useNow } from '../ui/useNow';
 import { useNodeDismiss } from '../session/useEndOfWork';
 import { NextChains } from '../worktrees/NextChains';
-import { nodeLook, type NodeLook } from './nodeLook';
-import { CommRefs, DriftFlag, nodeNote } from './NodeText';
+import { nodeLook, nodeNote, type NodeLook } from './nodeLook';
+import { CommRefs, DriftFlag } from './NodeText';
 import { StageToolRow } from './StageToolRow';
 import styles from './ExpandedCard.module.css';
 
