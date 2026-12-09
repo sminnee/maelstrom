@@ -82,6 +82,7 @@
   gap: var(--u);
   margin: 0;
   padding: var(--u-2) var(--u-2) var(--u-half);
+  min-width: 0;
   background: var(--ground);
   font-size: var(--text-small);
   font-weight: 700;
@@ -92,4 +93,9 @@
   margin-left: auto;
   font-family: var(--font-ui);
   font-weight: 400;
+}
+@media (--narrow) {
+  .laneHead {
+    padding-top: var(--u-3);
+  }
 }

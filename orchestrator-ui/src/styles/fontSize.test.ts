@@ -23,6 +23,7 @@ const TOKENS = [
   'label',
   'chip',
   'caption',
+  'row-title',
 ];
 
 const ALLOWED = new RegExp(

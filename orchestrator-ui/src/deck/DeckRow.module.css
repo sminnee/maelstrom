@@ -106,7 +106,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-  font-size: var(--text-small);
+  font-size: var(--text-row-title);
   /* The phone's text token is larger than a fixed line: the line follows the text. */
   line-height: 1.25;
   color: var(--ink);
@@ -148,4 +148,16 @@
 .row[data-operation='refused'],
 .row[data-operation='failed'] {
   border-color: var(--seal);
+}
+/* The worktree as plain text: brand-guide.md, Metadata. */
+.worktree::before {
+  content: '· ';
+}
+@media (--narrow) {
+  .open {
+    padding: calc(var(--u) * 1.5) var(--u-2);
+  }
+  .text {
+    gap: var(--u-half);
+  }
 }
