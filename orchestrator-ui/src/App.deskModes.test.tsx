@@ -255,13 +255,15 @@ describe('the desk modes', () => {
     expect(commandsSince(server, before)).toEqual([]);
   });
 
-  it('opens a clicked card at the slot edge, on the mode’s own path', async () => {
+  it('opens a clicked card beside it, on the mode’s own path', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/desk/kanban' });
     await user.click(within(card('NORT-20')).getByRole('link', { name: /Add a search/ }));
     expect(router.state.location.pathname).toBe('/desk/kanban/task/NORT-20');
     const dialog = screen.getByTestId('slot-card');
     expect(dialog).toHaveAccessibleName(/Add a search to the orders table/);
+    // jsdom lays nothing out, so the test reads the card it is placed beside, not the place.
+    expect(dialog).toHaveAttribute('data-anchor', 'NORT-20');
     await user.keyboard('{Escape}');
     expect(router.state.location.pathname).toBe('/desk/kanban');
     expect(screen.queryByTestId('slot-card')).not.toBeInTheDocument();

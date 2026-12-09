@@ -2241,8 +2241,10 @@ With lanes, the board is one grid: the zone heads in a sticky row, then per lane
 five cells. Each cell is a drop target, and it takes only a card of its own lane. The laned board
 scrolls as a whole, so a frame round it holds the drop error in view.
 `shell/Desk.tsx` draws the desk tools, then the mode. In kanban and list, `deck/SlotCard.tsx`
-draws the open card at the view's right edge: `ExpandedCard` for a node, `WorktreeCardBody` for a
-worktree. A card whose node no longer draws, or whose worktree is no longer open, collapses.
+draws the open card over the view: `ExpandedCard` for a node, `WorktreeCardBody` for a worktree.
+In kanban, a node's card opens beside the clicked card, as `placeBeside` in `deck/placeBeside.ts`
+places it: to its right when it fits, else to its left. It follows the board as it scrolls. Each
+other card sits at the view's right edge. A card whose node no longer draws, or whose worktree is no longer open, collapses.
 
 **One screen at a time.** The location gives the screen: the panel tab, else the card's detail,
 over the view. A row links to a node's card, and the detail's links add a session or a document

@@ -1,5 +1,5 @@
-/* The expanded node's look, as `.expanded` in brand/mockups/desk.css, fixed to the right edge of
-   the desk rather than grown from a node. */
+/* The expanded node's look, as `.expanded` in brand/mockups/desk.css. Without an anchor it is fixed
+   to the right edge of the desk rather than grown from a node. */
 .card {
   position: absolute;
   top: var(--u);
@@ -15,6 +15,10 @@
   background: var(--panel);
   box-shadow: var(--shadow-float);
   color: var(--ink);
+}
+/* In kanban the card opens beside the clicked card: `SlotCard` sets its left, its top and `data-anchor`. */
+.card[data-anchor] {
+  right: auto;
 }
 /* The card takes focus only to receive keys. Its border shows that it is open. */
 .card:focus-visible {
