@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import userEvent from '@testing-library/user-event';
@@ -6,7 +6,15 @@ import type { Agent } from './protocol/entities';
 import type { FakeServer } from './fake/fakeServer';
 import { makeMergeRequest } from './fake/fixtures';
 import { addLinkedAndArchived, askQuestion, endTurn } from './fake/moves';
-import { chipCount, expanded, nodeState, openFilter, tabBody, tabStrip } from './test/appHelpers';
+import {
+  chipCount,
+  exitAgent,
+  expanded,
+  nodeState,
+  openFilter,
+  tabBody,
+  tabStrip,
+} from './test/appHelpers';
 import { clickNode, pressKey, renderApp } from './test/renderApp';
 
 /** One headed group of the open menu of the expanded node. */
@@ -763,6 +771,50 @@ describe('what an unanswered agent last said', () => {
       'Adding the HEAD staleness check',
     );
     expect(within(box).getByRole('textbox', { name: 'Reply to agent' })).toBeInTheDocument();
+  });
+});
+
+describe('Last said', () => {
+  const asks = {
+    id: 'c3e8f1b5-asks',
+    ts: '',
+    type: 'message' as const,
+    role: 'assistant' as const,
+    markdown: 'The tests pass. Do you want the restamp on every HEAD move?',
+  };
+
+  it("on Needs you, shows an unanswered agent's messages from its transcript, and a Session link", async () => {
+    const user = userEvent.setup();
+    const { server, router } = await renderApp({ url: '/needs' });
+    server.append('c3e8f1b5', asks);
+    act(() => endTurn(server));
+    const selector = '[data-testid="need"][data-task-id="MAEL-40.1"]';
+    await waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
+    const card = within(document.querySelector<HTMLElement>(selector)!);
+    // The earlier message is not the agent's `lastMessage`: only the transcript holds it.
+    await waitFor(() =>
+      expect(card.getByTestId('recent-messages')).toHaveTextContent(
+        'Adding the HEAD staleness check to the index reader.',
+      ),
+    );
+    expect(card.getByTestId('recent-messages')).toHaveTextContent('every HEAD move?');
+    expect(card.getByRole('textbox', { name: 'Reply to agent' })).toBeInTheDocument();
+    await user.click(card.getByRole('link', { name: 'Session' }));
+    expect(router.state.location.search).toContain('panel=session/c3e8f1b5');
+  });
+
+  it('shows what a stopped agent last said in place of its cut-short note, clamped', async () => {
+    // A tall body: `useExpandableClamp` clamps it.
+    vi.spyOn(HTMLDivElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    const { server } = await renderApp();
+    server.append('c3e8f1b5', asks);
+    act(() => exitAgent(server, 'c3e8f1b5'));
+    clickNode('MAEL-40.1');
+    const body = await within(expanded()).findByTestId('recent-messages');
+    expect(body).toHaveTextContent('every HEAD move?');
+    await waitFor(() => expect(body).toHaveAttribute('aria-expanded', 'false'));
+    expect(expanded()).toHaveTextContent('Last said');
+    expect(within(expanded()).queryByRole('textbox', { name: 'Reply to agent' })).toBeNull();
   });
 });
 

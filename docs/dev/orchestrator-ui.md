@@ -736,6 +736,9 @@ stopped, it reads "Start the env" and starts the env. The Documents tool lists t
 the node in the order of the **Tab picker**, and opens the one the user picks.
 
 An unanswered node's first tool is a reply field, under the agent's recent items.
+`session/LastSaid.tsx` draws them under "Last said", clamped: a click expands them. The Expanded
+node of an unanswered or a stopped agent shows it, and so does the Needs you card of an
+unanswered agent, which opens the agent's stream for it.
 `recentItems` in `selectors/transcript.ts` selects them: the last three things the agent said or
 did. These are its messages of any rank and its tool calls, and not what the user said. A call
 that raises a wait, such as `AskUserQuestion` or `ExitPlanMode`, is left out: the wait's prompt

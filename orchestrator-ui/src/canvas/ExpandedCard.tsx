@@ -16,11 +16,10 @@ import type { GraphNode } from '../selectors/graph';
 import { isLive, nodeIdLine, nodeTitle, nodeWorktree } from '../selectors/graph';
 import { endedBadly, nodeUnit, unitWords } from '../selectors/operations';
 import { documentTab } from '../selectors/tabs';
-import { recentItems, type RecentItem } from '../selectors/transcript';
 import { worktreeHost } from '../selectors/worktrees';
 import { documentLabel, documentMenuLabels, nodeDocuments } from '../selectors/documents';
 import { ReplyField } from '../session/ReplyField';
-import { RecentItems } from '../session/RecentItems';
+import { LastSaid } from '../session/LastSaid';
 import { toolCallTitle } from '../session/toolCards';
 import { PanelLink } from '../shell/PanelLink';
 import { useAppStore } from '../store/store';
@@ -195,6 +194,11 @@ function WorkCard({
         <DecisionCard agent={agent} />
       ) : unanswered && agent ? (
         <UnansweredBox agent={agent} items={transcript.items} clock={clock} />
+      ) : look.mark === 'stopped' && agent?.lastMessage ? (
+        // The note is cut short: a stopped agent shows Last said in its place.
+        <section className={styles.note}>
+          <LastSaid agent={agent} items={transcript.items} clock={clock} />
+        </section>
       ) : (
         <Note node={node} items={transcript.items} clock={clock} />
       )}
@@ -337,39 +341,9 @@ function UnansweredBox({
   items: TranscriptItem[];
   clock: number;
 }) {
-  const recent = recentItems(items);
-  const age = ago(agent.lastMessageAt, clock);
-  // Until the transcript arrives the agent's `lastMessage` stands in. It is
-  // one message, and the server cuts it short.
-  const said: RecentItem[] =
-    recent.length > 0
-      ? recent
-      : [
-          {
-            id: `${agent.id}-last`,
-            ts: agent.lastMessageAt,
-            type: 'message',
-            role: 'assistant',
-            markdown: agent.lastMessage,
-          },
-        ];
   return (
     <section className={styles.unanswered} data-testid="unanswered">
-      <div className={styles.noteHead}>
-        <span>Last said</span>
-        {age && (
-          <time
-            data-testid="now-age"
-            dateTime={agent.lastMessageAt}
-            title={clockTime(agent.lastMessageAt, clock)}
-          >
-            {age} ago
-          </time>
-        )}
-      </div>
-      <div className={styles.recent} data-testid="recent-messages">
-        <RecentItems items={said} />
-      </div>
+      <LastSaid agent={agent} items={items} clock={clock} />
       <ReplyField agent={agent} />
     </section>
   );

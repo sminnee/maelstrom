@@ -1,0 +1,38 @@
+.lastSaid {
+  display: grid;
+  gap: var(--u-half);
+}
+.head {
+  composes: eyebrow from global;
+  display: flex;
+  align-items: baseline;
+  gap: var(--u);
+}
+.head > time {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* The clamp: a long message would push the reply field down the card. The fade marks the cut,
+   as the Decision card's context marks its own. */
+.body {
+  display: grid;
+  gap: var(--u-half);
+  max-height: 9em;
+  overflow: hidden;
+}
+.body[data-clamped] {
+  cursor: pointer;
+  /* A mask reads only alpha, so any opaque token serves. */
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 1.5em), transparent);
+  mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 1.5em), transparent);
+}
+/* Opened out, it shows everything, and scrolls if it must. */
+.body[data-expanded] {
+  max-height: 30em;
+  overflow: auto;
+}
+.less {
+  justify-self: start;
+  font-size: var(--text-small);
+}

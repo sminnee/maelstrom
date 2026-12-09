@@ -196,6 +196,14 @@ describe('the narrow layout', () => {
       expect(ids('Clean-up')).toEqual(['askastro/uio6', 'askastro/y1sd', 'askastro/yo0w']);
     });
 
+    it('opens a transcript stream for each unanswered agent only, not for an attention item', async () => {
+      const { server } = await renderApp({ viewport: 'narrow', scenario: 'mockup', url: '/needs' });
+      await waitFor(() => expect(server.sockets).toHaveLength(2));
+      // The agents of askastro/6tcg and aws-infra/z6xe.2. The agent of maelstrom/dep9 waits on
+      // an attention item, so its card opens no stream.
+      expect(server.sockets.map((s) => s.agentId).sort()).toEqual(['ag000009', 'ag000086']);
+    });
+
     it('makes the first Review the one primary button, and opens the document the wait is on', async () => {
       const user = userEvent.setup();
       const { router } = await renderApp({ viewport: 'narrow', scenario: 'asks', url: '/needs' });

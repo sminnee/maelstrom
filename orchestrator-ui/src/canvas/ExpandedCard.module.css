@@ -98,10 +98,6 @@
   font-family: var(--font-mono);
   font-size: var(--text-label);
 }
-.recent {
-  max-height: calc(var(--u) * 20);
-  overflow: auto;
-}
 /* The rhythm of the card, as brand/mockups/desk.css gives it: the status line is close to the
    title; the place, the note and the tools are each one step apart. The frame's gap is 8 px,
    and each margin here adds to it or takes from it. */
