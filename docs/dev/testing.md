@@ -32,6 +32,8 @@ This table gives the owning suite of each:
 | The rules of `task.feature`, for a move, a rename and a delete | `mael_domain.task` | `lib/domain/tests/test_task.py` |
 | The `E` rules of a task command              | `mael_domain.task`        | `lib/domain/tests/test_task.py`                        |
 | The Status action rules of `set-task-status` | `mael_domain.task_actions` | `lib/domain/tests/test_task_actions.py`                |
+| The rules of `purge-task`                    | `task_purge.purge`        | `lib/domain/tests/test_task_purge.py`                  |
+| `E4` of `delete-task`, the Purge             | The server's `task.delete` | `orchestrator-api/tests/test_orchestrator_server.py`  |
 | The rules of `task-repository`               | `TaskTable`               | `lib/domain/tests/test_task_table.py`                  |
 
 A test of a rule is named `test_<feature file stem>_<rule id>_<what it shows>`, for example

@@ -23,6 +23,7 @@ from test_orchestrator_server import (
     until,
 )
 
+from mael_common.process_table import ProcessTableUnavailable
 from mael_domain import task as model
 from mael_domain.auth.model import DELEGATE, ApiKey, hash_secret
 from mael_domain.session_logs import SessionLogArchive, SessionRef
@@ -76,11 +77,15 @@ def test_an_agent_exit_archives_the_session_logs_of_its_task(store, tmp_path):
     run(scenario())
 
 
-def test_the_sweep_at_start_archives_every_session_of_every_task(store, tmp_path):
+def test_the_sweep_at_start_archives_every_session_but_those_of_a_sensitive_task(
+    store, tmp_path
+):
     logs = archive_in(tmp_path)
     harness = Harness(store, session_logs=logs)
     harness.add_task("NORT-7", session=session_of("NORT-7"))
     harness.add_task("NORT-8", session=session_of("NORT-8"))
+    harness.add_task("NORT-6", session=session_of("NORT-6"), sensitive=True)
+    write_transcript(logs, session_of("NORT-6"), "six\n")
     write_transcript(logs, session_of("NORT-7"), "seven\n")
     write_transcript(logs, session_of("NORT-8"), "eight\n")
 
@@ -88,6 +93,58 @@ def test_the_sweep_at_start_archives_every_session_of_every_task(store, tmp_path
         async with harness.client():
             await until_file(archived(logs, session_of("NORT-7")), "seven\n")
             await until_file(archived(logs, session_of("NORT-8"), "NORT-8"), "eight\n")
+            await harness.orch.archive_all_session_logs()
+
+    run(scenario())
+    assert not archived(logs, session_of("NORT-6"), "NORT-6").exists()
+
+
+def test_a_done_sensitive_task_is_purged_once_no_session_of_it_lives(store, tmp_path):
+    """An agent in the world holds the Purge back, and so does a terminal session,
+    and so does a process table that cannot be read."""
+    logs = archive_in(tmp_path)
+    session = session_of("NORT-7")
+    live: list[set[str] | Exception] = [set()]
+    reads: list[None] = []
+
+    async def live_session_ids():
+        reads.append(None)
+        if isinstance(live[0], Exception):
+            raise live[0]
+        return live[0]
+
+    harness = Harness(store, session_logs=logs, live_session_ids=live_session_ids)
+    harness.add_task("NORT-7", session=session, sensitive=True)
+    write_transcript(logs, session, "secret\n")
+    source = logs.source(SessionRef(session))
+    assert source is not None
+    harness.daemon.rows["ag1"] = agent_row(session=session)
+
+    async def scenario():
+        async with harness.client() as api:
+            await until(api, "/api/agents", lambda b: b["agents"][0]["taskId"])
+            await model.move(store, "northwind", "NORT-7", "merged")
+            await harness.orch.refresh_tasks(force=True)
+            await harness.orch.purge_sensitive()
+            assert source.exists()
+
+            harness.daemon.rows["ag1"]["state"] = "exited(0)"
+            await until(
+                api, "/api/agents", lambda b: b["agents"][0]["state"] == "exited"
+            )
+            for reading in (ProcessTableUnavailable("no ps"), {session}):
+                live[0] = reading
+                await harness.orch.purge_sensitive()
+                assert source.exists()
+
+            live[0] = set()
+            await harness.orch.purge_sensitive()
+            assert not source.exists()
+
+            # A task that is purged costs the next pass nothing.
+            reads.clear()
+            await harness.orch.purge_sensitive()
+            assert reads == []
 
     run(scenario())
 
@@ -144,6 +201,19 @@ def test_a_delegated_agents_session_log_is_stored_on_its_parent(
             write_transcript(child_logs, session, "delegated\nresumed\n")
             await child.harness.orch.archive_all_session_logs()
             await until_file(archived(parent_logs, session), "delegated\nresumed\n")
+
+            # Once the task is sensitive, the parent takes a push and keeps nothing.
+            await model.update(store, "northwind", "NORT-7", sensitive=True)
+            await parent.orch.refresh_tasks(force=True)
+            write_transcript(child_logs, session, "secret\n")
+            await parent.orch.store_session_log(
+                TASK,
+                session,
+                child_logs.pack(SessionRef(session)),
+                agent_id="cobalt:new1",
+            )
+            kept = archived(parent_logs, session).read_text()
+            assert kept == "delegated\nresumed\n"
 
     run(scenario())
     assert len(pushes) == 3

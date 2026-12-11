@@ -42,9 +42,9 @@ from mael_daemon.agent_model import (
     AgentState,
     build_agent_row,
 )
+from mael_domain import attachments, shared_dir, task_documents
 from mael_domain import comms as comms_model
 from mael_domain import operations as operations_model
-from mael_domain import shared_dir, task_documents
 from mael_domain import task as model
 from mael_domain.agent_store import SqliteAgentStore, new_agent_record
 from mael_domain.auth.model import DELEGATE, HOST, ApiKey, hash_secret
@@ -84,6 +84,7 @@ from mael_domain.pr_ledger_store import SqlitePrLedgerStore
 from mael_domain.protocol import HostUsage
 from mael_domain.release_bundle.layout import MANIFEST, Manifest
 from mael_domain.session_discovery import LiveSessionSet
+from mael_domain.session_logs import SessionLogArchive
 from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir
 from mael_domain.state_db.migrate import open_state_db
 from mael_domain.system_info import SystemPaths
@@ -162,6 +163,11 @@ def _count_calls(monkeypatch, cls, name, *, first_raises=None) -> list[tuple]:
     return calls
 
 
+async def no_live_sessions() -> set[str]:
+    """Never the real machine's claude processes."""
+    return set()
+
+
 class Harness:
     """An orchestrator over in-memory sources and a scripted agent host."""
 
@@ -230,6 +236,7 @@ class Harness:
             # Long, so a test's own refresh_landings call is the one that syncs.
             "landing_poll": 30.0,
             "agent_poll": 0.02,
+            "live_session_ids": no_live_sessions,
         }
         options.update(over)
         self.orch = Orchestrator(
@@ -2258,6 +2265,83 @@ def test_delete_is_allowed_once_the_agent_has_exited(harness):
     reply = run(scenario())
     assert reply["ok"], reply
     assert [t.id for t in run(model.list_tasks(harness.store, project=PROJECT))] == []
+
+
+def test_delete_task_E4_a_sensitive_task_is_purged_first(store, tmp_path, monkeypatch):
+    logs = SessionLogArchive(tmp_path / "session-logs", tmp_path / "projects")
+    transcript = logs.transcript_root / "-dev-alpha" / f"{session_of('NORT-7')}.jsonl"
+    transcript.parent.mkdir(parents=True)
+    transcript.write_text("secret\n")
+    # A purge that fails first, then one that does not.
+    live = {session_of("NORT-7")}
+
+    async def live_session_ids():
+        return set(live)
+
+    harness = Harness(store, session_logs=logs, live_session_ids=live_session_ids)
+    harness.add_task("NORT-7", session=session_of("NORT-7"), sensitive=True)
+
+    async def scenario():
+        async with harness.client() as api:
+            refused = await api.delete("/api/tasks/northwind/NORT-7")
+            assert (await model.load(store, PROJECT, "NORT-7")).id == "NORT-7"
+            assert transcript.exists()
+            live.clear()
+            return refused, await api.delete("/api/tasks/northwind/NORT-7")
+
+    refused, deleted = run(scenario())
+    assert (refused.status, refused.body["error"]["code"]) == (400, "invalid")
+    assert "live session" in refused.body["error"]["message"]
+    assert deleted.status == 200
+    assert not transcript.exists()
+    assert run(store.load(PROJECT, "NORT-7")) is None
+
+
+def test_delete_task_E4_a_task_stays_when_another_holds_its_file(store, tmp_path):
+    """The first delete also finds the Bucket of an agent that only a record names."""
+    db = open_state_db(tmp_path / "state.db")
+    run(db.migrate())
+    records = SqliteAgentStore(db)
+    logs = SessionLogArchive(tmp_path / "session-logs", tmp_path / "projects")
+    harness = Harness(store, session_logs=logs, agent_records=records)
+    session = session_of("NORT-7")
+    harness.add_task("NORT-7", session=session, sensitive=True)
+    shared, said = (
+        attachments.bucket_dir(PROJECT, bucket) / "x.png"
+        for bucket in ("NORT-7", "agent-old")
+    )
+    for path in (shared, said):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"secret")
+    url = attachments.attachment_url(PROJECT, "NORT-7", "x.png")
+    harness.add_task("NORT-8", content=f"![x]({url})")
+
+    async def scenario():
+        record = new_agent_record(
+            "old",
+            harness="claude",
+            task_session_id=session,
+            task_id="",
+            cwd=WORKTREE_PATH,
+            model="",
+            mode="normal",
+            started_at="2026-08-30T00:00:00Z",
+        )
+        async with harness.client() as api:
+            # After the start, so the world does not hold the agent.
+            await records.save(
+                {**record, "status": "ended", "ended_at": "2026-08-31T00:00:00Z"}
+            )
+            refused = await api.delete("/api/tasks/northwind/NORT-7")
+            stays = await store.load(PROJECT, "NORT-7")
+            await model.update(store, PROJECT, "NORT-8", content="no link")
+            return refused, stays, await api.delete("/api/tasks/northwind/NORT-7")
+
+    refused, stays, deleted = run(scenario())
+    assert "links one of its attachments" in refused.body["error"]["message"]
+    assert stays is not None
+    assert deleted.status == 200
+    assert (shared.exists(), said.exists()) == (False, False)
 
 
 def test_delete_of_a_task_the_notebook_never_had_is_unknown_id(harness):

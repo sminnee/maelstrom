@@ -65,6 +65,7 @@ from mael_domain.task_launch import (
     prepare_launch,
 )
 from mael_domain.task_metadata_generator import TaskNames, infer_task_names
+from mael_domain.task_purge import Purged, purge
 from mael_domain.task_table import TaskTable
 from mael_domain.worktree import (
     WorktreeSetup,
@@ -425,6 +426,22 @@ class TaskSource(Protocol):
 
     async def delete(self, task_id: str) -> None:
         """Remove a task, and strip it from every dependent's ``follows``.
+
+        Raises:
+            KeyError: If no task has ``task_id``.
+        """
+        ...
+
+    async def purge(
+        self,
+        task_id: str,
+        logs: SessionLogArchive,
+        *,
+        agent_ids: list[str],
+        live: bool,
+        deleting: bool = False,
+    ) -> Purged:
+        """Run a **Purge** of a task. See :func:`mael_domain.task_purge.purge`.
 
         Raises:
             KeyError: If no task has ``task_id``.
@@ -899,6 +916,28 @@ class NotebookTaskSource:
         """
         project, notebook_id = split_task_key(task_id)
         await model.delete(self.table, project, notebook_id)
+
+    async def purge(
+        self,
+        task_id: str,
+        logs: SessionLogArchive,
+        *,
+        agent_ids: list[str],
+        live: bool,
+        deleting: bool = False,
+    ) -> Purged:
+        project, notebook_id = split_task_key(task_id)
+        return await purge(
+            self.table,
+            project,
+            notebook_id,
+            logs=logs,
+            # The transcripts are in `<Claude home>/projects`.
+            claude_home=logs.transcript_root.parent,
+            agent_ids=agent_ids,
+            live=live,
+            deleting=deleting,
+        )
 
     def infer(self, draft: str) -> TaskNames:
         return infer_task_names(draft)

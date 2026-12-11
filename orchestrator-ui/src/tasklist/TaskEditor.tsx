@@ -379,6 +379,7 @@ function seed(task: Task): TaskDraft {
     model: task.model,
     executeModel: task.executeModel,
     follows: task.follows,
+    sensitive: task.sensitive,
   };
 }
 

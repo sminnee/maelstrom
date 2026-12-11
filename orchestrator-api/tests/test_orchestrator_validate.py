@@ -364,6 +364,44 @@ def test_invalid_for_launching_on_a_host_that_is_unknown_or_offline(
     assert (code(error), error["message"]) == ("invalid", message)
 
 
+@pytest.mark.parametrize(
+    ("cmd", "refused"),
+    [
+        ({"type": "agent.launch", "taskId": "northwind/NORT-7"}, True),
+        ({"sensitive": True}, True),
+        ({"parent": "NORT-7"}, True),
+        ({"source": "northwind/NORT-7"}, True),
+        ({"from": "northwind/NORT-7"}, True),
+        ({"parent": "NORT-7", "sensitive": False}, False),
+        ({}, False),
+    ],
+    ids=[
+        "launch",
+        "create",
+        "parent",
+        "session",
+        "copy",
+        "inherited-but-no",
+        "not-sensitive",
+    ],
+)
+def test_invalid_for_launching_a_sensitive_task_on_a_host(cmd, refused):
+    world = world_with(
+        tasks=[make_task(sensitive=True)],
+        projects=[{"id": "northwind", "name": "northwind", "hasLinear": True}],
+    )
+    world["comms"]["comm-1"] = {"id": "comm-1"}
+    world["host"][HOST_ID] = {
+        "id": HOST_ID,
+        "remoteHosts": [{"name": "cobalt", "online": True, "since": ""}],
+    }
+    error = validate_command(
+        world, {**LAUNCHES["task.create"], **cmd, "host": "cobalt"}
+    )
+    assert (code(error) == "invalid") is refused
+    assert not refused or "sensitive" in error["message"]
+
+
 @pytest.mark.parametrize("kind", ["task.create", "linear.plan"])
 def test_invalid_for_a_host_on_a_create_or_plan_that_does_not_launch(kind):
     world = world_with(

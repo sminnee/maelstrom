@@ -29,6 +29,7 @@ def make_task(**over):
         "executeModel": "",
         "prs": [],
         "postMerge": "",
+        "sensitive": False,
         "done": False,
         "content": "",
         "log": [],

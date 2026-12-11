@@ -42,6 +42,7 @@ def a_task(id: str = "2026-06-11.1", **fields) -> Task:
         execute_model="sonnet",
         prs=[LinkedPr(118, "https://github.com/o/r/pull/118"), LinkedPr(120)],
         post_merge="Check the deploy.",
+        sensitive=True,
         comms=["c3", "c7"],
         content="The prose the row carries.",
         log="- started",

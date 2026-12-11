@@ -426,3 +426,19 @@ class TestSessionForPid:
     def test_a_command_merely_mentioning_claude_does_not_resolve(self, monkeypatch):
         # `mael` itself has "claude" all over its argv; only the executable counts.
         assert self._for(monkeypatch, "python -m maelstrom session end claude") is None
+
+
+class TestLiveSessionIds:
+    def test_gives_each_id_in_a_command_line(self, monkeypatch):
+        fake_table(
+            monkeypatch, {1: f"claude --resume {SID_A}", 2: "claude --resume"}, {}
+        )
+        assert asyncio.run(session_discovery.live_session_ids()) == {SID_A}
+
+    def test_a_closed_process_table_is_an_error(self, monkeypatch):
+        async def closed():
+            raise ProcessTableUnavailable("pgrep exited 3")
+
+        monkeypatch.setattr(session_discovery, "list_claude_processes", closed)
+        with pytest.raises(ProcessTableUnavailable):
+            asyncio.run(session_discovery.live_session_ids())

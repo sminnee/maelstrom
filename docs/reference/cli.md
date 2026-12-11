@@ -373,7 +373,7 @@ The Task tracker. See [tasks.md](../guide/tasks.md).
 | `mael task update ID [TITLE]` | Update a task's fields. |
 | `mael task follow IDS...` | Make a task follow each of `IDS`, so it waits until the build of each one ends (`built`, `merged` or `published`). An id in another project is `<project>/<id>`. |
 | `mael task unfollow IDS...` | Make a task stop following each of `IDS`. |
-| `mael task rm ID` | Delete a task and strip it from any dependents' `follows` lists. A task whose agent runs is refused: stop the agent first. |
+| `mael task rm ID` | Delete a task and strip it from any dependents' `follows` lists. A task whose agent runs is refused: stop the agent first. A sensitive task's attachments and transcripts are deleted first; when that fails, the task stays. |
 | `mael task log ID MSG` | Append a line to a task's log. |
 | `mael task status <state> [ID]` | Move a task between lifecycle states. |
 | `mael task prompt ID` | Print the initial Claude prompt for a task. |
@@ -454,6 +454,7 @@ A task with no parent gets a random 4-character id, such as `k3f9`. A child gets
 | `--schedule TEXT` | Cron expression. Acted on only for template tasks, e.g. `'0 9 * * 1-5'`. |
 | `--trigger TEXT` | Fire on a finished GitHub Actions run: `gh-action/<workflow>[@<branch>] [<conclusion>,...]`. Acted on only for template tasks. A value that does not parse is refused. See [Fire on a finished build](../guide/scheduled-work.md#fire-on-a-finished-build). |
 | `--comm TEXT` | A **Comm** this task feeds, such as `c3`. Repeatable. Default: the comms of the parent task, each follows task, and the session's own task (`$MAEL_TASK_ID`). `--comm ''` sets none. An id that names no comm is refused. |
+| `--sensitive` / `--no-sensitive` | Mark the task sensitive, or not. Default: sensitive when the parent task, the `--from` task, or the session's own task (`$MAEL_TASK_ID`) is. Maelstrom deletes a sensitive task's attachments and transcripts once it is done or cancelled. This cannot be undone. See [Sensitive attachments](../guide/tasks.md#sensitive-attachments). |
 | `-e`, `--edit` | Open the new task in `$EDITOR` after creating it. |
 | `-r`, `--run` | Launch the task immediately: the server starts it on the agent daemon. Prints the operation id. |
 | `--cli` | With `--run`, run the model CLI in this shell, in the task's worktree, with no server launch. |
@@ -518,7 +519,7 @@ short flags, and it cannot set `--parent`, `--follow`, `--follow-end`, `--from`,
 
 | Option | Description |
 |---|---|
-| `--id TEXT` | Re-key the task to a new id, rewriting `follows` and `parent` references that point at it. Applied first; the other flags then apply to the new id. |
+| `--id TEXT` | Re-key the task to a new id, rewriting `follows` and `parent` references that point at it. Applied first; the other flags then apply to the new id. A sensitive task is refused. |
 | `--project TEXT` | Project name. Default: from the current directory. |
 | `--command TEXT` | Skill the launched session runs. May carry arguments, e.g. `"review-codebase lib/domain"`. |
 | `--mode TEXT` | Session mode, e.g. `plan`, `auto`, `normal`. |
@@ -532,6 +533,7 @@ short flags, and it cannot set `--parent`, `--follow`, `--follow-end`, `--from`,
 | `--schedule TEXT` | Cron expression. Acted on only for template tasks. |
 | `--trigger TEXT` | Build trigger, `gh-action/<workflow>[@<branch>] [<conclusion>,...]`. Acted on only for template tasks. |
 | `--comm TEXT` | Replace the comms this task feeds. Repeatable. An id that names no comm is refused. |
+| `--sensitive` / `--no-sensitive` | Mark the task sensitive, or not. On a task that is already done or cancelled, `--sensitive` deletes its attachments and transcripts within a minute, for good. See [Sensitive attachments](../guide/tasks.md#sensitive-attachments). |
 | `--content-file TEXT` | File whose contents replace the Content section. `-` reads stdin. |
 
 Pass `''` to `--pre-action`, `--post-action`, `--post-merge`, `--model`, `--execute-model`,

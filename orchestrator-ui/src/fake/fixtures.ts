@@ -88,6 +88,7 @@ export function makeTask(over: Partial<Task> = {}): Task {
     executeModel: '',
     prs: [],
     postMerge: '',
+    sensitive: false,
     // Derived as the server derives it, unless the caller says otherwise.
     done: doneStatuses(over.postMerge ?? '').includes(over.status ?? 'todo'),
     content: '',

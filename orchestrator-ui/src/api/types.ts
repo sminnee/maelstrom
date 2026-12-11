@@ -23,6 +23,8 @@ export interface TaskEdit {
   executeModel?: string;
   /** Every id the task follows, in full: the write replaces the list. */
   follows?: TaskId[];
+  /** Whether the task's attachments and transcripts are purged when it is done. */
+  sensitive?: boolean;
 }
 
 /** What inference reads off a draft's prose: the fields a new task needs naming. */

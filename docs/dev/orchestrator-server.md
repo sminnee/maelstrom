@@ -2359,9 +2359,9 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/agents/{id}/interrupt` | | `agent.interrupt` | `{}` |
 | `POST /api/agents/{id}/stop` | | `agent.stop` | `202 {operationId}` |
 | `POST /api/agents/{id}/resume` | `{text?, attachments?, compact?}` | `agent.resume` | `202 {operationId}` |
-| `POST /api/tasks/{project}/{id}/launch` | `{model?, host?, newSession?}` | `agent.launch` | `202 {operationId}`. `host` names a **Remote host** to delegate to. `newSession` starts a **New session**, which may reopen a done task |
+| `POST /api/tasks/{project}/{id}/launch` | `{model?, host?, newSession?}` | `agent.launch` | `202 {operationId}`. `host` names a **Remote host** to delegate to. A **Sensitive task** with a `host` is `invalid`. `newSession` starts a **New session**, which may reopen a done task |
 | `POST /api/tasks/infer` | `{project, draft}` | `task.infer` | `{title, branch, command, mode}` |
-| `POST /api/tasks` | `{project, title?, content?, branch?, command?, mode?, priority?, model?, executeModel?, comms?, parent?, follows?, followEnds?, preAction?, postAction?, status?, schedule?, trigger?, from?, source?, launch?, host?}` | `task.create` | `202 {taskId, operationId}`, or `{taskId}` when every name is typed and there is no launch. `host` names a **Remote host** to delegate the launch to, and needs `launch` |
+| `POST /api/tasks` | `{project, title?, content?, branch?, command?, mode?, priority?, model?, executeModel?, comms?, sensitive?, parent?, follows?, followEnds?, preAction?, postAction?, status?, schedule?, trigger?, from?, source?, launch?, host?}` | `task.create` | `202 {taskId, operationId}`, or `{taskId}` when every name is typed and there is no launch. `host` names a **Remote host** to delegate the launch to, and needs `launch`. A **Sensitive task** with a `host` is `invalid` |
 | `POST /api/tasks/promote` | `{project, drafts: [{name, text}], parent?, overrides?, follows?, followEnds?, after?}` | `task.promote` | `{taskIds}` |
 | `POST /api/tasks/load-many` | `{project, text, defaultParent?, source?, launch?}` | `task.loadMany` | `{tasks: [{taskId, title, operationId?}], warnings}`; `202` when a task launched |
 | `POST /api/agents` | `{project, branch?, prompt, mode, model?}`; a delegated launch adds `executeModel, session, env, taskId, parentUrl` | `agent.start` | `202 {operationId}` |
@@ -2382,7 +2382,7 @@ check being missing, both answer 400 `invalid`.
 | `PUT /api/tasks/{project}/{id}/pr` | `{number, url}` | `task.registerPr` | `{}`. A delegated agent's `gh-pr` link, from its remote host |
 | `DELETE /api/tasks/{project}/{id}/pr` | `{number}`, optional: the newest PR without it | `task.withdrawPr` | `{}` |
 | `POST /api/tasks/{project}/{id}/sessions` | `{sessionId}` | `task.addSession` | `{}`. A delegated agent's session after a `/clear`, from its remote host |
-| `PUT /api/tasks/{project}/{id}/session-logs/{session}` | a tar of `<session>.jsonl` and `<session>/` | — | `{stored: true}`. A **Remote host**'s `store_session_log`. A key that is not the task's **Delegate key** is `forbidden`. A session not on the task, or not the key's agent's session, is `unknown_id`. A tar with other files, or a body over 256 MiB, is `invalid`. A server that keeps no session logs is `not_implemented` |
+| `PUT /api/tasks/{project}/{id}/session-logs/{session}` | a tar of `<session>.jsonl` and `<session>/` | — | `{stored: true}`. A **Remote host**'s `store_session_log`. A key that is not the task's **Delegate key** is `forbidden`. A **Sensitive task**'s log is accepted and not stored. A session not on the task, or not the key's agent's session, is `unknown_id`. A tar with other files, or a body over 256 MiB, is `invalid`. A server that keeps no session logs is `not_implemented` |
 | `POST /api/comms` | `{title, content?, recipients?}` | `comm.create` | `{id, codename}` |
 | `PATCH /api/comms/{id}` | any of `{title, content, recipients, category, project, codename, closed}` | `comm.update` | `{}` |
 | `POST /api/comms/updates` | `{}` | `comm.draftUpdates` | `{ids}`, the updates written |
@@ -2490,6 +2490,18 @@ rather than a half-written task, and all four UI surfaces share one path.
 
 The size cap is 5 MB, and the bytes must sniff as PNG, JPEG, GIF or WEBP. Both refusals answer
 400 `invalid`.
+
+### Purging a Sensitive task
+
+The server **Purges** each **Sensitive task** once its work is over. It looks once a minute, because
+a status moves in several places: this server, the landing sync and the CLI. `task.delete` also
+runs a Purge first, and refuses to delete the task when the Purge cannot finish.
+
+A Purge waits until no session of the task is live. A session is live when the agent host lists its
+agent, or when the process table shows its id. When the process table cannot be read, the Purge
+waits.
+
+See `mael_domain.task_purge` for the order of the deletes.
 
 ## Push notifications
 

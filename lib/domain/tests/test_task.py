@@ -82,11 +82,16 @@ class TestRoundTrip:
     def test_new_fields_append_to_the_frontmatter_order(self):
         # Field order is load-bearing for stable diffs, so a new field appends.
         assert model.FRONTMATTER_KEYS[-4:] == (
-            "trigger",
             "comms",
             "prs",
             "post-merge",
+            "sensitive",
         )
+
+    def test_sensitive_round_trips(self):
+        # `mael task edit` writes back what it read: a lost flag would stop the Purge.
+        t = Task(id="x", title="t", project="p", sensitive=True)
+        assert Task.from_markdown(t.to_markdown()).sensitive is True
 
     def test_comms_round_trip(self):
         # The comms a task feeds, an inline list like ``follows``.
@@ -1143,6 +1148,12 @@ class TestRename:
         with pytest.raises(ValueError):
             await model.rename(store, "p", a.id, b.id)
 
+    async def test_rename_task_R6_a_sensitive_task_is_refused(self, store):
+        await model.create(store, project="p", title="a", id="a", sensitive=True)
+        with pytest.raises(ValueError, match="sensitive"):
+            await model.rename(store, "p", "a", "x")
+        assert (await model.load(store, "p", "a")).id == "a"
+
     async def test_rename_task_R1_a_rename_to_the_same_id_changes_nothing(self, store):
         a = await model.create(store, project="p", title="a", now=NOW)
         before = await store.revision()
@@ -1334,6 +1345,29 @@ class TestBranchDefault:
             now=NOW,
         )
         assert child.branch == "fix/override"
+
+
+class TestSensitiveInheritance:
+    @pytest.mark.parametrize(
+        ("made", "sensitive"),
+        [
+            ({"parent": "s"}, True),
+            ({"source": "s"}, True),
+            ({"follows": ["s"]}, False),
+            ({"parent": "s", "sensitive": False}, False),
+        ],
+        ids=["parent", "session", "follows", "the-caller-says-no"],
+    )
+    async def test_create_task_E4_sensitive_a_new_task_is_sensitive_as_its_sources_are(
+        self, store, made, sensitive
+    ):
+        await model.create(store, project="p", title="s", id="s", sensitive=True)
+        task = await model.create(store, project="p", title="t", now=NOW, **made)
+        assert (await model.load(store, "p", task.id)).sensitive is sensitive
+
+    async def test_create_task_E4_sensitive_a_copy_is_sensitive(self, store):
+        await model.create(store, project="p", title="s", id="s", sensitive=True)
+        assert (await model.duplicate(store, "p", "s", now=NOW)).sensitive is True
 
 
 class TestCommInheritance:
@@ -2087,6 +2121,7 @@ class TestUpdate:
             ("model", "opus"),
             ("post_action", "linear.done"),
             ("post_merge", "Check the deploy."),
+            ("sensitive", True),
         ],
     )
     async def test_update_task_E2_each_field_is_set_and_then_left(
