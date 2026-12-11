@@ -3469,9 +3469,13 @@ class Orchestrator:
             log.exception("archiving the session logs of %s failed", agent["id"])
 
     async def _archive_task_logs(self, task_id: str) -> None:
-        """Copy each session of this server's task ``task_id`` whose copy is not current."""
+        """Copy each session of this server's task ``task_id`` whose copy is not current.
+
+        A sensitive task's sessions are not copied: see ``docs/specs/tasks/CONTEXT.md``,
+        "Sensitive task".
+        """
         task = self.world["tasks"].get(task_id)
-        if self.session_logs is None or task is None:
+        if self.session_logs is None or task is None or task["sensitive"]:
             return
         home = self.homes.for_parent("")
         for entry in task["sessions"]:
@@ -3537,6 +3541,8 @@ class Orchestrator:
             raise KeyError(session_id)
         if self.session_logs is None:
             raise NotImplementedError("this server keeps no session logs")
+        if task["sensitive"]:
+            return
         await asyncio.to_thread(
             self.session_logs.store_pack,
             task["project"],

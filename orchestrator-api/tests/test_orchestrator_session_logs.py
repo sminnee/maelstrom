@@ -76,11 +76,15 @@ def test_an_agent_exit_archives_the_session_logs_of_its_task(store, tmp_path):
     run(scenario())
 
 
-def test_the_sweep_at_start_archives_every_session_of_every_task(store, tmp_path):
+def test_the_sweep_at_start_archives_every_session_but_those_of_a_sensitive_task(
+    store, tmp_path
+):
     logs = archive_in(tmp_path)
     harness = Harness(store, session_logs=logs)
     harness.add_task("NORT-7", session=session_of("NORT-7"))
     harness.add_task("NORT-8", session=session_of("NORT-8"))
+    harness.add_task("NORT-6", session=session_of("NORT-6"), sensitive=True)
+    write_transcript(logs, session_of("NORT-6"), "six\n")
     write_transcript(logs, session_of("NORT-7"), "seven\n")
     write_transcript(logs, session_of("NORT-8"), "eight\n")
 
@@ -88,8 +92,10 @@ def test_the_sweep_at_start_archives_every_session_of_every_task(store, tmp_path
         async with harness.client():
             await until_file(archived(logs, session_of("NORT-7")), "seven\n")
             await until_file(archived(logs, session_of("NORT-8"), "NORT-8"), "eight\n")
+            await harness.orch.archive_all_session_logs()
 
     run(scenario())
+    assert not archived(logs, session_of("NORT-6"), "NORT-6").exists()
 
 
 def test_a_delegated_agents_session_log_is_stored_on_its_parent(
@@ -144,6 +150,19 @@ def test_a_delegated_agents_session_log_is_stored_on_its_parent(
             write_transcript(child_logs, session, "delegated\nresumed\n")
             await child.harness.orch.archive_all_session_logs()
             await until_file(archived(parent_logs, session), "delegated\nresumed\n")
+
+            # Once the task is sensitive, the parent takes a push and keeps nothing.
+            await model.update(store, "northwind", "NORT-7", sensitive=True)
+            await parent.orch.refresh_tasks(force=True)
+            write_transcript(child_logs, session, "secret\n")
+            await parent.orch.store_session_log(
+                TASK,
+                session,
+                child_logs.pack(SessionRef(session)),
+                agent_id="cobalt:new1",
+            )
+            kept = archived(parent_logs, session).read_text()
+            assert kept == "delegated\nresumed\n"
 
     run(scenario())
     assert len(pushes) == 3
