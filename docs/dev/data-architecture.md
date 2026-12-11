@@ -134,6 +134,10 @@ harness deletes its own copy after 30 days, so no source can rebuild the log aft
 task's session list is the index, so no table records the logs. See
 `lib/domain/src/mael_domain/session_logs.py`.
 
+A **Purge** is the one writer that deletes a canonical file. It deletes the attachments and the
+session logs of a **Sensitive task**, and the archive never copies that task's sessions. See
+`lib/domain/src/mael_domain/task_purge.py`.
+
 The `wiki_pages` table is canonical too. A row is one **Wiki** page: its page id and its whole
 markdown body. Only `mael wiki` reads it, so a write to it is not news for a client.
 

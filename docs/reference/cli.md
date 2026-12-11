@@ -373,7 +373,7 @@ The Task tracker. See [tasks.md](../guide/tasks.md).
 | `mael task update ID [TITLE]` | Update a task's fields. |
 | `mael task follow IDS...` | Make a task follow each of `IDS`, so it waits until the build of each one ends (`built`, `merged` or `published`). An id in another project is `<project>/<id>`. |
 | `mael task unfollow IDS...` | Make a task stop following each of `IDS`. |
-| `mael task rm ID` | Delete a task and strip it from any dependents' `follows` lists. A task whose agent runs is refused: stop the agent first. |
+| `mael task rm ID` | Delete a task and strip it from any dependents' `follows` lists. A task whose agent runs is refused: stop the agent first. A sensitive task's attachments and transcripts are deleted first; when that fails, the task stays. |
 | `mael task log ID MSG` | Append a line to a task's log. |
 | `mael task status <state> [ID]` | Move a task between lifecycle states. |
 | `mael task prompt ID` | Print the initial Claude prompt for a task. |
@@ -519,7 +519,7 @@ short flags, and it cannot set `--parent`, `--follow`, `--follow-end`, `--from`,
 
 | Option | Description |
 |---|---|
-| `--id TEXT` | Re-key the task to a new id, rewriting `follows` and `parent` references that point at it. Applied first; the other flags then apply to the new id. |
+| `--id TEXT` | Re-key the task to a new id, rewriting `follows` and `parent` references that point at it. Applied first; the other flags then apply to the new id. A sensitive task is refused. |
 | `--project TEXT` | Project name. Default: from the current directory. |
 | `--command TEXT` | Skill the launched session runs. May carry arguments, e.g. `"review-codebase lib/domain"`. |
 | `--mode TEXT` | Session mode, e.g. `plan`, `auto`, `normal`. |

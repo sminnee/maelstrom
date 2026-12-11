@@ -39,10 +39,11 @@ from mael_agent.harness_model import HARNESS_CODEX, resolve_model_reference
 from mael_agent.host_ids import PARENT_KEY_ENV, PARENT_URL_ENV, IdSpace, owner_of
 from mael_common.audit_log import AuditLog
 from mael_common.image import MAX_BYTES, is_image
+from mael_common.process_table import ProcessTableUnavailable
 from mael_common.shell import run_cmd_async
 from mael_common.util import now_iso
 from mael_domain import comms as comms_model
-from mael_domain import sarif, task_documents
+from mael_domain import sarif, session_discovery, task_documents
 from mael_domain.agent_store import (
     AGENT_ENDED,
     AgentStore,
@@ -175,6 +176,7 @@ from mael_domain.ssh_target import SshTarget
 from mael_domain.system_info import SystemPaths, can_update
 from mael_domain.task import (
     CODEX_PLAN_FILE,
+    STATUS_CANCELLED,
     default_branch,
     ends_build,
     expand_task_dir,
@@ -197,6 +199,7 @@ from mael_domain.task_documents import (
 )
 from mael_domain.task_launch import LaunchBlocked, check_not_live, check_synced
 from mael_domain.task_metadata_generator import lead_with_number
+from mael_domain.task_purge import Purged
 from mael_domain.worktree import WorktreeSetup
 from mael_domain.worktree_changes import format_change_comments
 from mael_domain.worktree_model import extract_project_name, get_worktree_folder_name
@@ -313,6 +316,8 @@ AGENT_POLL_SECS = 2.0
 #: How often the sweep archives every task's session logs. Claude deletes a
 #: session file after 30 days, so once a day is well inside it.
 SESSION_LOG_SWEEP_SECS = 24 * 60 * 60.0
+#: How often the server looks for a sensitive task to purge.
+SENSITIVE_PURGE_SECS = 60.0
 #: The first wait before a failed gate watch starts again. It doubles on each
 #: failure in a row, up to ``GATE_BACKOFF_MAX_SECS``.
 GATE_BACKOFF_SECS = 5.0
@@ -765,12 +770,23 @@ class Orchestrator:
         delegate_keys: AuthStore | None = None,
         session_logs: SessionLogArchive | None = None,
         session_log_sweep: float = SESSION_LOG_SWEEP_SECS,
+        sensitive_purge: float = SENSITIVE_PURGE_SECS,
+        live_session_ids: Callable[
+            [], Awaitable[set[str]]
+        ] = session_discovery.live_session_ids,
     ) -> None:
         self.tasks = tasks
         #: The archive of Task session logs. ``None`` archives nothing. See
         #: ``docs/specs/tasks/CONTEXT.md``, "Task session log".
         self.session_logs = session_logs
         self._session_log_sweep = session_log_sweep
+        self._sensitive_purge = sensitive_purge
+        #: The sessions the process table shows running. It catches a session
+        #: that no agent in the world runs, such as one in a terminal.
+        self._live_session_ids = live_session_ids
+        #: Each purged task's updated time after its last complete **Purge**, by
+        #: id. A task that has not changed since is not purged again.
+        self._purged: dict[str, str] = {}
         #: Per session of a **Delegated agent**, the source signature its last
         #: push to the **Task home** carried. The sweep pushes a session again
         #: only when its signature changed.
@@ -1081,6 +1097,11 @@ class Orchestrator:
             self._pollers.append(asyncio.create_task(self._sample_metrics()))
         if self.session_logs is not None:
             self._pollers.append(asyncio.create_task(self._sweep_session_logs()))
+            self._pollers.append(
+                asyncio.create_task(
+                    self._poll(self._sensitive_purge, self.purge_sensitive)
+                )
+            )
         if self.push is not None:
             self.push.start()
 
@@ -3563,6 +3584,111 @@ class Orchestrator:
             self.session_logs.logs, task["project"], task["notebookId"], sessions
         )
         return [entry.to_json() for entry in logs]
+
+    # -- the Purge of a sensitive task --
+
+    async def purge_sensitive(self) -> None:
+        """Purge each sensitive task that is done or cancelled, and has no live agent.
+
+        A pass with no such task reads nothing. A task that is purged already
+        is skipped until it changes or an agent runs on it again.
+        """
+        due: list[Task] = []
+        for task in self.world["tasks"].values():
+            if not task["sensitive"] or not (
+                task["done"] or task["status"] == STATUS_CANCELLED
+            ):
+                continue
+            if self._has_live_agent(task):
+                self._purged.pop(task["id"], None)
+            elif self._purged.get(task["id"]) != task["updated"]:
+                due.append(task)
+        if not due:
+            return
+        try:
+            running = await self._live_session_ids()
+        except ProcessTableUnavailable as exc:
+            log.warning("no purge: the process table cannot be read: %s", exc)
+            return
+        for task in due:
+            try:
+                await self._purge(task, running)
+            except Exception:  # noqa: BLE001 — one task must not stop the rest
+                log.exception("the purge of %s failed", task["id"])
+
+    async def _purge(
+        self, task: Task, running: set[str], *, deleting: bool = False
+    ) -> Purged:
+        """Purge one sensitive task. ``running`` is what ``_live_session_ids`` gave."""
+        assert self.session_logs is not None
+        sessions = {entry["id"] for entry in task["sessions"]}
+        agent_ids = {
+            agent["id"]
+            for agent in self.world["agents"].values()
+            if agent["taskId"] == task["id"]
+        }
+        if self.agent_records is not None:
+            agent_ids |= {
+                record["id"]
+                for record in await self.agent_records.list()
+                if record.get("task_session_id") in sessions
+            }
+        purged = await self.tasks.purge(
+            task["id"],
+            self.session_logs,
+            agent_ids=sorted(agent_ids),
+            live=self._has_live_agent(task) or bool(sessions & running),
+            deleting=deleting,
+        )
+        if purged.blocked:
+            return purged
+        for reason in purged.failed:
+            log.warning("the purge of %s: %s", task["id"], reason)
+        for agent_id in agent_ids:
+            self._transcripts.pop(agent_id, None)
+        if purged.complete:
+            self._purged[task["id"]] = purged.updated
+        if purged.deleted:
+            log.info("purged %s: %d paths deleted", task["id"], purged.deleted)
+            await self.refresh_tasks(force=True)
+        return purged
+
+    def _has_live_agent(self, task: Task) -> bool:
+        """Whether an agent the world holds runs on ``task``, here or on a **Remote host**."""
+        sessions = {entry["id"] for entry in task["sessions"]}
+        return any(
+            agent["state"] != "exited"
+            and (agent["taskId"] == task["id"] or agent["session"] in sessions)
+            for agent in self.world["agents"].values()
+        )
+
+    async def _purge_before_delete(self, task_id: str) -> str:
+        """Purge a sensitive task that is about to be deleted. Returns why it failed, or ``""``."""
+        # The CLI writes the task table itself, so the world can be behind.
+        await self.refresh_tasks()
+        task = self.world["tasks"].get(task_id)
+        if task is None or not task["sensitive"]:
+            return ""
+        if self.session_logs is None:
+            return f"Task {task_id} is sensitive, and this server cannot purge it"
+        try:
+            running = await self._live_session_ids()
+            purged = await self._purge(task, running, deleting=True)
+        except KeyError:
+            return ""  # It is gone already, and the delete says so.
+        except (ProcessTableUnavailable, OSError) as exc:
+            return f"Task {task_id} could not be purged: {exc}"
+        if purged.blocked:
+            return purged.blocked
+        if purged.failed:
+            return f"Task {task_id} could not be purged: {purged.failed[0]}"
+        if purged.waits:
+            # With the task gone, no later Purge would delete the file.
+            return (
+                f"Task {task_id} could not be purged: another unfinished task links "
+                "one of its attachments. Finish that task, or remove the link."
+            )
+        return ""
 
     # -- commands --
 
@@ -6570,7 +6696,12 @@ class Orchestrator:
         return {"ok": True, "result": self.world["tasks"].get(task_id, {})}
 
     async def _delete_task(self, command: dict[str, Any]) -> dict[str, Any]:
-        """Remove a task. The forced refresh is also what prunes its desk entry."""
+        """Remove a task. The forced refresh is also what prunes its desk entry.
+
+        A sensitive task is purged first, and stays when the Purge fails.
+        """
+        if reason := await self._purge_before_delete(command["taskId"]):
+            return _refused("invalid", reason)
         return await self._write_task(self.tasks.delete, command["taskId"])
 
     async def task_documents_of(self, key: str) -> dict[str, Any]:

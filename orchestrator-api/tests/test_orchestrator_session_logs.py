@@ -23,6 +23,7 @@ from test_orchestrator_server import (
     until,
 )
 
+from mael_common.process_table import ProcessTableUnavailable
 from mael_domain import task as model
 from mael_domain.auth.model import DELEGATE, ApiKey, hash_secret
 from mael_domain.session_logs import SessionLogArchive, SessionRef
@@ -96,6 +97,56 @@ def test_the_sweep_at_start_archives_every_session_but_those_of_a_sensitive_task
 
     run(scenario())
     assert not archived(logs, session_of("NORT-6"), "NORT-6").exists()
+
+
+def test_a_done_sensitive_task_is_purged_once_no_session_of_it_lives(store, tmp_path):
+    """An agent in the world holds the Purge back, and so does a terminal session,
+    and so does a process table that cannot be read."""
+    logs = archive_in(tmp_path)
+    session = session_of("NORT-7")
+    live: list[set[str] | Exception] = [set()]
+    reads: list[None] = []
+
+    async def live_session_ids():
+        reads.append(None)
+        if isinstance(live[0], Exception):
+            raise live[0]
+        return live[0]
+
+    harness = Harness(store, session_logs=logs, live_session_ids=live_session_ids)
+    harness.add_task("NORT-7", session=session, sensitive=True)
+    write_transcript(logs, session, "secret\n")
+    source = logs.source(SessionRef(session))
+    assert source is not None
+    harness.daemon.rows["ag1"] = agent_row(session=session)
+
+    async def scenario():
+        async with harness.client() as api:
+            await until(api, "/api/agents", lambda b: b["agents"][0]["taskId"])
+            await model.move(store, "northwind", "NORT-7", "merged")
+            await harness.orch.refresh_tasks(force=True)
+            await harness.orch.purge_sensitive()
+            assert source.exists()
+
+            harness.daemon.rows["ag1"]["state"] = "exited(0)"
+            await until(
+                api, "/api/agents", lambda b: b["agents"][0]["state"] == "exited"
+            )
+            for reading in (ProcessTableUnavailable("no ps"), {session}):
+                live[0] = reading
+                await harness.orch.purge_sensitive()
+                assert source.exists()
+
+            live[0] = set()
+            await harness.orch.purge_sensitive()
+            assert not source.exists()
+
+            # A task that is purged costs the next pass nothing.
+            reads.clear()
+            await harness.orch.purge_sensitive()
+            assert reads == []
+
+    run(scenario())
 
 
 def test_a_delegated_agents_session_log_is_stored_on_its_parent(

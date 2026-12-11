@@ -2491,6 +2491,18 @@ rather than a half-written task, and all four UI surfaces share one path.
 The size cap is 5 MB, and the bytes must sniff as PNG, JPEG, GIF or WEBP. Both refusals answer
 400 `invalid`.
 
+### Purging a Sensitive task
+
+The server **Purges** each **Sensitive task** once its work is over. It looks once a minute, because
+a status moves in several places: this server, the landing sync and the CLI. `task.delete` also
+runs a Purge first, and refuses to delete the task when the Purge cannot finish.
+
+A Purge waits until no session of the task is live. A session is live when the agent host lists its
+agent, or when the process table shows its id. When the process table cannot be read, the Purge
+waits.
+
+See `mael_domain.task_purge` for the order of the deletes.
+
 ## Push notifications
 
 The server sends a **Push notification** for each new **Attention item** that a surface shows. It
