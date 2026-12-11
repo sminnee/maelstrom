@@ -197,6 +197,12 @@ def _wait_name(*kinds: str) -> str:
     return " or ".join(WAIT_NAMES.get(kind, kind) for kind in kinds)
 
 
+#: Why a sensitive task does not launch on a **Remote host**.
+SENSITIVE_HOST_REFUSAL = (
+    "A sensitive task runs on this host only: its transcripts on a remote host "
+    "could not be deleted."
+)
+
 _SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -861,6 +867,8 @@ def validate_command(
         if not (task["actionable"] or (new_session and _reopens(world, task))):
             return _err("invalid", f"Task {task_id} is not actionable")
         if host := cmd.get("host"):
+            if task["sensitive"]:
+                return _err("invalid", SENSITIVE_HOST_REFUSAL)
             return _remote_host_refusal(world, str(host))
         return None
 
@@ -1136,6 +1144,8 @@ def validate_command(
             error = _check_comm_ids(world, [], comms)
             if error:
                 return error
+        if cmd.get("host") and _is_born_sensitive(world, cmd):
+            return _err("invalid", SENSITIVE_HOST_REFUSAL)
         return _launch_host_refusal(world, cmd)
 
     if kind == "task.promote":
@@ -1287,6 +1297,22 @@ def _reopens(world: World, task: Task) -> bool:
 def _is_pr_number(value: object) -> bool:
     """Whether ``value`` is a PR number: a positive int, not a bool."""
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _is_born_sensitive(world: World, cmd: dict[str, Any]) -> bool:
+    """Whether the task that this ``task.create`` makes is sensitive.
+
+    The world's form of ``_inherited_sensitive`` in ``mael_domain.task``.
+    """
+    if cmd.get("sensitive") is not None:
+        return cmd["sensitive"]
+    sources = (
+        f"{cmd.get('project', '')}/{cmd.get('parent', '')}",
+        cmd.get("source"),
+        cmd.get("from"),
+    )
+    tasks = world["tasks"]
+    return any(s in tasks and tasks[s]["sensitive"] for s in sources)
 
 
 def _launch_host_refusal(world: World, cmd: dict[str, Any]) -> dict[str, str] | None:

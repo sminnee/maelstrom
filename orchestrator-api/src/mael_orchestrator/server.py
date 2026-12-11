@@ -263,6 +263,7 @@ from .transcript_log import (
 )
 from .validate import (
     DISMISS_CHAINS,
+    SENSITIVE_HOST_REFUSAL,
     WAIT_ITEM_FOR_STATE,
     agents_in_worktree,
     check_linear_project,
@@ -5127,6 +5128,10 @@ class Orchestrator:
         remote = self.remote_hosts.get(host)
         if remote is None:
             return StepOutcome(blocked=f"No remote host {host}")
+        # Again here: a retry, and a task marked since the command, pass no validator.
+        task = self.world["tasks"].get(launching.task_id)
+        if task is not None and task["sensitive"]:
+            return StepOutcome(blocked=SENSITIVE_HOST_REFUSAL)
         if not self.own_url:
             return StepOutcome(
                 blocked="This server has no orchestrator_url to give a remote host"
