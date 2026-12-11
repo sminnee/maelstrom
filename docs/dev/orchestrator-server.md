@@ -2349,6 +2349,12 @@ Three figures need care:
 - **Names** are the program and the script. The rest of the command line can hold a password, so
   it never leaves the server. `program_name` handles a process that rewrites its title.
 
+### The pressure log
+
+While the machine is **under pressure**, the sampler logs the ten largest rows, at most once a
+minute. The server's log survives a reboot, so it names the cause after the kernel has killed
+processes. At other times it logs nothing.
+
 ## The live feedback socket
 
 `GET /api/live-feedback` is a WebSocket that makes this server a **Live feedback provider**.

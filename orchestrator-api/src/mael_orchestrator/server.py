@@ -240,7 +240,7 @@ from .language_servers import LanguageServers
 from .live_feedback import LiveFeedbackHub
 from .loop_watch import LoopWatch
 from .machine_metrics import METRICS_PERIOD_SECS, MachineReading, ProcessReading
-from .machine_usage import Owners, attribute, owners_of
+from .machine_usage import Owners, attribute, log_words, owners_of, under_pressure
 from .notices import notices_for
 from .operations import (
     Busy,
@@ -302,6 +302,8 @@ from .world_build import task_key as wire_task_key
 
 log = logging.getLogger(__name__)
 
+#: The pressure log's shortest gap.
+PRESSURE_LOG_PERIOD = timedelta(minutes=1)
 
 #: How often the notebook's version is checked.
 TASK_POLL_SECS = 2.0
@@ -974,6 +976,8 @@ class Orchestrator:
         #: The last reading, or ``None`` before the first, or when a read failed.
         self.machine_usage: MachineUsage | None = None
         self._usage_failed = False
+        #: When the pressure log was last written.
+        self._pressure_logged: datetime | None = None
         self._metrics_period = metrics_period
         #: Whether the last machine read failed, so a lasting failure logs once.
         self._metrics_failed = False
@@ -4749,7 +4753,7 @@ class Orchestrator:
             await asyncio.sleep(self._metrics_period)
 
     async def _sample_usage(self, reading: MachineReading) -> None:
-        """Read what uses the machine now.
+        """Read what uses the machine now, and log it while under pressure.
 
         See orchestrator-server.md, "Machine usage".
         """
@@ -4766,6 +4770,8 @@ class Orchestrator:
             if not self._usage_failed:
                 log.exception("machine usage read failed")
             self._usage_failed = True
+            return
+        self._log_pressure(reading, self.machine_usage)
 
     def _usage_owners(self) -> Owners:
         """The owners the world and the gate table know. On the loop."""
@@ -4800,6 +4806,31 @@ class Orchestrator:
             ),
             "rows": rows,
         }
+
+    def _log_pressure(self, reading: MachineReading, usage: MachineUsage) -> None:
+        if not under_pressure(
+            memory_used=reading.memory_used_bytes,
+            memory_total=reading.memory_total_bytes,
+            load=reading.load,
+            cpu_count=reading.cpu_count,
+        ):
+            return
+        now = datetime.fromisoformat(self.clock())
+        if (
+            self._pressure_logged is not None
+            and now - self._pressure_logged < PRESSURE_LOG_PERIOD
+        ):
+            return
+        self._pressure_logged = now
+        log.warning(
+            "machine under pressure: memory %.1f of %.1f GB, load %.1f on %d cores. "
+            "Largest: %s",
+            reading.memory_used_bytes / 1e9,
+            reading.memory_total_bytes / 1e9,
+            reading.load,
+            reading.cpu_count,
+            log_words(usage["rows"], 10),
+        )
 
     def _metrics_sample(self, reading: MachineReading) -> MetricsSample:
         gates: list[GateMetrics] = [

@@ -16,6 +16,10 @@ from mael_domain.protocol import UsagePart, UsageProcess, UsageRow
 
 #: How many of its processes a row lists.
 TOP_PROCESSES = 5
+#: The machine is under pressure below this share of its memory, or above this
+#: load per core. See CONTEXT.md, "Machine usage".
+PRESSURE_FREE_MEMORY = 0.10
+PRESSURE_LOAD_PER_CORE = 2.0
 
 PartKind = Literal["services", "agent", "gate", "other"]
 RowKind = Literal[
@@ -371,3 +375,19 @@ def _row(row_id: str, members: Sequence[tuple[Owner, Process]]) -> UsageRow:
 def _cpu(processes: Iterable[Process]) -> float | None:
     known = [p.cpu_percent for p in processes if p.cpu_percent is not None]
     return round(sum(known), 1) if known else None
+
+
+def under_pressure(
+    *, memory_used: int, memory_total: int, load: float, cpu_count: int
+) -> bool:
+    free = 1 - memory_used / (memory_total or 1)
+    return free < PRESSURE_FREE_MEMORY or load > PRESSURE_LOAD_PER_CORE * cpu_count
+
+
+def log_words(rows: Sequence[UsageRow], limit: int) -> str:
+    """The largest rows on one line, for the pressure log."""
+    return "; ".join(
+        f"{r['kind']} {r['label']} {r['rssBytes'] / 1e9:.1f} GB "
+        f"{'-' if r['cpuPercent'] is None else round(r['cpuPercent'] / 100, 1)} cores"
+        for r in rows[:limit]
+    )

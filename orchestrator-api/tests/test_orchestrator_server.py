@@ -18,6 +18,7 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import quote
@@ -16749,6 +16750,66 @@ def test_a_remote_hosts_agent_claims_no_process_of_this_machine(harness_factory)
             return [r["id"] for r in body["usage"]["rows"]]
 
     assert "outside:claude" in run(scenario())
+
+
+FULL = replace(READING, memory_used_bytes=29_000_000_000)
+
+
+@pytest.mark.parametrize(
+    ("reading", "logged"),
+    [
+        pytest.param(READING, 0, id="at ease"),
+        pytest.param(FULL, 1, id="under 10% of memory free"),
+        pytest.param(replace(READING, load=16.1), 1, id="a load above twice the cores"),
+        pytest.param(replace(READING, load=16.0), 0, id="a load of twice the cores"),
+    ],
+)
+def test_the_pressure_log_is_written_under_pressure_only(
+    harness_factory, caplog, reading, logged
+):
+    harness = harness_factory(
+        read_machine=ScriptedMachine(reading),
+        read_processes=read_processes,
+        metrics_period=0.02,
+    )
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: len(history_of(harness)) >= 4)
+
+    run(scenario())
+    lines = [m for m in caplog.messages if "under pressure" in m]
+    assert len(lines) == logged
+    assert all("claude" in line for line in lines)
+
+
+def test_the_pressure_log_is_written_again_after_a_minute(harness_factory, caplog):
+    harness = harness_factory(
+        read_machine=ScriptedMachine(FULL),
+        read_processes=read_processes,
+        metrics_period=0.01,
+    )
+    at = "2026-09-01T00:00:00Z"
+    harness.orch.clock = lambda: at
+
+    def lines() -> int:
+        return sum("under pressure" in m for m in caplog.messages)
+
+    async def samples(count: int) -> None:
+        goal = len(history_of(harness)) + count
+        await wait_until(lambda: len(history_of(harness)) >= goal)
+
+    async def scenario():
+        nonlocal at
+        seen = []
+        async with harness.client():
+            for moment in ("00:00:00", "00:00:59", "00:01:00"):
+                at = f"2026-09-01T{moment}Z"
+                await samples(3)
+                seen.append(lines())
+        return seen
+
+    assert run(scenario()) == [1, 1, 2]
 
 
 def test_the_metrics_socket_opens_with_the_history_then_sends_each_new_sample(
