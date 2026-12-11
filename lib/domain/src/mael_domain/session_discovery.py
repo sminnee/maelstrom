@@ -112,6 +112,24 @@ async def all_live_sessions() -> list[LiveSession]:
     ]
 
 
+async def live_session_ids() -> set[str]:
+    """The session id of every running ``claude`` that names one in its command line.
+
+    Unlike :func:`all_live_sessions`, an unreadable process table is an error
+    here: read as "no sessions", it would let a **Purge** delete a live one. A
+    ``claude`` that names no id is not seen: a bare one, or a session picked
+    from ``claude --resume``.
+
+    Raises:
+        ProcessTableUnavailable: If the process table cannot be read.
+    """
+    return {
+        id
+        for process in await list_claude_processes()
+        if (id := session_id_in(process.command)) is not None
+    }
+
+
 async def session_for_pid(pid: int) -> LiveSession | None:
     """The live session for ``pid``, built from the process rather than a sweep.
 

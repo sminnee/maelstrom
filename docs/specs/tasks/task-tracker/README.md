@@ -17,6 +17,7 @@ Read the feature files in this order:
 | `update-task.feature` | How the fields of a task change |
 | `set-task-status.feature` | How a task moves, and what a Status action does |
 | `rename-task.feature`, `delete-task.feature` | What happens to the tasks that name the task |
+| `purge-task.feature` | What a Sensitive task leaves behind, and when it is deleted |
 | `template.feature`, `create-template.feature` | The Recipe that tasks are copied from |
 | `task-repository.feature` | The laws of the store. Its reader is an engineer |
 

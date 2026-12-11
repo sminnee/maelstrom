@@ -13,8 +13,8 @@ The rules:
 
 - A session whose source is newer than its copy, or has a different size, is
   copied again. A session whose copy is current is not written.
-- An archive never deletes a copy. A session whose source is gone keeps its
-  copy.
+- A session whose source is gone keeps its copy. Only :meth:`SessionLogArchive.delete`
+  removes a copy, for the **Purge** of a sensitive task.
 - The ``.jsonl`` is written last, through a temporary name and a rename. So a
   reader never sees half a file, and a current ``.jsonl`` says that its
   directory is complete too.
@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from mael_agent.harness_model import HARNESS_CLAUDE
+
+from .attachments import is_bare_name
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,33 @@ class SessionLog:
         }
 
 
+class Removal:
+    """Deletes files and directories, and keeps what went and what would not go.
+
+    One path that cannot be deleted does not stop the rest.
+    """
+
+    def __init__(self) -> None:
+        self.deleted: list[Path] = []
+        #: One reason for each path that is still there.
+        self.failed: list[str] = []
+
+    def remove(self, path: Path) -> bool:
+        """Delete ``path``, whatever it is. True when it is gone. A missing one is normal."""
+        try:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except FileNotFoundError:
+            return True
+        except OSError as exc:
+            self.failed.append(f"could not delete {path}: {exc.strerror or exc}")
+            return False
+        self.deleted.append(path)
+        return True
+
+
 class BadSessionPack(ValueError):
     """A pushed pack that does not hold one session's files, and only those."""
 
@@ -105,7 +134,7 @@ class SessionLogArchive:
         A session id is a UUID, so one glob finds it without the worktree it
         ran in, which can since be closed.
         """
-        if session.harness != HARNESS_CLAUDE or not _safe_name(session.id):
+        if session.harness != HARNESS_CLAUDE or not safe_session_name(session.id):
             return None
         found = sorted(self.transcript_root.glob(f"*/{session.id}.jsonl"))
         return found[0] if found else None
@@ -175,7 +204,7 @@ class SessionLogArchive:
         Raises:
             BadSessionPack: The pack is not a tar of that one session's files.
         """
-        if not _safe_name(session_id):
+        if not safe_session_name(session_id):
             raise BadSessionPack(f"{session_id!r} is not a session id")
         task_dir = self.task_dir(project, task_id)
         task_dir.mkdir(parents=True, exist_ok=True)
@@ -198,8 +227,35 @@ class SessionLogArchive:
             os.utime(log_file)
             os.replace(log_file, task_dir / f"{session_id}.jsonl")
 
+    def delete(
+        self,
+        project: str,
+        task_id: str,
+        sessions: Iterable[SessionRef],
+        removal: Removal,
+    ) -> None:
+        """Delete the harness's files and the stored log of each session of a task.
 
-def _safe_name(session_id: str) -> bool:
+        Every match goes, under any project slug. A copy stored under another
+        task id, such as one from before a rename, goes too.
+
+        Raises:
+            ValueError: ``project`` or ``task_id`` is not a bare path segment.
+        """
+        for segment in (project, task_id):
+            if not is_bare_name(segment):
+                raise ValueError(f"not a path segment: {segment!r}")
+        for session in sessions:
+            if not safe_session_name(session.id):
+                continue
+            for root in (self.transcript_root, self.archive_root / project):
+                for name in (f"{session.id}.jsonl", session.id):
+                    for found in sorted(root.glob(f"*/{name}")):
+                        removal.remove(found)
+        removal.remove(self.task_dir(project, task_id))
+
+
+def safe_session_name(session_id: str) -> bool:
     """Whether ``session_id`` can name a file: no separator, no glob, no dot name."""
     return (
         bool(session_id)
@@ -240,7 +296,7 @@ def _check_members(tar: tarfile.TarFile, session_id: str) -> None:
 
 def _log_of(task_dir: Path, session: SessionRef) -> SessionLog:
     path = task_dir / f"{session.id}.jsonl"
-    if not _safe_name(session.id) or not path.is_file():
+    if not safe_session_name(session.id) or not path.is_file():
         return SessionLog(session.id, session.harness, None)
     stat = path.stat()
     size = stat.st_size

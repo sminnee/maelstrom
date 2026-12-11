@@ -278,13 +278,40 @@ def save_media(project: str, bucket: str, source: Path) -> str:
             raise ValueError("media is not an image, an SVG or a video")
         ext = found
 
-    digest = hashlib.sha256(data).hexdigest()[:12]
+    digest = _content_digest(data)
     filename = f"{source.stem or 'media'}-{digest}{ext}"
     directory = bucket_dir(project, bucket)
     if not (directory / filename).is_file():
         directory.mkdir(parents=True, exist_ok=True)
         (directory / filename).write_bytes(data)
     return f"{MAEL_TASK_DIR_TOKEN}/images/{bucket}/{filename}"
+
+
+#: The end of the name :func:`save_media` gives a file.
+_MEDIA_NAME = re.compile(r"-([0-9a-f]{12})\.[^.]+\Z")
+
+
+def _content_digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
+def file_digest(path: Path) -> str:
+    """The digest :func:`save_media` would put in the name of this file.
+
+    Raises:
+        OSError: the file cannot be read.
+    """
+    return _content_digest(path.read_bytes())
+
+
+def is_saved_media(path: Path) -> bool:
+    """Whether :func:`save_media` wrote ``path``: its name holds its own digest.
+
+    Raises:
+        OSError: the file cannot be read.
+    """
+    match = _MEDIA_NAME.search(path.name)
+    return match is not None and match.group(1) == file_digest(path)
 
 
 #: The longest stem kept. A longer name would fail the write with

@@ -1148,6 +1148,12 @@ class TestRename:
         with pytest.raises(ValueError):
             await model.rename(store, "p", a.id, b.id)
 
+    async def test_rename_task_R6_a_sensitive_task_is_refused(self, store):
+        await model.create(store, project="p", title="a", id="a", sensitive=True)
+        with pytest.raises(ValueError, match="sensitive"):
+            await model.rename(store, "p", "a", "x")
+        assert (await model.load(store, "p", "a")).id == "a"
+
     async def test_rename_task_R1_a_rename_to_the_same_id_changes_nothing(self, store):
         a = await model.create(store, project="p", title="a", now=NOW)
         before = await store.revision()

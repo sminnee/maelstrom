@@ -1683,8 +1683,8 @@ async def rename(
     (old->new). Terminal tasks (done/cancelled) are left untouched, mirroring
     :func:`delete`. Children's own ids are NOT cascaded.
 
-    Raises ``KeyError`` (task not found), ``ValueError`` (unsafe ``new_id`` or
-    ``new_id`` already taken). Returns the renamed task unchanged when
+    Raises ``KeyError`` (task not found), ``ValueError`` (unsafe ``new_id``,
+    ``new_id`` already taken, or a sensitive task, whose Bucket holds the old id). Returns the renamed task unchanged when
     ``new_id == old_id``.
     """
     task = await load(table, project, old_id)
@@ -1694,6 +1694,10 @@ async def rename(
         return task
     if await table.load(project, new_id) is not None:
         raise ValueError(f"Task already exists: {project}/{new_id}")
+    if task.sensitive:
+        raise ValueError(
+            f"Task {old_id} is sensitive: its attachments are stored under its id"
+        )
 
     task.id = new_id
     task.updated = now if now is not None else now_iso()

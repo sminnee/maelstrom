@@ -19,6 +19,10 @@ Feature: Rename task
   @id:R2
   Rule: A task with a Live session is not renamed
 
+  @id:R6
+  Rule: A Sensitive task is not renamed
+    Its Bucket holds the old id.
+
   @id:E3
   Rule: The renamed task keeps its Status, its content, its Task log and its Task runs
 
@@ -39,7 +43,7 @@ Feature: Rename task
 
   # --- Code ---
   # Primary seam: `mael_domain.task.rename`
-  # Held today at: R1 and the E rules in `task.rename`. R2 in `mael task update --id`, which
+  # Held today at: R1, R6 and the E rules in `task.rename`. R2 in `mael task update --id`, which
   #   also refuses each in-progress task: an older form of R2 that no rule states.
   #   The orchestrator server has no rename command.
   # Outer seams: `mael task update --id`

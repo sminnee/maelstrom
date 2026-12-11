@@ -10,6 +10,7 @@ import pytest
 
 from mael_domain.session_logs import (
     BadSessionPack,
+    Removal,
     SessionLogArchive,
     SessionRef,
 )
@@ -149,3 +150,14 @@ def test_a_pack_that_is_not_one_sessions_files_is_refused(
         archive.store_pack("acme", "ACME-3", session_id, pack)
     task_dir = logs / "acme" / "ACME-3"
     assert not task_dir.exists() or [p.name for p in task_dir.iterdir()] == []
+
+
+def test_a_delete_with_an_unsafe_id_deletes_no_other_file(roots, archive):
+    transcripts, _ = roots
+    source = write_session(transcripts, "-dev-alpha", SESSION, "one\n")
+    for unsafe in ("*", "..", "../-dev-alpha"):
+        archive.delete("p", "a", [SessionRef(unsafe)], Removal())
+    for project, task in (("..", "a"), ("p", "..")):
+        with pytest.raises(ValueError):
+            archive.delete(project, task, [], Removal())
+    assert source.exists()

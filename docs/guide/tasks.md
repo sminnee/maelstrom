@@ -162,6 +162,31 @@ mael task add "..." --post-action linear.done
 Lifecycle actions fire a Linear status change when a task starts or finishes, so the chain
 mirrors itself without manual `set-status` calls.
 
+### Sensitive attachments
+
+Mark a task sensitive when its attachments hold data you must not keep, such as a customer export:
+
+```bash
+mael task add "Read the export" --sensitive
+```
+
+In the orchestrator UI, the switch is **Sensitive attachments**. Maelstrom deletes the task's
+attachments and session transcripts after the task is done or cancelled and its agent has ended.
+This cannot be undone.
+
+A child or a copy of the task is sensitive too. A sensitive task runs only on Claude, and only on
+this host: Maelstrom cannot delete the transcripts that other harnesses and remote hosts keep.
+
+Maelstrom deletes each file the task links, even one that another finished task owns. End a
+session that you resumed from the `claude --resume` picker yourself: Maelstrom cannot see that it
+is live.
+
+Maelstrom deletes only the files it and Claude Code hold. It does not delete:
+
+- what the agent wrote elsewhere: a commit, a task document, a Linear comment
+- a prompt you typed in a `--cli` session, which Claude Code keeps in `~/.claude/history.jsonl`
+- the transcripts of a session that ran on Codex or a remote host before you marked the task
+
 ## Drafts and promotion
 
 A **draft** is a task file outside the Task tracker. It sits in the worktree's `.drafts/` directory, invisible
