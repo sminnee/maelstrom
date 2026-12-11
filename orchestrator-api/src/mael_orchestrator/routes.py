@@ -186,6 +186,7 @@ def build_app(
     app.router.add_get("/api/client", _client)
     app.router.add_get("/api/system", _system)
     app.router.add_get("/api/gate-jobs", _gate_jobs)
+    app.router.add_get("/api/machine/usage", _machine_usage)
     app.router.add_get("/api/machine/metrics/stream", _metrics_stream)
     app.router.add_get("/api/events", _events)
     app.router.add_route("*", "/api/hosts/{name}/{rest:.+}", _host_scoped)
@@ -468,6 +469,7 @@ async def _host_owned(request: web.Request, handler: Handler) -> web.StreamRespo
 HOST_SCOPED_ROUTES = (
     ("GET", "system"),
     ("POST", "self/update"),
+    ("GET", "machine/usage"),
     ("GET", "machine/metrics/stream"),
 )
 
@@ -1055,6 +1057,12 @@ async def _gate_jobs(request: web.Request) -> web.Response:
     """Every queued or running gate job on the machine, as last read from tangier."""
     orch = await _ready(request)
     return web.json_response({"gateJobs": list(orch.world["gateJobs"].values())})
+
+
+async def _machine_usage(request: web.Request) -> web.Response:
+    """What uses the machine, as of the last sample. ``null`` with no reading."""
+    orch = await _ready(request)
+    return web.json_response({"usage": orch.machine_usage})
 
 
 # -- commands --

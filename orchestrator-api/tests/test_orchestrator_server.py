@@ -56,6 +56,7 @@ from mael_domain.comm_store import (
     InMemoryCommUpdateStore,
 )
 from mael_domain.config import MaelstromConfig
+from mael_domain.env import TrackedService
 from mael_domain.external_event import (
     ORCHESTRATOR,
     SESSION_COMPACTED,
@@ -103,7 +104,8 @@ from mael_orchestrator.daemon_bridge import DaemonRouter
 from mael_orchestrator.gate_source import GateSourceError
 from mael_orchestrator.language_servers import LanguageServers
 from mael_orchestrator.live_feedback import LiveFeedbackHub
-from mael_orchestrator.machine_metrics import MachineReading
+from mael_orchestrator.machine_metrics import MachineReading, ProcessReading
+from mael_orchestrator.machine_usage import Process
 from mael_orchestrator.remote_hosts import MERGED_KINDS, HostUnreachable, RemoteHost
 from mael_orchestrator.routes import SOCKETS, build_app, serving
 from mael_orchestrator.server import Orchestrator
@@ -16310,15 +16312,17 @@ def test_a_host_scoped_route_answers_as_the_named_hosts_own_route(store, tmp_pat
             child.harness.orch.system = _installed_system(tmp_path, production=True)
             child.harness.orch.start_update = start
             child.harness.orch.metrics.add(SAMPLE)
+            child.harness.orch.machine_usage = USAGE
             system = await api.get("/api/hosts/cobalt/system")
             update = await api.post("/api/hosts/cobalt/self/update")
             async with api.session.ws_connect(
                 "/api/hosts/cobalt/machine/metrics/stream"
             ) as ws:
                 opening = await ws_next(ws)
-            return system, update, opening
+            usage = await api.get("/api/hosts/cobalt/machine/usage")
+            return system, update, opening, usage
 
-    system, update, opening = run(scenario())
+    system, update, opening, usage = run(scenario())
     assert {
         "system": (
             system.status,
@@ -16327,10 +16331,12 @@ def test_a_host_scoped_route_answers_as_the_named_hosts_own_route(store, tmp_pat
         ),
         "update": (update.status, start.calls),
         "metrics": opening,
+        "usage": usage.body,
     } == {
         "system": (200, "v1", True),
         "update": (202, 1),
         "metrics": {"type": "metrics.snapshot", "samples": [SAMPLE]},
+        "usage": {"usage": USAGE},
     }
 
 
@@ -16510,6 +16516,7 @@ READING = MachineReading(
     memory_used_bytes=12_000_000_000,
     memory_total_bytes=32_000_000_000,
     cpu_temperature_c=61.0,
+    load=3.0,
 )
 
 
@@ -16597,6 +16604,151 @@ def test_a_failed_machine_read_does_not_stop_the_sampler(harness_factory):
             return history_of(harness)[0]
 
     assert run(scenario()) == SAMPLE
+
+
+# --- machine usage -----------------------------------------------------------
+
+USAGE = {
+    "at": NOW,
+    "cpuCount": 8,
+    "memoryUsedBytes": 12_000_000_000,
+    "memoryTotalBytes": 32_000_000_000,
+    "load": 3.0,
+    "unattributedCpuPercent": 25.0,
+    "rows": [
+        {
+            "id": "worktree:northwind/alpha",
+            "kind": "worktree",
+            "label": "northwind/alpha",
+            "cpuPercent": 75.0,
+            "rssBytes": 600,
+            "processes": 3,
+            "parts": [
+                {
+                    "kind": "agent",
+                    "label": "Agent ag1",
+                    "cpuPercent": 25.0,
+                    "rssBytes": 300,
+                },
+                {
+                    "kind": "services",
+                    "label": "Dev services",
+                    "cpuPercent": 25.0,
+                    "rssBytes": 200,
+                },
+                {
+                    "kind": "gate",
+                    "label": "Gate job 898",
+                    "cpuPercent": 25.0,
+                    "rssBytes": 100,
+                },
+            ],
+            "top": [
+                {"pid": 101, "name": "claude", "cpuPercent": 25.0, "rssBytes": 300},
+                {"pid": 102, "name": "node", "cpuPercent": 25.0, "rssBytes": 200},
+                {"pid": 3840, "name": "tangier", "cpuPercent": 25.0, "rssBytes": 100},
+            ],
+        }
+    ],
+}
+
+
+def read_processes(roots) -> ProcessReading:
+    """The processes of an agent, a service and a gate job of ``northwind-alpha``."""
+    rows = [(101, "claude", 300), (102, "node", 200), (3840, "tangier", 100)]
+    return ProcessReading(
+        [
+            Process(
+                pid=pid,
+                ppid=1,
+                # The job's leader, 3839, has exited.
+                sid=3839 if name == "tangier" else pid,
+                name=name,
+                argv=(name,),
+                rss_bytes=rss,
+                cpu_percent=25.0,
+            )
+            for pid, name, rss in rows
+        ]
+        # Its CPU is in no row, so it is not attributed.
+        + [Process(pid=30, ppid=2, name="kswapd0", cpu_percent=20.0)],
+        cpu_percent=100.0,
+    )
+
+
+def test_the_machine_usage_gives_the_processes_to_the_worktree_of_each(
+    store,
+):
+    watch = ScriptedGateWatch()
+    harness = Harness(
+        store,
+        gate_watch=watch,
+        gate_backoff=0.01,
+        read_machine=ScriptedMachine(READING),
+        read_processes=read_processes,
+        tracked_services=lambda: [TrackedService(PROJECT, "alpha", 102, NOW, None)],
+        metrics_period=0.02,
+    )
+    harness.daemon.rows["ag1"] = agent_row(pid=101)
+    watch.lines.put_nowait(gate_status(gate_job(898, "running", WORKTREE_PATH)))
+
+    async def scenario():
+        async with harness.client() as api:
+            return await until(
+                api,
+                "/api/machine/usage",
+                lambda b: b["usage"] and len(b["usage"]["rows"]) == 1,
+            )
+
+    assert run(scenario()) == {"usage": USAGE}
+
+
+def test_a_failed_process_read_gives_no_usage_and_the_metrics_go_on(
+    harness_factory, caplog
+):
+    broken = False
+
+    def read(roots):
+        if broken:
+            raise OSError("no /proc")
+        return read_processes(roots)
+
+    harness = harness_factory(
+        read_machine=ScriptedMachine(READING), read_processes=read, metrics_period=0.02
+    )
+
+    async def scenario():
+        nonlocal broken
+        async with harness.client() as api:
+            await until(api, "/api/machine/usage", lambda b: b["usage"])
+            broken = True
+            seen = len(history_of(harness))
+            await wait_until(lambda: len(history_of(harness)) >= seen + 4)
+            return await api.get_json("/api/machine/usage")
+
+    assert run(scenario()) == {"usage": None}
+    assert caplog.messages.count("machine usage read failed") == 1
+
+
+def test_a_remote_hosts_agent_claims_no_process_of_this_machine(harness_factory):
+    harness = harness_factory(
+        read_machine=ScriptedMachine(READING),
+        read_processes=read_processes,
+        metrics_period=0.02,
+    )
+    harness.daemon.rows["ag1"] = agent_row(pid=9001)
+
+    async def scenario():
+        async with harness.client() as api:
+            await until(api, "/api/agents", lambda b: b["agents"])
+            [own] = harness.orch.world["agents"].values()
+            merged = {**own, "id": "cobalt:ag2", "pid": 101, "session": "s2"}
+            harness.orch._apply([{"type": "upsert", "kind": "agent", "entity": merged}])
+            harness.orch.machine_usage = None
+            body = await until(api, "/api/machine/usage", lambda b: b["usage"])
+            return [r["id"] for r in body["usage"]["rows"]]
+
+    assert "outside:claude" in run(scenario())
 
 
 def test_the_metrics_socket_opens_with_the_history_then_sends_each_new_sample(

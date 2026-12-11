@@ -16,7 +16,14 @@ import os
 import subprocess
 import sys
 import uuid
-from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+)
 from concurrent.futures import Executor
 from contextlib import aclosing
 from dataclasses import dataclass, replace
@@ -68,6 +75,7 @@ from mael_domain.document_tags import (
     CompactRequest,
     ParamSet,
 )
+from mael_domain.env import TrackedService
 from mael_domain.external_event import (
     CHANGES_COMMENTED,
     DOCUMENT_APPROVED,
@@ -152,6 +160,7 @@ from mael_domain.protocol import (
     GateMetrics,
     Host,
     HostUsage,
+    MachineUsage,
     MetricsSample,
     Operation,
     RemoteHostState,
@@ -230,7 +239,8 @@ from .hubs import (
 from .language_servers import LanguageServers
 from .live_feedback import LiveFeedbackHub
 from .loop_watch import LoopWatch
-from .machine_metrics import METRICS_PERIOD_SECS, MachineReading
+from .machine_metrics import METRICS_PERIOD_SECS, MachineReading, ProcessReading
+from .machine_usage import Owners, attribute, owners_of
 from .notices import notices_for
 from .operations import (
     Busy,
@@ -291,6 +301,7 @@ from .world_build import (
 from .world_build import task_key as wire_task_key
 
 log = logging.getLogger(__name__)
+
 
 #: How often the notebook's version is checked.
 TASK_POLL_SECS = 2.0
@@ -743,6 +754,8 @@ class Orchestrator:
         gate_watch: Callable[[], AsyncGenerator[dict[str, Any]]] | None = None,
         gate_backoff: float = GATE_BACKOFF_SECS,
         read_machine: Callable[[], MachineReading] | None = None,
+        read_processes: Callable[[Collection[int]], ProcessReading] | None = None,
+        tracked_services: Callable[[], list[TrackedService]] | None = None,
         metrics_period: float = METRICS_PERIOD_SECS,
         metrics_queue_limit: int = METRICS_QUEUE_LIMIT,
         notice_coalesce: float = COALESCE_SECS,
@@ -954,6 +967,13 @@ class Orchestrator:
         self._gate_backoff = gate_backoff
         #: Reads the machine for the metrics sampler; ``None`` runs no sampler.
         self._read_machine = read_machine
+        #: Reads every process for the **Machine usage**; ``None`` reads none.
+        self._read_processes = read_processes
+        #: The dev services the env store holds. Blocking: it reads files.
+        self._tracked_services = tracked_services
+        #: The last reading, or ``None`` before the first, or when a read failed.
+        self.machine_usage: MachineUsage | None = None
+        self._usage_failed = False
         self._metrics_period = metrics_period
         #: Whether the last machine read failed, so a lasting failure logs once.
         self._metrics_failed = False
@@ -4721,11 +4741,65 @@ class Orchestrator:
                 reading = await asyncio.to_thread(self._read_machine)
                 self.metrics.add(self._metrics_sample(reading))
                 self._metrics_failed = False
+                await self._sample_usage(reading)
             except Exception:  # noqa: BLE001 — one bad read must not stop the sampler
                 if not self._metrics_failed:
                     log.exception("machine metrics read failed")
                 self._metrics_failed = True
             await asyncio.sleep(self._metrics_period)
+
+    async def _sample_usage(self, reading: MachineReading) -> None:
+        """Read what uses the machine now.
+
+        See orchestrator-server.md, "Machine usage".
+        """
+        if self._read_processes is None:
+            return
+        try:
+            owners = self._usage_owners()
+            self.machine_usage = await asyncio.to_thread(
+                self._machine_usage, reading, owners
+            )
+            self._usage_failed = False
+        except Exception:  # noqa: BLE001 — the machine metrics must go on without it
+            self.machine_usage = None
+            if not self._usage_failed:
+                log.exception("machine usage read failed")
+            self._usage_failed = True
+
+    def _usage_owners(self) -> Owners:
+        """The owners the world and the gate table know. On the loop."""
+        return owners_of(
+            agents=[
+                a for a in self.world["agents"].values() if self.ids.is_own(a["id"])
+            ],
+            worktrees=self.world["worktrees"],
+            worktree_ids=self._gate_worktree_ids(),
+            gate_jobs=self._gate_table.jobs.values(),
+            orchestrator_pid=os.getpid(),
+        )
+
+    def _machine_usage(self, reading: MachineReading, owners: Owners) -> MachineUsage:
+        """Read the processes, and give each to its owner. Off the loop."""
+        assert self._read_processes is not None
+        if self._tracked_services is not None:
+            owners.add_services(self._tracked_services())
+        processes = self._read_processes(owners.roots.keys())
+        rows = attribute(processes.processes, owners)
+        attributed = sum(row["cpuPercent"] or 0.0 for row in rows)
+        return {
+            "at": self.clock(),
+            "cpuCount": reading.cpu_count,
+            "memoryUsedBytes": reading.memory_used_bytes,
+            "memoryTotalBytes": reading.memory_total_bytes,
+            "load": reading.load,
+            "unattributedCpuPercent": (
+                None
+                if processes.cpu_percent is None
+                else round(max(0.0, processes.cpu_percent - attributed), 1)
+            ),
+            "rows": rows,
+        }
 
     def _metrics_sample(self, reading: MachineReading) -> MetricsSample:
         gates: list[GateMetrics] = [
