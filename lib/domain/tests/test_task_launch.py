@@ -114,6 +114,17 @@ async def test_a_new_session_gets_a_new_id_and_names_the_earlier_ones():
     assert "earlier sessions" not in again.prompt
 
 
+async def test_a_sensitive_task_does_not_launch_on_codex():
+    """A Purge cannot delete a Codex transcript. The refusal stores no session."""
+    table = InMemoryTaskTable()
+    task = await model.create(table, project="northwind", title="x", sensitive=True)
+
+    with pytest.raises(LaunchBlocked, match="sensitive"):
+        await prepare_launch(table, "northwind", task, model_name="codex:sol")
+    assert (await model.load(table, "northwind", task.id)).sessions == []
+    assert (await prepare_launch(table, "northwind", task)).harness == "claude"
+
+
 async def test_a_new_codex_session_resumes_no_thread():
     """Codex makes its own thread id, so a New session names none."""
     table = InMemoryTaskTable()

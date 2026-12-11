@@ -299,7 +299,10 @@ async def _run_task(
     # The plan settles the session id, env, permission mode and branch once,
     # the same way the orchestrator server does. Codex makes its own thread id,
     # so a --cli Codex launch pins, resumes and guards nothing.
-    plan = await prepare_launch(table, project, task, new_session=new_session)
+    try:
+        plan = await prepare_launch(table, project, task, new_session=new_session)
+    except LaunchBlocked as e:
+        raise click.ClickException(str(e))
     added = plan.session_id if new_session else ""
     try:
         ref = resolve_model_reference(plan.model, task.mode)

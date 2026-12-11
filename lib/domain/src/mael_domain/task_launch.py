@@ -4,8 +4,9 @@ The model half of launching a task, shared by ``mael task run`` (which then
 starts a daemon agent or runs the CLI in the current shell) and the orchestrator server
 (which then asks the agent host to start an agent). Both read the same
 session id from the task. Both derive the same environment, permission mode,
-branch and prompt. Both refuse for the same two reasons: a live session
-already holds the task, or the worktree's rebase failed.
+branch and prompt. Both refuse for the same three reasons: a live session
+already holds the task, the worktree's rebase failed, or a sensitive task
+would run where a Purge cannot reach its transcript.
 
 Pure apart from :func:`prepare_launch`, which stores a Claude task's session id
 before it plans, and :func:`check_not_live`, which reads the given live-session
@@ -80,8 +81,17 @@ async def prepare_launch(
 
     ``new_session`` starts a **New session**: a new Claude session id, or a new
     Codex thread, in place of the task's current session.
+
+    Raises:
+        LaunchBlocked: When the task is sensitive and the launch is not on Claude:
+            a Purge can delete only a Claude transcript.
     """
     harness = _launch_harness(task, model_name)
+    if task.sensitive and harness != HARNESS_CLAUDE:
+        raise LaunchBlocked(
+            f"Task {task.id} is sensitive, so it runs on Claude only: its "
+            f"{harness} transcript could not be deleted."
+        )
     if new_session:
         await model.new_session(table, task, harness)
     else:
