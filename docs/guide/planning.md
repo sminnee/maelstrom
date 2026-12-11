@@ -79,6 +79,8 @@ Shaping produces 1–5 **plan-mode tasks**. Each task names one piece of the pro
 The detailed plan is made later, in that task's own plan mode, by the session that builds it.
 Most work is clear enough to name up front, but the detail is best decided next to the code.
 
+- **A task holds about 2,000–3,000 lines of new code.** When all the work fits one task, the plan
+  is one task, however small.
 - **5 is the cap.** When the work is large, make each task broader. A task's plan mode can add
   more tasks later — see [Expanding a chain mid-way](#expanding-a-chain-mid-way).
 - **Shared design goes in one place.** When the tasks share design context, the planner writes
@@ -245,7 +247,7 @@ Re-cut it.
 Each task should:
 
 - Ship its tests with the slice they cover. No test-only tasks.
-- Fit one session.
+- Fit the task size in [The shape of a plan](#the-shape-of-a-plan).
 - Be independently testable and pass CI when merged.
 - Not break existing behaviour.
 - Land on the shared branch.
@@ -279,7 +281,7 @@ Then the same close-and-advance pair: `mael task status done`, `mael task next -
 
 ## Expanding a chain mid-way
 
-A task's plan mode can find more work than one session holds. The plan then keeps its own part
+A task's plan mode can find more work than one task holds. The plan then keeps its own part
 and names the extra tasks in a first build step. Approving the plan approves those tasks too. The
 build session creates them before it builds its own part, so the Task tracker keeps them if the
 session stops early. It drafts them as plan-mode tasks and promotes them with no follow flag. The

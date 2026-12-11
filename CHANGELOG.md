@@ -153,6 +153,8 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **Planners size each chain task at about 2,000–3,000 lines of new code.** Work that fits one
+  task is planned as one task.
 - **The UI Sync no longer aborts on a conflict.** The rebase stays in progress, and the
   worktree's agent, or a new free agent, resolves it. "Sync & autorepair" is removed from the
   sync menu.

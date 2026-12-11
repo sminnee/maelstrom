@@ -6,6 +6,7 @@ A draft is an inert task file in `.drafts/`. It becomes a task only through `mae
 
 A chain is 1–5 plan-mode tasks. Each task is one piece of the problem, and its own plan mode writes the detailed plan.
 
+- Size each task at about 2,000–3,000 lines of new code. When all the work fits one task, make one task, however small.
 - 5 is the cap. When the work is large, make each task broader. A task's plan mode can add more tasks later.
 - Make each task a vertical slice: it ships its own tests and behaviour a user can see. Re-cut a layer-shaped or test-only split.
 - When the tasks share design context, put it in the ADR of its topic: edit the ADR in `docs/adr/` that covers it, or add one when none does (format in `domain-modeling/ADR-FORMAT.md` if that skill is available). Or put it in a design doc. Write it in this session, or make writing it the first bullet of the first task. Later tasks link it.
