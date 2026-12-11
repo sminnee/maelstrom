@@ -764,6 +764,52 @@ export interface GateMetrics {
   usage: GateUsage;
 }
 
+/** One process of a usage row. */
+export interface UsageProcess {
+  pid: number;
+  /** Its program and script name. */
+  name: string;
+  /** Per core, so above 100 for more than one; `null` until the second sample. */
+  cpuPercent: number | null;
+  rssBytes: number;
+}
+
+/** One owner's share of a usage row: an agent, the dev services, a gate job. */
+export interface UsagePart {
+  kind: 'services' | 'agent' | 'gate' | 'other';
+  label: string;
+  cpuPercent: number | null;
+  rssBytes: number;
+}
+
+/** One line of the **Machine usage**. */
+export interface UsageRow {
+  /** Stable from one sample to the next. */
+  id: string;
+  kind: 'worktree' | 'project' | 'agent' | 'codex' | 'maelstrom' | 'left-behind' | 'outside';
+  label: string;
+  cpuPercent: number | null;
+  rssBytes: number;
+  processes: number;
+  parts: UsagePart[];
+  /** The largest few processes. */
+  top: UsageProcess[];
+}
+
+/** What uses the machine now. See CONTEXT.md, "Machine usage". */
+export interface MachineUsage {
+  at: string;
+  cpuCount: number;
+  memoryUsedBytes: number;
+  memoryTotalBytes: number;
+  /** The mean run queue over the last minute. */
+  load: number;
+  /** CPU that no live process accounts for, per core; `null` on the first sample. */
+  unattributedCpuPercent: number | null;
+  /** Largest memory first. */
+  rows: UsageRow[];
+}
+
 /** One reading of the machine. See CONTEXT.md, "Machine metrics". */
 export interface MetricsSample {
   at: string;

@@ -106,6 +106,7 @@ awaitingMerge  # unused variable (lib/domain/src/mael_domain/protocol.py Waiting
 cpuCount  # unused variable (lib/domain/src/mael_domain/protocol.py MetricsSample)
 memoryUsedBytes  # unused variable (lib/domain/src/mael_domain/protocol.py MetricsSample)
 memoryTotalBytes  # unused variable (lib/domain/src/mael_domain/protocol.py MetricsSample)
+unattributedCpuPercent  # unused variable (lib/domain/src/mael_domain/protocol.py MachineUsage)
 cpuTemperatureC  # unused variable (lib/domain/src/mael_domain/protocol.py MetricsSample)
 shebang  # unused variable (lib/domain/src/mael_domain/protocol.py FileDiff)
 navigable  # unused variable (lib/domain/src/mael_domain/protocol.py FileDiff, FileExcerpt)

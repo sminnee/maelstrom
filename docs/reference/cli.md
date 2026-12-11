@@ -1368,6 +1368,18 @@ attention items too.
 `mael agent list` reads the agent daemon, so its `waiting_on` column shows only questions, plan
 reviews and permissions.
 
+## Machine
+
+`mael machine` lists what uses the machine now, largest memory first. A row is a worktree, with
+its agents, dev services and gates below it, or another owner: a project's shared services, an
+agent with no worktree, Codex, Maelstrom, a program **left behind**, or a program outside
+maelstrom. It calls this host's own orchestrator server, which reads the machine every 15 s. CPU
+is in cores, and shows `-` until the second reading.
+
+| Option | Description |
+|---|---|
+| `--json` | Print the reply of `GET /api/machine/usage` as the server sent it. |
+
 ## Comms
 
 A **Comm** is something to tell people outside the team when work lands. These commands let an

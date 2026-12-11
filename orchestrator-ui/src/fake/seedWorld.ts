@@ -7,6 +7,7 @@ import type {
   CommUpdate,
   GateJob,
   GateState,
+  MachineUsage,
   MetricsSample,
   Project,
   Task,
@@ -17,6 +18,7 @@ import type { AgentId } from '../protocol/ids';
 import { doneStatuses, isTerminal } from '../protocol/entities';
 import { isActionable } from '../protocol/phase';
 import type { Transcript, TranscriptItem } from '../protocol/transcript';
+import { seedMachineUsage } from './machineUsage';
 import { fakeSystem, type FakeWorld } from './fakeServer';
 
 /** The seed is stamped before this moment. */
@@ -29,6 +31,8 @@ export interface Seed {
   metrics?: MetricsSample[];
   /** A remote host's own history, by name; a host with none shares `metrics`. */
   hostMetrics?: Record<string, MetricsSample[]>;
+  /** What uses the machine; no reading when absent. */
+  machineUsage?: MachineUsage;
 }
 
 /** A moment `minutesAgo` before {@link SEED_TIME}. Exported so a test can
@@ -927,7 +931,7 @@ body rather than the query builder.
     ]),
   };
 
-  return { world, transcripts, metrics: seedMetrics() };
+  return { world, transcripts, metrics: seedMetrics(), machineUsage: seedMachineUsage() };
 }
 
 function keyed<T extends { id: string }>(items: T[]): Record<string, T> {

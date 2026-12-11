@@ -32,6 +32,7 @@ import {
   worldWith,
 } from './fixtures';
 import { fakeSystem } from './fakeServer';
+import { seedMachineUsage } from './machineUsage';
 import { mockupChanges, mockupPlan, mockupTranscript, mockupWaits } from './mockupPanel';
 import { comm, T, type Seed } from './seedWorld';
 
@@ -166,6 +167,7 @@ export function mockupWorld({ asks = false }: { asks?: boolean } = {}): Seed {
     world,
     transcripts: { [session.agent]: transcript },
     metrics: samplesOf(own!.load),
+    machineUsage: seedMachineUsage(),
     hostMetrics: Object.fromEntries(remotes.map((r) => [r.name, samplesOf(r.load)])),
   };
 }

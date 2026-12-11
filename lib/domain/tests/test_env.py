@@ -24,6 +24,7 @@ from mael_domain.env import (
     ServiceStatus,
     ServiceVersionError,
     SharedEnvState,
+    TrackedService,
     VersionChange,
     WorktreeService,
     _spawn_services,
@@ -39,6 +40,7 @@ from mael_domain.env import (
     is_shared_service,
     list_all_envs,
     list_project_envs,
+    list_tracked_services,
     load_env_state,
     load_shared_state,
     parse_procfile,
@@ -1604,6 +1606,30 @@ class TestListAllEnvs:
         """Returns empty list when no envs dir exists."""
         store = InMemoryEnvStore()
         assert list_all_envs(store) == []
+
+
+def test_the_tracked_services_hold_the_shared_and_the_dead_and_drop_no_state():
+    """The server polls it, so a read must not clean up as ``list_all_envs`` does."""
+    store = InMemoryEnvStore()
+    started = "2025-01-01T00:00:00+00:00"
+
+    def service(pid: int, container: str | None = None) -> ServiceState:
+        return ServiceState(
+            "web", "run", pid, "/tmp/web.log", started, container_name=container
+        )
+
+    save_env_state(store, EnvState("p", "alpha", "/p/alpha", started, [service(99991)]))
+    save_shared_state(
+        store, SharedEnvState("p", "/p/alpha", started, [service(99992, "db")], [])
+    )
+
+    tracked = list_tracked_services(store)
+
+    assert sorted(tracked, key=lambda s: s.pid) == [
+        TrackedService("p", "alpha", 99991, started, None),
+        TrackedService("p", None, 99992, started, "db"),
+    ]
+    assert list_tracked_services(store) == tracked
 
 
 class TestStopAllEnvs:

@@ -1,0 +1,78 @@
+/* An expanded host row: its totals, then one line per owner, the figures in columns. */
+.usage {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--u);
+  min-width: 0;
+  color: var(--ink);
+}
+.quiet {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--slate);
+}
+.rows {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows > li {
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--u-half);
+  width: 100%;
+  min-height: var(--u-3);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.mark {
+  flex: none;
+  color: var(--slate);
+  transition: transform var(--duration-fast) ease;
+}
+.head[aria-expanded='true'] .mark {
+  transform: rotate(90deg);
+}
+.figures {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) calc(var(--u) * 9) calc(var(--u) * 6);
+  gap: var(--u);
+  min-width: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+.figures > span:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--slate);
+}
+/* The detail lines up with its row's label, past the chevron. */
+.detail {
+  display: grid;
+  gap: var(--u-half);
+  margin-left: calc(var(--u) * 2.25);
+  padding-bottom: var(--u);
+}
+p.figures {
+  padding-left: calc(var(--u) * 2.25);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-code-inline);
+}
+
+/* A tap target on a phone is a full control high. */
+@media (--narrow) {
+  .head {
+    min-height: var(--control);
+  }
+}

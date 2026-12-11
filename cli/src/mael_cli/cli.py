@@ -89,6 +89,7 @@ from .integrations.sentry_cli import sentry_group
 from .integrations.slack_cli import slack_group
 from .integrations.uptimerobot_cli import uptimerobot_group
 from .json_flag import wants_json
+from .machine_cli import machine
 from .merge_cli import merge as merge_cli
 from .orchestrator_client import OrchestratorClient, tell_pr_changed
 from .project_cli import project as project_cli
@@ -1389,6 +1390,7 @@ def cmd_tidy_branches(project):
 
 
 cli.add_command(attention)
+cli.add_command(machine)
 cli.add_command(comms)
 cli.add_command(doc)
 cli.add_command(env_cli)
