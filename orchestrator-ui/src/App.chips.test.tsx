@@ -97,6 +97,7 @@ describe('the usage reading', () => {
     expect(lines).toEqual([
       ['Work', 'Agents', '4 of 6 working'],
       ['Work', 'Gates', '2 of 3 running'],
+      ['Work', 'Machine', 'What uses it'],
     ]);
   });
 

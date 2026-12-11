@@ -211,7 +211,9 @@ const hostWords = (dialog: ReturnType<typeof within>) =>
   dialog
     .getAllByRole('listitem')
     .map((row: HTMLElement) =>
-      [...row.querySelectorAll('b, b + span')].map((l) => l.textContent).join(' · '),
+      [...row.querySelectorAll(':scope > div:first-child > *')]
+        .map((l) => l.textContent)
+        .join(' · '),
     );
 
 describe('the About box', () => {

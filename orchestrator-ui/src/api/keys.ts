@@ -12,6 +12,8 @@ export const keys = {
   client: () => ['client'] as const,
   /** The install's body: this server's with no host, else the named **Remote host**'s. */
   system: (host?: string) => (host ? (['system', host] as const) : (['system'] as const)),
+  /** A host's **Machine usage**: this server's with no host. Not part of the world. */
+  machineUsage: (host?: string) => ['machineUsage', host ?? ''] as const,
   /** The browser's sign-in. Not part of the world: no notice names it. */
   auth: () => ['auth'] as const,
   gateJobs: () => ['gateJobs'] as const,

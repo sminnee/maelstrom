@@ -498,6 +498,9 @@ chip use the same colours:
 - A reading of a host is one Ink line, 1.5 px, over the last 15 minutes. A Memory or CPU switch
   in the head of the hosts picks the reading of every row. Memory is the default. A host with no
   sample yet says "No samples yet" in the place of the line and the figure.
+- A host's name has a chevron, which expands the row to its **Machine usage**: a line of totals,
+  then one line for each owner, with its cores and its memory in columns on the right. Ten lines
+  show before Show all.
 - A Notifications block follows the hosts: a mono label, a line of words, and the Toggle that
   turns push notifications on.
 
@@ -584,9 +587,9 @@ chip use the same colours:
   Comms, Projects and Chat. A pane link is plain text; the view in front has a 3 px Ink rule
   below it.
 - The top bar has one reading: the usage of the week, the reading the user watches most. The
-  5-hour window, the GPT readings, the agents and the gates are in its popout. With a **budget
-  quotient** above one, the figure is `--lamp-text` 700; at 1.5 and above, `--seal-text` 700. The
-  popout's Week line reads the spend against the **budget schedule**, such as "45% vs 30%", and
+  5-hour window, the GPT readings, the agents, the gates and the Machine line are in its popout.
+  With a **budget quotient** above one, the figure is `--lamp-text` 700; at 1.5 and above,
+  `--seal-text` 700. The popout's Week line reads the spend against the **budget schedule**, such as "45% vs 30%", and
   opens the Budget chart.
 - The attention tag reads "N needs you" or "N need you". It counts the attention items and the
   unanswered agents, as the foot bar and Needs you do. It is hidden at 0.
