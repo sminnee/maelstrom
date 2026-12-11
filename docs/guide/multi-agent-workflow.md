@@ -104,7 +104,7 @@ each `built` task of it to `merged`. It also runs a **Merged sync** of each open
 the branch, so the branch moves onto `origin/main` without the merged commits. See
 [Worktrees](worktrees.md#after-a-merge).
 
-A task whose plan finds more than one session's work drafts the rest as tasks and promotes
+A task whose plan finds more than one task's work drafts the rest as tasks and promotes
 them. They splice in after it, so the chain grows in the middle. A `plan-next-step` tail, when
 the plan has one, drafts the next tasks once the earlier ones are done.
 

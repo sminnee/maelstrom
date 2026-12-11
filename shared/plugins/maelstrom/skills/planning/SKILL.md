@@ -183,7 +183,7 @@ Primary seam: `mael_domain.landing.sync`, with a fake `LandingSignals`.
 
 ## Follow-up tasks
 
-When the work is more than one session can do, name the extra tasks in the plan. When the work touches another project, name one task for each other project, and keep only this project's part in the plan. When "Out of scope" gives an item to a later task that is not yet in the Task tracker, name that task too. An out-of-scope item that names no later task stays out of scope, with no task.
+When the work is more than one task holds, at the size in [task-chains.md](task-chains.md), name the extra tasks in the plan. When the work touches another project, name one task for each other project, and keep only this project's part in the plan. When "Out of scope" gives an item to a later task that is not yet in the Task tracker, name that task too. An out-of-scope item that names no later task stays out of scope, with no task.
 
 The build session sees only the plan, so the First step section holds all it needs:
 
