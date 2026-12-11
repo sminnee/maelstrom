@@ -248,4 +248,6 @@ TASKS: tuple[Rung, ...] = (
         run=_complete_beyond_done,
         description="link PR lists, and replace the done status",
     ),
+    # Whether a Purge follows the task's end. See docs/specs/tasks/CONTEXT.md, "Sensitive task".
+    Migration(("ALTER TABLE tasks ADD COLUMN sensitive INTEGER NOT NULL DEFAULT 0",)),
 )

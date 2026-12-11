@@ -29,6 +29,18 @@
   margin: 0;
   accent-color: var(--ink);
 }
+/* The sensitive switch, then what it does. */
+.sensitive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--u);
+}
+.help {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--slate);
+}
 .advanced {
   display: grid;
   gap: calc(var(--u) * 1.5);

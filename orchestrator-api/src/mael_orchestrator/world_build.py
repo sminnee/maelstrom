@@ -130,6 +130,7 @@ def task_entity(
         "executeModel": task.execute_model,
         "prs": [{"number": pr.number, "url": pr.url} for pr in task.prs],
         "postMerge": task.post_merge,
+        "sensitive": task.sensitive,
         "done": model.is_done(task),
         "content": task.content.strip(),
         "log": parse_log(task.log),

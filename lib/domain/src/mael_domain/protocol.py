@@ -422,6 +422,8 @@ class Task(TypedDict):
     prs: list[LinkedPr]
     #: The work after the merge; ``""`` for none. See docs/specs/tasks/CONTEXT.md, "Post-merge work".
     postMerge: str
+    #: See docs/specs/tasks/CONTEXT.md, "Sensitive task".
+    sensitive: bool
     #: Whether the status is one the task counts as done. See docs/specs/tasks/CONTEXT.md, "Done".
     done: bool
     content: str
@@ -470,6 +472,7 @@ class TaskRow(TypedDict):
     executeModel: str
     prs: list[LinkedPr]
     postMerge: str
+    sensitive: bool
     done: bool
     created: str
     updated: str

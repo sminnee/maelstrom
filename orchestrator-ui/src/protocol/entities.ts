@@ -405,6 +405,8 @@ export interface Task {
   prs: LinkedPr[];
   /** The work after the merge; `''` for none. See docs/specs/tasks/CONTEXT.md, "Post-merge work". */
   postMerge: string;
+  /** See `docs/specs/tasks/CONTEXT.md`, "Sensitive task". */
+  sensitive: boolean;
   /** Whether the status is one the task counts as done. Derived by the backend. */
   done: boolean;
   content: string;

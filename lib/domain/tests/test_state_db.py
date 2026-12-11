@@ -298,7 +298,7 @@ class TestTheShippedLadders:
         db = open_state_db(tmp_path / "state.db")
         try:
             full = db.ladders["tasks"]
-            db.ladders["tasks"] = full[:-1]  # up to the rung before the change
+            db.ladders["tasks"] = full[:14]  # up to the rung before the change
             await db.migrate()
 
             def row(id: str, status: str, **more) -> Write:

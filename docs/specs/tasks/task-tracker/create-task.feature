@@ -37,6 +37,7 @@ Feature: Create task
         | title      | the first line of its content                                          |
         | branch     | the branch of its Chain, else of its Parent task, else a generated one |
         | comm links | the comm links of its Parent, of each task that it follows or copies, and of the task of the session that makes it |
+        | Sensitive task | yes when its Parent, the task that it copies, or the task of the session that makes it is one, else no. A task that it follows does not count |
 
     Example: an empty list is a value
       Given the task "a" with the comm link "c3"

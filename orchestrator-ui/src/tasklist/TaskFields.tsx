@@ -17,6 +17,7 @@ import { ComboBox, type ComboOption } from '../ui/ComboBox';
 import { Field } from '../ui/Field';
 import { MultiComboBox } from '../ui/MultiComboBox';
 import { TextArea } from '../ui/TextArea';
+import { Toggle } from '../ui/Toggle';
 import { PlanningLevelField } from './PlanningLevelField';
 import styles from './TaskFields.module.css';
 
@@ -100,6 +101,7 @@ export function TaskFields({
         )}
       </Field>
       <TaskContentField draft={draft} onChange={onChange} project={project} bucket={bucket} />
+      <TaskSensitiveField draft={draft} onChange={onChange} />
       <Field label="Branch">
         {(id) => (
           <input
@@ -196,6 +198,28 @@ export function TaskContentField({
         </AttachField>
       )}
     </Field>
+  );
+}
+
+/** Whether the task is sensitive: the switch under the content that holds its attachments. */
+export function TaskSensitiveField({
+  draft,
+  onChange,
+}: {
+  draft: TaskDraft;
+  onChange: (patch: Partial<TaskDraft>) => void;
+}) {
+  return (
+    <div className={styles.sensitive}>
+      <Toggle
+        label="Sensitive attachments"
+        on={draft.sensitive}
+        onChange={(sensitive) => onChange({ sensitive })}
+      />
+      <p className={styles.help}>
+        Deletes attachments and agent transcripts for good, once the task is done or cancelled.
+      </p>
+    </div>
   );
 }
 

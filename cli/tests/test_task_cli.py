@@ -1377,6 +1377,26 @@ class TestCommFlag:
         assert (await model.load(store, "p", tid)).comms == []
 
 
+class TestSensitive:
+    @pytest.mark.parametrize(
+        ("args", "sent"),
+        [(["--sensitive"], True), (["--no-sensitive"], False), ([], None)],
+    )
+    def test_add_sends_the_flag(self, runner, monkeypatch, args, sent):
+        client = MagicMock()
+        client.post.return_value = {"taskId": "p/a"}
+        monkeypatch.setattr(task_cli.OrchestratorClient, "for_tasks", lambda: client)
+        runner.invoke(task_cli.task, ["add", "T", "-p", "p", *args])
+        assert client.post.call_args.args[1].get("sensitive") is sent
+
+    @pytest.mark.parametrize("before", [False, True])
+    async def test_update_sets_and_clears(self, runner, store, before):
+        tid = (await model.create(store, project="p", title="T", sensitive=before)).id
+        flag = "--no-sensitive" if before else "--sensitive"
+        assert runner.invoke(task_cli.task, ["update", tid, flag]).exit_code == 0
+        assert (await model.load(store, "p", tid)).sensitive is not before
+
+
 class TestTemplates:
     async def test_template_invisible_to_next(self, runner, store):
         await model.create(

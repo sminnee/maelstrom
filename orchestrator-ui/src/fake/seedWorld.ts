@@ -147,6 +147,7 @@ export function task(spec: TaskSpec): Task {
         ]
       : [],
     postMerge: '',
+    sensitive: false,
     done: doneStatuses('').includes(spec.status),
     content: spec.content ?? `# ${spec.title}\n\n${spec.title} for ${spec.project}.\n`,
     log: [],

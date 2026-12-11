@@ -34,6 +34,7 @@ function task(over: Partial<Task> = {}): Task {
     executeModel: '',
     prs: [],
     postMerge: '',
+    sensitive: false,
     done: false,
     content: '',
     log: [],
