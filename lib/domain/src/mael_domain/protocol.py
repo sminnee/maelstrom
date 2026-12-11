@@ -1015,6 +1015,66 @@ class MetricsSample(TypedDict):
     gates: list[GateMetrics]
 
 
+class UsageProcess(TypedDict):
+    """One process of a usage row."""
+
+    pid: int
+    #: Its program and script name. Never another argument: one can hold a password.
+    name: str
+    #: Per core, so above 100 for more than one; ``None`` until a second sample.
+    cpuPercent: float | None
+    rssBytes: int
+
+
+class UsagePart(TypedDict):
+    """One owner's share of a usage row: an agent, the dev services, a gate job."""
+
+    kind: Literal["services", "agent", "gate", "other"]
+    label: str
+    cpuPercent: float | None
+    rssBytes: int
+
+
+class UsageRow(TypedDict):
+    """One line of the **Machine usage**."""
+
+    #: Stable from one sample to the next.
+    id: str
+    kind: Literal[
+        "worktree", "project", "agent", "codex", "maelstrom", "left-behind", "outside"
+    ]
+    label: str
+    cpuPercent: float | None
+    rssBytes: int
+    processes: int
+    #: Largest first. Empty for a row that is not a worktree's or a project's.
+    parts: list[UsagePart]
+    #: The largest few processes.
+    top: list[UsageProcess]
+
+
+class MachineUsage(TypedDict):
+    """What uses the machine now. See CONTEXT.md, "Machine usage"."""
+
+    #: ISO 8601.
+    at: str
+    cpuCount: int
+    memoryUsedBytes: int
+    memoryTotalBytes: int
+    #: The mean run queue over the last minute.
+    load: float
+    #: CPU that no row accounts for, per core, or ``None`` on the first sample.
+    unattributedCpuPercent: float | None
+    #: Largest memory first.
+    rows: list[UsageRow]
+
+
+class MachineUsageReply(TypedDict):
+    """``GET /api/machine/usage``: ``None`` when the server has no reading."""
+
+    usage: MachineUsage | None
+
+
 class World(TypedDict):
     projects: dict[str, Project]
     worktrees: dict[str, Worktree]

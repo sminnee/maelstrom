@@ -1588,6 +1588,50 @@ def list_all_envs(store: EnvStore) -> list[EnvState]:
     return results
 
 
+@dataclass(frozen=True)
+class TrackedService:
+    """One service the store tracks, running or not."""
+
+    project: str
+    worktree: str | None  # None for a shared service
+    pid: int
+    started_at: str  # ISO 8601
+    container_name: str | None
+
+
+def list_tracked_services(store: EnvStore) -> list[TrackedService]:
+    """Every service in the store, shared ones included. Reads only.
+
+    Unlike :func:`list_all_envs` it deletes no stale state, so a pid here can
+    be dead, or another process's since a reboot.
+    """
+    services: list[TrackedService] = []
+    for key in sorted(store.list_dir("")):
+        project, _, filename = key.partition("/")
+        if not filename.endswith(".json"):
+            continue
+        state: EnvState | SharedEnvState | None
+        if filename == SHARED_STATE_FILENAME:
+            worktree = None
+            state = load_shared_state(store, project)
+        else:
+            worktree = filename.removesuffix(".json")
+            state = load_env_state(store, project, worktree)
+        if state is None:
+            continue
+        services += [
+            TrackedService(
+                project=project,
+                worktree=worktree,
+                pid=svc.pid,
+                started_at=svc.started_at,
+                container_name=svc.container_name,
+            )
+            for svc in state.services
+        ]
+    return services
+
+
 def stop_all_envs(
     store: EnvStore, *, timeout: float = 10.0
 ) -> list[tuple[str, str, list[str]]]:
