@@ -47,6 +47,7 @@ EDITABLE = (
     "follows",
     "comms",
     "post_merge",
+    "sensitive",
 )
 
 #: The keys ``task.create`` writes: :data:`EDITABLE`, and the fields only a
@@ -291,7 +292,7 @@ def _check_task_refs(
 
 
 def _check_recipe(fields: dict[str, Any]) -> dict[str, str] | None:
-    """The refusal for a mode or a priority the notebook cannot take, or ``None``.
+    """The refusal for a recipe field the notebook cannot take, or ``None``.
 
     Nothing in the notebook checks a mode, so a bad one would fail only at
     launch. The priority check refuses before any write.
@@ -302,6 +303,9 @@ def _check_recipe(fields: dict[str, Any]) -> dict[str, str] | None:
     priority = fields.get("priority")
     if priority is not None and priority not in PRIORITIES:
         return _err("invalid", f"No priority {priority}")
+    sensitive = fields.get("sensitive")
+    if sensitive is not None and not isinstance(sensitive, bool):
+        return _err("invalid", "sensitive must be true or false")
     return None
 
 

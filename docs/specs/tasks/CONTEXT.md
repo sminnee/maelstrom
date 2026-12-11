@@ -76,9 +76,20 @@ The end of a chain is each task of it that no other task of it follows.
 
 **Recipe**:
 What says how to do a task, apart from where it is in the order: its title, content, command,
-mode, model, **Priority**, **Status actions** and **Post-merge work**. A copy of a task takes
-its recipe. A **Task draft** and a **Template** hold a recipe.
+mode, model, **Priority**, **Status actions**, **Post-merge work**, and whether it is a
+**Sensitive task**. A copy of a task takes its recipe. A **Template** holds a recipe, and so does
+a **Task draft**, which cannot say that it is sensitive.
 _Avoid_: Spec, definition
+
+**Sensitive task**:
+A task that the user marks because its media attachments hold data that must not be kept. A
+**Purge** follows the end of its work. It launches only on Claude, and never on a **Remote host**.
+_Avoid_: Private task, secret task, confidential task
+
+**Purge**:
+To delete the media attachments and the session transcripts of one **Sensitive task**. It cannot
+be undone. See `docs/specs/tasks/task-tracker/purge-task.feature`.
+_Avoid_: Cleanup, redact, scrub, expire
 
 **Splice**:
 A promote that puts a **Task set** after one task in a chain. The first new task follows that

@@ -383,6 +383,19 @@ describe('new work', () => {
     expect(created.title).toBe('Fix the export');
   });
 
+  it('marks the task sensitive when the switch is on', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    const form = await openNewWork(user);
+    await user.type(within(form).getByLabelText('What needs doing?'), 'Read the export');
+    await user.click(within(form).getByRole('switch', { name: 'Sensitive attachments' }));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
+    const create = server.requests.find((r) => r.method === 'POST' && r.path === '/api/tasks');
+    expect(create?.body).toMatchObject({ sensitive: true });
+  });
+
   it('starts the task it creates when Start is pressed instead', async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();

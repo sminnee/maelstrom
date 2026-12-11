@@ -197,6 +197,9 @@ TASK_FIELDS = (
     _FieldSpec("prs"),
     # The work the agent does after the merge. See docs/specs/tasks/CONTEXT.md, "Post-merge work".
     _FieldSpec("post-merge", block=True),
+    # Whether the task is sensitive. Not block-settable: a new task inherits it. See
+    # docs/specs/tasks/CONTEXT.md, "Sensitive task".
+    _FieldSpec("sensitive"),
 )
 
 # The frontmatter keys, always emitted in this order for stable diffs. Most
@@ -302,6 +305,9 @@ class Task:
     trigger: str = ""
     # The ids of the comms this task feeds, such as ``c3``. See CONTEXT.md.
     comms: list[str] = field(default_factory=list)
+    # Whether a Purge follows the end of the task. See
+    # docs/specs/tasks/CONTEXT.md, "Sensitive task".
+    sensitive: bool = False
     content: str = ""
     log: str = ""
     status: str = DEFAULT_STATUS
@@ -324,6 +330,8 @@ class Task:
                 lines.append(f"{k}: {_dump_follows(_dump_prs(self.prs))}")
             elif k in ("follows", "comms"):
                 lines.append(f"{k}: {_dump_follows(getattr(self, k))}")
+            elif k == "sensitive":
+                lines.append("sensitive: true" if self.sensitive else 'sensitive: ""')
             else:
                 attr = _FRONTMATTER_ATTR.get(k, k)
                 lines.append(f"{k}: {_dump_scalar(getattr(self, attr))}")
@@ -368,6 +376,7 @@ class Task:
             comms=_coerce_follows(frontmatter.get("comms")),
             prs=_coerce_prs(frontmatter.get("prs")),
             post_merge=str(frontmatter.get("post-merge", "")),
+            sensitive=str(frontmatter.get("sensitive", "")).strip().lower() == "true",
             content=sections.get("content", ""),
             log=sections.get("log", ""),
             status=status,
@@ -773,6 +782,7 @@ async def create(
     priority: str = "",
     comms: list[str] | None = None,
     post_merge: str = "",
+    sensitive: bool | None = None,
     id: str | None = None,
     status: str = DEFAULT_STATUS,
     now: str | None = None,
@@ -795,6 +805,9 @@ async def create(
     ``comms`` set to ``None`` inherits the comms of every task the new task is
     made from: its parent, each ``follows`` task, and ``source``, the task whose
     session made it. An explicit list wins, and ``[]`` opts out.
+
+    ``sensitive`` set to ``None`` inherits from the parent and ``source``. A
+    ``follows`` task does not pass it on.
 
     ``generate_branch=False`` skips the generator and takes the cheap
     ``task/<id>`` shape, for a caller that names the branch itself later.
@@ -852,6 +865,11 @@ async def create(
             )
         ),
         post_merge=post_merge,
+        sensitive=(
+            sensitive
+            if sensitive is not None
+            else await _inherited_sensitive(table, project, [parent, source])
+        ),
         content=content,
         status=status,
     )
@@ -880,6 +898,7 @@ async def duplicate(
     priority: str | None = None,
     comms: list[str] | None = None,
     post_merge: str | None = None,
+    sensitive: bool | None = None,
     status: str = DEFAULT_STATUS,
     id: str | None = None,
     now: str | None = None,
@@ -896,7 +915,7 @@ async def duplicate(
     ``trigger`` are set only from the explicit override (so a run never inherits
     its template's cron or trigger).
 
-    ``comms`` set to ``None`` inherits as :func:`create` does, with the
+    ``comms`` and ``sensitive`` set to ``None`` inherit as :func:`create` does, with the
     duplicated task as one more source — so a scheduled run feeds the comms
     its template feeds.
 
@@ -912,6 +931,8 @@ async def duplicate(
         comms = await _inherited_comms(
             table, project, [parent, *(follows or []), source, src_id]
         )
+    if sensitive is None:
+        sensitive = await _inherited_sensitive(table, project, [parent, source, src_id])
     return await create(
         table,
         project=project,
@@ -933,6 +954,7 @@ async def duplicate(
         priority=priority if priority is not None else src.priority,
         comms=comms,
         post_merge=post_merge if post_merge is not None else src.post_merge,
+        sensitive=sensitive,
         status=status,
         id=id,
         now=now,
@@ -1455,6 +1477,7 @@ async def update(
     follows: list[str] | None = None,
     comms: list[str] | None = None,
     post_merge: str | None = None,
+    sensitive: bool | None = None,
     now: str | None = None,
 ) -> Task:
     """Update provided fields in place (one write, bumps ``updated``).
@@ -1497,6 +1520,8 @@ async def update(
         task.comms = comms
     if post_merge is not None:
         task.post_merge = post_merge
+    if sensitive is not None:
+        task.sensitive = sensitive
     task.updated = now if now is not None else now_iso()
     await table.save(task)
     return task
@@ -1783,6 +1808,23 @@ async def _inherited_comms(
             continue
         comms.extend(c for c in task.comms if c not in comms)
     return comms
+
+
+async def _inherited_sensitive(
+    table: "TaskTable", project: str, sources: list[str]
+) -> bool:
+    """Whether any task in ``sources`` is sensitive.
+
+    A blank id, a virtual one, and a task that does not exist say no.
+    """
+    for ref in dict.fromkeys(s for s in sources if s):
+        try:
+            task = await load(table, *split_follow_ref(project, ref))
+        except (KeyError, ValueError):
+            continue
+        if task.sensitive:
+            return True
+    return False
 
 
 def default_branch(

@@ -851,6 +851,12 @@ def task() -> None:
     help="Comm this task feeds (repeatable; default: the comms of the parent, follows and session tasks).",
 )
 @click.option(
+    "--sensitive/--no-sensitive",
+    default=None,
+    help="Delete the task's attachments and agent transcripts when it is done. "
+    "(default: as the parent, copied and session tasks).",
+)
+@click.option(
     "-e",
     "--edit",
     "edit",
@@ -884,6 +890,7 @@ async def task_add(
     schedule: str | None,
     trigger: str | None,
     comms: tuple[str, ...],
+    sensitive: bool | None,
     edit: bool,
     run: bool,
     cli: bool,
@@ -914,6 +921,7 @@ async def task_add(
         trigger=trigger,
         # `--comm ''` opts out of the inherited comms.
         comms=list(dict.fromkeys(c for c in comms if c)) if comms else None,
+        sensitive=sensitive,
         edit=edit,
         run=run,
         cli=cli,
@@ -942,6 +950,7 @@ async def add_task(
     schedule: str | None = None,
     trigger: str | None = None,
     comms: list[str] | None = None,
+    sensitive: bool | None = None,
     edit: bool = False,
     run: bool = False,
     cli: bool = False,
@@ -988,6 +997,8 @@ async def add_task(
         body["content"] = content
     if comms is not None:
         body["comms"] = comms
+    if sensitive is not None:
+        body["sensitive"] = sensitive
     if follows:
         body["follows"] = [_qualified(proj, f) for f in follows]
     if follow_ends:
@@ -1821,6 +1832,8 @@ async def task_show(id: str, project: str | None) -> None:
         click.echo(f"trigger: {t.get('trigger', '')}")
     if t["comms"]:
         click.echo(f"comms: {', '.join(t['comms'])}")
+    if t["sensitive"]:
+        click.echo("sensitive: yes")
     if t.get("lastRun"):
         click.echo(f"last-run: {t.get('lastRun', '')}")
     click.echo(f"created: {t['created']}")
@@ -2056,6 +2069,12 @@ async def task_unfollow(
     help="Set the comms this task feeds (repeatable; --comm '' clears).",
 )
 @click.option(
+    "--sensitive/--no-sensitive",
+    default=None,
+    help="Delete the task's attachments and agent transcripts when it is done. "
+    "A task that is done already loses them within a minute, for good.",
+)
+@click.option(
     "--content-file",
     default=None,
     help="File whose contents replace the Content section ('-' reads stdin).",
@@ -2079,9 +2098,10 @@ async def task_update(
     schedule: str | None,
     trigger: str | None,
     comms: tuple[str, ...],
+    sensitive: bool | None,
     content_file: str | None,
 ) -> None:
-    """Update a task's fields (title, branch, command, mode, model, actions, post-merge, schedule, trigger, comms, content).
+    """Update a task's fields (title, branch, command, mode, model, actions, post-merge, schedule, trigger, comms, sensitive, content).
 
     With ``--id`` the task is re-keyed first (rewriting follows/parent references
     that point at it), then the remaining field updates apply to the new id.
@@ -2150,6 +2170,7 @@ async def task_update(
             schedule=schedule,
             trigger=trigger,
             comms=comm_ids,
+            sensitive=sensitive,
         )
     except KeyError:
         raise click.ClickException(f"Task not found: {target}")

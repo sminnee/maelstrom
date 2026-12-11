@@ -1837,6 +1837,8 @@ function command(
     const host = str('host');
     if (!host) return undefined;
     if (!b.launch) return error(400, 'invalid', 'host needs launch');
+    if (b.sensitive === true)
+      return error(400, 'invalid', 'A sensitive task runs on this host only');
     const remote = world.host?.remoteHosts.find((h) => h.name === host);
     if (!remote) return error(400, 'invalid', `No remote host ${host}`);
     if (!remote.online) return error(400, 'invalid', `${host} is offline`);
@@ -2657,6 +2659,7 @@ function makeNewTask(
     executeModel: str('executeModel'),
     prs: [],
     postMerge: str('postMerge'),
+    sensitive: body.sensitive === true,
     done: false,
     parent: '',
     follows: [],

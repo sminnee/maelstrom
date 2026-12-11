@@ -32,8 +32,8 @@ from .state_db.db import StateDb, Txn
 from .task import LinkedPr, Task, TaskSession, creation_order, split_follow_ref
 
 #: Every scalar column a row carries, and the :class:`~mael_domain.task.Task`
-#: attribute it holds. ``follows``, ``comms``, ``prs`` and ``sessions`` are JSON text and
-#: handled apart; ``project`` and ``status`` are derived on the way in.
+#: attribute it holds. ``follows``, ``comms``, ``prs`` and ``sessions`` are JSON text, and
+#: ``sensitive`` is an integer, so they are handled apart; ``project`` and ``status`` are derived on the way in.
 _SCALARS = (
     "title",
     "command",
@@ -98,6 +98,7 @@ def columns_for(task: Task) -> dict[str, Any]:
         "sessions": json.dumps(
             [{"id": s.id, "harness": s.harness} for s in task.sessions]
         ),
+        "sensitive": int(task.sensitive),
     }
     for name in _SCALARS:
         value = getattr(task, name)
@@ -137,6 +138,7 @@ def task_from_row(row: sqlite3.Row) -> Task:
         for p in json.loads(row["prs"] or "[]")
     ]
     task.sessions = _sessions(row["sessions"])
+    task.sensitive = bool(row["sensitive"])
     for name in _SCALARS:
         setattr(task, name, row[name])
     return task

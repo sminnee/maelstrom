@@ -21,6 +21,7 @@ import {
   ModeSelect,
   ModelSelect,
   TaskAdvancedFields,
+  TaskSensitiveField,
   TaskTitleField,
 } from '../tasklist/TaskFields';
 import type { TaskSkill } from '../protocol/entities';
@@ -103,6 +104,7 @@ interface Captured {
   taskMode: PermissionMode;
   taskModel: string;
   taskExecuteModel: string;
+  sensitive: boolean;
   /** The comms a task is linked to as it is written: set by a comm's New task. */
   comms: string[];
   /** The tasks the new task follows: set by a task node's (+), or picked in Advanced. */
@@ -146,6 +148,7 @@ const initialCaptured: Captured = {
   taskMode: DEFAULT_LEVEL_FIELDS.mode,
   taskModel: UNSET_MODEL,
   taskExecuteModel: UNSET_MODEL,
+  sensitive: false,
   comms: [],
   follows: [],
   followedBy: [],
@@ -280,6 +283,7 @@ export function NewWork() {
     model: taskModel,
     executeModel: taskExecuteModel,
     follows: captured.follows,
+    sensitive: captured.sensitive,
   };
   const patchTask = (fields: Partial<TaskDraft>) =>
     setCaptured((was) => ({
@@ -293,6 +297,7 @@ export function NewWork() {
       ...(fields.model !== undefined ? { taskModel: fields.model } : {}),
       ...(fields.executeModel !== undefined ? { taskExecuteModel: fields.executeModel } : {}),
       ...(fields.follows !== undefined ? { follows: fields.follows } : {}),
+      ...(fields.sensitive !== undefined ? { sensitive: fields.sensitive } : {}),
     }));
 
   // The branches on offer are those with a worktree already open in the
@@ -405,6 +410,7 @@ export function NewWork() {
       executeModel: task.executeModel,
       ...(task.follows.length > 0 ? { follows: task.follows } : {}),
       ...(captured.comms.length > 0 ? { comms: captured.comms } : {}),
+      ...(task.sensitive ? { sensitive: true } : {}),
       ...(launch ? { launch } : {}),
       ...(host ? { host } : {}),
     });
@@ -775,6 +781,7 @@ function Capture({
           fields are -- see `tasklist/TaskFields.tsx`. */}
       {kind === 'task' && (
         <>
+          <TaskSensitiveField draft={task} onChange={patchTask} />
           <div className={styles.branchRow}>
             <Field label="Branch">
               {(id) => (
