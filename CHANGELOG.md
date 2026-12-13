@@ -12,6 +12,11 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Security
 
+- **The `web` and `ladle` services of a maelstrom checkout use a Vite that fixes
+  CVE-2026-140097.** Before, anyone who could reach a running dev server could run code on its
+  host. `web` uses Vite 7.3.8, and `ladle` uses 6.4.6. After the upgrade, run
+  `mael env restart --install` in each worktree. A release install runs no Vite dev server and
+  needs no action.
 - **The orchestrator server refuses each `/api` request without a credential.** A browser signs
   in with a **Passkey**, over HTTPS or at `localhost`. A new passkey has no access until you run
   the `mael auth verify` command it shows, on the host. `mael auth list` and `mael auth revoke`
