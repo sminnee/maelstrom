@@ -1,0 +1,25 @@
+[sso-session example]
+sso_start_url = https://example.awsapps.com/start
+sso_region = ap-southeast-2
+sso_registration_scopes = sso:account:access
+
+[profile dev]
+sso_session = example
+sso_account_id = 111111111111
+sso_role_name = dev-read
+region = ap-southeast-2
+
+[profile admin]
+sso_session = example
+sso_account_id = 222222222222
+sso_role_name = AdministratorAccess
+region = ap-southeast-2
+
+[profile legacy]
+sso_start_url = https://legacy.awsapps.com/start
+sso_region = ap-southeast-2
+sso_account_id = 333333333333
+sso_role_name = legacy-role
+
+[profile plain]
+region = ap-southeast-2

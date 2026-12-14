@@ -1,0 +1,1 @@
+aws: [ERROR]: An error occurred (ForbiddenException) when calling the GetRoleCredentials operation: No access
