@@ -179,10 +179,12 @@ def test_open_items_come_by_kind_then_oldest_first_and_cleared_ones_are_left_out
         make_item("gone", "plan_review", clearedAt="2026-09-04T12:00:00Z"),
         make_item("perm", "permission"),
         make_item("doc", "document_review"),
+        make_item("login", "login", raisedAt="2026-09-04T13:00:00Z"),
     ]
     report = waiting_on_user(world_of(agents=[idle_agent()], attention=items))
 
     assert [item["id"] for item in report["attention"]] == [
+        "login",
         "plan",
         "doc",
         "q-old",

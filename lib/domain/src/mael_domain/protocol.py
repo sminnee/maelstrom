@@ -695,6 +695,27 @@ class Agent(TypedDict):
     foreman: bool
 
 
+class LoginFact(TypedDict):
+    """One row of a **Login prompt**: what the approval covers."""
+
+    label: str
+    value: str
+
+
+class LoginDetail(TypedDict):
+    """What a ``login`` **Attention item** shows: see "Login prompt" in CONTEXT.md."""
+
+    title: str
+    #: Who to log in as; ``""`` when the project config gives no text.
+    loginAs: str
+    facts: list[LoginFact]
+    #: The page to open; ``https`` only.
+    url: str
+    code: str
+    #: When the code expires, and the server clears the item.
+    expiresAt: str
+
+
 class Attention(TypedDict):
     id: str
     kind: str
@@ -705,6 +726,8 @@ class Attention(TypedDict):
     summary: str
     raisedAt: str
     clearedAt: str | None
+    #: A ``login`` item's prompt. Only a ``login`` item has it.
+    login: NotRequired[LoginDetail]
 
 
 class WaitingAttention(Attention):

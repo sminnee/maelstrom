@@ -23,7 +23,13 @@ from mael_domain.protocol import (
 )
 
 #: The order of the attention kinds, as the attention chip cycles them.
-_RANK = {"plan_review": 0, "document_review": 1, "question": 2, "permission": 3}
+_RANK = {
+    "login": 0,
+    "plan_review": 1,
+    "document_review": 2,
+    "question": 3,
+    "permission": 4,
+}
 
 
 def waiting_on_user(world: World) -> WaitingReport:
@@ -74,7 +80,8 @@ def waiting_on_user(world: World) -> WaitingReport:
     unanswered.sort(key=lambda row: row["lastMessageAt"])
     awaiting.sort(key=lambda row: (row["project"], row["taskId"]))
     attention = sorted(
-        open_items, key=lambda item: (_RANK.get(item["kind"], 4), item["raisedAt"])
+        open_items,
+        key=lambda item: (_RANK.get(item["kind"], len(_RANK)), item["raisedAt"]),
     )
     return {
         "attention": [_named(world, item) for item in attention],
