@@ -146,6 +146,7 @@ from mael_domain.pr_ledger_store import InMemoryPrLedgerStore, PrLedgerStore
 from mael_domain.protocol import (
     HOST_ID,
     Agent,
+    Attention,
     Comm,
     Document,
     GateJob,
@@ -229,6 +230,13 @@ from .hubs import (
 )
 from .language_servers import LanguageServers
 from .live_feedback import LiveFeedbackHub
+from .logins import (
+    LOGIN,
+    LOGIN_MAX_LIFE,
+    find_caller,
+    login_item,
+    seconds_between,
+)
 from .loop_watch import LoopWatch
 from .machine_metrics import METRICS_PERIOD_SECS, MachineReading
 from .notices import notices_for
@@ -982,6 +990,8 @@ class Orchestrator:
         #: is not told its own edit. The poll can publish the write first, so
         #: it stays set until the write's forced refresh ends.
         self._task_edit_senders: dict[str, str] = {}
+        #: The expiry timer of each open **Login prompt**, by item id.
+        self._login_timers: dict[str, asyncio.TimerHandle] = {}
         #: Loop time the last read that asked GitHub about every branch
         #: finished, or ``None`` before the first. ``GET /api/worktrees?max_age=``
         #: reads against it: a poll asks about the desk's branches only.
@@ -1084,6 +1094,9 @@ class Orchestrator:
             self.push.start()
 
     async def stop(self) -> None:
+        for timer in self._login_timers.values():
+            timer.cancel()
+        self._login_timers.clear()
         # First: a shielded PR read outlives its cancelled caller, and must not
         # start a watch after the gather below.
         if self.worktrees.prs is not None:
@@ -3202,6 +3215,42 @@ class Orchestrator:
         agent = self.world["agents"].get(document["agentId"])
         return agent["cwd"] if agent else ""
 
+    async def _raise_login(self, command: dict[str, Any]) -> dict[str, Any]:
+        """Raise a **Login prompt** on the calling agent, and clear it at its expiry."""
+        now = self.clock()
+        expires_in = seconds_between(now, command["expiresAt"])
+        if expires_in <= 0:
+            return _refused("invalid", "expiresAt is in the past")
+        if expires_in > LOGIN_MAX_LIFE:
+            # The expiry is the one clear a killed command leaves: it must come.
+            return _refused("invalid", "expiresAt is more than 15 minutes away")
+        agent = find_caller(
+            self.world,
+            session=str(command.get("session") or ""),
+            task_id=str(command.get("taskId") or ""),
+        )
+        assert agent is not None  # validate_command refused a caller with none
+        item = login_item(command, agent, item_id=f"login-{uuid.uuid4().hex}", now=now)
+        self._apply([{"type": "upsert", "kind": "attention", "entity": item}])
+        self._login_timers[item["id"]] = asyncio.get_running_loop().call_later(
+            expires_in, self._end_login, item["id"]
+        )
+        return {"ok": True, "result": {"id": item["id"]}}
+
+    async def _clear_login(self, command: dict[str, Any]) -> dict[str, Any]:
+        """Clear a **Login prompt**. Any other id changes nothing."""
+        self._end_login(str(command.get("id") or ""))
+        return {"ok": True, "result": {}}
+
+    def _end_login(self, item_id: str) -> None:
+        """Clear the **Login prompt** ``item_id``, at a clear or at its expiry."""
+        if timer := self._login_timers.pop(item_id, None):
+            timer.cancel()
+        item = self.world["attention"].get(item_id)
+        if item is not None and item["kind"] == LOGIN and item["clearedAt"] is None:
+            cleared: Attention = {**item, "clearedAt": self.clock()}
+            self._apply([{"type": "upsert", "kind": "attention", "entity": cleared}])
+
     def _retire_review(self, document_id: str) -> None:
         """Clear the open review items of a document the store holds as settled."""
         events: list[ServerEvent] = [
@@ -3585,6 +3634,8 @@ class Orchestrator:
             "agent.resume": self._operate,
             "agent.launch": self._operate,
             "desk.add": self._desk_add,
+            "login.raise": self._raise_login,
+            "login.clear": self._clear_login,
             "desk.remove": self._desk_remove,
             "desk.dismiss": self._operate,
             "task.setStatus": self._set_status,

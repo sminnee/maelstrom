@@ -29,6 +29,7 @@ _KIND_WORDS = {
     "document_review": "document review",
     "agent_exited": "exited",
     "ci_failed": "CI failed",
+    "login": "login",
 }
 
 
@@ -77,7 +78,8 @@ def _attention_line(item: WaitingAttention) -> str:
     kind = _KIND_WORDS.get(item["kind"], item["kind"])
     # A plan_review's document is always titled "Plan": use the task title.
     document = item["documentTitle"] if item["kind"] == "document_review" else ""
-    what = document or item["taskTitle"] or item["summary"]
+    login = item.get("login")
+    what = login["title"] if login else document or item["taskTitle"] or item["summary"]
     return (
         f"  {_where(item['project'], item['taskId'], item['agentId'])}  {kind}: {what}\n"
         f"    {_answer(item)}"
@@ -103,6 +105,8 @@ def _answer(item: WaitingAttention) -> str:
         )
     if kind == "agent_exited":
         return f"mael agent resume {agent}"
+    if login := item.get("login"):
+        return f"enter code {login['code']} at {login['url']}"
     return f"mael agent show {agent}"
 
 

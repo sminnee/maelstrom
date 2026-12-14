@@ -28,6 +28,7 @@ from mael_domain.task import (
 from mael_domain.worktree_model import extract_project_name, is_worktree_closable
 
 from .desk import split_desk_id
+from .logins import find_caller, login_refusal
 from .world_build import split_task_key
 
 #: The statuses a move names: each stored status, and the ``done`` verb that
@@ -873,6 +874,17 @@ def validate_command(
 
     if kind == "desk.dismiss":
         return _dismiss_error(world, cmd)
+
+    if kind == "login.raise":
+        if refusal := login_refusal(cmd):
+            return _err("invalid", refusal)
+        session, task_id = str(cmd.get("session") or ""), str(cmd.get("taskId") or "")
+        if find_caller(world, session=session, task_id=task_id) is None:
+            return _err("unknown_id", "No live agent runs the caller's session or task")
+        return None
+
+    if kind == "login.clear":
+        return None
 
     if kind == "desk.remove":
         desk_id = cmd.get("id", "")

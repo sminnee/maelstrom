@@ -54,6 +54,18 @@ REPORT: WaitingReport = {
             taskTitle="",
         ),
         item("agent_exited"),
+        item(
+            "login",
+            requestId=None,
+            login={
+                "title": "AWS SSO: example",
+                "loginAs": "",
+                "facts": [],
+                "url": "https://example.awsapps.com/start/#/device?user_code=ABCD-EFGH",
+                "code": "ABCD-EFGH",
+                "expiresAt": "2026-09-04T09:10:00Z",
+            },
+        ),
     ],
     "unanswered": [
         {
@@ -104,6 +116,9 @@ def test_each_line_names_where_what_waits_and_the_command_that_answers_it(server
         "    mael agent answer ag9 CHOICE\n"
         "  northwind  NORT-7  exited: Add order export\n"
         "    mael agent resume ag1\n"
+        "  northwind  NORT-7  login: AWS SSO: example\n"
+        "    enter code ABCD-EFGH at "
+        "https://example.awsapps.com/start/#/device?user_code=ABCD-EFGH\n"
         "\n"
         "Unanswered agents:\n"
         "  northwind  NORT-8  Fix the build\n"

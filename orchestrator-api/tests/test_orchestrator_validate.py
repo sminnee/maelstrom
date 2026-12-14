@@ -2068,3 +2068,44 @@ def test_a_source_is_a_qualified_task_id_in_the_project(kind, body, source, expe
     world = world_with(tasks=[make_task()], projects=[PROJECT])
     cmd = {"type": kind, "project": "northwind", "source": source, **body}
     assert code(validate_command(world, cmd)) == expected
+
+
+def _login(**over) -> dict:
+    return {
+        "type": "login.raise",
+        "session": "sess-1",
+        "title": "AWS SSO: example",
+        "url": "https://example.awsapps.com/start/#/device",
+        "code": "ABCD-EFGH",
+        "expiresAt": "2026-09-01T00:10:00+00:00",
+        **over,
+    }
+
+
+@pytest.mark.parametrize(
+    "agent",
+    [
+        pytest.param(make_agent(session="other"), id="no-agent-runs-the-session"),
+        pytest.param(make_agent(state="exited", exitCode=0), id="the-agent-exited"),
+    ],
+)
+def test_unknown_id_for_a_login_raise_that_matches_no_live_agent(agent):
+    assert code(validate_command(world_with(agents=[agent]), _login())) == "unknown_id"
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        pytest.param({"url": "http://example.awsapps.com/start"}, id="not-https"),
+        pytest.param({"code": ""}, id="no-code"),
+        pytest.param({"expiresAt": "soon"}, id="expiry-not-a-time"),
+        pytest.param({"facts": [{"label": "dev"}]}, id="fact-with-no-value"),
+    ],
+)
+def test_invalid_for_a_malformed_login_raise(over):
+    world = world_with(agents=[make_agent()])
+    assert code(validate_command(world, _login(**over))) == "invalid"
+
+
+def test_accepts_a_login_raise_from_a_live_agent():
+    assert validate_command(world_with(agents=[make_agent()]), _login()) is None

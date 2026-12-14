@@ -258,6 +258,8 @@ def build_app(
     app.router.add_get("/api/attachments/{project}/{bucket}/{name}", _serve_attachment)
     app.router.add_get("/api/files/{id}", _serve_file)
     app.router.add_post("/api/desk", _desk_add)
+    app.router.add_post("/api/logins", _raise_login)
+    app.router.add_delete("/api/logins/{id}", _clear_login)
     app.router.add_delete("/api/desk/{desk_id:.+}", _desk_remove)
     app.router.add_post("/api/desk/{desk_id:.+}/dismiss", _dismiss)
     app.router.add_post("/api/documents/{id}/approve", _approve_document)
@@ -1929,6 +1931,33 @@ async def _dismiss_review(request: web.Request) -> web.StreamResponse:
         request,
         lambda _body: {"type": "document.dismissReview", "documentId": document_id},
     )
+
+
+async def _raise_login(request: web.Request) -> web.StreamResponse:
+    """Raise a **Login prompt** on the caller's agent. The reply holds its id."""
+    keys = (
+        "session",
+        "taskId",
+        "title",
+        "loginAs",
+        "facts",
+        "url",
+        "code",
+        "expiresAt",
+    )
+    return await _command(
+        request,
+        lambda body: {
+            "type": "login.raise",
+            **{k: body.get(k) for k in keys if k in body},
+        },
+        status=201,
+    )
+
+
+async def _clear_login(request: web.Request) -> web.StreamResponse:
+    item_id = request.match_info["id"]
+    return await _command(request, lambda body: {"type": "login.clear", "id": item_id})
 
 
 async def _desk_add(request: web.Request) -> web.StreamResponse:
