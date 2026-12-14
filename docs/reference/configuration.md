@@ -40,6 +40,7 @@ Put this file in your repository root.
 | `merge` | string | `github` | How a task's work merges: `github` (a PR) or `local` (the **Build queue**). See below. |
 | `build_slots` | int | `2` | How many **Build worktrees** the Build queue runs at once, in a `merge: local` project. 1 or more. |
 | `task_skills` | list of map | `[]` | The **Task skills** the orchestrator UI's Planning field offers after its three levels. See below. |
+| `aws` | map | — | The **AWS profiles** that `mael aws login` may log in to. See below. |
 
 When `services:` is present it supersedes `port_names`, `shared_port_names`, the Procfile
 and `start_cmd`. Precedence is **`services:` → Procfile → `start_cmd`**.
@@ -345,6 +346,33 @@ task_skills:
 - A skill with the `command` and `mode` of a planning level reads as that level.
 - `mael task add --command` does not read `task_skills:`. With no `--mode`, an unknown command
   gets the default mode, `plan`.
+
+### `aws:`
+
+`aws: profiles:` lists the project's **AWS profiles**: the profiles in the host's
+`~/.aws/config` that the project's agents may ask the user to log in to. `mael aws login` and
+`mael aws status` read it.
+
+```yaml
+aws:
+  profiles:
+    - name: askastro-dev
+      login_as: the agent user, in a private browser window
+    - mgmt-admin
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name` | string | The profile name in `~/.aws/config`. Required, not empty. |
+| `login_as` | string | Who to log in as. The **Login prompt** shows it. Optional. |
+
+- An entry is a profile name, or a map with `name` and `login_as`.
+- `mael aws login` refuses a profile that the list does not hold. List an admin profile only
+  when the project's agents may ask for it.
+- The sso-session, the account and the role come from `~/.aws/config`, not from this key.
+- These fail the config load with an error: an `aws` value that is not a map, `profiles` that is
+  not a list, an entry with no `name`, a `login_as` that is not text, an unknown key, and the
+  name of an earlier entry.
 
 ### Full example
 

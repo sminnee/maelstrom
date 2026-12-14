@@ -314,6 +314,57 @@ def _parse_task_skills(value: object) -> list[TaskSkill]:
     return skills
 
 
+@dataclass(frozen=True)
+class AwsProfile:
+    """An **AWS profile** the project's agents may ask the user to log in to."""
+
+    name: str
+    # Who to log in as, shown on the Login prompt; ``""`` when unset.
+    login_as: str = ""
+
+
+def _parse_aws_profiles(value: object) -> list[AwsProfile]:
+    """``aws: profiles:`` in config order; ``[]`` when ``aws:`` is unset.
+
+    An entry is a profile name, or a mapping with ``name`` and an optional
+    ``login_as`` text.
+
+    Raises:
+        ValueError: If ``aws:`` is not a mapping, ``profiles`` is not a list,
+            an entry is malformed, or two entries have one name.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, dict):
+        raise ValueError(f"aws must be a mapping, not {value!r}")
+    entries = value.get("profiles")
+    if entries is None:
+        return []
+    if not isinstance(entries, list):
+        raise ValueError(f"aws.profiles must be a list, not {entries!r}")
+    profiles: list[AwsProfile] = []
+    for entry in entries:
+        if isinstance(entry, str):
+            entry = {"name": entry}
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"aws.profiles entry must be a name or a mapping: {entry!r}"
+            )
+        name, login_as = entry.get("name"), entry.get("login_as", "")
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"aws.profiles entry needs a name: {entry!r}")
+        if not isinstance(login_as, str):
+            raise ValueError(f"aws.profiles entry {name!r} login_as must be text")
+        if unknown := set(entry) - {"name", "login_as"}:
+            raise ValueError(
+                f"aws.profiles entry {name!r} has unknown keys: {', '.join(sorted(unknown))}"
+            )
+        if any(p.name == name for p in profiles):
+            raise ValueError(f"aws.profiles entry {name!r} repeats an earlier entry")
+        profiles.append(AwsProfile(name=name, login_as=login_as))
+    return profiles
+
+
 @dataclass
 class MaelstromConfig:
     """Configuration for a maelstrom-managed project."""
@@ -351,6 +402,8 @@ class MaelstromConfig:
     build_slots: int = 2
     # The project's task skills, in the order the Planning field shows them.
     task_skills: list[TaskSkill] = field(default_factory=list)
+    # The AWS profiles the project's agents may ask the user to log in to.
+    aws_profiles: list[AwsProfile] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict) -> "MaelstromConfig":
@@ -398,6 +451,7 @@ class MaelstromConfig:
             merge=_parse_merge(data.get("merge")),
             build_slots=_parse_build_slots(data.get("build_slots")),
             task_skills=_parse_task_skills(data.get("task_skills")),
+            aws_profiles=_parse_aws_profiles(data.get("aws")),
         )
 
 
