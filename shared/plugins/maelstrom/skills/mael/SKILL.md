@@ -1,6 +1,6 @@
 ---
 name: mael
-description: Git, task, PR, dev environment, Linear, Sentry, and UptimeRobot workflow for maelstrom projects. Load before git work or dev environment work.
+description: Git, task, PR, dev environment, Linear, Sentry, UptimeRobot, and AWS SSO login workflow for maelstrom projects. Load before git work or dev environment work.
 ---
 
 # Maelstrom workflow
@@ -79,3 +79,5 @@ When the system prompt teaches `<end-session>`, end a finished session with it.
 ## Operations
 
 Use `mael gh read-pr` for PR status, `mael gh check-log <run> --failed-only` for failures, and `mael gh download-artifact` for artifacts. Resolve Sentry issues only after confirming the current code fixes them; ask before that write. Run `mael uptimerobot status` for current availability. For scheduled tasks and the host services, start with `mael self status`.
+
+When an `aws` command reports an expired or missing SSO token, run `mael aws login [PROFILE]` in the background, outside the sandbox, and continue when it exits 0. It shows the user a Login prompt and holds until they approve, up to 10 minutes. Do not run `aws sso login` or `aws sso logout` directly. `mael aws status` shows each profile of the project. For a k8s connection, run `AWS_PROFILE=<profile> tangier connect open <env>` after the login.

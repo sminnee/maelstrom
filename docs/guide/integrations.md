@@ -203,6 +203,33 @@ Use `status` for "is anything down right now?" and `outages` to investigate an i
 With no monitors configured, the commands fall back to every monitor on the account. Run
 `monitors` once to find the ids worth listing.
 
+## AWS
+
+Let an agent renew an expired AWS SSO token. List the project's **AWS profiles** in
+`.maelstrom.yaml`:
+
+```yaml
+aws:
+  profiles:
+    - name: askastro-dev
+      login_as: the agent user, in a private browser window
+```
+
+When an `aws` command fails with an expired or missing SSO token, the agent runs
+`mael aws login` in the background. A **Login prompt** shows on the agent's node, in Needs
+you, and at the foot of its session. A **Push notification** sends it to a phone. Open the
+link, enter the code, and approve. The command then exits 0 and the prompt leaves.
+
+```bash
+mael aws status                     # each profile, and whether its token is valid
+mael aws login                      # renew each expired token of the project
+```
+
+The login always uses the device code flow, and opens no browser on the host. Do not run
+`aws sso logout`: it removes the token of each sso-session, the agent's too.
+
+For a k8s connection, log in first, then run `AWS_PROFILE=<profile> tangier connect open <env>`.
+
 ## See also
 
 - [Configuration reference](../reference/configuration.md) — every key.

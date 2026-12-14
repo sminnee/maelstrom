@@ -1055,6 +1055,13 @@ under a document, where the context becomes a control and the prompt loses its o
 in `ui.later`, and the session foot then shows the composer under one waits row with Review. The
 `block` card ignores `ui.later`, because an expanded node is where the user goes to answer.
 
+A **Login prompt** is not a Decision. `session/cards/LoginPrompt.tsx` draws one for each open
+`login` item, from the item's `login` field: `selectors/logins.ts` selects them. The expanded
+node and the Needs you card draw the node's items. The session foot draws the agent's items above
+the composer, which stays. The code is in the mono face at `--text-title`, with a `CopyButton`
+and an `ExternalLink`. The prompt leaves when the server clears the item. The stage tools treat a `login` item as they treat `ci_failed`: it names no
+stage.
+
 A prompt reads one of three ways: open, answered, or stale — see `CONTEXT.md`, "Stale prompt". A
 question has a fourth, declined, which reads as answered: it takes the same wash, and the
 word "Declined" takes the answer's line. The transcript keeps a stale prompt, showing what was asked and reading "no longer pending", with no

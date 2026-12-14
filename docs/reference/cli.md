@@ -1356,7 +1356,7 @@ once. A SARIF document does not show on the card.
 
 | Section | What waits | The command that answers it |
 |---|---|---|
-| Attention | Each open **Attention item**: a question, a plan review, a permission, a document review, an exited agent, a CI failure. Plan reviews come first, then document reviews, questions, permissions and the rest; the oldest comes first within a kind. An item on a Done or `cancelled` task with no live agent is left out. A **dormant** item is left out too: no live agent runs in its task. | `mael agent answer`, `mael agent approve` or `deny`, each with `--request`; `mael doc approve` or `request-changes <id>`; `mael agent resume`; else `mael agent show` |
+| Attention | Each open **Attention item**: a question, a plan review, a permission, a document review, an exited agent, a CI failure, a **Login prompt**. Login prompts come first, then plan reviews, document reviews, questions, permissions and the rest; the oldest comes first within a kind. An item on a Done or `cancelled` task with no live agent is left out. A **dormant** item is left out too: no live agent runs in its task. | `mael agent answer`, `mael agent approve` or `deny`, each with `--request`; `mael doc approve` or `request-changes <id>`; `mael agent resume`; for a login, the code and the page to enter it on; else `mael agent show` |
 | Unanswered agents | Each **Unanswered agent**, with its last message, oldest message first. | `mael agent say` |
 | Awaiting merge | Each task that is **Awaiting merge**, with its newest Registered PR. | The PR URL |
 
@@ -1489,6 +1489,49 @@ printf 'Release notes\n' | mael slack post --channel releases
 | Option | Description |
 |---|---|
 | `--channel TEXT` | Webhook name from `slack.webhooks`. Default: the first one defined. |
+
+---
+
+## AWS
+
+| Command | Description |
+|---|---|
+| `mael aws login [PROFILE...]` | Renew the AWS SSO token of each **AWS profile** of the project, or of each `PROFILE`. |
+| `mael aws status` | Show each AWS profile of the project, and whether its token is valid. |
+
+```bash
+mael aws status                       # which tokens are valid?
+mael aws login                        # renew each expired one
+mael aws login askastro-dev           # renew one
+```
+
+**`mael aws login`**
+
+- A profile whose token is valid starts no login and prints `valid`. The check is
+  `aws sts get-caller-identity --profile <name>`.
+- A `ForbiddenException` from that check means the token is valid, but its user may not take
+  the profile's role. The profile prints `no access` with the AWS CLI's error, starts no login,
+  and fails: a new login of the same user changes nothing. The check runs again after each
+  login, so a login as the wrong user also ends in `no access`.
+- Otherwise it runs `aws sso login --profile <name> --use-device-code --no-browser`, prints the
+  URL and the code, and raises a **Login prompt** on the calling agent. One login covers each
+  later profile of its sso-session.
+- It holds until the AWS CLI ends, or 10 minutes pass. It exits 0 when each profile is valid
+  or logged in, and 1 otherwise. On each exit path, a `SIGTERM` or a `SIGINT` included, it stops
+  the AWS CLI and clears the prompt.
+- It finds the calling agent by `CLAUDE_CODE_SESSION_ID`, else by `MAEL_TASK_PROJECT` and
+  `MAEL_TASK_ID`. With no orchestrator server, or no calling agent, it prints the code only.
+- It refuses a profile that `aws: profiles:` does not list, and a profile that `~/.aws/config`
+  does not define or that has no SSO settings.
+
+**`mael aws status`**
+
+| Option | Description |
+|---|---|
+| `--json` | Print the rows as JSON. |
+
+It prints one row for each profile: `profile`, `sso-session`, `account`, `role`, and `token`
+(`valid`, `expired` or `no access`). It starts no login.
 
 ---
 
