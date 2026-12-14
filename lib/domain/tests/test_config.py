@@ -7,6 +7,7 @@ import pytest
 
 from mael_domain.config import (
     CONFIG_FILENAME,
+    AwsProfile,
     DiffGroup,
     MaelstromConfig,
     PortSpec,
@@ -249,6 +250,48 @@ class TestTaskSkills:
     def test_a_value_that_is_not_a_list_is_refused(self, tmp_path):
         with pytest.raises(ValueError, match="task_skills"):
             self._load(tmp_path, "task_skills: provision-project\n")
+
+
+class TestAwsProfiles:
+    """`aws: profiles:` names the AWS profiles an agent may ask to log in to."""
+
+    def test_entries_are_read_in_file_order(self):
+        config = MaelstromConfig.from_dict(
+            {
+                "aws": {
+                    "profiles": [
+                        {"name": "askastro-dev", "login_as": "the agent user"},
+                        "mgmt-admin",
+                    ]
+                }
+            }
+        )
+        assert config.aws_profiles == [
+            AwsProfile(name="askastro-dev", login_as="the agent user"),
+            AwsProfile(name="mgmt-admin", login_as=""),
+        ]
+
+    def test_a_missing_key_gives_no_profiles(self):
+        assert MaelstromConfig.from_dict({}).aws_profiles == []
+
+    @pytest.mark.parametrize(
+        "aws",
+        [
+            pytest.param("dev", id="aws-not-a-mapping"),
+            pytest.param({"profiles": "dev"}, id="profiles-not-a-list"),
+            pytest.param({"profiles": [{"login_as": "x"}]}, id="no-name"),
+            pytest.param({"profiles": [{"name": ""}]}, id="empty-name"),
+            pytest.param(
+                {"profiles": [{"name": "a", "login_as": 3}]}, id="login-as-not-text"
+            ),
+            pytest.param({"profiles": [{"name": "a", "role": "x"}]}, id="unknown-key"),
+            pytest.param({"profiles": [3]}, id="not-a-name-or-mapping"),
+            pytest.param({"profiles": ["a", {"name": "a"}]}, id="repeated-name"),
+        ],
+    )
+    def test_a_malformed_entry_is_refused(self, aws):
+        with pytest.raises(ValueError, match="aws"):
+            MaelstromConfig.from_dict({"aws": aws})
 
 
 class TestServicesConfig:
