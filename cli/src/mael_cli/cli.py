@@ -84,6 +84,7 @@ from .env_cli import (
 from .git_cli import git as git_cli
 from .git_cli import print_rebase_conflict_help
 from .github_cli import gh as gh_cli
+from .integrations.aws_cli import aws_group
 from .integrations.linear_cli import linear_group
 from .integrations.sentry_cli import sentry_group
 from .integrations.slack_cli import slack_group
@@ -1399,6 +1400,7 @@ cli.add_command(linear_group)
 cli.add_command(sentry_group)
 cli.add_command(slack_group)
 cli.add_command(uptimerobot_group)
+cli.add_command(aws_group)
 cli.add_command(session_cli)
 cli.add_command(task_cli)
 cli.add_command(wiki_cli)
