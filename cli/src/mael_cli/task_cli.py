@@ -8,7 +8,6 @@ says which commands call the server.
 import json
 import os
 import subprocess
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from pathlib import Path
@@ -63,6 +62,7 @@ from .env_cli import refresh_worktree_env
 from .orchestrator_client import (
     OrchestratorClient,
     OrchestratorRefused,
+    calling_session,
     launch_host,
     parent_url,
     refuse_with_parent,
@@ -487,17 +487,6 @@ def _search_rows(text: str) -> list[TaskRow]:
         )["tasks"]
     except OrchestratorRefused as exc:
         raise click.ClickException(exc.message) from exc
-
-
-def _sender() -> dict[str, str]:
-    """The calling session, so the server does not tell its agent its own edit."""
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    try:
-        uuid.UUID(session)
-    except ValueError:
-        # The server refuses a session that is not a UUID, and the edit with it.
-        return {}
-    return {"session": session}
 
 
 def _notebook_id(wire_id: str) -> str:
@@ -1992,7 +1981,9 @@ def _change_follows(
         after = [f for f in before if f not in given]
     if after != before:
         path = f"/api/tasks/{quote(proj, safe='')}/{quote(task_id, safe='')}"
-        OrchestratorClient.for_tasks().patch(path, {"follows": after, **_sender()})
+        OrchestratorClient.for_tasks().patch(
+            path, {"follows": after, **calling_session()}
+        )
     t: TaskDetail = _task_call(proj, task_id)
     follows = ", ".join(_follow_label(proj, f) for f in t["follows"]) or "nothing"
     click.echo(f"{task_id} follows: {follows}")
@@ -2218,7 +2209,7 @@ def _status_command(name: str, status: str, help_text: str):
     async def _cmd(id: str | None, project: str | None) -> None:
         task_id = _resolve_task_id(id)
         proj = resolve_project(project)
-        body = {"status": status, **_sender()}
+        body = {"status": status, **calling_session()}
         reply: StatusMoved = _task_call(proj, task_id, "status", body)
         for line in reply.get("actionLines", []):
             _warn(line)
