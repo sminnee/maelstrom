@@ -24,6 +24,7 @@ import { projectLaneColour, projectOrder } from '../selectors/laneColour';
 import { TaskId } from '../ui/meta/TaskId';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { useNow } from '../ui/useNow';
+import { LoginPrompts } from '../session/cards/LoginPrompt';
 import styles from './NeedsYou.module.css';
 
 /** **Needs you**, under the Desk filters. A group with no row does not show. */
@@ -138,6 +139,7 @@ function NeedCard({ node, primary }: { node: GraphNode; primary: boolean }) {
       ) : (
         <>
           {note && <p className={`${styles.said} wrap`}>{note}</p>}
+          <LoginPrompts items={node.attention} />
           <Answer node={node} primary={primary} />
         </>
       )}

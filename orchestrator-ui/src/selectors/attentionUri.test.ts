@@ -23,6 +23,11 @@ describe('attentionUri', () => {
       { kind: 'task', project: 'north wind', taskId: 'NORT-7' },
     ],
     [
+      "a login opens its agent's session, though it has a task",
+      { kind: 'login', taskId: TASK_ID, agentId: 'ag 1' },
+      { kind: 'session', agentId: 'ag 1' },
+    ],
+    [
       'a free agent opens its session',
       { kind: 'question', taskId: null, agentId: 'ag 1' },
       { kind: 'session', agentId: 'ag 1' },

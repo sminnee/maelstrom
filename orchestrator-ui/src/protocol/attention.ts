@@ -2,7 +2,32 @@ import type { Agent } from './entities';
 import type { AgentId, AttentionId, DocumentId, RequestId, TaskId } from './ids';
 
 export type AttentionKind =
-  'question' | 'permission' | 'plan_review' | 'document_review' | 'agent_exited' | 'ci_failed';
+  | 'question'
+  | 'permission'
+  | 'plan_review'
+  | 'document_review'
+  | 'agent_exited'
+  | 'ci_failed'
+  | 'login';
+
+/** One row of a **Login prompt**: what the approval covers. */
+export interface LoginFact {
+  label: string;
+  value: string;
+}
+
+/** What a `login` item shows: see **Login prompt** in `CONTEXT.md`. */
+export interface LoginDetail {
+  title: string;
+  /** Who to log in as; `''` when the project config gives no text. */
+  loginAs: string;
+  facts: LoginFact[];
+  /** The page to open; `https` only. */
+  url: string;
+  code: string;
+  /** When the code expires, and the server clears the item. */
+  expiresAt: string;
+}
 
 export interface Attention {
   id: AttentionId;
@@ -14,6 +39,8 @@ export interface Attention {
   summary: string;
   raisedAt: string;
   clearedAt: string | null;
+  /** A `login` item's prompt. Only a `login` item has it. */
+  login?: LoginDetail;
 }
 
 export function isOpen(item: Attention): boolean {

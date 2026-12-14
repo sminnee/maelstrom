@@ -40,6 +40,7 @@ import { NextChains } from '../worktrees/NextChains';
 import { nodeLook, nodeNote, type NodeLook } from './nodeLook';
 import { CommRefs, DriftFlag } from './NodeText';
 import { StageToolRow } from './StageToolRow';
+import { LoginPrompts } from '../session/cards/LoginPrompt';
 import styles from './ExpandedCard.module.css';
 
 /**
@@ -190,6 +191,7 @@ function WorkCard({
             dismiss={(chain) => dismiss(chain, op.worktreeId!)}
           />
         )}
+      <LoginPrompts items={node.attention} />
       {deciding && agent ? (
         <DecisionCard agent={agent} />
       ) : unanswered && agent ? (

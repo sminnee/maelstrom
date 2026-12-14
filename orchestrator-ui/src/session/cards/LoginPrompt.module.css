@@ -1,0 +1,55 @@
+/* A Login prompt waits on the user, so it takes the Seal outline of a prompt. */
+.prompt {
+  padding: var(--u);
+  border: 1px solid var(--seal);
+  border-radius: var(--radius-code);
+  background: color-mix(in srgb, var(--seal) 8%, var(--panel));
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  min-width: 0;
+}
+.head {
+  color: var(--slate);
+}
+.loginAs {
+  margin: 0;
+}
+.codeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  flex-wrap: wrap;
+}
+/* Read across a desk: the code is the largest text of the prompt, in the mono face. */
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-title);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.link {
+  align-self: flex-start;
+}
+.facts {
+  margin: 0;
+  display: grid;
+  gap: var(--u-half);
+  font-size: var(--text-small);
+  color: var(--slate);
+}
+.fact {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: var(--u);
+  min-width: 0;
+}
+.fact dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+.expires {
+  margin: 0;
+  font-size: var(--text-meta);
+  color: var(--slate);
+}

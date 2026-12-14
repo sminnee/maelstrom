@@ -200,6 +200,28 @@ export function makeAttention(over: Partial<Attention> = {}): Attention {
   };
 }
 
+/** An open `login` item, as `mael aws login` raises it. */
+export function makeLoginAttention(over: Partial<Attention> = {}): Attention {
+  return makeAttention({
+    id: 'login-1',
+    kind: 'login',
+    requestId: null,
+    summary: 'AWS SSO: example: enter code ABCD-EFGH',
+    login: {
+      title: 'AWS SSO: example',
+      loginAs: 'the agent user, in a private browser window',
+      facts: [
+        { label: 'Start URL', value: 'https://example.awsapps.com/start' },
+        { label: 'dev', value: '111111111111 / dev-read' },
+      ],
+      url: 'https://example.awsapps.com/start/#/device?user_code=ABCD-EFGH',
+      code: 'ABCD-EFGH',
+      expiresAt: '2026-09-01T00:10:00Z',
+    },
+    ...over,
+  });
+}
+
 export function makeDeskEntry(over: Partial<DeskEntry> = {}): DeskEntry {
   return { id: deskIdForTask('NORT-7'), addedAt: '2026-09-01T00:00:00Z', ...over };
 }
