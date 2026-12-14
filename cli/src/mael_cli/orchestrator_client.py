@@ -18,6 +18,7 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -49,6 +50,17 @@ _LOCAL_TLS.verify_mode = ssl.CERT_NONE
 
 #: The names that reach this machine without the dev host.
 _LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def calling_session() -> dict[str, str]:
+    """The calling agent's session, as a request body names it, else nothing."""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    try:
+        uuid.UUID(session)
+    except ValueError:
+        # The server refuses a session that is not a UUID, and the request with it.
+        return {}
+    return {"session": session}
 
 
 def tls_for(url: str) -> ssl.SSLContext:
