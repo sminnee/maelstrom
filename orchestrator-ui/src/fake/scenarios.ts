@@ -17,6 +17,7 @@ import {
   makeAgent,
   makeAttention,
   makeDocument,
+  makeLoginAttention,
   makeProject,
   makeTask,
   makeWorktree,
@@ -721,6 +722,10 @@ function asks(): Seed {
       summary: 'The agent exited with code 1',
     }),
     raise('ci_failed', { agentId: null, taskId: 'NORT-12', summary: 'CI failed on PR #118' }),
+    raise('login', {
+      summary: makeLoginAttention().summary,
+      login: { ...makeLoginAttention().login!, expiresAt: T(13) },
+    }),
   ];
   for (const a of raised) world.attention[a.id] = a;
   world.agents['e5b1d8c3'] = { ...world.agents['e5b1d8c3']!, state: 'exited', exitCode: 1 };
@@ -1506,7 +1511,7 @@ export const SCENARIOS = {
     screen: at({ card: { kind: 'task', id: 'NORT-12' }, panel: changesTab('northwind-delta') }),
   },
   asks: {
-    about: 'Each ask: permission, question, plan review, and the three server items.',
+    about: 'Each ask: permission, question, plan review, and the four server items.',
     build: asks,
     screen: at({ panel: sessionTab(ASK_AGENT) }),
   },

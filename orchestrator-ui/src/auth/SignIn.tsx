@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useRegisterPasskey, useSignIn, type AuthStatus } from '../api/auth';
 import { AppButton } from '../ui/AppButton';
+import { CopyButton } from '../ui/CopyButton';
 import { Mark } from '../ui/Mark';
 import { Field } from '../ui/Field';
 import styles from './SignIn.module.css';
@@ -102,9 +103,7 @@ function Pending({ code, label }: { code: string; label: string }) {
       </p>
       <div className={styles.command}>
         <code data-testid="verify-command">{command}</code>
-        <AppButton variant="quiet" onClick={() => navigator.clipboard.writeText(command)}>
-          Copy
-        </AppButton>
+        <CopyButton text={command} />
       </div>
       <p className={styles.faint}>The app opens when the passkey is verified.</p>
     </>

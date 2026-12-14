@@ -1,13 +1,15 @@
 import type { Attention, AttentionKind } from '../protocol/attention';
 import type { GraphNode } from './graph';
 
+// `_RANK` in the server's `waiting.py` matches.
 const RANK: Partial<Record<AttentionKind, number>> = {
-  plan_review: 0,
-  document_review: 1,
-  question: 2,
-  permission: 3,
+  login: 0,
+  plan_review: 1,
+  document_review: 2,
+  question: 3,
+  permission: 4,
 };
-const rank = (kind: AttentionKind) => RANK[kind] ?? 4;
+const rank = (kind: AttentionKind) => RANK[kind] ?? 5;
 const byRank = (a: Attention, b: Attention) =>
   rank(a.kind) - rank(b.kind) || a.raisedAt.localeCompare(b.raisedAt);
 

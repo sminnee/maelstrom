@@ -127,11 +127,12 @@ describe('stageTools', () => {
     [['document_review'], 'attention-document', 'review', ['open-session', 'changes']],
     [['question'], 'attention-question', 'answer', ['changes', 'documents']],
     [['permission'], 'attention-question', 'answer', ['changes', 'documents']],
-    // An exit and a CI failure ask for no answer: the next item names the stage.
+    // An exit, a CI failure and a login ask for no answer: the next item names the stage.
     [['ci_failed', 'plan_review'], 'attention-plan', 'review-plan', ['open-session', 'dev-env']],
     // With no other item, the node keeps the stage of its own state, and still waits.
     [['ci_failed'], 'works', 'open-session', ['changes', 'dev-env']],
     [['agent_exited'], 'works', 'open-session', ['changes', 'dev-env']],
+    [['login'], 'works', 'open-session', ['changes', 'dev-env']],
   ] as const)('gives a node that waits on %s the %s stage', (kinds, stage, first, beside) => {
     expect(tools(waitsFor(...kinds))).toMatchObject({ stage, first, beside, waitsOnUser: true });
   });

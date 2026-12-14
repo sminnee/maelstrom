@@ -1015,3 +1015,19 @@ describe('the task an expanded node follows', () => {
     await waitFor(() => expect(within(expanded()).queryByTestId('node-after')).toBeNull());
   });
 });
+
+describe('a Login prompt', () => {
+  it('shows on the node of its agent, and drops it when the item clears', async () => {
+    const { server } = await renderApp({ scenario: 'asks' });
+    clickNode('NORT-9');
+    const prompt = await within(expanded()).findByTestId('login-prompt');
+    expect(prompt).toHaveTextContent('ABCD-EFGH');
+    act(() => {
+      server.change({ kind: 'attention', ids: ['att-ask-login'] }, (w) => {
+        const item = w.attention['att-ask-login']!;
+        w.attention[item.id] = { ...item, clearedAt: '2026-09-01T00:05:00Z' };
+      });
+    });
+    await waitFor(() => expect(within(expanded()).queryByTestId('login-prompt')).toBeNull());
+  });
+});

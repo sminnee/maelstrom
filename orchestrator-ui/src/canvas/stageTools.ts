@@ -1,4 +1,5 @@
 import type { ClientBody } from '../api/client';
+import type { AttentionKind } from '../protocol/attention';
 import type { Worktree } from '../protocol/entities';
 import { cardPr } from '../selectors/cardPr';
 import { nodeDocuments } from '../selectors/documents';
@@ -154,13 +155,16 @@ export function nodeToolFacts(
   };
 }
 
+/** The attention kinds that ask the user for no answer: they name no stage. */
+const NO_ANSWER: ReadonlySet<AttentionKind> = new Set(['agent_exited', 'ci_failed', 'login']);
+
 /** The stage of a node, from its look, its kind and its PR. */
 export function stageOf(node: GraphNode, look: NodeLook, facts: Pick<ToolFacts, 'prReady'>): Stage {
   if (look.waits === 'attention') {
-    // The first item that asks for an answer names the stage. An exit and a CI failure ask
-    // for none: a node with those items alone keeps the stage of its own state.
+    // The first item that asks for an answer names the stage. An exit, a CI failure and a
+    // login ask for none: a node with those items alone keeps the stage of its own state.
     const kinds = node.attention.map((a) => a.kind);
-    const kind = kinds.find((k) => k !== 'agent_exited' && k !== 'ci_failed');
+    const kind = kinds.find((k) => !NO_ANSWER.has(k));
     if (kind === 'plan_review') return 'attention-plan';
     if (kind === 'document_review') return 'attention-document';
     if (kind || kinds.length === 0) return 'attention-question';

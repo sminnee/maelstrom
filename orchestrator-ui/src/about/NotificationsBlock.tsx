@@ -39,6 +39,7 @@ const KIND_LABEL: Record<AttentionKind, string> = {
   permission: 'Permissions',
   agent_exited: 'Agents that exited',
   ci_failed: 'CI failures',
+  login: 'Login prompts',
 };
 
 /**

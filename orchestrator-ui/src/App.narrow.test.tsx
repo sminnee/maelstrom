@@ -136,10 +136,11 @@ describe('the narrow layout', () => {
       const user = userEvent.setup();
       const { router } = await renderApp({ viewport: 'narrow', scenario: 'asks', url: '/needs' });
       expect(groups()).toEqual(['Attention items']);
-      expect(ids('Attention items')).toEqual(['NORT-7', 'NORT-9', 'MAEL-52']);
+      // NORT-9 holds a login, which ranks first.
+      expect(ids('Attention items')).toEqual(['NORT-9', 'NORT-7', 'MAEL-52']);
       const lead = (id: string) =>
         within(card(id)).getByRole('link', { name: 'Review' }).parentElement!.dataset.lead;
-      expect(['NORT-7', 'NORT-9', 'MAEL-52'].map(lead)).toEqual(['primary', 'ghost', 'ghost']);
+      expect(['NORT-9', 'NORT-7', 'MAEL-52'].map(lead)).toEqual(['primary', 'ghost', 'ghost']);
 
       // A wait with no document reviews in the session.
       expect(within(card('MAEL-52')).getByRole('link', { name: 'Review' })).toHaveAttribute(

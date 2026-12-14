@@ -43,8 +43,9 @@ const ids = (parts: Parameters<typeof worldWith>[0]) =>
   attentionNodes(nodesOf(parts)).map((n) => n.id);
 
 describe('attentionNodes', () => {
-  it('orders plan reviews, document reviews, questions, permissions, then the rest, oldest first', () => {
+  it('orders logins, plan reviews, document reviews, questions, permissions, then the rest, oldest first', () => {
     const cases = [
+      asking('T7', 'login', 9),
       asking('T5', 'agent_exited', 0),
       asking('T6', 'document_review', 8),
       asking('T1', 'question', 1),
@@ -58,7 +59,7 @@ describe('attentionNodes', () => {
         agents: cases.map((c) => c.agent),
         attention: cases.map((c) => c.item),
       }),
-    ).toEqual(['T4', 'T2', 'T6', 'T1', 'T3', 'T5']);
+    ).toEqual(['T7', 'T4', 'T2', 'T6', 'T1', 'T3', 'T5']);
   });
 
   it('ranks a node by its best item, not its oldest', () => {
