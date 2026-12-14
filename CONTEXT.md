@@ -1257,6 +1257,25 @@ agent is stopped. No surface shows a dormant item: not the node, the attention t
 `mael attention`. When an agent starts or resumes in the task, the item shows again, with no new
 item raised. An `agent_exited` item is never dormant: it reports the stop.
 A new item that a surface shows sends a **Push notification**.
+A `login` item is a **Login prompt**.
+
+**Login prompt**:
+A `login` **Attention item**: a device code that the user enters on a sign-in page, so that an
+agent gets a new token. `mael aws login` raises it on the calling agent, and clears it when the
+AWS CLI ends. The server also clears it at the expiry of the code, 10 minutes after it is raised.
+It shows the code with a Copy button, a link to the page, who to log in as, and what the login
+covers. It offers no answer and no Decline: nothing goes back to the command. It is not a
+**Decision**, and the message composer stays beside it.
+_Avoid_: Login request, auth prompt
+
+**AWS profile**:
+A profile in the host's `~/.aws/config` that a project lists under `aws: profiles:`, with an
+optional `login_as` text. The list says which profiles the project's agents may ask the user to
+log in to: `mael aws login` refuses any other. One login covers each profile of one sso-session.
+The sso-session, the account and the role come from `~/.aws/config`, never from the project
+config, because the session names differ by host. A profile is `no access` when its token is
+valid but its user may not take the role: then no login helps.
+_Avoid_: AWS account, AWS role (each is one fact of a profile)
 
 **Dismiss a review**:
 Ending a document's review with no verdict. The review bar offers it only after an approve or a

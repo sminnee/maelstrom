@@ -53,7 +53,7 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 
 ### Agents
 
-- **Agents** — runs agents, answers their waits, and counts their spend. Code: `lib/agent/`, `agent-daemon/`, `D/agent_store.py`, `D/agent_cost.py`, `D/normalise.py`, `D/external_event.py`, `D/orchestrator_data.py`, `O/daemon_bridge.py`, `O/codex_bridge.py`, `O/codex_daemon.py`, `O/agent_queue.py`, `O/transcript_log.py`, `O/loop_watch.py`, `C/agent_cli.py`, `C/agent_tui.py`, `C/agent_view.py`, `C/session_cli.py`, `U/session/`, `S/mael/`, `shared/agent-prompt.md`, `shared/claude-header.md`. Specs: none yet
+- **Agents** — runs agents, answers their waits, and counts their spend. Code: `lib/agent/`, `agent-daemon/`, `D/agent_store.py`, `D/agent_cost.py`, `D/normalise.py`, `D/external_event.py`, `D/orchestrator_data.py`, `O/daemon_bridge.py`, `O/codex_bridge.py`, `O/codex_daemon.py`, `O/agent_queue.py`, `O/transcript_log.py`, `O/loop_watch.py`, `O/logins.py`, `C/agent_cli.py`, `C/agent_tui.py`, `C/agent_view.py`, `C/session_cli.py`, `U/session/`, `S/mael/`, `shared/agent-prompt.md`, `shared/claude-header.md`. Specs: none yet
 - **Remote hosts** — delegates a launch to a second orchestrator server. Code: `O/remote_hosts.py`, `O/clients.py`, `D/ssh_target.py`. Specs: none yet
 
 ### Desk
@@ -72,7 +72,7 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 - **Operations and console** — records each slow change to the world, step by step. Code: `D/operations.py`, `D/operation_store.py`, `O/operations.py`, `U/console/`. Specs: none yet
 - **CLI** — the frame of the `mael` command, and the shell and table helpers. Code: `lib/common/`, `C/cli.py`, `C/orchestrator_client.py`, `C/json_flag.py`, `C/table_cli.py`, `C/templates/`, `D/config.py`, `D/context.py`. Specs: none yet
 - **UI shell** — the frame of the orchestrator UI: the top bar, the body, the panel, layouts and tokens. Code: `U/shell/`, `U/layout/`, `U/panel/`, `U/nav/`, `U/ui/`, `U/store/`, `U/styles/`, `U/markdown/`, `U/live/`, `U/fake/`, `U/test/`, `U/api/`, `U/selectors/`, `U/protocol/`, `U/push/`, `U/App.tsx`, `U/main.tsx`, `orchestrator-ui/public/sw.js`, `U/eventsUrl.ts`. The brand's tokens and its live reference: `orchestrator-ui/brand/`. Specs: none yet
-- **Integrations** — the clients of the outside services: Linear, Sentry, Slack, UptimeRobot and OpenAI. Code: `D/integrations/`, `C/integrations/`, `O/linear_source.py`. Specs: none yet
+- **Integrations** — the clients of the outside services: Linear, Sentry, Slack, UptimeRobot, OpenAI, and the AWS CLI's SSO login. Code: `D/integrations/`, `C/integrations/`, `O/linear_source.py`. Specs: none yet
 - **Install** — puts maelstrom on a host and keeps it up to date. Code: `D/release_bundle/`, `D/install_status.py`, `D/system_info.py`, `D/shared_dir.py`, `C/self/`, `bin/`, `U/about/`. Specs: none yet
 
 Gherkin runner: none

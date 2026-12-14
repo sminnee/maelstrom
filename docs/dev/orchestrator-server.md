@@ -2387,6 +2387,8 @@ check being missing, both answer 400 `invalid`.
 | `PATCH /api/comms/{id}` | any of `{title, content, recipients, category, project, codename, closed}` | `comm.update` | `{}` |
 | `POST /api/comms/updates` | `{}` | `comm.draftUpdates` | `{ids}`, the updates written |
 | `PATCH /api/comms/{id}/updates/{uid}` | any of `{content, sent: true}` | `comm.updateUpdate` | `{}` |
+| `POST /api/logins` | `{session?, taskId?, title, loginAs?, facts?, url, code, expiresAt}` | `login.raise` | `201 {id}`. See "Login prompts" |
+| `DELETE /api/logins/{id}` | | `login.clear` | `{}`. An unknown, cleared or other-kind id changes nothing |
 | `POST /api/desk` | `{id}`, a desk id | `desk.add` | `{}` |
 | `DELETE /api/desk/{deskId}` | the desk id, URL-encoded | `desk.remove` | `{}` |
 | `POST /api/desk/{deskId}/dismiss` | `{chain, worktreeId?}` | `desk.dismiss` | `202 {operationId}` |
@@ -2412,6 +2414,31 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/worktrees/refresh` | `project`, `branch`, both optional | `worktree.refresh` | `{}` |
 | `POST /api/operations/{id}/seen` | | `operation.seen` | `{}` |
 | `POST /api/operations/{id}/retry` | | `operation.retry` | `202 {operationId}` |
+
+## Login prompts
+
+A **Login prompt** is a `login` **Attention item** that the server raises itself. `mael aws
+login` asks for it with `POST /api/logins`, and deletes it with `DELETE /api/logins/{id}` when
+the AWS CLI ends. The code is `logins.py`.
+
+- **The caller.** The item goes on the live top-level agent whose `session` is the body's
+  `session`, else on the live agent of the body's `taskId`. A Codex agent has no session id
+  variable, so its task is the only route. No match is `unknown_id`.
+- **The refusals.** A missing `title`, `code`, `url` or `expiresAt`, a `url` that is not
+  `https`, an `expiresAt` with no zone, and a malformed `facts` list are `invalid`. So is an
+  `expiresAt` that is not after the server's clock, or is more than 15 minutes after it. The
+  expiry is the one clear that a killed command leaves, so it must come.
+- **The item.** It carries a `login` field, a `LoginDetail`: `title`, `loginAs`, `facts`,
+  `url`, `code` and `expiresAt`. Only a `login` item has the field. Its summary is
+  `<title>: enter code <code>`.
+- **The expiry.** A `loop.call_later` timer clears the item at `expiresAt`, because a killed
+  command cannot clear its own prompt. A clear cancels the timer.
+- **The pushed pattern.** The item lives in the world only. A restart loses it, and the cost is
+  one more `mael aws login`.
+
+`waiting_on_user` ranks a `login` item before each other kind: its code expires. Its **Push
+notification** opens the agent's session, not the task. The **Remote hosts** merge carries the
+item of a **Delegated agent**, `login` field and all, to the parent server.
 
 ## Attachments
 
@@ -2520,12 +2547,13 @@ The items of one task, else of one agent, go as one notification. The payload is
 | `title` | The task title, else `maelstrom` |
 | `body` | The oldest item's summary, then "and N more" |
 | `tag` | The task id, else the agent id. A newer notification with the tag replaces the older one |
-| `uri` | The **Link card** URI: `mael:doc/<id>` for a document review, else `mael:task/<project>/<id>`, else `mael:session/<agent id>` |
+| `uri` | The **Link card** URI: `mael:doc/<id>` for a document review, `mael:session/<agent id>` for a login, else `mael:task/<project>/<id>`, else `mael:session/<agent id>` |
 | `badge` | The count of shown open items |
 
 Each push has urgency `high`, a time to live of 1 day, and a `Topic` header: the first 32 hex
 characters of the tag's SHA-256. A push service keeps one push per topic, so a queued push for the
-task is replaced. Each device gets only the items of the kinds it picked.
+task is replaced. Each device gets only the items of the kinds it picked. A device also keeps the kinds it was
+offered. A kind added since then, such as `login`, is on when the device is read.
 
 A push goes only to the devices that the user is at. See "Presence".
 
