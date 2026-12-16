@@ -6,16 +6,19 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
+import yaml
+
 from mael_common.shell import run_cmd
 from mael_common.util import harden_path
+from mael_domain.config import CONFIG_FILENAME
 from mael_domain.github import run_states_argv
 from mael_domain.ports import (
     load_port_allocations,
     remove_port_allocation,
 )
+from mael_domain.project_host_check import check_project_host
 from mael_domain.worktree import (
     list_worktrees,
-    run_check_host_cmd,
     run_git,
     update_local_main_locked,
 )
@@ -569,15 +572,32 @@ def _check_editable_install(project_path: Path) -> CheckResult:
     )
 
 
-def _check_host_cmd(project_path: Path) -> CheckResult:
-    """Run the project's ``check_host_cmd`` in ``_main``: its project host check."""
-    outcome = run_check_host_cmd(project_path / MAIN_WORKTREE_FOLDER)
-    if outcome is None:
-        return CheckResult(CheckStatus.OK, "no check_host_cmd")
-    if outcome.passed:
-        return CheckResult(CheckStatus.OK, "check_host_cmd passes")
-    output = textwrap.indent(outcome.output, "    ")
-    return CheckResult(CheckStatus.WARNING, f"check_host_cmd failed:\n{output}")
+def _check_host_checks(project_path: Path) -> CheckResult:
+    """Check ``_main``'s ``host_checks:`` against this host: its project host check.
+
+    It ignores the Host check stamp. A
+    ``check_host_cmd:`` that is still set gets a warning to move it.
+    """
+    main = project_path / MAIN_WORKTREE_FOLDER
+    problems: list[str] = []
+    if _sets_check_host_cmd(main):
+        problems.append(
+            "check_host_cmd is no longer run: move its checks to host_checks:"
+        )
+    for entry in check_project_host(main, use_stamp=False).unmet:
+        problems += entry.lines()
+    if problems:
+        body = textwrap.indent("\n".join(problems), "    ")
+        return CheckResult(CheckStatus.WARNING, f"host check unmet:\n{body}")
+    return CheckResult(CheckStatus.OK, "host check met")
+
+
+def _sets_check_host_cmd(worktree: Path) -> bool:
+    try:
+        data = yaml.safe_load((worktree / CONFIG_FILENAME).read_text())
+    except (OSError, yaml.YAMLError):
+        return False
+    return isinstance(data, dict) and "check_host_cmd" in data
 
 
 def run_project_check(project_path: Path) -> ProjectCheckResult:
@@ -607,7 +627,7 @@ def run_project_check(project_path: Path) -> ProjectCheckResult:
         _check_env_markers,
         _check_secret_file_perms,
         _check_editable_install,
-        _check_host_cmd,
+        _check_host_checks,
     ]
 
     for check in checks:

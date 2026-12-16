@@ -1232,12 +1232,12 @@ class TestProjectAdd:
             f"Alpha worktree at: {tmp_path / 'proj' / 'proj-alpha'}\n"
         )
 
-    def test_a_failed_host_check_reports_and_still_exits_0(self, tmp_path):
+    def test_an_unmet_host_check_reports_and_still_exits_0(self, tmp_path):
         url = "https://github.com/org/proj.git"
         main = tmp_path / "proj" / "_main"
         main.mkdir(parents=True)
         (main / ".maelstrom.yaml").write_text(
-            "check_host_cmd: \"echo 'kubectl missing'; exit 1\"\n"
+            "host_checks:\n  - tool: definitely-missing-tool\n    hint: Ask Sam.\n"
         )
         with (
             patch("mael_cli.cli.load_global_config") as mock_config,
@@ -1249,9 +1249,10 @@ class TestProjectAdd:
 
         assert result.exit_code == 0, result.output
         assert result.output.endswith(
-            "check_host_cmd failed:\n"
-            "  kubectl missing\n"
-            "Fix it, then run: mael project check proj\n"
+            "Project host check unmet:\n"
+            "  definitely-missing-tool: definitely-missing-tool is missing\n"
+            "    Ask Sam.\n"
+            "Run `mael self check-host` to install them.\n"
         )
 
 
