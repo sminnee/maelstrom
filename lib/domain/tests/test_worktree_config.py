@@ -115,6 +115,39 @@ class TestWriteConfig:
         assert str(worktree_path) in content
         assert "app URL" not in content
 
+    def test_unmet_host_check_entries_get_a_section(self, tmp_path, monkeypatch):
+        """Each unmet entry is listed after ## Environment, with its remedy."""
+        worktree_path = tmp_path / "myproject" / "myproject-alpha"
+        worktree_path.mkdir(parents=True)
+        monkeypatch.setattr("mael_domain.ports.get_app_url", lambda *a: None)
+        monkeypatch.setattr(
+            "mael_domain.context.get_maelstrom_dir", lambda: tmp_path / "mael"
+        )
+        (worktree_path / ".maelstrom.yaml").write_text(
+            "host_checks:\n"
+            "  - tool: definitely-missing\n    install: get-it\n"
+            "  - name: sign-in\n    check: 'false'\n    hint: Sign in.\n"
+        )
+
+        result = apply_worktree_config(tmp_path / "myproject", worktree_path, "alpha")
+
+        assert [u.label for u in result.host_unmet] == ["definitely-missing", "sign-in"]
+        content = (worktree_path / ".claude" / "CLAUDE.local.md").read_text()
+        section = content.split("## Environment", 1)[1].split("## Host check", 1)[1]
+        for entry in result.host_unmet:
+            first, rest = entry.lines()
+            assert f"- {first}\n  - {rest.strip()}" in section
+
+    def test_no_unmet_entries_give_no_host_check_section(self, tmp_path, monkeypatch):
+        worktree_path = tmp_path / "myproject" / "myproject-alpha"
+        worktree_path.mkdir(parents=True)
+        monkeypatch.setattr("mael_domain.ports.get_app_url", lambda *a: None)
+
+        apply_worktree_config(tmp_path / "myproject", worktree_path, "alpha")
+
+        content = (worktree_path / ".claude" / "CLAUDE.local.md").read_text()
+        assert "## Host check" not in content
+
     def test_includes_app_url_when_available(self, tmp_path, monkeypatch):
         """Test that app URL is included when the project has a web port."""
         project_path = tmp_path / "myproject"

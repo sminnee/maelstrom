@@ -14,12 +14,14 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from mael_common.shell import run_cmd
 
 from .git_status import read_dirty_files
+from .project_host_check import UnmetEntry, check_project_host
 from .shared_dir import get_shared_dir
 from .task import DRAFT_WRITE_RULES, DRAFTS_DIR
 from .worktree_model import MAIN_BRANCH
@@ -41,10 +43,14 @@ class ConfigWrite:
 
     local_md_written: bool  # False when the header template is missing
     committed: bool
+    #: The project host check entries this host does not meet.
+    host_unmet: list[UnmetEntry]
 
 
 def apply_worktree_config(
-    project_path: Path, worktree_path: Path, worktree_name: str
+    project_path: Path,
+    worktree_path: Path,
+    worktree_name: str,
 ) -> ConfigWrite:
     """Write the worktree config, and commit the tracked files it changed.
 
@@ -54,16 +60,20 @@ def apply_worktree_config(
     uncommitted. A file that was already dirty is left out, so a user's own
     edit is never taken.
 
+    It runs the project host check, with the stamp, and ``CLAUDE.local.md``
+    lists each unmet entry, so the agent can tell the user.
+
     Args:
         project_path: Path to the project root (bare repo).
         worktree_path: Path to the worktree directory.
         worktree_name: NATO phonetic name of the worktree (e.g., "alpha").
     """
     dirty_before = _dirty_paths(worktree_path)
+    host_unmet = check_project_host(worktree_path, use_stamp=True).unmet
 
     changed: set[str] = set()
     local_md_written = _write_claude_local_md(
-        project_path, worktree_path, worktree_name
+        project_path, worktree_path, worktree_name, host_unmet
     )
     if local_md_written:
         changed |= _ensure_claude_md_import(worktree_path)
@@ -76,11 +86,16 @@ def apply_worktree_config(
     changed |= _write_agents_md(worktree_path)
 
     committed = _commit(worktree_path, changed - dirty_before)
-    return ConfigWrite(local_md_written=local_md_written, committed=committed)
+    return ConfigWrite(
+        local_md_written=local_md_written, committed=committed, host_unmet=host_unmet
+    )
 
 
 def _write_claude_local_md(
-    project_path: Path, worktree_path: Path, worktree_name: str
+    project_path: Path,
+    worktree_path: Path,
+    worktree_name: str,
+    host_unmet: Sequence[UnmetEntry] = (),
 ) -> bool:
     """Write ``.claude/CLAUDE.local.md``: the workflow header and environment.
 
@@ -108,6 +123,21 @@ def _write_claude_local_md(
         url, _ = app_url_result
         env_lines.append("")
         env_lines.append(f"The app URL is {url}")
+    if host_unmet:
+        env_lines += [
+            "",
+            "## Host check",
+            "",
+            "This host does not meet the project's host check. A command that "
+            "uses one of these items can fail. Tell the user, and give them the "
+            "install command:",
+            "",
+        ]
+        for entry in host_unmet:
+            first, *rest = entry.lines()
+            env_lines.append(f"- {first}")
+            env_lines += [f"  - {line.strip()}" for line in rest]
+        env_lines += ["", "`mael self check-host` installs each of them after a yes."]
 
     claude_dir = worktree_path / ".claude"
     claude_dir.mkdir(exist_ok=True)

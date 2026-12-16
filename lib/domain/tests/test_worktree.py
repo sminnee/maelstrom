@@ -6,7 +6,6 @@ import json
 import math
 import os
 import subprocess
-import time
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,6 +16,7 @@ import pytest
 from git_helpers import (
     advance_origin_main,
     create_commit,
+    push_to_origin_main,
     remote_tip,
     setup_git_repo,
     subjects,
@@ -59,7 +59,6 @@ from mael_domain.worktree import (
     remove_worktree,
     remove_worktree_by_path,
     rename_remote_branch,
-    run_check_host_cmd,
     run_git,
     run_git_async,
     run_install_cmd,
@@ -1179,6 +1178,49 @@ class TestSetupWorktreeForBranch:
         assert second.sync is not None
         assert second.path == first.path
         assert len(list_worktrees(git_repo_with_remote)) == before
+
+    def _push_host_checks(self, project_path: Path, tool: str) -> None:
+        """Commit a ``host_checks:`` list for ``tool`` to origin's main."""
+        push_to_origin_main(
+            project_path,
+            project_path.parent / "remote.git",
+            ".maelstrom.yaml",
+            f"host_checks:\n  - tool: {tool}\n    install: get-{tool}\n",
+        )
+
+    def test_an_unmet_host_check_is_announced_and_install_still_runs(
+        self, git_repo_with_remote, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr("mael_domain.context.get_maelstrom_dir", lambda: tmp_path)
+        self._push_host_checks(git_repo_with_remote, "definitely-missing")
+        lines: list[str] = []
+
+        with patch("mael_domain.worktree.run_install_cmd") as install:
+            result = setup_worktree_for_branch(
+                git_repo_with_remote, "test-repo", "feature/hc", announce=lines.append
+            )
+
+        assert "  definitely-missing: definitely-missing is missing" in lines
+        assert "    Install it with: get-definitely-missing" in lines
+        assert install.call_count == 1
+        local_md = (result.path / ".claude" / "CLAUDE.local.md").read_text()
+        assert "## Host check" in local_md
+
+    def test_a_reused_worktree_runs_no_host_check(
+        self, git_repo_with_remote, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr("mael_domain.context.get_maelstrom_dir", lambda: tmp_path)
+        setup_worktree_for_branch(git_repo_with_remote, "test-repo", "feature/hc-reuse")
+        self._push_host_checks(git_repo_with_remote, "definitely-missing")
+        lines: list[str] = []
+
+        result = setup_worktree_for_branch(
+            git_repo_with_remote, "test-repo", "feature/hc-reuse", announce=lines.append
+        )
+
+        # The rebase brought the unmet config in, and no check ran on it.
+        assert (result.path / ".maelstrom.yaml").exists()
+        assert not any("host check" in line for line in lines)
 
 
 class TestReclaimOrAllocatePorts:
@@ -2629,62 +2671,6 @@ class TestRunInstallCmd:
 
         status = read_install_status("proj", "bravo")
         assert status is not None and status.code == code
-
-
-class TestRunCheckHostCmd:
-    """The project host check runs in the worktree, and a hang is a failure."""
-
-    def _worktree(self, tmp_path, cmd: str | None) -> Path:
-        worktree = tmp_path / "proj" / "_main"
-        worktree.mkdir(parents=True)
-        if cmd is not None:
-            (worktree / ".maelstrom.yaml").write_text(
-                f"check_host_cmd: {json.dumps(cmd)}\n"
-            )
-        return worktree
-
-    def test_no_command_gives_none(self, tmp_path):
-        assert run_check_host_cmd(self._worktree(tmp_path, None)) is None
-
-    def test_exit_0_passes(self, tmp_path):
-        outcome = run_check_host_cmd(self._worktree(tmp_path, "exit 0"))
-        assert outcome is not None and outcome.passed
-
-    def test_a_failure_keeps_stdout_and_stderr(self, tmp_path):
-        worktree = self._worktree(tmp_path, "echo missing; echo hint >&2; exit 1")
-        outcome = run_check_host_cmd(worktree)
-        assert outcome is not None and not outcome.passed
-        assert outcome.output == "missing\nhint"
-
-    def test_it_runs_in_the_worktree(self, tmp_path):
-        worktree = self._worktree(tmp_path, "pwd; exit 1")
-        outcome = run_check_host_cmd(worktree)
-        assert outcome is not None
-        assert Path(outcome.output).resolve() == worktree.resolve()
-
-    def test_a_hang_times_out_as_a_failure(self, tmp_path):
-        start = time.monotonic()
-        outcome = run_check_host_cmd(
-            self._worktree(tmp_path, "sleep 5; true"), timeout=0.2
-        )
-        assert time.monotonic() - start < 2
-        assert outcome is not None and not outcome.passed
-        assert outcome.output == "timed out after 0.2s"
-
-    def test_a_timeout_stops_what_the_command_started(self, tmp_path):
-        # The inner sh is a grandchild: killing only the outer sh misses it.
-        worktree = self._worktree(tmp_path, "sh -c 'sleep 0.5; touch late'; true")
-        run_check_host_cmd(worktree, timeout=0.1)
-        time.sleep(0.8)
-        assert not (worktree / "late").exists()
-
-    def test_an_invalid_config_is_a_failure(self, tmp_path):
-        worktree = tmp_path / "proj" / "_main"
-        worktree.mkdir(parents=True)
-        (worktree / ".maelstrom.yaml").write_text("check_host_cmd: [unclosed\n")
-        outcome = run_check_host_cmd(worktree)
-        assert outcome is not None and not outcome.passed
-        assert outcome.output.startswith(".maelstrom.yaml is invalid:")
 
 
 def test_find_all_projects_needs_the_mael_marker(tmp_path):
