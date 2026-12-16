@@ -172,7 +172,8 @@ in the list.
 | `ChromeUserns` | On Linux with `agent-browser`, when `kernel.apparmor_restrict_unprivileged_userns` is `1`: an AppArmor profile that lets Chrome make its sandbox |
 | `TailscaleUp`, `TailscaleOperator`, `DevHost`, `DevHttps` | `tailscale up`, the operator (Linux), `dev_host:`, and `dev_https:` once the certificate issues |
 | `ShimOnPath` | Warns when `~/.local/bin` is not on the caller's PATH |
-| `ProjectHostCheck` × `project_items()` | One per project that sets `check_host_cmd`. Runs it in `_main`. Not required. The remedy is the command's output, with no fix. `cmd_check_host` adds these items after `HOST_ITEMS`, so a project's script can use the tools above |
+| `ProjectHostCheck` × `project_items()` | One per `host_checks:` entry across the projects' `_main` configs. An equal entry that two projects list is one item. Its "no" is remembered as `project:<label>`, apart from the built-in tools. Not required. The remedy is the entry's hint, then its install command (with `Tool`'s `needs` logic, through `install_remedy`). `cmd_check_host` adds these items after `HOST_ITEMS`, so a `check:` can use the tools above, then calls `stamp_projects` |
+| `ProjectConfigInvalid` | A project whose `_main` `.maelstrom.yaml` does not parse. Not required. No remedy |
 
 **The check runs before setup.** Setup renders the orchestrator unit from `dev_host:` and
 `dev_https:`, and the check sets those two keys, so it must come first. A key set after setup

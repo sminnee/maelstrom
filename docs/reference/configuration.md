@@ -29,7 +29,7 @@ Put this file in your repository root.
 | `shared_port_names` | list of string | `[]` | Legacy flat port names shared across worktrees in the project. |
 | `main_port_base` | int | — | Port base reserved for the `_main` worktree, making it the project's fixed environment. Must be 1-6552 and outside 300-999. See below. |
 | `install_cmd` | string | `""` | Command that installs dependencies. Runs on worktree creation, in the background, with its output in `~/.maelstrom/logs/<project>/<worktree>/install.log`. Also runs on `mael env start`: see [the CLI reference](cli.md). |
-| `check_host_cmd` | string | `""` | **Project host check**: a command that checks the host has the tools this project needs. See below. |
+| `host_checks` | list of map | `[]` | **Project host check**: the tools, packages and checks the host needs for this project. See below. |
 | `pre_push_cmd` | string | — | Check that runs after the last rebase and before a push. See below. |
 | `start_cmd` | string | `""` | Fallback start command when there is no `services:` block and no Procfile. |
 | `linear` | map | — | Linear settings. See below. |
@@ -97,38 +97,101 @@ ports from the pool, as a NATO worktree does. Maelstrom rejects an unknown `merg
 a `build_slots:` that is not an integer of 1 or more, when the config loads. See
 `docs/dev/build-queue.md` in the maelstrom repository.
 
-### `check_host_cmd:`
+### `host_checks:`
 
-A shell command that checks the host has what this project needs, such as a tool that
-`mael self check-host` does not check. Exit 0 means the host is ready. On a non-zero exit, the
-output must say what is missing and how to install it. Maelstrom only runs the command and shows
-its output. It installs nothing.
+The list of what the host needs for this project, such as a tool that `mael self check-host`
+does not check. Each entry says how to check the item and how to install it. Maelstrom picks the
+install command for the host's OS.
 
 ```yaml
-check_host_cmd: bin/check-host
+host_checks:
+  # A tool on PATH, with a minimum version, and a package for each OS.
+  - tool: node
+    min_version: "22"
+    brew: node
+    linux: curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
+  - tool: pdftotext
+    apt: poppler-utils
+    brew: poppler
+  - tool: kubectl
+    snap: kubectl --classic
+    brew: kubectl
+  - tool: agent-browser
+    npm: agent-browser
+  # A Linux build library: dpkg checks it. It is not checked on macOS.
+  - apt: [libssl-dev, pkg-config]
+  # A free-form install needs tool: or check:.
+  - tool: bantasy
+    install: go install github.com/sminnee/bantasy/cmd/bantasy@latest
+  # A sign-in: mael self check-host runs fix: after a yes.
+  - name: aws sign-in
+    check: aws sts get-caller-identity --profile dev
+    fix: aws sso login --profile dev
 ```
 
-```sh
-#!/bin/sh
-# bin/check-host — exit non-zero, and say why, when this host lacks a tool.
-rc=0
-command -v pdftotext >/dev/null || { echo "pdftotext missing: sudo apt-get install -y poppler-utils (macOS: brew install poppler)"; rc=1; }
-command -v kubectl   >/dev/null || { echo "kubectl missing: sudo snap install kubectl --classic (macOS: brew install kubectl)"; rc=1; }
-exit $rc
-```
+#### Entry keys
 
-The command runs with `sh -c` in the project's `_main` worktree, so it uses the main branch's
-`.maelstrom.yaml`. It has 60 seconds. A timeout counts as a failure, and stops every process the
-command started. `mael self check-host` runs it on the agents' PATH. The other two commands run it
-on your PATH.
+| Key | Value | Meaning |
+|---|---|---|
+| `name` | text | The entry's label. Default: `tool`, else the shorthand's packages. An entry with only `check:` must set it. |
+| `tool` | text | A command that must be on PATH. |
+| `min_version` | dotted version, quoted | The lowest version of `tool`, such as `"3.10"`. Maelstrom reads the first number in `<tool> --version`, such as `22.4.1`. Needs `tool`. |
+| `check` | command | A shell command that exits 0 when the item is met. It runs with `sh -c` in the worktree, with a 20 second timeout. |
+| `os` | `linux` or `darwin` | Check the entry on this OS only. |
+| `apt`, `snap`, `brew`, `cask`, `uv_tool`, `npm` | package, or list of packages | A package shorthand: it gives both the check and the install. |
+| `linux`, `darwin` | command | A free-form install command for one OS. |
+| `install` | command | A free-form install command for both OSes. |
+| `fix` | command | A command that meets the item, such as a sign-in. `mael self check-host` runs it after a yes. |
+| `hint` | text | Shown beside an unmet entry. |
 
-| Command | What a failure does |
-|---|---|
-| `mael self check-host` | Prints `✗` and the output under **Projects**. The exit code does not change. |
-| `mael project check` | A warning, so the command exits 1. |
-| `mael project add` | Prints the output after the clone. The exit code stays 0. |
+Maelstrom refuses an entry with an unknown key, two entries with one label, and an entry with
+no `tool`, no `check` and no shorthand. It refuses an unquoted decimal `min_version`, because
+YAML reads `3.10` as `3.1`. It refuses a free-form install (`install`, `linux` or
+`darwin`) without `tool` or `check`, because it cannot derive a check from a command. An entry
+may not set `apt` with `snap`, `brew` with `cask`, or more than one of `uv_tool`, `npm` and
+`install`.
 
-To stop on a missing tool before work starts, put the same check in `install_cmd`.
+#### How an entry is checked
+
+An entry is met when its `tool` is on PATH, at `min_version` or later, and its `check` exits 0.
+A version that `--version` does not show is unmet. An entry with no `tool` and no `check` asks
+the package manager of its shorthand:
+
+| Shorthand | Check | Install |
+|---|---|---|
+| `apt` (Linux) | `dpkg-query` shows each package as `install ok installed` | `sudo apt-get install -y <pkgs>` |
+| `snap` (Linux) | `snap list` with the first word of each value | `sudo snap install <pkgs>` |
+| `brew` (macOS) | `brew list --formula <pkgs>` | `brew install <pkgs>` |
+| `cask` (macOS) | `brew list --cask <pkgs>` | `brew install --cask <pkgs>` |
+| `uv_tool` | each package in `uv tool list` | `uv tool install <pkgs>` |
+| `npm` | `npm ls -g <pkgs>` | `npm install -g <pkgs>`, with `sudo` on Linux |
+
+Such an entry with no shorthand for this OS, such as `apt:` alone on macOS, is not checked on
+this OS. The install command is the first that the entry sets, in this order: `linux:` or
+`darwin:`; the OS's package shorthand; `uv_tool`, `npm` or `install:`; then `fix:`. An entry
+with none shows only its `hint:`.
+
+#### Where it runs
+
+| Command | Config | What an unmet entry does |
+|---|---|---|
+| Worktree setup (`mael add`, a task launch, an open in the UI) | The worktree's | Prints the entry and its install command, and lists it under `## Host check` in `.claude/CLAUDE.local.md`. The install still runs. |
+| `mael env reset`, `mael mv` | The worktree's | Lists it under `## Host check` in `.claude/CLAUDE.local.md`, which these commands write again. |
+| `mael self check-host` | Each project's `_main` | Prints `✗` under **Projects**, and installs after a yes. The exit code does not change. |
+| `mael project check` | `_main` | A warning, so the command exits 1. |
+| `mael project add` | `_main` | Prints the entry after the clone. The exit code stays 0. |
+
+Worktree setup checks the worktree's own config, so a branch that adds a tool is checked on that
+branch. Each write of `.claude/CLAUDE.local.md` skips the check when the **Host check stamp**, `~/.maelstrom/host-check-stamps.json`,
+holds the config's hash. The hash covers the entries and the OS. A check with no unmet entry
+adds its hash to the stamp. An unmet entry writes no stamp, so each setup checks every entry
+again until all of them pass. The other three commands always check, so a tool removed after a
+pass shows.
+
+`mael self check-host` asks once for an entry that two projects list with the same keys. Two
+entries with one label and different keys, such as two `min_version` values, are two items.
+
+`check_host_cmd:` is no longer run. `mael project check` warns a project that still sets it.
 
 ### `pre_push_cmd:`
 

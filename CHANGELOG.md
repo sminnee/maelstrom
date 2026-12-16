@@ -158,6 +158,13 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **A project lists its host needs in `host_checks:`, not in a `check_host_cmd:` script.** Each
+  entry is a tool, a package, or a check command, with its install for each OS.
+  `mael self check-host` installs a missing project tool after a yes. A new worktree prints the
+  unmet entries and lists them in `.claude/CLAUDE.local.md`, so its agent knows. A config that
+  passed is not checked again at setup. `check_host_cmd:` is no longer run:
+  `mael project check` warns a project that still sets it. See
+  [`host_checks:`](docs/reference/configuration.md#host_checks).
 - **Planners size each chain task at about 2,000–3,000 lines of new code.** Work that fits one
   task is planned as one task.
 - **The UI Sync no longer aborts on a conflict.** The rebase stays in progress, and the
