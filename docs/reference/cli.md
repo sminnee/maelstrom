@@ -48,11 +48,11 @@ The `mael project` group adds, creates, renames and lists projects.
 
 | Command | Description |
 |---|---|
-| `mael project add GIT_URL` | Clone a repository and set it up for maelstrom. Then run the project's `check_host_cmd`, and print its output when it fails. |
+| `mael project add GIT_URL` | Clone a repository and set it up for maelstrom. Then check the project's [`host_checks:`](configuration.md#host_checks), and print each unmet entry and its install command. The exit code stays 0. |
 | `mael project create NAME` | Create a GitHub repository with the maelstrom stub files, check it out, and open a worktree on `feat/start-project`. |
 | `mael project mv OLD NEW` | Rename a project and everything derived from its name. |
 | `mael project list` | List every project under the projects directory, with its path and worktree count. Reads no git status, no ports and no sessions, so it stays fast where `mael list-all` does not. Supports `mael --json project list`. |
-| `mael project check [PROJECT]` | Check one project's git layout, remotes, worktrees, ports and `.env` files, and fix the safe issues. Also run the project's `check_host_cmd`: a failure is a warning. For the host, run `mael self check-host`. |
+| `mael project check [PROJECT]` | Check one project's git layout, remotes, worktrees, ports and `.env` files, and fix the safe issues. Also check the project's `host_checks:`: an unmet entry is a warning. A `check_host_cmd:` that is still set is a warning too. For the host, run `mael self check-host`. |
 
 ```bash
 mael project add https://github.com/org/repo.git  # clone into maelstrom's layout
@@ -113,7 +113,7 @@ Run `mael project check NEW` afterwards.
 
 | Command | Description |
 |---|---|
-| `mael add [BRANCH]` | Add a worktree for `BRANCH`, and rebase `BRANCH` onto `origin/main` before the session starts. A new branch starts from `origin/main`. Recycles a closed worktree when one exists. An existing worktree for `BRANCH` is reused and rebased too, but that rebase does not push. A recycled or reused worktree gets its `.env` rebuilt; running services restart only when the `.env` changed. A failed rebuild stops a recycle, and only warns on a reuse. With no `BRANCH`, creates a fresh worktree detached at `origin/main`: there is no branch to rebase, and no worktree is recycled. |
+| `mael add [BRANCH]` | Add a worktree for `BRANCH`, and rebase `BRANCH` onto `origin/main` before the session starts. A new branch starts from `origin/main`. Recycles a closed worktree when one exists. An existing worktree for `BRANCH` is reused and rebased too, but that rebase does not push. A recycled or reused worktree gets its `.env` rebuilt; running services restart only when the `.env` changed. A failed rebuild stops a recycle, and only warns on a reuse. With no `BRANCH`, creates a fresh worktree detached at `origin/main`: there is no branch to rebase, and no worktree is recycled. A created or recycled worktree runs the project's [`host_checks:`](configuration.md#host_checks): each unmet entry is printed, and listed in `.claude/CLAUDE.local.md`. The install still runs. |
 | `mael list [PROJECT]` | List open worktrees with branch, dirty files, local commits, PR, app URL and session. Closed worktrees are named on one line under the table. Reads the orchestrator server, and fails without one or for a project it does not know. A PR cell ending in `(stale)` is the last known state. See [listing.md](../guide/listing.md) for what each column means. |
 | `mael list-all` | List worktrees across every project. Adds a `PROJECT` column, and names worktrees by folder rather than by NATO name. Reads the orchestrator server, and fails without one. `mael --json list-all` prints the server's `Worktree` entities, grouped by project. |
 | `mael close [TARGETS]...` | Sync, check the worktree is clean, then check out main. Keeps the folder, name and ports. |
@@ -1616,7 +1616,7 @@ scheduler. The OS supervisor runs all three: launchd on macOS, systemd user unit
 | Command | Description |
 |---|---|
 | `mael self setup` | Bring this host to the state the current [release bundle](../../CONTEXT.md) wants. `install.sh` runs it after each install. Run it yourself to repair a host. Every step is safe to repeat. See below. |
-| `mael self check-host` | Check this host's tools, sign-ins, git identity, Docker, browser tool, Tailscale and secret file permissions, and offer to fix each. `install.sh` runs it with `--quiet` on each install. Every step is safe to repeat. See below. |
+| `mael self check-host` | Check this host's tools, sign-ins, git identity, Docker, browser tool, Tailscale, secret file permissions, and each project's [`host_checks:`](configuration.md#host_checks), and offer to fix each. `install.sh` runs it with `--quiet` on each install. Every step is safe to repeat. See below. |
 | `mael self update` | Install the latest release, then run its setup. See below. |
 | `mael self status` | Report the release and its component versions, each host service and the scheduler (loaded, pid, last exit, log), the `mael` shim, and the last update job. |
 | `mael self uninstall` | Remove the host services, the scheduler and the `mael` shim. Keeps `~/.maelstrom/install` and the Task tracker. On macOS, it also clears a repeating `pmset` wake an older scheduler set, and asks for sudo only if one is set. |
@@ -1718,9 +1718,11 @@ The check runs these steps in order:
     `dev_host:` is unset, and notes `dev_https:` for a parent UI served over HTTPS. See
     [Remote hosts](configuration.md#remote-hosts). The item is optional.
 11. **PATH.** It warns when `~/.local/bin` is not on your PATH.
-12. **Projects.** For each project that sets `check_host_cmd`, it runs the command in `_main`.
-    A failure prints the command's output. It is not a required item, and there is no fix to
-    offer. See [`check_host_cmd:`](configuration.md#check_host_cmd).
+12. **Projects.** It checks each entry of each project's `host_checks:`, in `_main`. For a
+    missing entry, it prints the install command, and installs after a yes. No project item is
+    required. A project whose `.maelstrom.yaml` does not parse is an unmet item that names the
+    error. When a project has no unmet entry, its config hash goes into the Host check stamp.
+    See [`host_checks:`](configuration.md#host_checks).
 
 Without a terminal, the check asks nothing. It runs only the secret-file fix, which only narrows a
 mode. It looks up tools on the host services' PATH.

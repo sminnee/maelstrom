@@ -1954,10 +1954,16 @@ which checks one project.
 _Avoid_: doctor, host doctor
 
 **Project host check**:
-The project's `check_host_cmd`. It checks that the host has what the project needs, such as a
-tool that the **Host check** does not cover. Maelstrom only runs it, in `_main`, and shows its
-output.
-_Avoid_: host check (that is `mael self check-host`)
+The project's `host_checks:` list in `.maelstrom.yaml`: each tool, package or check command that
+the host needs for the project, and how to install it. Worktree setup, `mael project check`,
+`mael project add` and the **Host check** check it. Only the **Host check** installs, after a yes.
+_Avoid_: host check (that is `mael self check-host`), check_host_cmd (no longer run)
+
+**Host check stamp**:
+The config hashes of the **Project host checks** that passed on this host, in
+`~/.maelstrom/host-check-stamps.json`. Worktree setup skips a config whose hash it holds. The hash
+covers the entries and the OS, so a branch that adds an entry is checked again.
+_Avoid_: cache, marker
 
 **Core plugin**:
 The `maelstrom` plugin in `shared/plugins/`: the skills the orchestrator launches by name and the
