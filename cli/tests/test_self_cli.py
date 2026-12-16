@@ -4,9 +4,11 @@ The supervisor and the commands it would run are fakes, so nothing reaches
 launchd or systemd. ``tests/test_release_bundle.py`` installs a real bundle.
 """
 
+import json
 import os
 import sqlite3
 import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -15,6 +17,11 @@ from self_cli_support import FakeSupervisor
 
 from mael_cli.cli import cli
 from mael_cli.self.production import Production, agent_path
+from mael_domain.project_host_check import (
+    STAMP_FILENAME,
+    config_hash,
+    parse_host_checks,
+)
 from mael_domain.release_bundle.update_job import UpdateRecord, write_record
 
 
@@ -72,12 +79,22 @@ def test_check_host_without_a_tty_probes_the_agents_path(host, monkeypatch):
     caller_path = os.environ["PATH"]
     monkeypatch.setenv("PATH", caller_path)
 
-    # A project's check runs last, on the same PATH.
+    # A project's check runs last, on the same PATH, in its _main.
     project = home / "Projects" / "astro"
     (project / "_main").mkdir(parents=True)
     (project / ".mael").touch()
     (project / "_main" / ".maelstrom.yaml").write_text(
-        "check_host_cmd: 'echo \"$PATH\"; exit 1'\n"
+        "host_checks:\n"
+        "  - name: path\n"
+        "    check: 'echo \"$PATH\" > seen; exit 1'\n"
+        "    hint: Fix the PATH.\n"
+    )
+    # A project whose entries all pass is stamped.
+    met = home / "Projects" / "talk"
+    (met / "_main").mkdir(parents=True)
+    (met / ".mael").touch()
+    (met / "_main" / ".maelstrom.yaml").write_text(
+        "host_checks:\n  - {name: ok, check: 'true'}\n"
     )
 
     result = mael("check-host")
@@ -87,9 +104,13 @@ def test_check_host_without_a_tty_probes_the_agents_path(host, monkeypatch):
     assert probed == {agent_path(Production(home), caller_path)}
     projects = result.output.split("Projects:\n", 1)[1]
     assert projects.startswith(
-        "  ✗ astro: check_host_cmd failed\n"
-        f"    {agent_path(Production(home), caller_path)}\n"
+        '  ✗ `echo "$PATH" > seen; exit 1` failed (astro)\n    Fix the PATH.\n'
     )
+    seen = (project / "_main" / "seen").read_text().strip()
+    assert seen == agent_path(Production(home), caller_path)
+    stamps = json.loads((home / ".maelstrom" / STAMP_FILENAME).read_text())
+    ok = parse_host_checks([{"name": "ok", "check": "true"}])
+    assert list(stamps) == [config_hash(ok, sys.platform)]
 
 
 def test_update(host):

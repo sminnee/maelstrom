@@ -6,20 +6,32 @@ The check works through :data:`HOST_ITEMS`. See ``docs/dev/host-services.md``.
 import getpass
 import json
 import os
-import textwrap
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
+import yaml
+
 from mael_agent.agent_transport import DaemonPaths
 from mael_common.util import harden_path
+from mael_domain.config import load_config_or_default
 from mael_domain.context import read_config_key, remove_config_key, set_config_key
 from mael_domain.dev_cert import DevCertError, ensure_dev_cert
 from mael_domain.language_servers import LANGUAGE_SERVERS
 from mael_domain.ports import ALLOCATIONS_FILENAME
+from mael_domain.project_host_check import (
+    HostCheckEntry,
+    add_stamp,
+    applies_on,
+    check_entry,
+    config_hash,
+    install_command,
+    install_needs,
+    run_bounded,
+)
 from mael_domain.shared_dir import get_shared_dir
-from mael_domain.worktree import HostCheckOutcome, find_all_projects, run_check_host_cmd
+from mael_domain.worktree import find_all_projects
 from mael_domain.worktree_model import MAIN_WORKTREE_FOLDER
 
 from .host_service import Run
@@ -89,6 +101,11 @@ class HostCheckItem:
     #: The name the item is reported and remembered by.
     name: str
 
+    @property
+    def declined_name(self) -> str:
+        """The name a "no" is remembered by."""
+        return self.name
+
     def applies(self, host: "HostCheck") -> bool:
         return True
 
@@ -154,33 +171,38 @@ class Tool(HostCheckItem):
         command = self.command(host.platform)
         if command is None:
             return Remedy("It ships with macOS.")
-        hint = f"Install it with:\n      {command}"
-        if host.lacks_brew(command):
-            return Remedy(f"{hint}\n    That needs Homebrew, above.")
-        needed = _TOOLS[self.needs] if self.needs else None
-        if needed is None or host.which(needed.name):
-            return Remedy(
-                hint,
-                fix=lambda: host.run_interactive(["sh", "-c", command]),
-                question=f"Install {self.name}?",
-            )
-        needed_command = needed.command(host.platform)
-        if needed_command is None or host.lacks_brew(needed_command):
-            return Remedy(
-                f"{hint}\n    That needs {needed.name}, which is missing too."
-            )
+        return install_remedy(host, self.name, command, self.needs)
 
-        def fix() -> None:
-            host.run_interactive(["sh", "-c", needed_command])
-            if host.which(needed.name):
-                host.run_interactive(["sh", "-c", command])
 
+def install_remedy(
+    host: "HostCheck", name: str, command: str, needs: str | None
+) -> Remedy:
+    """Install ``name`` with ``command`` after a yes, and ``needs`` first if missing."""
+    hint = f"Install it with:\n      {command}"
+    if host.lacks_brew(command):
+        return Remedy(f"{hint}\n    That needs Homebrew, above.")
+    needed = _TOOLS[needs] if needs else None
+    if needed is None or host.which(needed.name):
         return Remedy(
-            f"{hint}\n    That needs {needed.name}, which is missing too:\n"
-            f"      {needed_command}",
-            fix=fix,
-            question=f"Install {needed.name}, then {self.name}?",
+            hint,
+            fix=lambda: host.run_interactive(["sh", "-c", command]),
+            question=f"Install {name}?",
         )
+    needed_command = needed.command(host.platform)
+    if needed_command is None or host.lacks_brew(needed_command):
+        return Remedy(f"{hint}\n    That needs {needed.name}, which is missing too.")
+
+    def fix() -> None:
+        host.run_interactive(["sh", "-c", needed_command])
+        if host.which(needed.name):
+            host.run_interactive(["sh", "-c", command])
+
+    return Remedy(
+        f"{hint}\n    That needs {needed.name}, which is missing too:\n"
+        f"      {needed_command}",
+        fix=fix,
+        question=f"Install {needed.name}, then {name}?",
+    )
 
 
 class SecretFiles(HostCheckItem):
@@ -735,52 +757,124 @@ class ShimOnPath(HostCheckItem):
 
 
 @dataclass(frozen=True)
-class ProjectHostCheck(HostCheckItem):
-    """A project's ``check_host_cmd``, run in its ``_main`` worktree.
+class ProjectNeed:
+    """One project's ``host_checks:`` entry, and the worktree it is checked in."""
 
-    Optional, with no fix: see ``docs/dev/host-services.md``.
+    project: str
+    worktree: Path
+    entry: HostCheckEntry
+
+
+@dataclass(frozen=True)
+class ProjectHostCheck(HostCheckItem):
+    """One ``host_checks:`` entry, for each project whose ``_main`` lists it.
+
+    Optional: see ``docs/dev/host-services.md``.
     """
 
     section: ClassVar[str] = "Projects"
 
-    project: str
-    #: The project's ``_main`` worktree.
-    path: Path
-    #: The outcome ``applies`` got, so the command runs once per check.
-    _outcome: dict[str, HostCheckOutcome] = field(
-        default_factory=dict, compare=False, repr=False
-    )
+    needs: tuple[ProjectNeed, ...]
+    #: Whether the last check met the entry, for :func:`stamp_projects`.
+    _met: dict[str, bool] = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def name(self) -> str:  # type: ignore[override]
-        return f"{self.project} host check"
+        return self.needs[0].entry.label
+
+    @property
+    def declined_name(self) -> str:
+        # Apart from the built-in tools: a "no" to a project's node is not a
+        # "no" to maelstrom's own node.
+        return f"project:{self.name}"
+
+    @property
+    def projects(self) -> str:
+        return ", ".join(n.project for n in self.needs)
 
     def applies(self, host: "HostCheck") -> bool:
-        outcome = run_check_host_cmd(self.path)
-        if outcome is None:
-            return False
-        self._outcome["last"] = outcome
-        return True
+        return applies_on(self.needs[0].entry, host.platform)
 
     def check(self, host: "HostCheck") -> Finding:
-        if self._outcome["last"].passed:
-            return Finding(True, f"{self.project}: check_host_cmd passes")
-        return Finding(False, f"{self.project}: check_host_cmd failed")
+        first = self.needs[0]
+        finding = check_entry(
+            first.entry, first.worktree, host.which, run_bounded, host.platform
+        )
+        self._met["last"] = finding.met
+        return Finding(finding.met, f"{finding.text} ({self.projects})")
 
     def remedy(self, host: "HostCheck") -> Remedy | None:
-        output = self._outcome["last"].output
-        if not output:
-            return None
-        # The loop indents the first line; the rest line up under it.
-        return Remedy(textwrap.indent(output, "    ").lstrip())
+        entry = self.needs[0].entry
+        command = install_command(entry, host.platform)
+        if command is None:
+            return Remedy(entry.hint) if entry.hint else None
+        remedy = install_remedy(
+            host, self.name, command, install_needs(entry, host.platform)
+        )
+        if entry.hint:
+            return Remedy(
+                f"{entry.hint}\n    {remedy.hint}", remedy.fix, remedy.question
+            )
+        return remedy
 
 
-def project_items(projects_dir: Path) -> list[ProjectHostCheck]:
-    """One host check item per project under ``projects_dir``."""
-    return [
-        ProjectHostCheck(project=p.name, path=p / MAIN_WORKTREE_FOLDER)
-        for p in find_all_projects(projects_dir)
-    ]
+@dataclass(frozen=True)
+class ProjectConfigInvalid(HostCheckItem):
+    """A project whose ``.maelstrom.yaml`` cannot be read, so it has no entries."""
+
+    section: ClassVar[str] = "Projects"
+
+    project: str
+    error: str
+
+    @property
+    def name(self) -> str:  # type: ignore[override]
+        return f"{self.project} config"
+
+    def check(self, host: "HostCheck") -> Finding:
+        return Finding(
+            False, f"{self.project}: .maelstrom.yaml is invalid: {self.error}"
+        )
+
+
+def project_items(projects_dir: Path) -> list[HostCheckItem]:
+    """One item per ``host_checks:`` entry across the projects under ``projects_dir``.
+
+    An equal entry that two projects list is one item, which names both. Two
+    entries with one label and different keys, such as two ``min_version``
+    values, stay two items: each project is stamped on its own entry.
+    """
+    items: list[HostCheckItem] = []
+    needs: dict[HostCheckEntry, list[ProjectNeed]] = {}
+    for project in find_all_projects(projects_dir):
+        worktree = project / MAIN_WORKTREE_FOLDER
+        try:
+            entries = load_config_or_default(worktree).host_checks
+        except (yaml.YAMLError, ValueError) as e:
+            items.append(ProjectConfigInvalid(project.name, str(e)))
+            continue
+        for entry in entries:
+            needs.setdefault(entry, []).append(
+                ProjectNeed(project.name, worktree, entry)
+            )
+    items += [ProjectHostCheck(tuple(n)) for n in needs.values()]
+    return items
+
+
+def stamp_projects(items: Sequence[HostCheckItem], platform: str) -> None:
+    """Add each project whose checked entries were all met to the Host check stamp."""
+    entries: dict[str, list[HostCheckEntry]] = {}
+    failed: set[str] = set()
+    for item in items:
+        if not isinstance(item, ProjectHostCheck):
+            continue
+        for need in item.needs:
+            entries.setdefault(need.project, []).append(need.entry)
+            if item._met.get("last") is False:
+                failed.add(need.project)
+    for project, project_entries in entries.items():
+        if project not in failed:
+            add_stamp(config_hash(project_entries, platform))
 
 
 #: In install order: a tool comes after the tool its command needs.
@@ -959,7 +1053,7 @@ class HostCheck:
                 self._say(f"  ✓ {finding.text}")
             return True
         declined = declined_items(self.prod.config)
-        if self.quiet and not item.required and item.name in declined:
+        if self.quiet and not item.required and item.declined_name in declined:
             return False
         self._say(f"  ✗ {finding.text}")
         remedy = item.remedy(self)
@@ -974,10 +1068,10 @@ class HostCheck:
             # Only an answer is remembered: without a tty, no one said no.
             if not self.confirm(remedy.question):
                 if not item.required:
-                    _write_declined(self.prod.config, declined | {item.name})
+                    _write_declined(self.prod.config, declined | {item.declined_name})
                 return False
-            if item.name in declined:
-                _write_declined(self.prod.config, declined - {item.name})
+            if item.declined_name in declined:
+                _write_declined(self.prod.config, declined - {item.declined_name})
         remedy.fix()
         after = item.check(self)
         self._say(f"  {'✓' if after.met else '✗'} {after.text}")
