@@ -1,5 +1,6 @@
 """Tests for mael_domain.config module."""
 
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,6 +20,7 @@ from mael_domain.config import (
     service_port_names,
     shared_service_port_names,
 )
+from mael_domain.project_host_check import HostCheckEntry
 
 
 class TestMaelstromConfig:
@@ -37,14 +39,12 @@ class TestMaelstromConfig:
             "port_names": ["FRONTEND", "SERVER", "DB"],
             "start_cmd": "ult",
             "install_cmd": "npm install",
-            "check_host_cmd": "bin/check-host",
             "pre_push_cmd": "bin/pre-push-gates",
         }
         config = MaelstromConfig.from_dict(data)
         assert config.port_names == ["FRONTEND", "SERVER", "DB"]
         assert config.start_cmd == "ult"
         assert config.install_cmd == "npm install"
-        assert config.check_host_cmd == "bin/check-host"
         assert config.pre_push_cmd == "bin/pre-push-gates"
 
     def test_from_dict_partial(self):
@@ -61,7 +61,7 @@ class TestMaelstromConfig:
         assert config.port_names == []
         assert config.start_cmd == ""
         assert config.install_cmd == ""
-        assert config.check_host_cmd == ""
+        assert config.host_checks == []
         assert config.pre_push_cmd is None
 
     def test_from_dict_uptimerobot_monitors(self):
@@ -250,6 +250,135 @@ class TestTaskSkills:
     def test_a_value_that_is_not_a_list_is_refused(self, tmp_path):
         with pytest.raises(ValueError, match="task_skills"):
             self._load(tmp_path, "task_skills: provision-project\n")
+
+
+class TestHostChecks:
+    """`host_checks:` lists what the host needs for the project."""
+
+    def test_entries_are_read_in_file_order(self):
+        config = MaelstromConfig.from_dict(
+            {
+                "host_checks": [
+                    {
+                        "tool": "node",
+                        "min_version": 22,
+                        "brew": "node",
+                        "apt": "nodejs",
+                    },
+                    {"apt": ["libssl-dev", "pkg-config"]},
+                    {
+                        "name": "aws sign-in",
+                        "check": "aws sts get-caller-identity",
+                        "hint": "Run aws sso login.",
+                    },
+                ]
+            }
+        )
+        assert config.host_checks == [
+            HostCheckEntry(
+                label="node",
+                tool="node",
+                min_version="22",
+                brew=("node",),
+                apt=("nodejs",),
+            ),
+            HostCheckEntry(
+                label="libssl-dev pkg-config", apt=("libssl-dev", "pkg-config")
+            ),
+            HostCheckEntry(
+                label="aws sign-in",
+                check="aws sts get-caller-identity",
+                hint="Run aws sso login.",
+            ),
+        ]
+
+    def test_a_config_that_sets_check_host_cmd_still_loads(self):
+        config = MaelstromConfig.from_dict({"check_host_cmd": "bin/check-host"})
+        assert config.host_checks == []
+
+    def test_a_free_form_install_with_tool_is_accepted(self):
+        (entry,) = MaelstromConfig.from_dict(
+            {"host_checks": [{"tool": "bantasy", "install": "go install x@latest"}]}
+        ).host_checks
+        assert entry.install == "go install x@latest"
+
+    @pytest.mark.parametrize(
+        ("entries", "refusal"),
+        [
+            pytest.param("node", "must be a list", id="not-a-list"),
+            pytest.param(["node"], "must be a mapping", id="entry-not-a-mapping"),
+            pytest.param(
+                [{"tool": "node", "pkg": "x"}], "unknown keys: pkg", id="unknown-key"
+            ),
+            pytest.param(
+                [{"name": "x", "hint": "y"}],
+                "needs tool, check, or a package",
+                id="no-check-no-shorthand",
+            ),
+            pytest.param(
+                [{"apt": "a", "install": "curl x | sh"}],
+                "free-form install",
+                id="free-form-no-check",
+            ),
+            pytest.param(
+                [{"brew": "a", "linux": "curl x | sh"}],
+                "free-form install",
+                id="linux-no-check",
+            ),
+            pytest.param([{"check": "true"}], "needs a name", id="check-without-name"),
+            pytest.param(
+                [{"tool": "a"}, {"name": "a", "check": "true"}],
+                "repeats an earlier entry",
+                id="repeated-label",
+            ),
+            pytest.param(
+                [{"tool": "a", "apt": "a", "snap": "a"}],
+                "both apt and snap",
+                id="apt-and-snap",
+            ),
+            pytest.param(
+                [{"tool": "a", "brew": "a", "cask": "a"}],
+                "both brew and cask",
+                id="brew-and-cask",
+            ),
+            pytest.param(
+                [{"tool": "a", "npm": "a", "uv_tool": "a"}],
+                "more than one of",
+                id="npm-and-uv-tool",
+            ),
+            pytest.param(
+                [{"tool": "a", "npm": "a", "install": "x"}],
+                "more than one of",
+                id="npm-and-install",
+            ),
+            pytest.param(
+                [{"tool": "a", "os": "windows"}], "os must be one of", id="unknown-os"
+            ),
+            pytest.param(
+                [{"tool": "a", "min_version": "v2"}],
+                "must be a dotted version",
+                id="bad-min-version",
+            ),
+            # YAML reads an unquoted 3.10 as 3.1.
+            pytest.param(
+                [{"tool": "a", "min_version": 3.1}], "quote it", id="float-min-version"
+            ),
+            pytest.param(
+                [{"name": "a", "apt": "a", "min_version": "2"}],
+                "which needs tool",
+                id="min-version-no-tool",
+            ),
+            pytest.param(
+                [{"tool": "a", "apt": []}],
+                "apt must be a package name",
+                id="empty-package-list",
+            ),
+            pytest.param([{"tool": ""}], "must be non-empty", id="empty-tool"),
+        ],
+    )
+    def test_a_malformed_entry_is_refused(self, entries, refusal):
+        with pytest.raises(ValueError, match=f"host_checks.*{re.escape(refusal)}"):
+            MaelstromConfig.from_dict({"host_checks": entries})
 
 
 class TestAwsProfiles:
