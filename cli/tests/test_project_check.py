@@ -1,8 +1,10 @@
 """Tests for mael project check functionality."""
 
+import json
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -18,12 +20,13 @@ from git_helpers import (
 
 from mael_cli.project_check import (
     CheckStatus,
-    _check_host_cmd,
+    _check_host_checks,
     _check_port_allocations,
     _check_secret_file_perms,
     run_project_check,
 )
 from mael_domain.ports import load_port_allocations, record_port_allocation
+from mael_domain.project_host_check import add_stamp, config_hash, parse_host_checks
 from mael_domain.worktree import UpdateMainResult, WorktreeInfo, update_local_main
 
 
@@ -808,22 +811,46 @@ class TestCheckChecksReadable:
         assert "reach" in result.message
 
 
-class TestCheckHostCmd:
-    """The project host check runs in ``_main`` and warns when it fails."""
+class TestCheckHostChecks:
+    """The project host check checks ``_main``'s ``host_checks:`` and warns when unmet."""
 
-    def test_no_command_is_ok(self, tmp_path):
+    def test_no_host_checks_is_ok(self, tmp_path):
         (tmp_path / "_main").mkdir()
-        result = _check_host_cmd(tmp_path)
+        result = _check_host_checks(tmp_path)
         assert result.status == CheckStatus.OK
-        assert result.message == "no check_host_cmd"
 
-    def test_a_failure_is_a_project_check_warning(self):
+    def test_an_unmet_entry_is_a_project_check_warning(self):
         tmpdir, project_path = _create_project_repo()
         with tmpdir:
             (project_path / "_main" / ".maelstrom.yaml").write_text(
-                "check_host_cmd: \"echo 'kubectl missing'; exit 1\"\n"
+                "host_checks:\n  - tool: definitely-missing-tool\n    install: get-foo\n"
             )
             result = run_project_check(project_path)
-        [check] = [c for c in result.checks if c.name == "host_cmd"]
+        [check] = [c for c in result.checks if c.name == "host_checks"]
         assert check.status == CheckStatus.WARNING
-        assert check.message == "check_host_cmd failed:\n    kubectl missing"
+        assert check.message == (
+            "host check unmet:\n"
+            "    definitely-missing-tool: definitely-missing-tool is missing\n"
+            "      Install it with: get-foo"
+        )
+
+    def test_a_stamped_config_is_checked_again(self, tmp_path, monkeypatch):
+        """A tool removed after a pass shows: the stamp is ignored."""
+        monkeypatch.setattr(
+            "mael_domain.context.get_maelstrom_dir", lambda: tmp_path / "mael"
+        )
+        entries = [{"tool": "definitely-missing-tool", "install": "get-foo"}]
+        add_stamp(config_hash(parse_host_checks(entries), sys.platform))
+        (tmp_path / "_main").mkdir()
+        (tmp_path / "_main" / ".maelstrom.yaml").write_text(
+            json.dumps({"host_checks": entries})
+        )
+        result = _check_host_checks(tmp_path)
+        assert result.status == CheckStatus.WARNING
+
+    def test_check_host_cmd_gets_a_warning_to_move_it(self, tmp_path):
+        (tmp_path / "_main").mkdir()
+        (tmp_path / "_main" / ".maelstrom.yaml").write_text("check_host_cmd: bin/x\n")
+        result = _check_host_checks(tmp_path)
+        assert result.status == CheckStatus.WARNING
+        assert "move its checks to host_checks:" in result.message

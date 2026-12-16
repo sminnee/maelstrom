@@ -32,6 +32,7 @@ from mael_domain.github_model import GitHubError, PrState, PrStatus
 from mael_domain.list_all import session_display
 from mael_domain.notebook_root import NOTEBOOK_ROOT_ENV, NotebookRootUnset
 from mael_domain.ports import get_app_url
+from mael_domain.project_host_check import check_project_host
 from mael_domain.protocol import Project, Worktree
 from mael_domain.state_db.types import StateDbError
 from mael_domain.worktree import (
@@ -45,7 +46,6 @@ from mael_domain.worktree import (
     list_worktrees,
     rebase_worktree,
     rebase_worktree_with_autorepair,
-    run_check_host_cmd,
     setup_worktree_for_branch,
     sync_worktree,
     sync_worktree_with_autorepair,
@@ -226,12 +226,15 @@ def cmd_add_project(git_url, projects_dir):
         click.echo(f"Alpha worktree at: {project_path / alpha_folder}")
     except Exception as e:
         raise click.ClickException(str(e))
-    # The clone succeeded, so a failed project host check only reports.
-    outcome = run_check_host_cmd(project_path / MAIN_WORKTREE_FOLDER)
-    if outcome is not None and not outcome.passed:
-        click.echo("check_host_cmd failed:")
-        click.echo(textwrap.indent(outcome.output, "  "))
-        click.echo(f"Fix it, then run: mael project check {project_path.name}")
+    # The clone succeeded, so an unmet project host check only reports.
+    unmet = check_project_host(
+        project_path / MAIN_WORKTREE_FOLDER, use_stamp=False
+    ).unmet
+    if unmet:
+        click.echo("Project host check unmet:")
+        for entry in unmet:
+            click.echo(textwrap.indent("\n".join(entry.lines()), "  "))
+        click.echo("Run `mael self check-host` to install them.")
 
 
 @project_cli.command("create")
