@@ -21,10 +21,16 @@ from mael_cli.self.host_check import (
     chrome_profile_text,
     declined_items,
     project_items,
+    stamp_projects,
 )
 from mael_cli.self.production import Production
 from mael_domain.dev_cert import DevCertError
 from mael_domain.language_servers import LANGUAGE_SERVERS
+from mael_domain.project_host_check import (
+    STAMP_FILENAME,
+    config_hash,
+    parse_host_checks,
+)
 
 PLATFORMS = ["darwin", "linux"]
 #: A met host: every tool on the default list, and the package manager.
@@ -77,6 +83,8 @@ class FakeHost:
     userns_restricted: str = "0"
     asked: list[str] = field(default_factory=list)
     ran: list[str] = field(default_factory=list)
+    #: The project items the last check ran.
+    project_checks: list = field(default_factory=list)
     output: list[str] = field(default_factory=list)
 
     def which(self, name: str) -> str | None:
@@ -184,6 +192,7 @@ class FakeHost:
             self.install_practices("codex")
         if self.skill:
             self.install_skill()
+        self.project_checks = project_items(projects) if projects else []
         return HostCheck(
             prod=Production(self.home),
             platform=self.platform,
@@ -202,7 +211,7 @@ class FakeHost:
             issue_cert=self.issue_cert,
             codex_home=None,
             etc=self.home / "etc",
-            items=(*HOST_ITEMS, *(project_items(projects) if projects else ())),
+            items=(*HOST_ITEMS, *self.project_checks),
         )()
 
     @property
@@ -755,42 +764,116 @@ def test_chrome_glob_covers_every_home_under_home(home_dir, glob):
     assert chrome_glob(Path(home_dir)) == glob
 
 
-def make_project(projects: Path, name: str, check_host_cmd: str | None) -> None:
+def make_project(projects: Path, name: str, host_checks: list | None) -> None:
     main = projects / name / "_main"
     main.mkdir(parents=True)
     (projects / name / ".mael").touch()
-    if check_host_cmd is not None:
+    if host_checks is not None:
         (main / ".maelstrom.yaml").write_text(
-            f"check_host_cmd: {json.dumps(check_host_cmd)}\n"
+            json.dumps({"host_checks": host_checks}) + "\n"
         )
 
 
-def test_a_failing_project_check_shows_its_output_and_does_not_fail(home):
+def test_a_missing_project_tool_installs_after_a_yes(home):
     projects = home / "Projects"
-    make_project(projects, "astro", "echo 'pdftotext missing'; exit 1")
+    make_project(projects, "astro", [{"tool": "pdftotext", "brew": "poppler"}])
     host = FakeHost(home)
+    host.installs = {"brew install poppler": "pdftotext"}
 
     assert host.check(projects=projects) == []
-    assert host.output[-4:-1] == [
-        "Projects:",
-        "  ✗ astro: check_host_cmd failed",
-        "    pdftotext missing",
-    ]
-    assert host.asked == []
-    assert host.text.endswith("every required item is met.")
+    assert "  ✗ pdftotext is missing (astro)" in host.output
+    assert host.asked[-1] == "Install pdftotext?"
+    assert host.ran == ["brew install poppler"]
+    assert "  ✓ pdftotext (astro)" in host.output
 
 
-def test_a_passing_project_check_is_hidden_under_quiet(home):
+def test_a_no_to_a_project_tool_does_not_fail_the_check(home):
     projects = home / "Projects"
-    make_project(projects, "astro", "exit 0")
+    make_project(projects, "astro", [{"tool": "pdftotext", "brew": "poppler"}])
+    host = FakeHost(home, answer=False)
+
+    assert host.check(projects=projects) == []
+    assert host.ran == []
+    assert host.text.endswith("every required item is met.")
+    # Apart from the built-in items, so it does not quiet maelstrom's own tool.
+    assert declined_items(host.config) == {"project:pdftotext"}
+
+
+def test_a_met_project_tool_is_hidden_under_quiet(home):
+    projects = home / "Projects"
+    make_project(projects, "astro", [{"tool": "git"}])
     host = FakeHost(home)
 
     host.check(projects=projects)
-    assert "  ✓ astro: check_host_cmd passes" in host.output
+    assert "  ✓ git (astro)" in host.output
 
     quiet = FakeHost(home)
     quiet.check(quiet=True, projects=projects)
     assert "astro" not in quiet.text
+
+
+def test_an_equal_entry_in_two_projects_is_asked_once(home):
+    projects = home / "Projects"
+    make_project(projects, "astro", [{"tool": "pdftotext", "brew": "poppler"}])
+    make_project(projects, "talk", [{"tool": "pdftotext", "brew": "poppler"}])
+    host = FakeHost(home, answer=False)
+
+    host.check(projects=projects)
+
+    assert host.asked.count("Install pdftotext?") == 1
+    assert "  ✗ pdftotext is missing (astro, talk)" in host.output
+
+
+def test_one_label_with_different_keys_is_two_items(home):
+    """Each project is checked, and stamped, on its own entry."""
+    projects = home / "Projects"
+    make_project(projects, "astro", [{"tool": "pdftotext", "brew": "poppler"}])
+    make_project(projects, "talk", [{"tool": "pdftotext", "brew": "poppler-x"}])
+    host = FakeHost(home, answer=False)
+
+    host.check(projects=projects)
+
+    assert host.asked.count("Install pdftotext?") == 2
+    assert "  ✗ pdftotext is missing (astro)" in host.output
+    assert "  ✗ pdftotext is missing (talk)" in host.output
+
+
+def test_a_check_entry_runs_its_fix_after_a_yes(home):
+    projects = home / "Projects"
+    make_project(
+        projects, "astro", [{"name": "sign-in", "check": "false", "fix": "log-in"}]
+    )
+    host = FakeHost(home)
+
+    host.check(projects=projects)
+
+    assert host.asked[-1] == "Install sign-in?"
+    assert host.ran == ["log-in"]
+
+
+def test_an_invalid_project_config_is_an_unmet_item(home):
+    projects = home / "Projects"
+    make_project(projects, "astro", [{"tool": "pdftotext", "pkg": "x"}])
+    host = FakeHost(home)
+
+    host.check(projects=projects)
+
+    assert any(
+        line.startswith("  ✗ astro: .maelstrom.yaml is invalid") for line in host.output
+    )
+
+
+def test_a_pass_stamps_each_project(home):
+    projects = home / "Projects"
+    make_project(projects, "astro", [{"tool": "git"}])
+    make_project(projects, "talk", [{"tool": "pdftotext"}])
+    host = FakeHost(home, answer=False)
+
+    host.check(projects=projects)
+    stamp_projects(host.project_checks, "darwin")
+
+    stamps = json.loads((home / ".maelstrom" / STAMP_FILENAME).read_text())
+    assert list(stamps) == [config_hash(parse_host_checks([{"tool": "git"}]), "darwin")]
 
 
 def test_a_project_without_a_check_does_not_show(home):

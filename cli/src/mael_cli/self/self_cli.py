@@ -24,12 +24,13 @@ from mael_domain.context import (
     load_global_config,
     set_update_channel,
 )
+from mael_domain.project_host_check import os_of
 from mael_domain.release_bundle.layout import ManifestError, current_manifest
 from mael_domain.release_bundle.update_job import read_record, update_lock
 from mael_domain.state_db.types import StateDbError
 
 from . import schedule_launchd
-from .host_check import HOST_ITEMS, HostCheck, project_items
+from .host_check import HOST_ITEMS, HostCheck, project_items, stamp_projects
 from .host_service import (
     AGENT_DAEMON,
     ORCHESTRATOR,
@@ -139,9 +140,11 @@ def cmd_check_host(dev: bool, quiet: bool) -> None:
     # Probe on the agents' PATH, and run on it, so a later step finds what an
     # earlier step installed. See docs/dev/host-services.md.
     path = os.environ["PATH"] = agent_path(prod, caller_path)
+    platform = os_of(sys.platform)
+    projects = project_items(load_global_config().projects_dir)
     unmet = HostCheck(
         prod=prod,
-        platform="darwin" if sys.platform == "darwin" else "linux",
+        platform=platform,
         interactive=sys.stdin.isatty(),
         which=lambda name: shutil.which(name, path=path),
         run=run_quietly,
@@ -153,8 +156,9 @@ def cmd_check_host(dev: bool, quiet: bool) -> None:
         quiet=quiet,
         caller_path=caller_path,
         # Last: a project's check can call the tools above.
-        items=(*HOST_ITEMS, *project_items(load_global_config().projects_dir)),
+        items=(*HOST_ITEMS, *projects),
     )()
+    stamp_projects(projects, platform)
     if unmet:
         raise SystemExit(1)
 
