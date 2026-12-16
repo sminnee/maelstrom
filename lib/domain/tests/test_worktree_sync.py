@@ -39,6 +39,7 @@ from mael_domain.worktree import (
     sync_worktree,
     sync_worktree_with_autorepair,
 )
+from mael_domain.worktree_config import ConfigWrite
 
 # ---------------------------------------------------------------------------
 # rebase_worktree(abort_on_conflict=…)
@@ -844,7 +845,7 @@ class TestSetupWorktreeSyncOnOpen:
             patch("mael_domain.worktree.run_install_cmd"),
             patch(
                 "mael_domain.worktree.apply_worktree_config",
-                return_value=False,
+                return_value=ConfigWrite(False, False, []),
             ) as local_md,
             patch(
                 "mael_domain.worktree.run_resolve_rebase_session",
