@@ -19,7 +19,7 @@ import {
 import { openFilter } from './test/appHelpers';
 import { clickNode, renderApp } from './test/renderApp';
 import { seedWorld } from './fake/seedWorld';
-import { makeWorktree } from './fake/fixtures';
+import { makeAgent, makeWorktree } from './fake/fixtures';
 import type { FakeServer } from './fake/fakeServer';
 import { faultKey } from './fake/operations';
 
@@ -887,6 +887,39 @@ describe('grouping and filters', () => {
       expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     },
   );
+
+  it('a click on a lane head filters the Desk to its project, and a second click takes the filter off', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp();
+    const head = (name: string) => screen.getByRole('button', { name, pressed: false });
+    fireEvent.click(nodeEl('NORT-9.1')!, { shiftKey: true });
+
+    await user.click(head('northwind'));
+    expect(router.state.location.search).toBe('?project=northwind');
+    expect(chips()).toEqual(['Project: northwind']);
+    // The click is not also a click on the plane: the selection stays.
+    expect(document.querySelector('[data-task-id="NORT-9.1"][data-selected]')).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'northwind', pressed: true }));
+    expect(router.state.location.search).toBe('');
+    expect(chips()).toEqual([]);
+  });
+
+  it('a click on a lane head clears the Branch filter', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ url: '/desk?branch=maelstrom/feat/orchestrator-ui' });
+    await user.click(screen.getByRole('button', { name: 'maelstrom' }));
+    expect(router.state.location.search).toBe('?project=maelstrom');
+  });
+
+  it('draws the lane head of a free agent with no project, but not as a filter button', async () => {
+    const { server } = await renderApp();
+    server.change({ kind: 'agent', ids: ['free1'] }, (w) => {
+      w.agents['free1'] = makeAgent({ id: 'free1', taskId: '', project: '', worktreeId: '' });
+    });
+    expect(await screen.findByText('No project')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'No project' })).toBeNull();
+  });
 
   it('uses one Project and Branch filter in Desk and Tasks', async () => {
     const user = userEvent.setup();

@@ -2267,6 +2267,10 @@ project subheading above each lane's rows in the open tab.
 
 **The kanban** (`deck/DeskKanban.tsx`) draws the five zones as columns, with native HTML5 drag and
 no library. Each lane has its lane head and a 9 px lane bar in its lane colour, from `deskLanes`.
+`canvas/LaneHead.tsx` draws the lane head for the kanban and the graph: the project name in a block
+of its lane colour, in the lane's ink. It is a toggle of the Project filter, and a click clears the
+Branch filter, as the Project select does. A free agent's lane has no project, so its head is not a
+button.
 `deck/KanbanCard.tsx` draws a node that works or waits as a card with its note, and each other
 node as one quiet row. A built quiet row shows its clean-up flag as an icon, then its PR. Done
 shows three rows, then "N more done" and "N can close". "N more done" is a toggle that unfolds
