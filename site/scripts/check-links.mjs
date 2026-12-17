@@ -1,5 +1,5 @@
-// The link check of the site gate: each internal `href` and `src` in a built
-// site must resolve to a file, and each fragment to an `id` on its page.
+// The link check of the site gate: each internal `href`, `src` and `srcset` URL in a
+// built site must resolve to a file, and each fragment to an `id` on its page.
 // A link with a scheme or a `//` host is external, and not checked.
 //
 // Usage: node scripts/check-links.mjs <dir>
@@ -28,6 +28,16 @@ function target(root, page, pathPart) {
   return file;
 }
 
+// The links of one element. Each `srcset` candidate is a URL, then an optional width or density.
+function linksOf(el) {
+  const srcset = el.getAttribute('srcset') ?? '';
+  return [
+    el.getAttribute('href'),
+    el.getAttribute('src'),
+    ...srcset.split(',').map((candidate) => candidate.trim().split(/\s+/)[0]),
+  ].filter(Boolean);
+}
+
 /** Returns one message for each broken link under `root`. */
 export function checkLinks(root) {
   const ids = new Map();
@@ -42,9 +52,8 @@ export function checkLinks(root) {
   const errors = [];
   for (const page of htmlFiles(root)) {
     const doc = parse(readFileSync(page, 'utf8'));
-    for (const el of doc.querySelectorAll('[href], [src]')) {
-      const link = el.getAttribute('href') ?? el.getAttribute('src');
-      if (!link || isExternal(link)) continue;
+    for (const link of doc.querySelectorAll('[href], [src], [srcset]').flatMap(linksOf)) {
+      if (isExternal(link)) continue;
       const [beforeHash, fragment] = link.split('#');
       const pathPart = beforeHash.split('?')[0];
       const file = pathPart === '' ? page : target(root, page, pathPart);
