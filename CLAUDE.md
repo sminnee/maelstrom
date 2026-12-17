@@ -67,6 +67,7 @@ See `docs/dev/` for architecture and design docs:
   Orchestrator client, the command classes, the API gaps, and the migration order.
 - `docs/design/brand-guide.md` — the look of the orchestrator UI: principles, colour, type, the
   mark, and the rules for each element. Its live reference is `orchestrator-ui/brand/index.html`.
+- `docs/design/site.md` — the public site's brief: the reader, the message, the look and the build.
 - `docs/design/product.md` — the product brief: the users, the purpose, the principles.
 - `docs/adr/` — architecture decision records: each choice, the options rejected, and why.
   `0001-task-documents.md` covers Task documents. `0006-feature-files-hold-the-contracts.md`
