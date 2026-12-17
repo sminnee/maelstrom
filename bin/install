@@ -23,3 +23,4 @@ uv sync --extra dev
 # from the cwd, and with none it fetches the latest pnpm.
 (cd vite-plugin-mael-jig && pnpm install --frozen-lockfile)
 (cd orchestrator-ui && pnpm install --frozen-lockfile)
+(cd site && pnpm install --frozen-lockfile)
