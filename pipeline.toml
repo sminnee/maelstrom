@@ -70,7 +70,8 @@ cmd = "pnpm --dir vite-plugin-mael-jig test"
 [gate.jig.smoke]
 cmd = "pnpm --dir vite-plugin-mael-jig smoke"
 
-# The public site: its own package. `test` runs the link check's own tests;
+# The public site: its own package. `test` runs the tests of the link check and of
+# `lib/docs.mjs`;
 # `build` builds the site and runs the link check on `site/dist/`.
 [gate.site]
 scope = ["site-gate-inputs", "ci-inputs"]
@@ -129,6 +130,11 @@ paths = [
   "orchestrator-ui/public/logo.svg",
   "orchestrator-ui/public/favicon.ico",
   "orchestrator-ui/public/apple-touch-icon.png",
+  # The docs pages render these. A link to a missing repository file fails the build, and
+  # the docs link to `docs/dev/`, `docs/adr/` and `CONTEXT.md`. See site/lib/docs.mjs.
+  "docs/**",
+  "CONTEXT.md",
+  "CHANGELOG.md",
 ]
 
 # A change to how CI runs reruns every gate.
