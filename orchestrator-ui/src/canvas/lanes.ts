@@ -89,6 +89,8 @@ export function closeReason(worktree: Worktree): string {
 export interface Closable {
   worktree: Worktree;
   reason: string;
+  /** The done or cancelled nodes of the worktree, which the lane does not draw, in the graph's order. */
+  nodes: { node: GraphNode; look: NodeLook }[];
 }
 
 /** One project: its nodes on the desk, its closable worktrees and its colour. */
@@ -115,15 +117,24 @@ export function deskLanes(graph: Graph, projectOrder: readonly string[]): DeskLa
       const node = byId.get(id);
       return node ? [{ node, look: nodeLook(node) }] : [];
     });
-    const closing = closingWorktrees(group, byId);
-    const closeSet = new Set(closing);
+    const closable: Closable[] = closingWorktrees(group, byId).map((worktree) => ({
+      worktree,
+      reason: closeReason(worktree),
+      nodes: [],
+    }));
+    const byWorktree = new Map(closable.map((entry) => [entry.worktree, entry]));
+    const drawn: DeskLane['nodes'] = [];
+    for (const entry of nodes) {
+      const closing = entry.node.worktree && byWorktree.get(entry.node.worktree);
+      (closing ? closing.nodes : drawn).push(entry);
+    }
     return {
       id: group.id,
       label: group.label,
       warnings: group.warnings,
       ...laneColour(order.indexOf(group.id)),
-      nodes: nodes.filter(({ node }) => !(node.worktree && closeSet.has(node.worktree))),
-      closable: closing.map((worktree) => ({ worktree, reason: closeReason(worktree) })),
+      nodes: drawn,
+      closable,
     };
   });
 }

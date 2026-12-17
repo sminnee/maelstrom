@@ -423,6 +423,7 @@ describe('packLanes', () => {
     ]);
     // The done task of a worktree that can close is not drawn.
     expect(p.stops.map((s) => s.node.id)).toEqual(['q']);
+    expect(lane.closable.map((c) => c.nodes.map(({ node }) => node.id))).toEqual([['d'], [], []]);
     expect(lane.closeRowY).not.toBeNull();
   });
 
