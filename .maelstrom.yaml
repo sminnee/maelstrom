@@ -8,14 +8,14 @@ diff_groups:
     paths: ["**/fixtures/**"]
     collapsed: true
   - name: Lockfiles
-    paths: [uv.lock, pnpm-lock.yaml]
+    paths: [uv.lock, "**/pnpm-lock.yaml"]
     collapsed: true
   - name: Tests
     paths: ["**/tests/**", "test_*.py", "*.test.ts", "*.test.tsx", "**/src/test/**", "**/src/fake/**"]
   - name: Docs
     paths: ["docs/**", "*.md"]
   - name: Web
-    paths: ["orchestrator-ui/**", "vite-plugin-mael-jig/**"]
+    paths: ["orchestrator-ui/**", "vite-plugin-mael-jig/**", "site/**"]
   - name: Python
     paths: ["*.py", "pyproject.toml"]
 
@@ -76,3 +76,11 @@ services:
       FAKE_MODE: "1"
       FRONTEND_PORT: ${FAKE_FRONTEND_PORT}
       FRONTEND_HMR_PORT: ${FAKE_FRONTEND_HMR_PORT}
+
+  # The public site (CONTEXT.md). Optional, because it serves no part of the
+  # running app: `mael env start site`.
+  site:
+    optional: true
+    ports: [SITE_APP, SITE_HMR]
+    dir: site
+    command: pnpm dev --port ${SITE_APP_PORT}
