@@ -407,7 +407,7 @@ task commands and every `mael doc` command but the verdicts call the parent in p
 `orchestrator_url:`. `mael merge` submits there, and the `mael gh` PR commands register and
 unlink their PRs there. The commands below still use the local state
 database, so they refuse with "`mael <cmd>` uses the local state database, and this agent's task
-is on <url>." With `parent:`, the message ends "this host's tasks are on <url>."
+is on `<url>`." With `parent:`, the message ends "this host's tasks are on `<url>`."
 
 - `task log`, `next`, `edit`, `reconcile` and `update`
 - `task run --cli`, `task add --edit` and `task add --run --cli`
