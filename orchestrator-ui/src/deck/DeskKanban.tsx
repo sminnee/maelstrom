@@ -6,6 +6,7 @@ import { useCloseWorktree } from '../api/worktrees';
 import { CloseChip } from '../canvas/CloseChip';
 import { deskLanes, rank, type Closable, type DeskLane } from '../canvas/lanes';
 import { LaneHead } from '../canvas/LaneHead';
+import type { NodeLook } from '../canvas/nodeLook';
 import { projectOrder } from '../selectors/laneColour';
 import { ZONES, type Zone } from '../protocol/progress';
 import { attentionNodes } from '../selectors/attention';
@@ -51,6 +52,8 @@ export function DeskKanban() {
   }, []);
   // The lanes whose Done cell shows every done node.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  // The lanes whose Done cell lists each closable worktree and its done nodes.
+  const [closeOpen, setCloseOpen] = useState<ReadonlySet<string>>(new Set());
   const lanes = useMemo(
     () => deskLanes(deriveGraph(world, { filters: loc.filters }), projectOrder(world)),
     [world, loc.filters],
@@ -147,15 +150,32 @@ export function DeskKanban() {
     });
     if (failure && !signal.aborted) setDropError(failure);
   };
-  const toggleFold = (laneId: string) =>
-    setUnfolded((prev) => {
+  const toggleIn = (setter: typeof setUnfolded) => (laneId: string) =>
+    setter((prev) => {
       const next = new Set(prev);
       if (!next.delete(laneId)) next.add(laneId);
       return next;
     });
+  const toggleFold = toggleIn(setUnfolded);
+  const toggleClose = toggleIn(setCloseOpen);
 
   const count = (zone: Zone) =>
     lanes.reduce((n, lane) => n + lane.nodes.filter(({ look }) => look.zone === zone).length, 0);
+
+  const openWorktree = (w: Worktree) => open({ kind: 'worktree', id: w.id }, false);
+
+  const card = ({ node, look }: { node: GraphNode; look: NodeLook }) => (
+    <KanbanCard
+      key={node.id}
+      node={node}
+      look={look}
+      selected={node.id === expandedNodeId}
+      primary={node.id === firstAttention}
+      to={toHref(withLoc(loc, { card: cardOf(node) }))}
+      onDragStart={() => setDragged(node)}
+      onDragEnd={endDrag}
+    />
+  );
 
   const cell = (lane: DeskLane, zone: Zone) => {
     const list = lane.nodes
@@ -168,6 +188,7 @@ export function DeskKanban() {
     // A worktree whose close was refused leaves the count for a row of its own.
     const { refused, closable } =
       zone === 'done' ? closeState(lane) : { refused: [], closable: [] };
+    const closeShown = closeOpen.has(lane.id);
     return (
       <section
         key={zone}
@@ -175,18 +196,7 @@ export function DeskKanban() {
         aria-label={`${zoneLabel(zone)}, ${lane.label}`}
         {...dropCell(zone, lane.id)}
       >
-        {shown.map(({ node, look }) => (
-          <KanbanCard
-            key={node.id}
-            node={node}
-            look={look}
-            selected={node.id === expandedNodeId}
-            primary={node.id === firstAttention}
-            to={toHref(withLoc(loc, { card: cardOf(node) }))}
-            onDragStart={() => setDragged(node)}
-            onDragEnd={endDrag}
-          />
-        ))}
+        {shown.map(card)}
         {more > 0 && (
           <button
             type="button"
@@ -199,7 +209,14 @@ export function DeskKanban() {
         )}
         {closable.length > 0 && (
           <div className={styles.more}>
-            {closable.length} can close
+            <button
+              type="button"
+              className={`bareButton ${styles.fold}`}
+              aria-expanded={closeShown}
+              onClick={() => toggleClose(lane.id)}
+            >
+              {closable.length} can close
+            </button>
             <AppButton
               variant="quiet"
               className={styles.act}
@@ -212,6 +229,16 @@ export function DeskKanban() {
             </AppButton>
           </div>
         )}
+        {closeShown && closable.length > 0 && (
+          <div className={styles.closing} role="group" aria-label={`Can close, ${lane.label}`}>
+            {closable.map(({ worktree, reason, nodes }) => (
+              <div key={worktree.id} className={styles.closingRow}>
+                <CloseChip worktree={worktree} reason={reason} onOpen={openWorktree} />
+                {nodes.map(card)}
+              </div>
+            ))}
+          </div>
+        )}
         {refused.length > 0 && (
           <div className={styles.refused} role="group" aria-label={`Not closed, ${lane.label}`}>
             {refused.map(({ worktree, reason }) => (
@@ -219,7 +246,7 @@ export function DeskKanban() {
                 key={worktree.id}
                 worktree={worktree}
                 reason={reason}
-                onOpen={(w) => open({ kind: 'worktree', id: w.id }, false)}
+                onOpen={openWorktree}
               />
             ))}
           </div>

@@ -1663,7 +1663,7 @@ done. `canvas/lanes.ts` holds the geometry, and is the reference for it. The moc
 page `brand/mockups/desk.html` keeps an older packing:
 
 - `deskLanes` gives each lane its nodes, each with its look, its **Can close row**, and its lane
-  colour. The colour comes from the project's place among all the projects, which
+  colour. Each worktree in the Can close row holds its done nodes, which the lane does not draw. The colour comes from the project's place among all the projects, which
   `projectOrder` in `selectors/laneColour.ts` reads from the world, so a filter does not change it.
 - `packLanes` gives each node, **Train line**, **Trunk**, **Worktree box** and Can close row its
   place. It also gives each thin **Follows link** its path. It reads the follows links from
@@ -2277,6 +2277,8 @@ shows three rows, then "N more done" and "N can close". "N more done" is a toggl
 the rest of the done rows. "N can close" has Close all: it runs the lane's closable worktrees
 through `useBulkRun`, and waits on `useOperationEnd` before the next close starts. The server
 locks per worktree, not per repository, so parallel closes could race on the shared repository.
+"N can close" is also a toggle. When expanded, it shows a `CloseChip` with the reason for each
+closable worktree, then the cards of that worktree's done nodes.
 A worktree whose latest close ended badly (`refusedClose`) leaves the count. It shows below
 "N can close" as a `CloseChip` with the refusal, and opens the Worktree card. `dataTransfer` cannot be read during a drag over, so the
 component holds the dragged node itself. `dropStatus` in `selectors/deck.ts` decides each drop.
