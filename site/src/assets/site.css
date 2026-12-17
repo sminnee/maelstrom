@@ -1,0 +1,353 @@
+/*
+ * The site's styles. Every colour, face and radius comes from the app's tokens.css.
+ * The rules are in docs/design/site.md and docs/design/brand-guide.md.
+ */
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource-variable/martian-mono/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
+@import '../../../orchestrator-ui/brand/tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 15px / var(--line) var(--font-ui);
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  padding: 6px 14px;
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: var(--radius-pill);
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+/* The mark's symbol sheet: drawn by `<use>`, never by itself. */
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+/* ---- Top bar and footer ---- */
+
+.topbar,
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 48px;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.topbar nav,
+.footer nav {
+  display: flex;
+  gap: 24px;
+}
+
+.topbar nav {
+  margin-left: auto;
+}
+
+.topbar nav a,
+.footer a {
+  color: var(--slate);
+  text-decoration: none;
+}
+
+.topbar nav a:hover,
+.footer a:hover {
+  color: var(--ink);
+}
+
+/* The lockup: the name in UI 800, the mark at 1.4 times the type size, 0.3 of it apart. */
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font: 800 15px/1 var(--font-ui);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lockup .mark {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.footer {
+  margin-top: 96px;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.footer .lockup-small {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.footer p {
+  margin-left: auto;
+}
+
+.footer p a {
+  text-decoration: underline;
+}
+
+/* ---- Type ---- */
+
+/* Site display: the site's headline only. */
+.display {
+  font: 800 64px/64px var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+.title {
+  font: 800 28px/36px var(--font-ui);
+  letter-spacing: -0.03em;
+}
+
+/* A label, as on a faceplate: the eyebrow above a heading. */
+.eyebrow {
+  font: 500 11px/18px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+/* ---- Controls ---- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font: 700 13px/18px var(--font-ui);
+  text-decoration: none;
+}
+
+.button-ink {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.button-ghost {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.button-ghost:hover {
+  background: var(--panel);
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  color: var(--ink);
+}
+
+/* ---- The hero ---- */
+
+main {
+  max-width: 1216px;
+  margin: 0 auto;
+  padding: 0 48px;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  padding-top: 96px;
+}
+
+.hero-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--unit);
+  min-width: 0;
+}
+
+.hero-text .display {
+  margin-bottom: var(--unit);
+}
+
+.support {
+  max-width: 68ch;
+}
+
+.install {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--unit);
+  padding: 10px 10px 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+}
+
+.install code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  font: 400 12.5px/18px var(--font-mono);
+}
+
+.copy-status {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--slate);
+}
+
+.copy-status:empty {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--unit);
+  margin-top: var(--unit);
+}
+
+.hero-mark {
+  width: 200px;
+  height: 200px;
+  margin-left: auto;
+  color: var(--ink);
+}
+
+/* The desk: a capture of the real UI comes here (task 4hvn.2). */
+.desk {
+  max-width: 1120px;
+  aspect-ratio: 16 / 9;
+  margin-top: 96px;
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
+}
+
+/* ---- Not found ---- */
+
+.not-found {
+  display: grid;
+  gap: var(--unit);
+  max-width: 68ch;
+  padding-top: 96px;
+}
+
+.not-found a {
+  text-decoration: underline;
+}
+
+/* ---- Narrow: the app's --narrow width (orchestrator-ui/src/styles/media.css) ---- */
+
+@media (max-width: 839px), (pointer: coarse) and (max-width: 959px) and (max-height: 539px) {
+  .topbar,
+  .footer {
+    padding: 12px 20px;
+  }
+
+  main {
+    padding: 0 20px;
+  }
+
+  .hero {
+    flex-direction: column;
+    align-items: start;
+    gap: 24px;
+    padding-top: 48px;
+  }
+
+  .hero-text {
+    width: 100%;
+  }
+
+  .hero-mark {
+    order: -1;
+    width: 96px;
+    height: 96px;
+    margin-left: 0;
+  }
+
+  .display {
+    font-size: 40px;
+    line-height: 44px;
+  }
+
+  /* The Phone Type Rule: text and buttons at 16 px or more. */
+  body,
+  .footer,
+  .footer .lockup-small,
+  .button,
+  .copy-status {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .button {
+    height: 40px;
+  }
+
+  .desk,
+  .footer {
+    margin-top: 48px;
+  }
+
+  .footer p {
+    margin-left: 0;
+  }
+}

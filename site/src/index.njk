@@ -1,0 +1,26 @@
+---
+layout: base.njk
+---
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">Multi-agent development with Claude Code</p>
+    <h1 class="display">Run many agents.<br>Stay at the centre.</h1>
+    <p class="support">{{ site.support }}</p>
+    <div class="install">
+      <code id="install-command">{{ site.install }}</code>
+      <button class="icon-button" type="button" data-copy="install-command" aria-label="Copy the install command" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      </button>
+      <span class="copy-status" role="status" aria-live="polite"></span>
+    </div>
+    <div class="actions">
+      <a class="button button-ink" href="{{ site.guide }}">Read the guide</a>
+      <a class="button button-ghost" href="{{ site.repo }}">GitHub</a>
+    </div>
+  </div>
+  <svg class="mark hero-mark" aria-hidden="true"><use href="#mark"></use></svg>
+</section>
+<section class="desk" aria-label="The desk">
+  <p class="eyebrow">The desk — a capture of the real UI</p>
+</section>
+<script type="module" src="/assets/copy.js"></script>

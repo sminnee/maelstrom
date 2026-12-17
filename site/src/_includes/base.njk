@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{% if title %}{{ title }} · {% endif %}{{ site.title }}</title>
+    <meta name="description" content="{{ site.support }}">
+    <link rel="canonical" href="{{ site.url }}{{ page.url }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ title or site.title }}">
+    <meta property="og:description" content="{{ site.support }}">
+    <meta property="og:url" content="{{ site.url }}{{ page.url }}">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="/assets/site.css">
+  </head>
+  <body>
+    {{ markSheet | safe }}
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <a class="lockup" href="/"><svg class="mark" aria-hidden="true"><use href="#mark-32"></use></svg>maelstrom</a>
+      <nav aria-label="Site">
+        <a href="{{ site.guide }}">Guide</a>
+        <a href="{{ site.reference }}">Reference</a>
+        <a href="{{ site.repo }}">GitHub</a>
+      </nav>
+    </header>
+    <main id="main">
+      {{ content | safe }}
+    </main>
+    <footer class="footer">
+      <a class="lockup lockup-small" href="/"><svg class="mark" aria-hidden="true"><use href="#mark-16"></use></svg>maelstrom</a>
+      <nav aria-label="Footer">
+        <a href="{{ site.guide }}">Guide</a>
+        <a href="{{ site.reference }}">Reference</a>
+        <a href="{{ site.repo }}">GitHub</a>
+        <a href="{{ site.changelog }}">Changelog</a>
+      </nav>
+      <p>Open source, under the <a href="{{ site.licence }}">MIT licence</a>.</p>
+    </footer>
+  </body>
+</html>

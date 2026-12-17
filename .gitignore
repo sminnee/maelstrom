@@ -42,6 +42,8 @@ htmlcov/
 # Node
 node_modules/
 orchestrator-ui/.vite/
+site/.11ty-vite/
+site/.dev/
 *.tsbuildinfo
 
 # OS
