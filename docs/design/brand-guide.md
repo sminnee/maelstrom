@@ -165,12 +165,23 @@ Each project has one lane colour. The desk gives the colours in this order.
 `--lane-1` to `--lane-5` name the same colours by their order. A sixth project starts again at the
 first colour, with a dashed line.
 
-- **A lane colour is illustration.** It is never text, and never the ground behind text. Lamp and
-  Spray are below 3:1 as lines on the light panel, and they stay for this reason.
+- **A lane colour is illustration.** It is never text. It is the ground behind text only in a lane
+  head. Lamp and Spray are below 3:1 as lines on the light panel, and they stay for this reason.
 - **A lane colour is never the only sign of a project.** Each lane has a label, and each node has
   an Ink outline.
-- **A label on a lane colour is in Prussian, and only on Lamp or Spray** (7.07:1 and 7.68:1).
-  White text on Moss or Clay is 3.3:1.
+- **A lane head puts the project name on its lane colour, in the lane's ink.**
+  `--lane-ink-1` to `--lane-ink-5` hold the ink of each lane:
+
+  | Lane  | Ink      | Contrast                         |
+  | ----- | -------- | -------------------------------- |
+  | Swell | white    | 4.76:1 light, 3.77:1 dark        |
+  | Lamp  | Prussian | 7.07:1                           |
+  | Moss  | Prussian | 3.90:1                           |
+  | Clay  | Prussian | 3.92:1                           |
+  | Spray | Prussian | 7.68:1                           |
+
+  Moss, Clay and dark Swell are below 4.5:1. The lane head accepts this, so that every lane head
+  has one look. A lane head name is short, bold and uppercase.
 
 ### Code colours
 

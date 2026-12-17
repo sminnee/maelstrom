@@ -129,7 +129,7 @@ export function buildModel(sessionState = 'works') {
       ...project,
       colour: `var(--lane-${(index % 5) + 1})`,
       dashed: index >= 5,
-      labelOnColour: index % 5 === 1 || index % 5 === 4, // Lamp and Spray only.
+      ink: `var(--lane-ink-${(index % 5) + 1})`,
       tasks: nodes,
       closable,
     };
@@ -212,9 +212,7 @@ export function icon(t, size = 20, selected = false) {
 
 export function laneHead(lane) {
   const name = esc(lane.id);
-  return lane.labelOnColour
-    ? `<span class="lane-block named" style="background:${lane.colour}">${name}</span>`
-    : `<span class="lane-block" style="background:${lane.colour}"></span><span class="lane-name">${name}</span>`;
+  return `<span class="lane-block" style="background:${lane.colour};color:${lane.ink}">${name}</span>`;
 }
 
 /** The text of a node. A node that works or waits is a card. Each other node is one quiet title. */

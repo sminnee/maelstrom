@@ -45,6 +45,12 @@
   --lane-3: var(--moss);
   --lane-4: var(--clay);
   --lane-5: var(--spray);
+  /* The ink of a lane head's name on its lane colour. */
+  --lane-ink-1: #ffffff;
+  --lane-ink-2: var(--prussian);
+  --lane-ink-3: var(--prussian);
+  --lane-ink-4: var(--prussian);
+  --lane-ink-5: var(--prussian);
 
   /* A comment on a span. */
   --highlight: light-dark(

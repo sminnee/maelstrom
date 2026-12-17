@@ -717,7 +717,7 @@ body {
   margin: 0 2px -2px 0;
 }
 
-/* The lane head: a block of the lane colour. The name is inside it on Lamp and Spray only. */
+/* The lane head: the project's name inside a block of its lane colour, in the lane's ink. */
 .lane-head {
   display: flex;
   align-items: center;
@@ -727,21 +727,9 @@ body {
 
 .lane-block {
   flex: none;
-  width: 18px;
   height: 18px;
-  border-radius: var(--radius-chip);
-}
-
-.lane-block.named {
-  width: auto;
   padding: 0 8px;
-  font: 700 10.5px/18px var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--prussian);
-}
-
-.lane-name {
+  border-radius: var(--radius-chip);
   font: 700 10.5px/18px var(--font-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
