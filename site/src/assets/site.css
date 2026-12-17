@@ -435,6 +435,336 @@ main {
   text-decoration: underline;
 }
 
+/* ---- Docs: the guide, the reference and the changelog ---- */
+
+/* The code colours of Shiki's CSS-variable theme, as the app maps them. */
+:root {
+  --syntax-foreground: var(--ink);
+  --syntax-background: var(--ground);
+  --syntax-token-keyword: var(--code-keyword);
+  --syntax-token-string: var(--code-string);
+  --syntax-token-string-expression: var(--code-string);
+  --syntax-token-function: var(--code-keyword);
+  --syntax-token-constant: var(--code-number);
+  --syntax-token-parameter: var(--ink);
+  --syntax-token-punctuation: var(--slate);
+  --syntax-token-comment: var(--slate);
+  --syntax-token-link: var(--code-keyword);
+  --syntax-token-inserted: var(--code-string);
+  --syntax-token-deleted: var(--seal-text);
+  --syntax-token-changed: var(--code-number);
+}
+
+/* The side list, the article and the outline. The outline shows from 1000 px up. */
+.docs {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 200px;
+  align-items: start;
+  gap: 48px;
+  padding-top: 48px;
+}
+
+.docs-side,
+.docs-outline {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.docs-nav,
+.docs-outline {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.docs-nav ul,
+.docs-outline ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-nav a,
+.docs-outline a {
+  color: var(--slate);
+  text-decoration: none;
+}
+
+.docs-nav a:hover,
+.docs-outline a:hover,
+.docs-nav a[aria-current='page'] {
+  color: var(--ink);
+}
+
+.docs-nav a[aria-current='page'] {
+  font-weight: 700;
+}
+
+.docs-nav .eyebrow a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.docs-nav code,
+.docs-pager code,
+.docs-index code {
+  font: 400 0.86em/1 var(--font-mono);
+}
+
+.docs-outline .depth-1 {
+  padding-left: 12px;
+}
+
+/* The phone's menu: the side list in a <details>, at the top of the page. */
+.docs-menu {
+  display: none;
+}
+
+.docs-menu summary {
+  font: 700 13px/18px var(--font-ui);
+  cursor: pointer;
+}
+
+.docs-article {
+  min-width: 0;
+}
+
+.docs-article > .title {
+  margin-bottom: 24px;
+}
+
+.docs-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.docs-pager a {
+  display: grid;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.docs-next {
+  margin-left: auto;
+  text-align: right;
+}
+
+.docs-index {
+  display: grid;
+  gap: var(--unit);
+  max-width: 68ch;
+  padding-top: 96px;
+}
+
+.docs-index ul {
+  display: grid;
+  gap: var(--unit);
+  padding: 0;
+  list-style: none;
+}
+
+.docs-index a {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.docs-index li {
+  display: grid;
+}
+
+.docs-index span {
+  color: var(--slate);
+}
+
+/* The body of a doc: the Reading size at the 78ch measure. A table may break out of it. */
+.prose {
+  font: 400 16.5px/24px var(--font-reading);
+}
+
+.prose > * {
+  max-width: 78ch;
+}
+
+.prose > .table-wrap {
+  max-width: none;
+}
+
+.prose > * + * {
+  margin-top: 12px;
+}
+
+.prose > * + :is(h2, h3, h4, h5, h6) {
+  margin-top: 24px;
+}
+
+.prose :is(h2, h3, h4, h5, h6) {
+  font-family: var(--font-ui);
+  scroll-margin-top: 24px;
+}
+
+.prose h2 {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.prose :is(h3, h4, h5, h6) {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+/* The `#` after a heading: Slate, shown on hover and focus. */
+.prose .anchor {
+  color: var(--slate);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+}
+
+.prose :is(h2, h3, h4, h5, h6):hover .anchor,
+.prose .anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose a:not(.anchor) {
+  text-decoration: underline;
+}
+
+.prose :is(ul, ol) {
+  padding-left: 24px;
+}
+
+.prose li + li,
+.prose li > :is(ul, ol) {
+  margin-top: 6px;
+}
+
+.prose li > p + p {
+  margin-top: 12px;
+}
+
+.prose blockquote {
+  padding-left: 16px;
+  border-left: 3px solid var(--spray);
+  color: var(--slate);
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+/* A table: mono upper-case headers over a 1.5 px Ink rule, hairlines between rows. */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.prose table {
+  border-collapse: collapse;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.prose th {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1.5px solid var(--ink);
+  font: 500 11px/18px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+.prose td {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.prose code {
+  font: 400 0.86em/1 var(--font-mono);
+  /* A long path breaks rather than widen the page on a phone. */
+  overflow-wrap: anywhere;
+  padding: 1px 4px;
+  background: var(--panel);
+  border-radius: var(--radius-chip);
+}
+
+/* Block code: the terminal's look, with the code colours. */
+.prose pre {
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-code);
+  font: 400 12.5px/18px var(--font-mono);
+}
+
+/* Shiki writes its own background; the block keeps the one above. */
+.prose pre.shiki {
+  background: var(--ground) !important;
+}
+
+/* In a table, the code keeps its width and the table scrolls. */
+.prose td code {
+  white-space: nowrap;
+}
+
+.prose pre code {
+  overflow-wrap: normal;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+
+.prose [style*='--syntax-token-comment'] {
+  font-style: italic;
+}
+
+@media (max-width: 999px) {
+  .docs {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .docs-outline {
+    display: none;
+  }
+}
+
+@media (max-width: 759px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-top: 24px;
+  }
+
+  .docs-side {
+    display: none;
+  }
+
+  .docs-menu {
+    display: block;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .docs-menu .docs-nav {
+    margin-top: 12px;
+  }
+}
+
 /* ---- Narrow: the app's --narrow width (orchestrator-ui/src/styles/media.css) ---- */
 
 @media (max-width: 839px), (pointer: coarse) and (max-width: 959px) and (max-height: 539px) {
@@ -531,7 +861,10 @@ main {
 
   .strip li,
   .terminal,
-  .closing p code {
+  .closing p code,
+  .docs-nav,
+  .docs-menu summary,
+  .prose table {
     font-size: 16px;
     line-height: 24px;
   }
@@ -546,6 +879,36 @@ main {
 
   .footer p {
     margin-left: 0;
+  }
+
+  /* The phone sizes of the Type table. */
+  .prose {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .prose h2 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .prose :is(h3, h4, h5, h6) {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .prose th {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .prose pre {
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .docs-index {
+    padding-top: 48px;
   }
 }
 
