@@ -39,7 +39,7 @@ from mael_domain.comm_store import SqliteCommStore, SqliteCommUpdateStore
 from mael_domain.config import MaelstromConfig
 from mael_domain.context import load_global_config
 from mael_domain.desk_store import SqliteDeskStore
-from mael_domain.env import refresh_env
+from mael_domain.env import list_tracked_services, refresh_env
 from mael_domain.env_store import JsonEnvStore
 from mael_domain.github_model import GitHubError
 from mael_domain.landing import Landings, project_config, tracked_tasks
@@ -459,6 +459,12 @@ def build_orchestrator(
         worktree_executor=worktree_executor,
         gate_watch=watch_gates,
         read_machine=machine_metrics.read_machine,
+        read_processes=machine_metrics.ProcessReader(),
+        tracked_services=lambda: [
+            service
+            for service in list_tracked_services(JsonEnvStore())
+            if not machine_metrics.pid_reused(service.pid, service.started_at)
+        ],
         language_servers=LanguageServers(LANGUAGE_SERVERS),
         system=SystemPaths.for_home(
             Path.home(),

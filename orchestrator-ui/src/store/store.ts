@@ -68,6 +68,8 @@ export interface AppStore {
   openUsage(account: string): void;
   closeUsage(): void;
   dismissAbout(): void;
+  /** See `UiState.aboutUsage`. */
+  setAboutUsage(aboutUsage: boolean): void;
   /** Put a wait aside: see `UiState.later`. */
   answerLater(key: string): void;
   /** Bring a wait put aside back. */
@@ -158,6 +160,7 @@ export const useAppStore = create<AppStore>()(
       openUsage: (account) => set((s) => ({ ui: { ...s.ui, usage: { open: true, account } } })),
       closeUsage: () => set((s) => ({ ui: { ...s.ui, usage: { open: false, account: '' } } })),
       dismissAbout: () => set((s) => ({ ui: { ...s.ui, aboutDismissed: true } })),
+      setAboutUsage: (aboutUsage) => set((s) => ({ ui: { ...s.ui, aboutUsage } })),
       answerLater: (key) =>
         set((s) =>
           s.ui.later.includes(key) ? s : { ui: { ...s.ui, later: [...s.ui.later, key] } },

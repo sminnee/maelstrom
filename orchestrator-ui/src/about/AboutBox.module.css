@@ -120,6 +120,7 @@ dialog.box[open] {
 }
 .host {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--u) * 2);
   min-height: calc(var(--u) * 4.5);
@@ -132,7 +133,23 @@ dialog.box[open] {
   line-height: var(--leading-small);
   color: var(--ink);
 }
-.hostName span {
+/* The name opens the host's machine usage. */
+.hostToggle {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--u-half);
+  color: var(--ink);
+  cursor: pointer;
+}
+.hostMark {
+  color: var(--slate);
+  transition: transform var(--duration-fast) ease;
+}
+.hostToggle[aria-expanded='true'] .hostMark {
+  transform: rotate(90deg);
+}
+.hostName > span {
   font-size: var(--text-small);
   color: var(--slate);
 }

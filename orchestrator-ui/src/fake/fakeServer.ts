@@ -32,6 +32,7 @@ import type {
   FileGroup,
   GateJob,
   Host,
+  MachineUsage,
   MetricsSample,
   Operation,
   Project,
@@ -175,7 +176,12 @@ export function fakeSystem(): SystemBody {
  * The routes the parent forwards to a named remote host. A copy of
  * `HOST_SCOPED_ROUTES` in `routes.py`: keep the two in step.
  */
-const HOST_SCOPED_ROUTES = ['GET system', 'POST self/update', 'GET machine/metrics/stream'];
+const HOST_SCOPED_ROUTES = [
+  'GET system',
+  'POST self/update',
+  'GET machine/usage',
+  'GET machine/metrics/stream',
+];
 
 function remoteOnline(world: FakeWorld, name: string): boolean {
   return world.host?.remoteHosts.some((h) => h.name === name && h.online) ?? false;
@@ -270,6 +276,8 @@ export interface FakeServer {
   metrics: MetricsSample[];
   /** A remote host's own history, by name. A host with none opens with `metrics`. */
   hostMetrics: Record<string, MetricsSample[]>;
+  /** What `GET /api/machine/usage` answers. `null` is a server with no reading. */
+  machineUsage: MachineUsage | null;
   api: ApiClient;
   fetch: typeof fetch;
   eventSourceFactory: (url: string) => EventSourceLike;
@@ -321,6 +329,7 @@ export interface FakeServerOptions {
   transcripts?: Record<AgentId, Transcript>;
   metrics?: MetricsSample[];
   hostMetrics?: Record<string, MetricsSample[]>;
+  machineUsage?: MachineUsage;
   autoOpen?: boolean;
   /** How long each operation step takes; a test makes it short. */
   stepMs?: number;
@@ -414,6 +423,7 @@ export function createFakeServer(opts: FakeServerOptions = {}): FakeServer {
     sockets,
     metrics: opts.metrics ?? [],
     hostMetrics: opts.hostMetrics ?? {},
+    machineUsage: opts.machineUsage ?? null,
     api: createApiClient({ fetch: fetchImpl }),
     fetch: fetchImpl,
     read(path) {
@@ -892,6 +902,13 @@ function read(path: string, server: FakeServer): Reply {
     const refused = refuseHostScoped(world, scoped[1]!, 'GET system');
     if (refused) return refused;
     return ok(remoteSystem(world, scoped[1]!));
+  }
+  if (pathname === '/api/machine/usage') return ok({ usage: server.machineUsage });
+  if (scoped && scoped[2] === 'machine/usage') {
+    // Every host answers with this server's own reading: the app draws them alike.
+    const refused = refuseHostScoped(world, scoped[1]!, 'GET machine/usage');
+    if (refused) return refused;
+    return ok({ usage: server.machineUsage });
   }
   if (pathname === '/api/client') return ok(world.client);
   if (pathname === '/api/auth/status') return ok(world.auth);

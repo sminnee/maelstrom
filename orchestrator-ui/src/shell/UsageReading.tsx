@@ -8,6 +8,7 @@ import {
   type UsageChip,
   type UsageKey,
 } from '../selectors/usage';
+import { useAbout } from '../nav/useOverlays';
 import { useAppStore } from '../store/store';
 import { Reading, type ReadingAction, type ReadingGroup, type ReadingLine } from '../ui/Reading';
 import { useNow } from '../ui/useNow';
@@ -25,7 +26,7 @@ const spendVsBudget = (chip: UsageChip) =>
 /**
  * The top bar's one reading: the usage of the week of the Claude account, the reading the
  * user watches most. Its popout reads the 5 h window, the GPT account, the agents and the
- * gates. Each account's Week line reads its spend against the schedule, and opens the Budget
+ * gates. Its Machine line opens the About box on what uses the machine. Each account's Week line reads its spend against the schedule, and opens the Budget
  * chart of that account. An action opens the gate jobs.
  *
  * It reads the clock through `useNow` because pace moves on its own: no event comes while
@@ -38,6 +39,7 @@ export function UsageReading() {
   const jobs = useGateJobs().data?.gateJobs ?? [];
   const openUsage = useAppStore((s) => s.openUsage);
   const openGates = useAppStore((s) => s.openGates);
+  const about = useAbout();
 
   /** One account's lines. A window with no reading has no line: `0%` would claim a budget. */
   const lines = (account: string): ReadingLine[] =>
@@ -78,6 +80,12 @@ export function UsageReading() {
           },
         ]
       : []),
+    {
+      label: 'Machine',
+      value: 'What uses it',
+      title: 'Show what uses the machine',
+      onSelect: about.openOnUsage,
+    },
   ];
   const groups: ReadingGroup[] = [
     { heading: 'Claude', lines: claude },

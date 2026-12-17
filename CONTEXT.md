@@ -687,7 +687,8 @@ _Avoid_: Log panel, activity feed, drawer (alone), toast
 **About box**:
 The orchestrator UI dialog about this install. It shows the version and the last **Update job**
 first. Then it shows one row for each host: this server, then each **Remote host**, with its
-state, its release and its **Machine metrics**. Then it shows where the install keeps its
+state, its release and its **Machine metrics**. A row expands to the host's **Machine usage**.
+Then it shows where the install keeps its
 projects, config and skills, whether **minnstack** is installed, whether the agent host answers,
 and the **Passkey**. It opens by itself on a world with no **Project**, once per page load, and
 the mark opens it at any time. Its actions start Add project and an **Update job**: on this
@@ -873,6 +874,20 @@ The machine's CPU, memory and CPU temperature, with the usage of each running **
 orchestrator server samples them every 15 s and keeps the last 15 minutes in memory. The
 **About box** charts the memory or the CPU of this server and of each online **Remote host**.
 _Avoid_: system stats, host metrics (the agent host is a separate thing)
+
+**Machine usage**:
+What uses the CPU and memory of a machine now, as a list of rows, largest memory first. Each
+process counts in one row only. A worktree's row holds its agents, everything they started, its
+dev services, its gate jobs, and any other program that runs in its directory. Other rows are the shared services of a project, an agent with no
+worktree, Codex, Maelstrom itself, the **Left behind** programs, and the programs outside
+maelstrom. The machine is **under pressure** when less than 10% of its memory is free, or its
+load is above twice its core count.
+_Avoid_: Resource usage, process list, usage (alone: that is an agent account's spend)
+
+**Left behind**:
+Said of a process that maelstrom work started, and that still runs after the work ended. No live
+agent, dev service or gate job owns it.
+_Avoid_: Orphan, zombie, leaked process
 
 **Checkpoint**:
 A point where the user approves, answers or decides something before the work continues: a plan

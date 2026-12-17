@@ -97,14 +97,24 @@ export function useAbout() {
   const go = useGo();
   const dismissed = useAppStore((s) => s.ui.aboutDismissed);
   const dismiss = useAppStore((s) => s.dismissAbout);
+  const setUsage = useAppStore((s) => s.setAboutUsage);
   return {
     asked: about,
     dismissed,
     /** Keep it shut for the rest of the page load, with no move. */
     dismiss,
-    open: () => go({ about: true }),
+    open: () => {
+      setUsage(false);
+      go({ about: true });
+    },
+    /** Open it on this server's **Machine usage**. */
+    openOnUsage: () => {
+      setUsage(true);
+      go({ about: true });
+    },
     close: () => {
       dismiss();
+      setUsage(false);
       if (about) go({ about: false }, { close: true });
     },
   };

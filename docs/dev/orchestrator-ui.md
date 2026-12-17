@@ -458,6 +458,9 @@ reopens the dialog.
    no release manifest reads "development build".
 2. **Hosts.** One row for this server and one for each **Remote host**, as the brand guide's
    "The About box" gives it. The figure is `memoryUsedBytes / memoryTotalBytes` or the CPU load.
+   The row of this server and of an online remote host expands to the host's **Machine usage**:
+   `about/MachineUsage.tsx`, over `api/machineUsage.ts`. The Machine line of the usage popout opens
+   the box with this server's row expanded, through `aboutUsage` in the store.
 3. **Notifications.** Turns **Push notifications** on for this browser. See "Push
    notifications" below.
 4. **Facts.** The projects directory, the config directory, the core plugin's skills, whether

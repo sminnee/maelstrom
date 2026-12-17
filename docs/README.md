@@ -49,7 +49,7 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 ### Delivery
 
 - **Pull requests and landing** — takes a branch to `main` and follows it to live. Code: `D/github.py`, `D/github_model.py`, `D/pr_ledger_store.py`, `D/landing.py`, `D/landing_github.py`, `D/landing_store.py`, `D/merge_request.py`, `D/merge_request_store.py`, `D/build_runs.py`, `D/build_runs_github.py`, `O/build_queue.py`, `C/github_cli.py`, `C/merge_cli.py`, `S/watch-pr/`. Specs: none yet
-- **Quality checks** — gates work before it merges. Code: `O/gate_source.py`, `O/gate_table.py`, `O/machine_metrics.py`, `pipeline.toml`. Specs: none yet
+- **Quality checks** — gates work before it merges. Code: `O/gate_source.py`, `O/gate_table.py`, `O/machine_metrics.py`, `O/machine_usage.py`, `C/machine_cli.py`, `U/about/MachineUsage.tsx`, `pipeline.toml`. Specs: none yet
 
 ### Agents
 

@@ -285,14 +285,15 @@ The browser's headers drop as `_DROPPED_REQUEST` lists.
 
 #### By name
 
-Some routes have no entity id: the install, the **Update job** and **Machine metrics**. The
-About box reaches them on a host as `/api/hosts/{name}/{rest}`. The parent answers each one
+Some routes have no entity id: the install, the **Update job**, **Machine metrics** and **Machine
+usage**. The About box reaches them on a host as `/api/hosts/{name}/{rest}`. The parent answers each one
 as `/api/{rest}` answers on the named host. `HOST_SCOPED_ROUTES` lists each method and `{rest}`:
 
 | Method | `{rest}` |
 |---|---|
 | `GET` | `system` |
 | `POST` | `self/update` |
+| `GET` | `machine/usage` |
 | `GET` | `machine/metrics/stream`, a WebSocket |
 
 A pair not in the table, or a name not in `hosts:`, answers `unknown_id`. An offline host answers

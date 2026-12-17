@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { awaitingJob, jobStalled, useSystem, type StartedJob } from '../api/system';
 import { useMetricsStream } from '../live/useMetricsStream';
 import { bytes } from '../protocol/bytes';
 import type { MetricsSample, RemoteHostState } from '../protocol/entities';
 import { clockTime } from '../protocol/time';
+import { useAppStore } from '../store/store';
+import { Icon } from '../ui/Icon';
 import { useNow } from '../ui/useNow';
+import { MachineUsage } from './MachineUsage';
 import { Sparkline } from './Sparkline';
 import { versionWords } from './versionWords';
 import styles from './AboutBox.module.css';
@@ -29,12 +32,15 @@ export function OwnHostRow({
   release: string | null;
   figure: HostFigure;
 }) {
+  const startExpanded = useAppStore((s) => s.ui.aboutUsage);
   return (
     <Row
       name={name}
       words={['This server', ...facts(cmux, ssh)]}
       release={release}
       load={<Load name={name} figure={figure} />}
+      usage={{}}
+      startExpanded={startExpanded}
     />
   );
 }
@@ -92,6 +98,7 @@ function OnlineRow({
       words={['Remote host', state, trouble, ...facts(remote.cmux, remote.ssh)].filter(Boolean)}
       release={info ? versionWords(info.version) : system.isError ? '—' : '…'}
       load={<Load name={remote.name} host={remote.name} figure={figure} />}
+      usage={{ host: remote.name }}
     />
   );
 }
@@ -101,20 +108,39 @@ function Row({
   words,
   release = null,
   load,
+  usage,
+  startExpanded = false,
 }: {
   name: string;
   words: string[];
   release?: string | null;
   load?: ReactNode;
+  /** The row expands to this **Machine usage**. With no `host`, it is this server's. */
+  usage?: { host?: string };
+  startExpanded?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(startExpanded);
   return (
     <li className={styles.host} data-testid={`about-host-${name}`}>
       <div className={styles.hostName}>
-        <b>{name}</b>
+        {usage ? (
+          <button
+            type="button"
+            className={`bareButton ${styles.hostToggle}`}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <b>{name}</b>
+            <Icon name="chevron" size={14} className={styles.hostMark} />
+          </button>
+        ) : (
+          <b>{name}</b>
+        )}
         <span>{words.join(' · ')}</span>
       </div>
       {release !== null && <span className={styles.release}>{release}</span>}
       {load}
+      {usage && expanded && <MachineUsage host={usage.host} />}
     </li>
   );
 }

@@ -178,6 +178,10 @@ Its **Set up** button launches the same task. **Create your first task** opens t
 on the project. The set-up task does not count: the button reads **Create task** once the
 project has any other task.
 
+In the About box, click a host's name to see what uses that machine, largest memory first. Click
+a row to see its agents, dev services, gates and largest processes. The **Machine** line of the
+usage popout in the top bar opens the same list. In a terminal, run `mael machine`.
+
 Both paths clone the repository into a bare-like layout, check main out into `_main`, and
 create the first worktree, **alpha**:
 

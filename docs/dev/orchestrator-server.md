@@ -2097,6 +2097,7 @@ without waiting for the poll.
 | `GET /api/documents/{id}` | The `Document`, `markdown` included. `?version=<n>` reads that stored version, with its media URLs and plan transform; an unknown version is `unknown_id`. A stored document adds `ref`, `versions` (no bodies) and `fragments`, the latest version's. A free agent's document has `ref: null`, no versions and no fragments. The id route forwards to a **Remote host**, which the `task-documents` routes do not |
 | `GET /api/desk` | `{desk: [DeskEntry]}` |
 | `GET /api/gate-jobs` | `{gateJobs: GateJob[]}`: every queued or running **Gate job** on the machine, as the gate watch last saw them, each with its `usage` (CPU, memory, process count), or `null` when tangier's last sample found no live process. Empty on a server with no tangier |
+| `GET /api/machine/usage` | `{usage: MachineUsage \| null}`: what uses the machine, as of the last sample. `null` with no reading. See "Machine usage" |
 | `GET /api/system` | `{version: {tag, commit, dirty} \| null, home, configDir, projectsDir, skillsDir, skills, practices, update, updateChannel, canUpdate}`: the install, for the **About box**. `version` is the running release's manifest, `null` with none. `skillsDir` is the **Core plugin**'s `skills/` dir, and `skills` names each skill in it. `practices` says whether Claude Code has **minnstack** installed. `update` is the last **Update job**'s record, `null` with none (see [host services](host-services.md#the-update-record)). `updateChannel` is the stored channel. `canUpdate` is true only for an installed release that runs as a host service. Read on each request |
 | `GET /api/hosts/{name}/system` | The same body, from the named **Remote host**. See [dispatch by name](remote-hosts.md#by-name) |
 | `GET /api/host` | `{host: Host \| null, loop: {maxGapMs, lastStallAt}}`: whether the agent host answers, since when, and on which socket. `null` until the first agent poll has settled. `loop` is the longest gap between two event-loop ticks, and the time of the last stall; see "Loop stalls". `host.cmux` is whether a cmux app answers on this machine, as of the last worktree read, and `null` before it. `host.ssh` is whether `dev_host:` is set. `host.remoteHosts` holds each **Remote host** in `hosts:` as `{name, online, since, reason, cmux, ssh}`: see "Offline is not dead" in `remote-hosts.md` |
@@ -2273,11 +2274,11 @@ A subagent's stream carries no partial message. A Codex agent's partial message 
 
 ## Machine metrics
 
-`machine_metrics.py` holds the one psutil caller. `hubs.MetricsHub` holds the ring. When the
+`machine_metrics.py` is the one module that calls psutil. `hubs.MetricsHub` holds the ring. When the
 `Orchestrator` gets a `read_machine`, `start` adds the sampler to its pollers. The sampler runs every 15 s:
 
-1. `read_machine` runs on a thread. It reads CPU %, the core count, memory and the CPU
-   temperature.
+1. `read_machine` runs on a thread. It reads CPU %, the core count, memory, the CPU temperature
+   and the load. Only the **Machine usage** uses the load.
 2. The sampler adds each running **Gate job** that has a usage, from the world's `gateJobs`.
 3. `MetricsHub.add` keeps the sample in a ring of 60, and puts it on each subscriber's queue.
 
@@ -2303,6 +2304,56 @@ step, so no sample is lost or sent twice between them. A reader 8 samples behind
 `4409 lagging`, and its next connect gets a fresh snapshot. The transcript socket and this one
 share the pump in `routes._pump`. The ring is in memory only: a server
 restart starts it empty.
+
+## Machine usage
+
+After each metrics sample, the sampler reads every process and gives each one to its owner. The
+result is the **Machine usage**, which `GET /api/machine/usage` answers. An expanded row of the
+About box polls the route every 15 s. It is not a world entity, for the reason that Machine
+metrics are not.
+
+1. On the loop, `owners_of` collects the owners: the own live agents and worktrees from the
+   world, and the gate jobs from the gate table.
+2. On a thread, `tracked_services` adds the dev services from the env store. A pid that a
+   reboot gave to another process is left out.
+3. `ProcessReader` reads the processes. It reads the environment and the cwd only of a process
+   that descends from no service, gate job or agent, because those reads are slow.
+4. `machine_usage.attribute` makes the rows. It is pure.
+
+A process read that fails is logged once. The usage is then `null`, and the metrics go on.
+
+The first rule that matches a process names its owner:
+
+| # | The process | Its owner |
+|---|---|---|
+| 1 | Descends from, or is, a service, a gate job or an agent | The nearest of them |
+| 2 | Descends from, or is, the Codex app server | Codex |
+| 3 | Descends from, or is, the orchestrator or an agent daemon | Maelstrom. With a cwd in a worktree and the orchestrator above it, it is a language server: that worktree's Other part |
+| 4 | Shares a process group or session with a service or a gate job | That service or gate job |
+| 5 | Is in a gate job's systemd scope | That gate job |
+| 6 | Is in a container that a service started | That service |
+| 7 | Has `CLAUDE_CODE_SESSION_ID` of a live own agent | That agent. Its parent has exited |
+| 8 | Is in the cgroup of a maelstrom service, or has the session id of no live agent | **Left behind**, by program. A session of a live `claude` that the user runs is not left behind |
+| 9 | Has a cwd in a managed worktree | That worktree's Other part |
+| 10 | Any other | Outside, by program or container |
+
+Kernel threads are in no row. The units of the scheduler and of an **Update job** are Maelstrom's
+own.
+
+Three figures need care:
+
+- **CPU** is the mean since the previous sample, per core. It is `null` on the first sample.
+  `unattributedCpuPercent` is the machine's CPU less the sum of the rows: the kernel, and
+  each process that started and ended between two samples.
+- **Memory** is resident size (RSS), so memory that processes share counts once for each of them.
+- **Names** are the program and the script. The rest of the command line can hold a password, so
+  it never leaves the server. `program_name` handles a process that rewrites its title.
+
+### The pressure log
+
+While the machine is **under pressure**, the sampler logs the ten largest rows, at most once a
+minute. The server's log survives a reboot, so it names the cause after the kernel has killed
+processes. At other times it logs nothing.
 
 ## The live feedback socket
 
