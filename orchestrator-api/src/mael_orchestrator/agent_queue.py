@@ -85,14 +85,21 @@ class Resume(_Step):
 
 @dataclass(eq=False)
 class Stop(_Step):
-    """A **Terminate**. ``merge`` marks the stop a **Conditional end** queued.
+    """A **Terminate**. ``merge`` marks the stop a **Conditional end** queued;
+    ``idle`` marks an **Idle stop**.
 
-    A user message takes a merge's stop out again; an agent's own
+    A user message takes a merge's or an idle stop out again; an agent's own
     ``<end-session>`` makes it the agent's.
     """
 
     kind: ClassVar[str] = "stop"
     merge: bool = False
+    idle: bool = False
+
+    @property
+    def own(self) -> bool:
+        """The agent asked for this stop: no user message takes it out."""
+        return not (self.merge or self.idle)
 
 
 @dataclass(eq=False)
@@ -115,13 +122,13 @@ AgentStep = Say | Compact | Resume | Stop | Sync
 def enqueue(steps: list[AgentStep], step: AgentStep) -> list[AgentStep]:
     """``steps`` with ``step`` added, by the rules in "The agent queue".
 
-    A second stop is not added, but an agent's own stop makes a merge's stop
-    its own.
+    A second stop is not added, but an agent's own stop makes a merge's or an
+    idle stop its own.
     """
     if isinstance(step, Stop):
         if stops := [s for s in steps if isinstance(s, Stop)]:
-            if not step.merge:
-                stops[0].merge = False
+            if step.own:
+                stops[0].merge = stops[0].idle = False
             return steps
     if isinstance(step, Compact) and step.gated:
         for i, s in enumerate(steps):
