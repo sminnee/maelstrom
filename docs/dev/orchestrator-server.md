@@ -882,8 +882,8 @@ clears the stored condition:
 A turn told to wake the agent would rewrite its whole cache only to stop it, so the merge sends
 none. A refused ungated stop takes the step out and keeps the condition, for a redelivery.
 
-A user message through `_say` before a gated stop runs cancels it: `merge` marks the stop as the
-merge's, not the agent's. A TUI message shows in the stream only when its turn starts, which is
+A user message through `_say` before a gated stop runs cancels it: `merge` or `idle` marks the
+stop as not the agent's own (`Stop.own`). A TUI message shows in the stream only when its turn starts, which is
 after the stop. An agent's own `<end-session>` makes the stop its own, and a user message then
 does not cancel it.
 

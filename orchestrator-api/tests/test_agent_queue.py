@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
+
 from mael_domain.document_tags import CompactRequest
 from mael_domain.external_event import ExternalEvent
 from mael_orchestrator.agent_queue import (
@@ -78,12 +80,21 @@ def test_the_last_compaction_request_of_a_turn_wins():
     assert enqueue([first, turn], last) == [last, turn]
 
 
-def test_an_agents_own_stop_makes_a_merges_stop_its_own():
+@pytest.mark.parametrize("queued", ["merge", "idle"])
+def test_an_agents_own_stop_makes_a_merges_or_an_idle_stop_its_own(queued):
+    stop = Stop(gated=True, **{queued: True})
+
+    steps = enqueue([stop], Stop(gated=True))
+
+    assert steps == [stop] and stop.own
+
+
+def test_an_idle_stop_leaves_a_merges_stop_a_merges():
     merge = Stop(merge=True, gated=True)
 
-    steps = enqueue([merge], Stop(gated=True))
+    steps = enqueue([merge], Stop(idle=True))
 
-    assert steps == [merge] and not merge.merge
+    assert steps == [merge] and merge.merge
 
 
 def test_a_resume_takes_a_say_as_its_first_turn():

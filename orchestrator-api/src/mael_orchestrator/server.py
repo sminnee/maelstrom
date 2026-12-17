@@ -2743,15 +2743,15 @@ class Orchestrator:
     async def _clear_conditional_end(self, agent_id: str) -> None:
         """The user is here again: a Conditional end must not close the session.
 
-        This also cancels an end that a merge already queued.
+        This also cancels a stop that a merge or an Idle stop already queued.
         """
         await self.orchestrator_data.update(agent_id, end_on=None)
-        self._cancel_merge_end(agent_id)
+        self._cancel_queued_stop(agent_id)
 
-    def _cancel_merge_end(self, agent_id: str) -> None:
-        """Take out the stop a merge queued, and leave an agent's own stop."""
+    def _cancel_queued_stop(self, agent_id: str) -> None:
+        """Take out the stop a merge or an Idle stop queued; leave the agent's own."""
         if (queue := self._queues.get(agent_id)) is not None:
-            queue.remove(lambda step: isinstance(step, Stop) and step.merge)
+            queue.remove(lambda step: isinstance(step, Stop) and not step.own)
 
     def _follow_compact(self, watch: AgentWatch, out: Normalised) -> None:
         """Queue a compaction request, and settle a compact that was sent.
@@ -4864,7 +4864,7 @@ class Orchestrator:
         # The turn end runs the stop. A user message before then takes a
         # merge's stop out.
         if not working and await done:
-            self._cancel_merge_end(agent_id)
+            self._cancel_queued_stop(agent_id)
             return False
         await self.orchestrator_data.update(agent_id, end_on=None)
         return True
