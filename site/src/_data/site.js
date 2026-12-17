@@ -12,6 +12,8 @@ export default {
   reference: `${repo}/tree/main/docs/reference`,
   changelog: `${repo}/blob/main/CHANGELOG.md`,
   licence: `${repo}/blob/main/LICENSE`,
+  // The social card. Copied with no hash: see eleventy.config.js.
+  socialCard: '/social-card.png',
   // The same command as README.md.
   install: `curl -LsSf ${repo}/releases/latest/download/install.sh | sh`,
 };

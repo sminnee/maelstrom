@@ -6,6 +6,8 @@ import EleventyVitePlugin from '@11ty/eleventy-plugin-vite';
 // The brand has one source: the app's.
 const brand = fileURLToPath(new URL('../orchestrator-ui/brand/', import.meta.url));
 const appPublic = fileURLToPath(new URL('../orchestrator-ui/public/', import.meta.url));
+// Written by `pnpm capture`, with the captures.
+const socialCard = fileURLToPath(new URL('src/social/social-card.png', import.meta.url));
 
 // Under maelstrom the site serves on the worktree's SITE_APP port, and Vite's
 // HMR socket on its SITE_HMR port, so several worktrees can serve at once.
@@ -85,6 +87,12 @@ export default function (eleventyConfig) {
       path.join(appPublic, 'apple-touch-icon.png'),
       path.join(out, 'assets/apple-touch-icon.png'),
     );
+    // The social card, with no hash: og:image names it by a fixed absolute URL. The
+    // capture script writes it from a served page, so a first serve has none yet.
+    // The site gate checks that a build has it.
+    if (existsSync(socialCard)) {
+      copyFileSync(socialCard, path.join(out, 'public/social-card.png'));
+    }
   });
 
   eleventyConfig.addPlugin(EleventyVitePlugin, {

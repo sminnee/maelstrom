@@ -351,3 +351,33 @@ main {
     margin-left: 0;
   }
 }
+
+/* ---- The social card: a dev-only page, captured at 1200 × 630 for og:image ---- */
+
+.social-card {
+  display: grid;
+  grid-template-columns: 560px 1fr;
+  align-items: center;
+  gap: 48px;
+  width: 1200px;
+  height: 630px;
+  padding: 0 0 0 64px;
+  overflow: hidden;
+  color-scheme: light;
+}
+
+.social-card-text {
+  display: grid;
+  gap: 24px;
+}
+
+.social-card .lockup {
+  font-size: 28px;
+}
+
+.social-card img {
+  width: 1100px;
+  max-width: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-box);
+}
