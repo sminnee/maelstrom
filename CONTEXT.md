@@ -1965,3 +1965,12 @@ The optional plugin in `shared/plugins/` that holds the development practices, s
 using maelstrom: maelstrom runs without minnstack, but minnstack requires maelstrom. A user
 installs it globally. A **Core plugin** skill that names a minnstack skill works without it.
 _Avoid_: optional skills
+
+## Site
+
+How a reader meets maelstrom before an install. See [`docs/design/site.md`](docs/design/site.md).
+
+**Site**:
+The public site at `maelstrom.sminn.ee`, built from `site/` into plain files. It uses the brand of
+the orchestrator UI, and its `site` service serves it in a worktree.
+_Avoid_: website, landing page, marketing site

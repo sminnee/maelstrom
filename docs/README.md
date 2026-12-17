@@ -65,6 +65,10 @@ Each subsystem owns its sections. The file as a whole is in the Platform subdoma
 - **minnstack** — a more opinionated way of using maelstrom. Code: `shared/plugins/minnstack/`. Specs: none yet
 - **Wiki** — holds the design patterns that apply to more than one project. Code: `D/wiki.py`, `C/wiki_cli.py`. Specs: none yet
 
+### Site
+
+- **Site** — the public site at `maelstrom.sminn.ee`. Code: `site/`. Specs: none yet
+
 ### Platform
 
 - **State database** — stores every canonical and cached table. Code: `D/state_db/`, `D/notebook_root.py`. Specs: none yet
@@ -86,7 +90,7 @@ Gherkin runner: none
 | The contract of a command or a query | `docs/specs/<subdomain>/<subsystem>/<name>.feature` |
 | A decision and its rollout | `docs/adr/` |
 | How the code works | `docs/dev/` |
-| The look of the orchestrator UI, and the product brief | `docs/design/` |
+| The look of the orchestrator UI, the product brief and the site brief | `docs/design/` |
 | How to use maelstrom | `docs/guide/`, `docs/reference/` |
 
 The Tasks subdomain has a glossary. The terms of each other subdomain are in the root

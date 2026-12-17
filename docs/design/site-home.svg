@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 1010" font-family="Helvetica, Arial, sans-serif">
+  <title>Wireframe of the home page: top bar, hero, desk capture, five pillars, the loop, facts, footer</title>
+  <style>
+    .bg { fill: #EAECEB; } .panel { fill: #F5F6F5; stroke: #14325A; stroke-opacity: .13; }
+    .ink { fill: #14325A; } .slate { fill: #586A82; } .line { stroke: #14325A; stroke-opacity: .13; }
+    .inkline { stroke: #14325A; fill: none; } .label { font-size: 10px; letter-spacing: 1px; }
+    .ground { fill: #EAECEB; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #101E33; } .panel { fill: #182B47; stroke: #FFFFFF; }
+      .ink { fill: #ECEAE4; } .slate { fill: #9FB0C6; } .line { stroke: #FFFFFF; }
+      .inkline { stroke: #ECEAE4; } .ground { fill: #101E33; }
+    }
+  </style>
+  <rect class="bg" width="760" height="1010"/>
+  <!-- top bar -->
+  <circle cx="44" cy="30" r="8" class="inkline" stroke-width="3"/><circle cx="44" cy="30" r="2" class="ink"/>
+  <text x="60" y="35" class="ink" font-size="15" font-weight="800">maelstrom</text>
+  <text x="520" y="35" class="slate" font-size="12">Guide</text>
+  <text x="572" y="35" class="slate" font-size="12">Reference</text>
+  <text x="648" y="35" class="slate" font-size="12">GitHub</text>
+  <line x1="0" y1="56" x2="760" y2="56" class="line"/>
+  <!-- hero -->
+  <text x="40" y="92" class="slate label">MULTI-AGENT DEVELOPMENT WITH CLAUDE CODE</text>
+  <text x="40" y="136" class="ink" font-size="36" font-weight="800">Run many agents.</text>
+  <text x="40" y="176" class="ink" font-size="36" font-weight="800">Stay at the centre.</text>
+  <rect x="40" y="198" width="330" height="8" rx="4" class="slate" opacity=".5"/>
+  <rect x="40" y="214" width="290" height="8" rx="4" class="slate" opacity=".5"/>
+  <rect x="40" y="244" width="330" height="34" rx="8" class="panel"/>
+  <text x="52" y="265" class="ink" font-size="11" font-family="monospace">curl -LsSf …/install.sh | sh</text>
+  <rect x="40" y="292" width="120" height="30" rx="15" class="ink"/>
+  <text x="62" y="311" class="ground" font-size="12" font-weight="700">Read the guide</text>
+  <rect x="170" y="292" width="80" height="30" rx="15" class="inkline" stroke-width="1.5"/>
+  <text x="190" y="311" class="ink" font-size="12" font-weight="700">GitHub</text>
+  <!-- mark -->
+  <g transform="translate(580 200)" class="inkline" stroke-width="7" stroke-linecap="round">
+    <path d="M -78 -20 A 80 80 0 0 1 40 -70"/><path d="M 78 20 A 80 80 0 0 1 -40 70"/>
+    <path d="M 60 -52 A 80 80 0 0 1 80 0" stroke="#D63F2B"/>
+    <path d="M -52 -18 A 55 55 0 0 1 30 -46"/><path d="M 52 18 A 55 55 0 0 1 -30 46"/>
+    <path d="M -28 -8 A 30 30 0 0 1 14 -26"/><path d="M 28 8 A 30 30 0 0 1 -14 26"/>
+  </g>
+  <circle cx="580" cy="200" r="7" class="ink"/>
+  <!-- desk capture -->
+  <rect x="40" y="350" width="680" height="190" rx="24" class="panel"/>
+  <text x="60" y="376" class="slate label">THE DESK — A CAPTURE OF THE REAL UI</text>
+  <g stroke-width="7" stroke-linecap="round" fill="none">
+    <path d="M 70 420 H 520 l 30 30 H 690" stroke="#4776A6"/>
+    <path d="M 70 470 H 400" stroke="#EDB84A"/>
+    <path d="M 70 510 H 600" stroke="#5F9A77"/>
+  </g>
+  <g class="panel" style="stroke-opacity:1" stroke-width="4">
+    <circle cx="150" cy="420" r="9"/><circle cx="300" cy="420" r="9"/><rect x="431" y="411" width="18" height="18"/>
+    <circle cx="200" cy="470" r="9"/><circle cx="340" cy="470" r="9"/>
+    <circle cx="260" cy="510" r="9"/><rect x="471" y="501" width="18" height="18"/>
+  </g>
+  <circle cx="300" cy="420" r="15" fill="none" stroke="#D63F2B" stroke-width="2.5"/>
+  <!-- problem -->
+  <text x="40" y="582" class="ink" font-size="16" font-weight="700">One agent on one branch is easy. Several at once is not.</text>
+  <!-- pillars -->
+  <g>
+    <text x="40" y="622" class="slate label">01 — FIVE SECTIONS, TEXT AND PICTURE IN TURN</text>
+    <rect x="40" y="636" width="320" height="120" rx="12" class="panel"/>
+    <text x="56" y="664" class="ink" font-size="14" font-weight="700">Every agent on one canvas</text>
+    <rect x="56" y="678" width="260" height="7" rx="3.5" class="slate" opacity=".5"/>
+    <rect x="56" y="692" width="230" height="7" rx="3.5" class="slate" opacity=".5"/>
+    <rect x="400" y="636" width="320" height="120" rx="12" class="panel"/>
+    <text x="416" y="700" class="slate" font-size="12">Capture: the desk</text>
+    <rect x="40" y="772" width="320" height="80" rx="12" class="panel"/>
+    <text x="56" y="816" class="slate" font-size="12">Capture: a Decision</text>
+    <rect x="400" y="772" width="320" height="80" rx="12" class="panel"/>
+    <text x="416" y="800" class="ink" font-size="14" font-weight="700">Answer where you are</text>
+    <rect x="416" y="814" width="250" height="7" rx="3.5" class="slate" opacity=".5"/>
+    <text x="40" y="876" class="slate" font-size="12">… Work in the right order · Each agent in its own worktree · From plan to merged pull request</text>
+  </g>
+  <!-- facts and footer -->
+  <line x1="40" y1="900" x2="720" y2="900" class="line"/>
+  <text x="40" y="926" class="slate label">THE FACTS</text>
+  <text x="40" y="948" class="ink" font-size="12">Open source, MIT · macOS and Ubuntu · Needs Claude Code · Opinionated</text>
+  <line x1="0" y1="970" x2="760" y2="970" class="line"/>
+  <text x="40" y="994" class="slate" font-size="11">maelstrom · Guide · Reference · GitHub · Changelog</text>
+</svg>

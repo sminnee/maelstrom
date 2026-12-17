@@ -206,6 +206,7 @@ does not call a third party for a style sheet.
 | Size            | Token                | Face and weight | Size / line        | Phone  | Notes                                             |
 | --------------- | -------------------- | --------------- | ------------------ | ------ | ------------------------------------------------- |
 | Display         | none                 | UI 800          | 46/48              |        | -0.03em tracking                                  |
+| Site display    | none                 | UI 800          | 64/64              | 40/44  | -0.03em tracking. The site's headline only        |
 | Title           | `--text-title`       | UI 800          | 28/36              | 28     | -0.03em tracking                                  |
 | Section heading | `--text-heading`     | UI 700          | 18/24              | 24     |                                                   |
 | UI text         | `--text-ui`          | UI 400          | 15/24              | 20     | Bold is 700                                       |
