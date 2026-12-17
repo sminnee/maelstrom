@@ -250,3 +250,14 @@ describe('the usage scenario', () => {
     expect(fiveHour.querySelector('[data-tone]')).toHaveAttribute('data-tone', 'busy');
   });
 });
+
+describe('the site scenario', () => {
+  it('opens site-decision with a Decision on the expanded node', async () => {
+    const { findByTestId } = await renderApp({
+      scenario: 'site-decision',
+      url: screenOf('site-decision'),
+    });
+    const decision = await findByTestId('decision');
+    expect(decision.closest('[role="dialog"]')).toHaveAccessibleName(/Rate-limit the login/);
+  });
+});
