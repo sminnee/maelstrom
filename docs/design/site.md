@@ -126,8 +126,6 @@ is a third: the site is light by day.
 | `/changelog/`   | The changelog                                                    | `CHANGELOG.md`           |
 | `/404.html`     | Not found                                                        | New                      |
 
-Until the guide pages exist, the top bar links Guide and Reference to the docs on GitHub.
-
 The guide and reference pages render the repository's markdown. The docs keep one source, and
 the site never forks them.
 
@@ -143,6 +141,8 @@ the site never forks them.
 - **A `site` service** serves it in a worktree: `mael env start site`.
 - **A `site` gate** builds the site, checks that the social card is in it, and checks each internal
   link and picture source.
+- **A relative link in a doc to a file that does not exist fails the build.** See
+  `site/README.md`, "The docs pages".
 
 ## Out of scope
 

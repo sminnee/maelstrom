@@ -1,0 +1,11 @@
+---
+pagination:
+  data: docs.pages
+  size: 1
+  alias: doc
+  addAllPagesToCollections: true
+permalink: "{{ doc.url }}"
+layout: docs.njk
+eleventyComputed:
+  title: "{{ doc.title }}"
+---

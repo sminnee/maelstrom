@@ -1,0 +1,45 @@
+---
+layout: base.njk
+---
+{#- A docs page: the side list, the article, the outline. `doc` is one page of lib/docs.mjs. -#}
+{% set sidelist %}
+    <nav class="docs-nav" aria-label="Docs">
+      {% for section in docs.sections %}
+      <p class="eyebrow"><a href="{{ section.url }}">{{ section.title }}</a></p>
+      <ul>
+        {% for item in section.pages %}
+        <li><a href="{{ item.url }}"{% if item.url == doc.url %} aria-current="page"{% endif %}>{{ item.labelHtml | safe }}</a></li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+      <p class="eyebrow"><a href="{{ docs.changelog.url }}"{% if docs.changelog.url == doc.url %} aria-current="page"{% endif %}>Changelog</a></p>
+    </nav>
+{% endset %}
+<div class="docs">
+  {#- The side list, twice: as a column on a wide screen, and as a menu on a phone. CSS shows one. -#}
+  <div class="docs-side">
+{{ sidelist | safe }}  </div>
+  <details class="docs-menu">
+    <summary>Menu</summary>
+{{ sidelist | safe }}  </details>
+  <article class="docs-article">
+    <h1 class="title">{{ doc.titleHtml | safe }}</h1>
+    <div class="prose">
+      {{ doc.html | safe }}
+    </div>
+    <nav class="docs-pager" aria-label="Previous and next">
+      {% if doc.prev %}<a class="docs-prev" href="{{ doc.prev.url }}"><span class="eyebrow">Previous</span>{{ doc.prev.labelHtml | safe }}</a>{% endif %}
+      {% if doc.next %}<a class="docs-next" href="{{ doc.next.url }}"><span class="eyebrow">Next</span>{{ doc.next.labelHtml | safe }}</a>{% endif %}
+    </nav>
+  </article>
+  {% if doc.outline.length %}
+  <nav class="docs-outline" aria-label="On this page">
+    <p class="eyebrow">On this page</p>
+    <ul>
+      {% for heading in doc.outline %}
+      <li class="depth-{{ heading.depth }}"><a href="#{{ heading.id }}">{{ heading.text }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>

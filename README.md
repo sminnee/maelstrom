@@ -118,6 +118,7 @@ CLI in your shell by default.
 | [Planning](docs/guide/planning.md) | Linear plan → plan-task → chain → PR |
 | [Pull requests](docs/guide/pull-requests.md) | The finishing sequence, code review, watching CI |
 | [Integrations](docs/guide/integrations.md) | Linear, Sentry, Slack, UptimeRobot, GitHub |
+| [The jig](docs/guide/jig.md) | Write CSS on a dev-server page and send it to the worktree's agent |
 | [Scheduled work](docs/guide/scheduled-work.md) | Templates, cron, build triggers, the scheduler |
 | [Troubleshooting](docs/guide/troubleshooting.md) | `project check`, `reconcile`, `session list`, common failures |
 
