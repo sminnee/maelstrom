@@ -21,7 +21,7 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Executor, ThreadPoolExecutor
 from contextlib import suppress
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import click
@@ -478,6 +478,12 @@ def build_orchestrator(
         ssh=bool(config.dev_host),
         audit=AuditLog(notebook_root() / "audit.jsonl"),
         session_logs=SessionLogArchive(session_log_root(), get_transcript_root()),
+        # Read at start: a config change needs an orchestrator restart.
+        idle_stop=(
+            timedelta(hours=config.agent_idle_stop_hours)
+            if config.agent_idle_stop_hours > 0
+            else None
+        ),
     )
 
 

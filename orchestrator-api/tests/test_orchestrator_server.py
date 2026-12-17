@@ -18,6 +18,7 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import quote
@@ -85,7 +86,7 @@ from mael_domain.protocol import HostUsage
 from mael_domain.release_bundle.layout import MANIFEST, Manifest
 from mael_domain.session_discovery import LiveSessionSet
 from mael_domain.session_logs import SessionLogArchive
-from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir
+from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir, foreman_dir
 from mael_domain.state_db.migrate import open_state_db
 from mael_domain.system_info import SystemPaths
 from mael_domain.task_attachments import InMemoryTaskAttachmentTable, attachment_id
@@ -98,6 +99,7 @@ from mael_domain.worktree_model import extract_project_name
 from mael_domain.worktree_ops import SyncReport
 from mael_domain.worktree_steps import Step, StepOutcome, run_sequence
 from mael_orchestrator import linear_source, server
+from mael_orchestrator.agent_queue import Stop
 from mael_orchestrator.auth import AuthParty
 from mael_orchestrator.cli import clone_project
 from mael_orchestrator.daemon_bridge import DaemonRouter
@@ -9760,6 +9762,188 @@ def test_a_user_message_clears_the_conditional_end(harness):
 
     assert run(scenario()) is False
     assert merged_bodies(harness) == [NEUTRAL]
+
+
+# --- the idle stop -------------------------------------------------------------
+
+
+#: 12 h before ``NOW``: past the 6 h idle limit.
+LONG_AGO = "2026-08-31T12:00:00Z"
+#: 4 h before ``NOW``: under it.
+LATELY = "2026-08-31T20:00:00Z"
+
+
+def idle_stopping(harness_factory, **over):
+    """A harness whose idle limit is 6 h; the test runs each pass itself."""
+    return harness_factory(idle_stop=timedelta(hours=6), idle_sweep=3600.0, **over)
+
+
+async def one_idle_pass(harness, agent_id: str = "ag1") -> bool:
+    """Wait for ``agent_id`` in the world, run one pass; whether it queued a stop.
+
+    The pass queues the stop before it returns, so no wait decides the answer.
+    The operation test follows the stop to the host.
+    """
+    await wait_until(lambda: agent_id in harness.orch.world["agents"])
+    await wait_until(lambda: agent_id not in harness.orch._queues)
+    await harness.orch.stop_idle_agents()
+    queue = harness.orch._queues.get(agent_id)
+    return queue is not None and any(
+        isinstance(step, Stop) and step.idle for step in queue.steps
+    )
+
+
+def test_an_agent_idle_past_the_limit_is_stopped(harness_factory):
+    harness = idle_stopping(harness_factory)
+    harness.daemon.rows["ag1"] = agent_row(
+        last_request_at=LONG_AGO, last_message_at=LONG_AGO, started_at=LONG_AGO
+    )
+
+    async def scenario():
+        async with harness.client():
+            return await one_idle_pass(harness)
+
+    assert run(scenario()) is True
+
+
+@pytest.mark.parametrize("recent", ["last_request_at", "last_message_at", "started_at"])
+def test_an_agent_idle_under_the_limit_keeps_running(harness_factory, recent):
+    """The newest of the three times counts."""
+    harness = idle_stopping(harness_factory)
+    times = {"last_request_at": LONG_AGO, "last_message_at": LONG_AGO}
+    times["started_at"] = LONG_AGO
+    times[recent] = LATELY
+    harness.daemon.rows["ag1"] = agent_row(**times)
+
+    async def scenario():
+        async with harness.client():
+            return await one_idle_pass(harness)
+
+    assert run(scenario()) is False
+
+
+def test_an_agent_with_no_request_time_counts_idle_from_its_start(harness_factory):
+    harness = idle_stopping(harness_factory)
+    harness.daemon.rows["ag1"] = agent_row(started_at=LONG_AGO)
+
+    async def scenario():
+        async with harness.client():
+            return await one_idle_pass(harness)
+
+    assert run(scenario()) is True
+
+
+async def _open_attention(harness) -> None:
+    reply = await harness.orch.handle_command(login_raise())
+    assert reply["ok"], reply
+
+
+async def _gate_job(harness) -> None:
+    harness.orch._gate_watch.lines.put_nowait(  # the fixture's scripted watch
+        gate_status(gate_job(898, "running", WORKTREE_PATH))
+    )
+    await wait_until(
+        lambda: harness.orch.world["worktrees"]["northwind-alpha"].get("gate")
+    )
+
+
+async def _armed_end(harness) -> None:
+    await harness.orch.orchestrator_data.update("ag1", end_on="pr.merged")
+
+
+async def _open_pr(harness) -> None:
+    await wait_until(lambda: events_said(harness) == ["pr.watching"])
+
+
+@pytest.mark.parametrize(
+    "wake",
+    [
+        pytest.param(_open_attention, id="attention-item"),
+        pytest.param(_gate_job, id="gate-job"),
+        pytest.param(_armed_end, id="armed-end"),
+        pytest.param(_open_pr, id="open-pr"),
+    ],
+)
+def test_an_idle_agent_that_something_will_wake_is_not_stopped(harness_factory, wake):
+    harness = idle_stopping(
+        harness_factory, gate_watch=ScriptedGateWatch(), gate_backoff=0.01
+    )
+    if wake is _open_pr:
+        a_watched_pr(harness)
+    row = agent_row(session=LOGIN_SESSION, started_at=LONG_AGO)
+    if wake is _open_pr:
+        row = {**harness.daemon.rows["ag1"], "started_at": LONG_AGO}
+    harness.daemon.rows["ag1"] = row
+
+    async def scenario():
+        async with harness.client():
+            await wait_until(lambda: "ag1" in harness.orch.world["agents"])
+            await wake(harness)
+            return await one_idle_pass(harness)
+
+    assert run(scenario()) is False
+
+
+@pytest.mark.parametrize(
+    ("agent_id", "over"),
+    [
+        # The fake host's transcript makes a live row idle; an exit stays.
+        pytest.param("ag1", {"state": "exited(0)"}, id="not-idle"),
+        pytest.param("ag1.1", {"parent": "ag1"}, id="subagent"),
+        pytest.param("ag1", {"cwd": str(foreman_dir())}, id="foreman"),
+        pytest.param("ag1", {"parentUrl": "https://parent:3220"}, id="delegated"),
+        pytest.param("cobalt:ag1", {}, id="remote"),
+    ],
+)
+def test_an_agent_that_is_not_an_idle_top_level_one_of_this_host_is_never_idle_stopped(
+    harness_factory, agent_id, over
+):
+    harness = idle_stopping(harness_factory)
+    harness.daemon.rows[agent_id] = agent_row(agent_id, started_at=LONG_AGO, **over)
+
+    async def scenario():
+        async with harness.client():
+            return await one_idle_pass(harness, agent_id)
+
+    assert run(scenario()) is False
+
+
+def test_an_agent_resumed_with_no_turn_counts_idle_from_its_resume(harness_factory):
+    """A resume with no turn moves none of the row's times."""
+    harness = idle_stopping(harness_factory)
+    harness.daemon.rows["ag1"] = agent_row(
+        state="exited(0)", last_request_at=LONG_AGO, started_at=LONG_AGO
+    )
+
+    async def scenario():
+        async with harness.client() as api:
+            op = await operated(api, "/api/agents/ag1/resume")
+            assert op["state"] == "done", op
+            await wait_until(
+                lambda: harness.orch.world["agents"]["ag1"]["state"] == "idle"
+            )
+            return await one_idle_pass(harness)
+
+    assert run(scenario()) is False
+
+
+def test_an_idle_stop_names_itself_in_its_operation(harness_factory):
+    harness = idle_stopping(harness_factory)
+    harness.daemon.rows["ag1"] = agent_row(started_at=LONG_AGO)
+
+    async def scenario():
+        async with harness.client() as api:
+            await one_idle_pass(harness)
+            body = await until(
+                api,
+                "/api/operations",
+                lambda b: any(o["state"] == "done" for o in b["operations"]),
+            )
+            return body["operations"]
+
+    [operation] = run(scenario())
+    assert operation["kind"] == "terminate"
+    assert operation["words"] == "Idle stop after 6 h: ag1"
 
 
 # --- the merged sync ---------------------------------------------------------

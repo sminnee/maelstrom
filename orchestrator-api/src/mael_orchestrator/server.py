@@ -20,7 +20,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Mappi
 from concurrent.futures import Executor
 from contextlib import aclosing
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -326,6 +326,9 @@ AGENT_POLL_SECS = 2.0
 SESSION_LOG_SWEEP_SECS = 24 * 60 * 60.0
 #: How often the server looks for a sensitive task to purge.
 SENSITIVE_PURGE_SECS = 60.0
+#: How often the **Idle stop** looks for an agent to stop. The limit is hours,
+#: so a finer sweep gains nothing.
+IDLE_SWEEP_SECS = 600.0
 #: The first wait before a failed gate watch starts again. It doubles on each
 #: failure in a row, up to ``GATE_BACKOFF_MAX_SECS``.
 GATE_BACKOFF_SECS = 5.0
@@ -779,6 +782,8 @@ class Orchestrator:
         session_logs: SessionLogArchive | None = None,
         session_log_sweep: float = SESSION_LOG_SWEEP_SECS,
         sensitive_purge: float = SENSITIVE_PURGE_SECS,
+        idle_stop: timedelta | None = None,
+        idle_sweep: float = IDLE_SWEEP_SECS,
         live_session_ids: Callable[
             [], Awaitable[set[str]]
         ] = session_discovery.live_session_ids,
@@ -789,6 +794,12 @@ class Orchestrator:
         self.session_logs = session_logs
         self._session_log_sweep = session_log_sweep
         self._sensitive_purge = sensitive_purge
+        #: How long an agent stays idle before the **Idle stop**. ``None`` is off.
+        self._idle_stop = idle_stop
+        self._idle_sweep = idle_sweep
+        #: When each agent last resumed. A resume with no turn moves none of
+        #: the agent's own times, and the Idle stop must not stop it again.
+        self._resumed_at: dict[str, str] = {}
         #: The sessions the process table shows running. It catches a session
         #: that no agent in the world runs, such as one in a terminal.
         self._live_session_ids = live_session_ids
@@ -1111,6 +1122,10 @@ class Orchestrator:
                 asyncio.create_task(
                     self._poll(self._sensitive_purge, self.purge_sensitive)
                 )
+            )
+        if self._idle_stop is not None:
+            self._pollers.append(
+                asyncio.create_task(self._poll(self._idle_sweep, self.stop_idle_agents))
             )
         if self.push is not None:
             self.push.start()
@@ -2838,9 +2853,10 @@ class Orchestrator:
                 step.finish(refusals[0][1] if refusals else None)
                 return not refusals
             case Stop():
-                reply = await self.handle_command(
-                    {"type": "agent.stop", "agentId": agent_id}
-                )
+                stop: dict[str, Any] = {"type": "agent.stop", "agentId": agent_id}
+                if step.idle:
+                    stop["reason"] = "idle"
+                reply = await self.handle_command(stop)
                 step.finish(None if reply.get("ok") else reply)
                 if reply.get("ok"):
                     self._stopping.add(agent_id)
@@ -2870,6 +2886,8 @@ class Orchestrator:
                 turn.turn if isinstance(turn.turn, str) else render_event(turn.turn)
             )
         refused = await self._ask_host(payload)
+        if refused is None:
+            self._resumed_at[queue.agent_id] = self.clock()
         step.finish(refused)
         return refused is None
 
@@ -4849,6 +4867,56 @@ class Orchestrator:
         told = await self._tell_logged(plain, event, quiet=quiet)
         return bool(ending or told)
 
+    # -- the Idle stop --
+
+    async def stop_idle_agents(self) -> None:
+        """Stop each agent idle past the limit that nothing else will wake.
+
+        One pass of the **Idle stop**. See ``docs/dev/orchestrator-server.md``,
+        "The idle stop".
+        """
+        if self._idle_stop is None:
+            return
+        cutoff = _aware(datetime.fromisoformat(self.clock())) - self._idle_stop
+        still_open = {pr.url for pr in self._cached_prs() if pr.state != "merged"}
+        for agent in list(self.world["agents"].values()):
+            if (
+                agent["state"] != "idle"
+                or agent["parent"]
+                or agent.get("foreman")
+                or not self.ids.is_own(agent["id"])
+                or self._delegated(agent)
+                or agent["id"] in self._stopping
+                or agent["id"] in self._queues
+            ):
+                continue
+            idle_since = _idle_since(agent, self._resumed_at.get(agent["id"]))
+            if idle_since is None or idle_since > cutoff:
+                continue
+            if await self._will_wake(agent, still_open):
+                continue
+            log.info("idle stop of %s, idle since %s", agent["id"], idle_since)
+            self._enqueue(agent["id"], Stop(idle=True, gated=False))
+
+    async def _will_wake(self, agent: Agent, still_open: set[str]) -> bool:
+        """Whether something will wake the idle agent: it must not be stopped.
+
+        The rules are in ``docs/dev/orchestrator-server.md``, "The idle stop".
+        """
+        agent_id, task_id = agent["id"], agent["taskId"]
+        if any(
+            item["clearedAt"] is None
+            and (item["agentId"] == agent_id or (task_id and item["taskId"] == task_id))
+            for item in self.world["attention"].values()
+        ):
+            return True
+        worktree = self.world["worktrees"].get(agent["worktreeId"])
+        if worktree is not None and worktree.get("gate"):
+            return True
+        if (await self.orchestrator_data.read(agent_id)).end_on is not None:
+            return True
+        return self._task_pr_open(agent_id, still_open)
+
     async def _merge_end(self, agent_id: str) -> bool:
         """Stop an agent whose Conditional end waits on a merge; whether it went.
 
@@ -5921,6 +5989,9 @@ class Orchestrator:
                 "Terminated",
                 "Could not terminate",
             )
+            if command.get("reason") == "idle" and self._idle_stop is not None:
+                hours = f"{self._idle_stop.total_seconds() / 3600:g}"
+                doing, done = "Stopping idle", f"Idle stop after {hours} h:"
             step = Step(
                 name="stop_agent", run=functools.partial(self._stop_agent, agent_id)
             )
@@ -7029,6 +7100,33 @@ class Orchestrator:
 
 #: The agent states with no turn end to come: a merge stops such an agent now.
 _NO_TURN_STATES = frozenset({"idle", "background"})
+
+
+def _idle_since(agent: Agent, resumed_at: str | None) -> datetime | None:
+    """The newest of the agent's last request, last message, start and resume.
+
+    ``None`` when the agent has none of them. A time that does not parse is
+    left out, so one bad row does not end the whole pass.
+    """
+    times: list[datetime] = []
+    for at in (
+        agent["lastRequestAt"],
+        agent["lastMessageAt"],
+        agent["startedAt"],
+        resumed_at,
+    ):
+        if not at:
+            continue
+        try:
+            times.append(_aware(datetime.fromisoformat(at)))
+        except ValueError:
+            log.warning("idle stop: %s has a bad time %r", agent["id"], at)
+    return max(times, default=None)
+
+
+def _aware(at: datetime) -> datetime:
+    """``at``, read as UTC when it names no zone."""
+    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
 def _attachment_paths(attachments: Any) -> list[dict[str, str]]:
