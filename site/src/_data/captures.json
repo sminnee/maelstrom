@@ -1,0 +1,18 @@
+{
+  "desk": {
+    "width": 1920,
+    "height": 900
+  },
+  "lane": {
+    "width": 1894,
+    "height": 263
+  },
+  "follows": {
+    "width": 1894,
+    "height": 183
+  },
+  "decision": {
+    "width": 620,
+    "height": 537
+  }
+}

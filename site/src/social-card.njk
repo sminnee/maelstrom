@@ -1,0 +1,26 @@
+---js
+{
+  // A dev-only page: `pnpm --dir site capture` takes a picture of it for og:image.
+  // A build does not write it, so the site ships only the PNG.
+  permalink: (data) => (data.eleventy.env.runMode === 'build' ? false : '/social-card/'),
+  eleventyExcludeFromCollections: true,
+}
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <title>Social card · {{ site.title }}</title>
+    <link rel="stylesheet" href="/assets/site.css">
+  </head>
+  <body class="social-card">
+    {{ markSheet | safe }}
+    <div class="social-card-text">
+      <span class="lockup"><svg class="mark" aria-hidden="true"><use href="#mark-32"></use></svg>maelstrom</span>
+      <p class="display">Run many agents.<br>Stay at the centre.</p>
+      <p class="eyebrow">Multi-agent development with Claude Code</p>
+    </div>
+    <img src="/assets/captures/desk-light.webp" alt="">
+  </body>
+</html>
