@@ -70,6 +70,17 @@ cmd = "pnpm --dir vite-plugin-mael-jig test"
 [gate.jig.smoke]
 cmd = "pnpm --dir vite-plugin-mael-jig smoke"
 
+# The public site: its own package. `test` runs the link check's own tests;
+# `build` builds the site and runs the link check on `site/dist/`.
+[gate.site]
+scope = ["site-gate-inputs", "ci-inputs"]
+
+[gate.site.test]
+cmd = "pnpm --dir site test"
+
+[gate.site.build]
+cmd = "pnpm --dir site gate"
+
 # --------------------------------------------------------------------------
 # Gate inputs. These carry no `sha`, so they version nothing.
 # --------------------------------------------------------------------------
@@ -109,6 +120,16 @@ paths = [
 
 [jig-gate-inputs]
 paths = ["vite-plugin-mael-jig/**"]
+
+# The site reads the brand and the favicon set from the app.
+[site-gate-inputs]
+paths = [
+  "site/**",
+  "orchestrator-ui/brand/**",
+  "orchestrator-ui/public/logo.svg",
+  "orchestrator-ui/public/favicon.ico",
+  "orchestrator-ui/public/apple-touch-icon.png",
+]
 
 # A change to how CI runs reruns every gate.
 [ci-inputs]

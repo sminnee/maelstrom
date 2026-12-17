@@ -24,7 +24,7 @@ release: `mael self setup` puts the Claude Code skills and hooks in place.
 Run the pre-PR gate before you open a PR:
 
 ```bash
-tangier gate run lint test web jig --fail-fast
+tangier gate run lint test web jig site --fail-fast
 ```
 
 `pipeline.toml` defines the gates. When `gate run` exits 3, or warns `gate records stay local`,
@@ -51,6 +51,15 @@ bin/knip-check                     # dead code in orchestrator-ui/
 ```
 
 CI runs them in the `web` job.
+
+The `site` gate runs these commands for a change under `site/` or to the brand it reads:
+
+```bash
+pnpm --dir site test               # site.test: the link check's own tests
+pnpm --dir site gate               # site.build: build to site/dist/, then the link check
+```
+
+CI runs them in the `site` job. `site/README.md` has the rest.
 
 `bin/lint` runs vulture and `bin/knip-check` runs knip. Each finds code nothing calls. See
 [dead code](docs/dev/dead-code.md) for how the two passes differ, what to do with a finding, and
