@@ -35,6 +35,9 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Added
 
+- **The site serves the guide, the reference and the changelog.** Each doc in `docs/guide/` and
+  `docs/reference/` renders at `/guide/<name>/` or `/reference/<name>/`, and `CHANGELOG.md` at
+  `/changelog/`. Each page has a side list, an outline, and previous and next links.
 - **A merge syncs its worktrees.** When a pull request merges, each open worktree on its
   branch rebases onto `origin/main` and drops the merged commits. The sync never pushes. A
   working agent finishes its turn first. On a conflict the rebase stays in progress: the

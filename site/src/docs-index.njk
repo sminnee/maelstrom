@@ -1,0 +1,19 @@
+---
+pagination:
+  data: docs.sections
+  size: 1
+  alias: section
+  addAllPagesToCollections: true
+permalink: "{{ section.url }}"
+layout: base.njk
+eleventyComputed:
+  title: "{{ section.title }}"
+---
+<section class="docs-index">
+  <h1 class="title">{{ section.title }}</h1>
+  <ul>
+    {% for item in section.pages %}
+    <li><a href="{{ item.url }}">{{ item.labelHtml | safe }}</a> <span>{{ item.lineHtml | safe }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
