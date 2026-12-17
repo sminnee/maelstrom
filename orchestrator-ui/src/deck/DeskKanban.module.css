@@ -123,17 +123,25 @@ div.more {
   width: calc(var(--u) * 1.5);
   height: calc(var(--u) * 1.5);
 }
-/* The worktrees the last Close all could not close, each with the refusal. */
-.refused {
+/* A cell's lists of worktree chips: the refused group, which holds the worktrees the last
+   Close all could not close, and the expanded "can close" line. */
+.refused,
+.closing,
+.closingRow {
   display: grid;
   gap: calc(var(--u) / 4);
-  padding-left: calc(var(--u) * 2.75);
   font-family: var(--font-ui);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-/* A cell is narrow, so a refusal wraps under its chip. */
-.refused > button {
+/* The chips are indented under the count. The done cards of the expanded line are not. */
+.refused,
+.closingRow > button {
+  padding-left: calc(var(--u) * 2.75);
+}
+/* A cell is narrow, so a reason wraps under its chip. */
+.refused > button,
+.closingRow > button {
   flex-wrap: wrap;
   white-space: normal;
   text-align: left;

@@ -1456,7 +1456,8 @@ The row of chips below a **Lane** that lists each open worktree that holds no no
 nodes. Each chip names the worktree and why it can close: "#N merged", "detached" or "no task",
 then its count of **Dirty files** when it has any: "detached, 8 dirty".
 The done nodes of such a worktree are not drawn. A chip opens the **Worktree card**.
-The kanban shows the row as a count in the Done cell, with Close all.
+The kanban shows the row as a count in the Done cell, with Close all. A click on the count
+expands it into the chips, each followed by the cards of its done nodes.
 _Avoid_: Empty boxes, idle worktrees
 
 **Zone**:

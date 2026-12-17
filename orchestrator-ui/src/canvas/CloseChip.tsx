@@ -6,8 +6,8 @@ import styles from './CloseChip.module.css';
 
 /**
  * A worktree chip and a reason, which opens the Worktree card. In the graph's
- * Can close row the reason is why it can close; on the kanban, why its close
- * was refused. `box` marks it as the graph's box of an empty worktree.
+ * Can close row and the kanban's expanded "can close" line, the reason is why
+ * it can close; in the kanban's refused group, why its close was refused. `box` marks it as the graph's box of an empty worktree.
  */
 export function CloseChip({
   worktree,

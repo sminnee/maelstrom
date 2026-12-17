@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import type { FakeServer } from './fake/fakeServer';
 import type { Worktree } from './protocol/entities';
-import { makeWorktree } from './fake/fixtures';
+import { makeTask, makeWorktree } from './fake/fixtures';
 import { commandsSince } from './test/appHelpers';
 import { renderApp } from './test/renderApp';
 
@@ -181,16 +181,69 @@ describe('the desk modes', () => {
     expect(charlie.endedAt! <= foxtrot.startedAt).toBe(true);
   });
 
+  it('expands the can-close line to each worktree, its reason and its done cards, and folds it', async () => {
+    const user = userEvent.setup();
+    const { server, router } = await renderApp({ url: ONE_PROJECT });
+    twoClosable(server);
+    act(() => {
+      server.change({ kind: 'task', ids: ['NORT-50'] }, (w) => {
+        w.tasks['NORT-50'] = makeTask({
+          id: 'NORT-50',
+          project: 'northwind',
+          title: 'Old work',
+          branch: 'feat/old',
+          status: 'merged',
+          done: true,
+        });
+      });
+      server.change({ kind: 'desk', ids: ['task:NORT-50'] }, (w) => {
+        w.desk['task:NORT-50'] = { id: 'task:NORT-50', addedAt: '2026-01-01T00:00:00Z' };
+      });
+    });
+    const done = cell('northwind', 'Done');
+    const toggle = await within(done).findByRole('button', { name: '2 can close' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(cardIds(done)).not.toContain('NORT-50');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const group = within(done).getByRole('group', { name: 'Can close, northwind' });
+    const chips = within(group).getAllByTestId('close-chip');
+    // Each chip, with its reason, heads the done cards of its own worktree.
+    expect(
+      chips.map((c) => [
+        c.getAttribute('data-worktree-id'),
+        c.textContent,
+        cardIds(c.parentElement!),
+      ]),
+    ).toEqual([
+      ['northwind-charlie', 'charlieno task', []],
+      ['northwind-foxtrot', 'foxtrotno task', ['NORT-50']],
+    ]);
+
+    await user.click(chips[0]!);
+    expect(router.state.location.pathname).toBe('/desk/kanban/worktree/northwind-charlie');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(done).queryByRole('group', { name: 'Can close, northwind' })).toBeNull();
+    expect(cardIds(done)).not.toContain('NORT-50');
+  });
+
   it('goes on past a refused close, and shows it as a row that opens the Worktree card', async () => {
     const user = userEvent.setup();
     const { server, router } = await renderApp({ url: ONE_PROJECT });
     twoClosable(server, { dirtyFiles: 2 });
     const done = cell('northwind', 'Done');
-    await waitFor(() => expect(done).toHaveTextContent('2 can close'));
+    await user.click(await within(done).findByRole('button', { name: '2 can close' }));
 
     await user.click(within(done).getByRole('button', { name: 'Close all' }));
     const refused = await within(done).findByRole('group', { name: 'Not closed, northwind' });
     expect(refused).toHaveTextContent('Worktree has uncommitted changes');
+    // The refused worktree leaves the expanded list for the refused group.
+    await waitFor(() =>
+      expect(within(done).queryByRole('group', { name: 'Can close, northwind' })).toBeNull(),
+    );
     await waitFor(() => expect(server.world.worktrees['northwind-foxtrot']!.isClosed).toBe(true));
     // The refused worktree leaves the count for its row.
     await waitFor(() => expect(done).not.toHaveTextContent('can close'));
