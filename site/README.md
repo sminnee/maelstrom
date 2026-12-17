@@ -20,12 +20,12 @@ on an edit to a file in `site/`. It does not reload on an edit to a doc: restart
 ```bash
 (cd site && pnpm install)   # bin/install does this in a worktree
 pnpm --dir site build    # writes site/dist/
-pnpm --dir site gate     # builds, checks for 404.html and the social card, then each internal link
+pnpm --dir site gate     # builds, checks for 404.html, the social card, sitemap.xml and robots.txt, then each internal link
 pnpm --dir site test     # the tests of the link check and of lib/docs.mjs
 ```
 
-`site/dist/` holds a directory with an `index.html` for each page, `404.html`, `favicon.ico` and
-`social-card.png`.
+`site/dist/` holds a directory with an `index.html` for each page, `404.html`, `favicon.ico`,
+`social-card.png`, `sitemap.xml` and `robots.txt`.
 Each other file is in `dist/assets/`, with a hash in its name.
 
 ## The docs pages

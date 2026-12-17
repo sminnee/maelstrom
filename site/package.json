@@ -7,7 +7,7 @@
     "dev": "eleventy --serve --output=.dev",
     "build": "eleventy",
     "test": "node --test scripts/*.test.mjs lib/*.test.mjs",
-    "gate": "pnpm build && test -f dist/404.html && test -f dist/social-card.png && node scripts/check-links.mjs dist",
+    "gate": "pnpm build && test -f dist/404.html && test -f dist/social-card.png && test -f dist/sitemap.xml && test -f dist/robots.txt && node scripts/check-links.mjs dist",
     "capture": "node scripts/capture.mjs"
   },
   "dependencies": {
