@@ -1,0 +1,20 @@
+{#- The install command in a panel block, with its copy button. `id` names the code, so each
+    block's button copies its own. copy.js shows the button. -#}
+{% macro install(id, command) %}
+<div class="install">
+  <code id="{{ id }}">{{ command }}</code>
+  <button class="icon-button" type="button" data-copy="{{ id }}" aria-label="Copy the install command" hidden>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+  </button>
+  <span class="copy-status" role="status" aria-live="polite"></span>
+</div>
+{% endmacro %}
+
+{#- A capture of the real UI in both schemes: the dark one under prefers-color-scheme: dark.
+    `width` and `height` are the 1x size. -#}
+{% macro capture(name, alt, width, height, cls = '', loading = 'lazy') %}
+<picture class="capture {{ cls }}">
+  <source srcset="/assets/captures/{{ name }}-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="/assets/captures/{{ name }}-light.webp" alt="{{ alt }}" width="{{ width }}" height="{{ height }}" style="--w: {{ width }}; --h: {{ height }}" loading="{{ loading }}" decoding="async">
+</picture>
+{% endmacro %}

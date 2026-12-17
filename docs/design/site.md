@@ -44,11 +44,11 @@ of the real UI.
 
 | # | Heading                         | Claim                                                                                         | Picture                                  |
 | - | ------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| 1 | Every agent on one canvas       | The canvas draws each task as a node on its project's lane. The shape of a node is its state. | The desk, with three lanes               |
+| 1 | Every agent on one canvas       | The canvas draws each task as a node on its project's lane. The shape of a node is its state. | One lane of the desk                     |
 | 2 | Answer where you are            | A question, a permission or a plan review shows as a Decision on the node. You answer it there. | An expanded node with a Decision         |
 | 3 | Work in the right order         | The Task tracker knows which task follows which, and which tasks share one pull request.      | A Follows row of a chain                 |
 | 4 | Each agent in its own worktree  | Each worktree has its own branch, ports and services. Two agents never collide.               | A terminal: `mael add`, `mael env start` |
-| 5 | From plan to merged pull request | The agent plans with you, builds, reviews, pushes the PR and takes CI to green.               | The strip: plan → build → review → PR → merged |
+| 5 | From plan to merged pull request | The agent plans with you, builds, reviews, pushes the PR and takes CI to green.               | The strip: plan → build → review → PR → merged, in HTML |
 
 A short list follows the pillars, with one line each: the phone layout, remote hosts, the jig,
 and the Linear, Sentry and GitHub integrations. Each line links to its guide.
@@ -93,8 +93,9 @@ shapes. A reader who installs Maelstrom after the site sees no change of look.
    shows only in the mark and in a picture of an attention item. The page then teaches the
    app's one rule of colour: red means "this needs you".
 2. **Pictures are the real UI.** Each product picture is a capture of the app on its fake
-   server, in the light and the dark scheme. A script makes the captures, so they do not go
-   stale. The site has no stock art, no 3D and no mascot.
+   server, in the light and the dark scheme. `pnpm --dir site capture` makes them again from
+   the fake mode. Pillar 4's terminal and pillar 5's strip are HTML, as no one view of
+   the app shows them. The site has no stock art, no 3D and no mascot.
 3. **The hero is the desk.** The mark sits beside the headline. Below them, a capture of the
    desk spans the page width in a 24 px box. Lane colours show there and nowhere else.
 4. **A larger display size.** The headline uses "Site display", a size the brand guide adds for
@@ -140,7 +141,8 @@ the site never forks them.
 - **The output is `site/dist/`**: plain files that suit S3 and CloudFront. Each page is a
   directory with an `index.html`. Asset file names carry a content hash.
 - **A `site` service** serves it in a worktree: `mael env start site`.
-- **A `site` gate** builds the site and checks each internal link.
+- **A `site` gate** builds the site, checks that the social card is in it, and checks each internal
+  link and picture source.
 
 ## Out of scope
 

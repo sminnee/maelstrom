@@ -1,18 +1,13 @@
 ---
 layout: base.njk
 ---
+{% from "macros.njk" import install, capture %}
 <section class="hero">
   <div class="hero-text">
     <p class="eyebrow">Multi-agent development with Claude Code</p>
     <h1 class="display">Run many agents.<br>Stay at the centre.</h1>
     <p class="support">{{ site.support }}</p>
-    <div class="install">
-      <code id="install-command">{{ site.install }}</code>
-      <button class="icon-button" type="button" data-copy="install-command" aria-label="Copy the install command" hidden>
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-      </button>
-      <span class="copy-status" role="status" aria-live="polite"></span>
-    </div>
+    {{ install('install-command', site.install) }}
     <div class="actions">
       <a class="button button-ink" href="{{ site.guide }}">Read the guide</a>
       <a class="button button-ghost" href="{{ site.repo }}">GitHub</a>
@@ -20,7 +15,106 @@ layout: base.njk
   </div>
   <svg class="mark hero-mark" aria-hidden="true"><use href="#mark"></use></svg>
 </section>
+
 <section class="desk" aria-label="The desk">
-  <p class="eyebrow">The desk — a capture of the real UI</p>
+  {{ capture('desk', 'The desk: three project lanes. Each task is a node in a column of its zone, from queued to done. Two nodes wait on the user, with a red ring.', captures.desk.width, captures.desk.height, 'capture-crop', 'eager') }}
+</section>
+
+<section class="problem">
+  <p class="title">One agent on one branch is easy. Several at once is not.</p>
+  <p>Each agent needs its own copy of the code, its own ports and its own branch. Each one stops to ask you something, at a time you do not choose. Maelstrom keeps them apart, and shows you which one needs you now.</p>
+</section>
+
+<section class="pillar pillar-wide">
+  <div class="pillar-text">
+    <p class="eyebrow">01 · The desk</p>
+    <h2 class="title">Every agent on one canvas</h2>
+    <p>The desk holds the tasks and agents you work on. The canvas draws each task as a node on the lane of its project, in the column of its zone: queued, next, running, built, done. The shape of a node is its state, so you see at a glance what works, what waits and what is finished.</p>
+  </div>
+  {{ capture('lane', 'One project lane: a task ready to start, a task that waits on a permission, a built task with its pull request ready to merge, and a done task.', captures.lane.width, captures.lane.height, 'capture-crop') }}
+</section>
+
+<section class="pillar">
+  <div class="pillar-text">
+    <p class="eyebrow">02 · Decisions</p>
+    <h2 class="title">Answer where you are</h2>
+    <p>When an agent asks a question, asks for a permission or sends a plan for review, its node shows a Decision. A Decision shows what the agent did last, then its prompt and the answers. Open the node, read the prompt, and answer it there. The agent goes on.</p>
+  </div>
+  {{ capture('decision', 'An open node with a Decision: the agent asks permission to run npm install express-rate-limit, with Approve, Deny and Always allow.', captures.decision.width, captures.decision.height) }}
+</section>
+
+<section class="pillar pillar-wide">
+  <div class="pillar-text">
+    <p class="eyebrow">03 · Order</p>
+    <h2 class="title">Work in the right order</h2>
+    <p>The Task tracker knows which task follows which, and which tasks share one pull request. The desk draws a chain of tasks on one row, in order. A task waits until the task before it is done.</p>
+  </div>
+  {{ capture('follows', 'A chain of four tasks on one row of a lane: plan, build, document, and watch the pull request.', captures.follows.width, captures.follows.height, 'capture-crop') }}
+</section>
+
+<section class="pillar pillar-flip">
+  <div class="pillar-text">
+    <p class="eyebrow">04 · Worktrees</p>
+    <h2 class="title">Each agent in its own worktree</h2>
+    <p>A worktree is a second checkout of the repository, on its own branch. Maelstrom gives each one its own ports and its own services, so two agents never collide.</p>
+  </div>
+  <pre class="terminal" aria-label="A terminal: mael add, then mael env start"><code><span class="prompt">$</span> mael add feature/report-export
+Creating worktree for branch 'feature/report-export'...
+Worktree created at: /home/dev/projects/northwind/northwind-bravo
+  → northwind/bravo (created)
+App: http://localhost:4210
+Installer: started in the background. Log: ~/.maelstrom/logs/northwind/bravo/install.log
+
+<span class="prompt">$</span> mael env start
+APP RUNNING AT: http://localhost:4210 • UPTIME: 0m
+Install: passed — ~/.maelstrom/logs/northwind/bravo/install.log
+
+SERVICE  PID    STATUS   LOG
+web      48213  running  ~/.maelstrom/logs/northwind/bravo/web.log
+worker   48219  running  ~/.maelstrom/logs/northwind/bravo/worker.log</code></pre>
+</section>
+
+<section class="pillar">
+  <div class="pillar-text">
+    <p class="eyebrow">05 · The loop</p>
+    <h2 class="title">From plan to merged pull request</h2>
+    <p>The agent plans with you. When you approve the plan, it builds, reviews its own change, pushes the pull request and takes CI to green. You merge.</p>
+  </div>
+  <ol class="strip" aria-label="The steps of one task">
+    <li><span class="eyebrow">1</span>Plan</li>
+    <li><span class="eyebrow">2</span>Build</li>
+    <li><span class="eyebrow">3</span>Review</li>
+    <li><span class="eyebrow">4</span>Pull request</li>
+    <li><span class="eyebrow">5</span>Merged</li>
+  </ol>
+</section>
+
+<section class="more" aria-labelledby="more-title">
+  <p class="eyebrow" id="more-title">Also</p>
+  <ul>
+    {%- for item in site.more %}
+    <li><a href="{{ item.href }}">{{ item.title }}</a> <span>{{ item.text }}</span></li>
+    {%- endfor %}
+  </ul>
+</section>
+
+<section class="facts" aria-labelledby="facts-title">
+  <p class="eyebrow" id="facts-title">The facts</p>
+  <ul>
+    <li>Maelstrom is open source, under the <a href="{{ site.licence }}">MIT licence</a>.</li>
+    <li>It runs on macOS and Ubuntu Server 24.04.</li>
+    <li>It needs Claude Code, and it is opinionated.</li>
+    <li>One developer builds it and uses it each day.</li>
+  </ul>
+</section>
+
+<section class="closing">
+  <h2 class="title">Install it</h2>
+  <p>One command installs the <code>mael</code> CLI and the Claude Code skills, and starts the orchestrator and the agent daemon as host services.</p>
+  {{ install('install-command-end', site.install) }}
+  <div class="actions">
+    <a class="button button-ink" href="{{ site.guide }}">Read the guide</a>
+    <a class="button button-ghost" href="{{ site.repo }}">GitHub</a>
+  </div>
 </section>
 <script type="module" src="/assets/copy.js"></script>
