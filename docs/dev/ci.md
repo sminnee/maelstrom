@@ -1,6 +1,6 @@
 # CI gates
 
-Maelstrom's CI runs five gates: `test`, `lint`, `e2e`, `web` and `jig`. [tangier](https://github.com/sminnee/tangier)
+Maelstrom's CI runs six gates: `test`, `lint`, `e2e`, `web`, `jig` and `site`. [tangier](https://github.com/sminnee/tangier)
 defines them in `pipeline.toml` at the repository root. A gate whose content already has a record
 does not run again in CI, so a push after a local run costs CI almost nothing. `e2e` accepts only
 a record from CI.
@@ -20,6 +20,11 @@ The web dev server loads the plugin's source, so `vite-plugin-mael-jig/**` is in
 scope too. The `jig` gate scope holds the plugin alone, so a change to `orchestrator-ui/` does not
 rerun the pack smoke, which installs from the network.
 
+`site` is a group of two members for the public site in `site/`: `site.test` runs the link check's
+own tests, and `site.build` builds the site and runs the link check on `site/dist/`. The site reads
+the brand's `tokens.css` and `mark.svg`, and the favicon set, from `orchestrator-ui/`. Those files
+are in the `site` gate scope, so a token change reruns the gate.
+
 A **gate scope** is the set of files a gate reads. tangier hashes the commands and the gate
 scope's content into a gate key. A pass is recorded under that key as a git ref under
 `refs/tangier/gates/`. Content that already has a record does not run the gate again, whatever
@@ -28,8 +33,8 @@ its commit.
 ## How CI uses them
 
 `.github/workflows/test.yml` has a `gates` job first. It runs
-`tangier gate github-outputs` and emits `<gate>-run` for each gate. The `test`, `lint`, `web` and
-`jig` jobs run only when their output is not `false`:
+`tangier gate github-outputs` and emits `<gate>-run` for each gate. The `test`, `lint`, `web`,
+`jig` and `site` jobs run only when their output is not `false`:
 
 - A gate whose gate scope the diff does not touch is `not-needed`. Its job is skipped.
 - A gate whose content has a record is `verified`. Its job is skipped.
@@ -45,9 +50,9 @@ job has `contents: write`. `gate run` skips the suite when the content is `not-n
 already passed it.
 
 The detection fails open. When the `gates` step fails, it sets no output, and the `test`, `lint`,
-`web` and `jig` jobs run. A job skipped by its `if:` reports success, so the required checks
-`test`, `lint` and `web` are always satisfied. `jig` is not a required check until branch
-protection names it. `e2e` always runs.
+`web`, `jig` and `site` jobs run. A job skipped by its `if:` reports success, so the required checks
+`test`, `lint` and `web` are always satisfied. `jig` and `site` are not required checks until
+branch protection names them. `e2e` always runs.
 
 Every gate job runs its gate through `uvx tangier`, so each one needs PyPI to serve tangier. CI
 installs the latest release, not a pinned version. When the fetch fails, the jobs fail red. They
@@ -59,7 +64,7 @@ Run the pre-PR gate on the clean tree after `/code-review`, before you open a PR
 after any rebase:
 
 ```bash
-tangier gate run lint test web jig --fail-fast
+tangier gate run lint test web jig site --fail-fast
 ```
 
 `e2e` runs in CI only.
