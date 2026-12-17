@@ -864,3 +864,20 @@ class TestScheduleZone:
         with pytest.raises(ValueError, match="unknown zone Mars/Olympus"):
             config.schedule_zone()
         assert config.schedule_zone_label() == "unknown zone Mars/Olympus"
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        pytest.param({}, 2.0, id="missing"),
+        pytest.param({"agent_idle_stop_hours": 0}, 0.0, id="off"),
+        pytest.param({"agent_idle_stop_hours": 12}, 12.0, id="set"),
+        pytest.param({"agent_idle_stop_hours": -1}, 2.0, id="negative"),
+        pytest.param({"agent_idle_stop_hours": "x"}, 2.0, id="not-a-number"),
+        pytest.param({"agent_idle_stop_hours": False}, 0.0, id="false-is-off"),
+        pytest.param({"agent_idle_stop_hours": True}, 2.0, id="true"),
+        pytest.param({"agent_idle_stop_hours": float("inf")}, 2.0, id="infinite"),
+    ],
+)
+def test_agent_idle_stop_hours(data, expected) -> None:
+    assert GlobalConfig.from_dict(data).agent_idle_stop_hours == expected

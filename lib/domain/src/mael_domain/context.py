@@ -6,6 +6,7 @@ This module handles resolving project and worktree context from:
 - Global configuration (~/.maelstrom/config.yaml)
 """
 
+import math
 import os
 import re
 import socket
@@ -91,6 +92,28 @@ def _url(value: object) -> str | None:
     return value if value.startswith(("http://", "https://")) else None
 
 
+#: The **Idle stop** limit when the config does not set a valid one.
+DEFAULT_AGENT_IDLE_STOP_HOURS = 2.0
+
+
+def _idle_stop_hours(value: object) -> float:
+    """``agent_idle_stop_hours``: a finite non-negative number, else the default.
+
+    ``false`` (YAML also reads ``off`` and ``no`` so) is ``0``: off. A user who
+    writes it means off, and the default would stop agents.
+    """
+    if value is False:
+        return 0.0
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        return DEFAULT_AGENT_IDLE_STOP_HOURS
+    return float(value)
+
+
 @dataclass
 class GlobalConfig:
     """Global maelstrom configuration from ~/.maelstrom/config.yaml."""
@@ -125,6 +148,9 @@ class GlobalConfig:
     #: as ``token``. ``None`` keeps the tasks on this host. Only the CLI reads
     #: it today: see ``docs/adr/0005-child-mode.md``.
     parent: RemoteHostEntry | None = None
+    #: How long an agent stays idle before the **Idle stop** stops it, in
+    #: hours. ``0`` turns the idle stop off.
+    agent_idle_stop_hours: float = DEFAULT_AGENT_IDLE_STOP_HOURS
 
     def schedule_zone(self) -> ZoneInfo:
         """The schedule zone. Raises ``ValueError`` on an unknown name."""
@@ -255,6 +281,7 @@ class GlobalConfig:
                 else ""
             ),
             parent=_remote_host(data.get("parent")),
+            agent_idle_stop_hours=_idle_stop_hours(data.get("agent_idle_stop_hours")),
         )
 
 
