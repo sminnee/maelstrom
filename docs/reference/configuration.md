@@ -430,6 +430,7 @@ uptimerobot:
 | `host_check_declined` | list | `[]` | The optional `mael self check-host` items you said no to. `check-host --quiet`, which each install runs, does not offer them again. `check-host` writes it. Remove an entry to be asked again. |
 | `update_channel` | string | `stable` | Where `mael self update` gets a release: `stable`, the latest GitHub Release, or `main`, a bundle built from the maelstrom project's `_main`. Any other value reads as `stable`. `mael self update --channel` writes this line and keeps the rest of the file. `install-main.sh` writes `main`. |
 | `schedule_timezone` | string | host zone | The **Schedule zone**: the IANA zone every template `schedule` on this host is read in, such as `Pacific/Auckland`. With no key, the host's own zone applies. An unknown name stops `mael task add-scheduled` with an error, so nothing fires in the wrong zone. The orchestrator reads it at start: run `mael self restart orchestrator` after a change. See [When it fires](../guide/scheduled-work.md#when-it-fires). |
+| `agent_idle_stop_hours` | number | `2` | The **Idle stop** limit: the orchestrator stops an agent idle longer than this, in hours, unless an open attention item of it or its task, a Gate job in its worktree, an armed Conditional end, or a PR of its task that is not merged will wake it. The stop is resumable from the agent's composer. `0` or `false` turns the idle stop off. A negative value, an infinite value or a value that is not a number reads as `2`. The orchestrator reads it at start: run `mael self restart orchestrator` after a change. |
 | `linear.api_key` | string | — | Linear API key. |
 | `sentry.api_key` | string | — | Sentry API key. |
 | `uptimerobot.api_key` | string | — | UptimeRobot API key. |
@@ -447,6 +448,7 @@ dev_host: desk.tailnet.ts.net
 dev_https: true
 update_channel: stable
 schedule_timezone: Pacific/Auckland
+agent_idle_stop_hours: 2
 
 linear:
   api_key: "lin_api_xxx"
