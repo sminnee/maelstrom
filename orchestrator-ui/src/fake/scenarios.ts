@@ -28,6 +28,7 @@ import { askReason } from '../session/cards/decision';
 import { faultKey } from './operations';
 import { mockupWorld } from './mockupWorld';
 import { busyDesk } from './busyDesk';
+import { SITE_ASK_TASK, siteDesk } from './siteDesk';
 import { session as mockSession } from '../../brand/mockups/desk-data.js';
 import { comm, seedWorld, T, task, type Seed } from './seedWorld';
 import { defaultLoc, toHref, withLoc, type LocPatch } from '../nav/location';
@@ -1489,6 +1490,15 @@ export const SCENARIOS = {
     about: 'A desk as busy as a real one, for the phone: three lanes and full zones.',
     build: busyDesk,
     screen: at({ view: 'desk', mode: 'list', zone: 'running' }),
+  },
+  site: {
+    about: "The public site's desk: three made-up projects, a chain, and a permission ask.",
+    build: siteDesk,
+  },
+  'site-decision': {
+    about: "The site's desk, with the asking node expanded: its Decision shows.",
+    build: siteDesk,
+    screen: at({ card: { kind: 'task', id: SITE_ASK_TASK } }),
   },
   desk: { about: 'The seed: two projects, working agents and three open asks.', build: seedWorld },
   'every-state': {
