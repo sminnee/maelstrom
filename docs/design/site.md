@@ -139,8 +139,8 @@ the site never forks them.
 - **The output is `site/dist/`**: plain files that suit S3 and CloudFront. Each page is a
   directory with an `index.html`. Asset file names carry a content hash.
 - **A `site` service** serves it in a worktree: `mael env start site`.
-- **A `site` gate** builds the site, checks that the social card is in it, and checks each internal
-  link and picture source.
+- **A `site` gate** builds the site, checks that the social card, `sitemap.xml` and `robots.txt`
+  are in it, and checks each internal link, picture source and fragment.
 - **A relative link in a doc to a file that does not exist fails the build.** See
   `site/README.md`, "The docs pages".
 

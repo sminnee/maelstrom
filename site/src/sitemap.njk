@@ -1,0 +1,11 @@
+---
+# Vite copies `public/` to the root as it is, so the file serves at /sitemap.xml.
+permalink: /public/sitemap.xml
+eleventyExcludeFromCollections: true
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{%- for item in collections.all %}{% if item.url and item.url != '/404.html' %}
+  <url><loc>{{ site.url }}{{ item.url }}</loc></url>
+{%- endif %}{% endfor %}
+</urlset>

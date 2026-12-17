@@ -1,0 +1,9 @@
+---
+# Vite copies `public/` to the root as it is, so the file serves at /robots.txt.
+permalink: /public/robots.txt
+eleventyExcludeFromCollections: true
+---
+User-agent: *
+Allow: /
+
+Sitemap: {{ site.url }}/sitemap.xml
