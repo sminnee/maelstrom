@@ -269,15 +269,157 @@ main {
   color: var(--ink);
 }
 
-/* The desk: a capture of the real UI comes here (task 4hvn.2). */
+/* ---- Captures ---- */
+
+/* A capture of the real UI: a 12 px block with a hairline, no shadow. */
+.capture {
+  display: block;
+  min-width: 0;
+}
+
+.capture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+}
+
+/* The hero's desk spans the page in a 24 px box. */
 .desk {
   max-width: 1120px;
-  aspect-ratio: 16 / 9;
   margin-top: 96px;
-  padding: 24px;
+}
+
+.desk .capture img {
+  border-radius: var(--radius-box);
+}
+
+/* ---- Sections ---- */
+
+.problem,
+.pillar,
+.more,
+.facts,
+.closing {
+  margin-top: 96px;
+}
+
+.problem,
+.pillar-text,
+.more,
+.facts,
+.closing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--unit);
+  max-width: 68ch;
+}
+
+/* A pillar: its text and its picture side by side. `pillar-flip` puts the picture on the left. */
+.pillar {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 48px;
+  max-width: 1120px;
+}
+
+.pillar-flip {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.pillar-flip .pillar-text {
+  order: 1;
+}
+
+/* A wide pillar: the picture is a lane, so it spans the page below its text. */
+.pillar-wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+/* The terminal: a ground-colour code block with the code colours. */
+.terminal {
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  font: 400 12px/18px var(--font-mono);
+  color: var(--ink);
+}
+
+.terminal .prompt {
+  color: var(--code-keyword);
+}
+
+/* The strip: plan to merged PR, one 12 px block a step, joined by hairline rules. */
+.strip {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  list-style: none;
+}
+
+.strip li {
+  display: grid;
+  gap: 4px;
+  flex: none;
+  padding: 10px 14px;
   background: var(--panel);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-box);
+  border-radius: var(--radius-panel);
+  font: 700 13px/18px var(--font-ui);
+}
+
+.strip li:not(:last-child) {
+  margin-right: 24px;
+  position: relative;
+}
+
+.strip li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* The short list and the facts. */
+.more ul,
+.facts ul {
+  display: grid;
+  gap: var(--unit);
+  padding: 0;
+  list-style: none;
+}
+
+.more a {
+  font-weight: 700;
+}
+
+.more span {
+  color: var(--slate);
+}
+
+.facts li::before {
+  content: '— ';
+  color: var(--slate);
+}
+
+.problem a,
+.pillar-text a,
+.more a,
+.facts a {
+  text-decoration: underline;
+}
+
+.closing p code {
+  font: 400 0.9em/1 var(--font-mono);
 }
 
 /* ---- Not found ---- */
@@ -333,7 +475,8 @@ main {
   .footer,
   .footer .lockup-small,
   .button,
-  .copy-status {
+  .copy-status,
+  .install code {
     font-size: 16px;
     line-height: 24px;
   }
@@ -343,8 +486,62 @@ main {
   }
 
   .desk,
+  .problem,
+  .pillar,
+  .more,
+  .facts,
+  .closing,
   .footer {
     margin-top: 48px;
+  }
+
+  /* One column, text above its picture. */
+  .pillar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .pillar .pillar-text {
+    order: 0;
+  }
+
+  .title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .strip li:not(:last-child) {
+    margin-right: 0;
+    margin-bottom: 16px;
+  }
+
+  .strip li:not(:last-child)::after {
+    top: 100%;
+    left: 24px;
+    width: 0;
+    height: 16px;
+    border-top: 0;
+    border-left: 1px solid var(--hairline);
+  }
+
+  .strip li,
+  .terminal,
+  .closing p code {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  /* A desk or a lane is too wide to read at the width of a phone. It keeps the size it has
+     at 960 px wide, and shows the part round the running zone, where the work is. */
+  .capture-crop img {
+    height: calc(960px * var(--h) / var(--w));
+    object-fit: cover;
+    object-position: 62% 0;
   }
 
   .footer p {
