@@ -49,8 +49,8 @@ and `mael task next --run` default to `--cli`.
 
 A remote host is a second machine with its own orchestrator server, named by `host_name:` in its
 config. Your `~/.maelstrom/config.yaml` names it under `hosts:`. A task card's Launch button then
-offers "Launch on <host>" for each remote host that is online. The New work dialog's Start offers
-"Start on <host>" for a new task or a Linear plan. The remote host runs the agent and
+offers "Launch on `<host>`" for each remote host that is online. The New work dialog's Start offers
+"Start on `<host>`" for a new task or a Linear plan. The remote host runs the agent and
 its worktree. Your board names that worktree `<host>:<nato>`, such as `cobalt:bravo`, and the
 remote host's board marks it `in use by <your server>` while the agent lives. The task stays on
 your orchestrator, and the agent's `mael task` commands reach it there. You follow and answer an agent on a remote host as a local one, and your desk shows the
@@ -190,7 +190,7 @@ The URL names the view, the open card, the active tab and the filters. Back and 
 through the app, a refresh keeps the screen, and a copied link opens it in another window.
 The console shows the operations the server runs, such as a close, a sync or a merge. A strip at
 the foot of the page shows what runs and what refused or failed, and a click on it opens the
-console. Ctrl-` opens it too, with the log of each operation by step.
+console. `` Ctrl-` `` opens it too, with the log of each operation by step.
 The node, worktree box, worktree table row and deck row an operation acts on show it too: a
 moving hatch and its step count while it runs, and a red mark once it refuses or fails. Their
 commands wait while it runs. Opening the node's or worktree's card clears the mark.

@@ -195,7 +195,7 @@ is bounded by `--timeout` (default 3600s), polling every `--interval` seconds (d
 - Uncommitted and untracked changes are **committed** onto the branch as
   `wip: uncommitted changes`, so they ride along and reappear when the branch is reopened.
 - The branch and its pull request are never deleted.
-- Maelstrom creates a **"Reopen <branch>" task**, so the work is not forgotten.
+- Maelstrom creates a **"Reopen `<branch>`" task**, so the work is not forgotten.
 
 The orchestrator UI calls this close **Shelve**. It does the same thing, and asks first.
 
