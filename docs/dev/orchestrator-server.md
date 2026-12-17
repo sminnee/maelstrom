@@ -892,6 +892,32 @@ The merge counts as told when any agent took it or stopped.
 Compaction and a conditional end can share a message. The conditional end does not end the
 turn's session, so the "end wins" rule above applies only to the plain marker.
 
+#### The idle stop
+
+An idle agent holds its process and its MCP servers in memory until something stops it. The
+**Idle stop** frees that memory. `stop_idle_agents` runs every `IDLE_SWEEP_SECS` (10 minutes),
+and queues a `Stop` with `idle=True` on each agent that qualifies. `cli.py` gives the limit,
+`idle_stop`, from `agent_idle_stop_hours`. With `0`, the limit is `None` and the poll does not
+start.
+
+An agent qualifies when all of these are true:
+
+| Rule | Why |
+| --- | --- |
+| Its state is `idle` | A `background` agent still runs work |
+| It is top-level, not the Foreman, not delegated, and this host's own | The Foreman is the user's long-lived chat; another host owns a remote agent's memory |
+| It is not stopping, and has no Agent queue | A queued step is work still to come, or a stop already on its way |
+| The newest of `lastRequestAt`, `lastMessageAt`, `startedAt` and its last resume is older than the limit | A resume with no turn moves none of the daemon row's times, so `_run_resume` records it |
+| `_will_wake` is false | A stopped agent misses the event that would wake it |
+
+`_will_wake` is true for an open attention item of the agent or its task, a Gate job in its
+worktree, an armed Conditional end, or a PR of its task that the PR cache reads as not merged.
+A PR event to a task with no live agent stays undelivered, so these agents must stay.
+
+The stop is not gated, because an idle agent has no turn end to come. It goes through
+`agent.stop` with `reason: "idle"`, so the Terminate operation reads "Idle stop after 2 h:", with the default limit. A
+user message cancels it as it cancels a merge's stop.
+
 ### Approving a task set
 
 A draft's inertness is the approval gate — see `docs/specs/tasks/CONTEXT.md`, "Task draft". A session in a terminal gates on

@@ -7,6 +7,7 @@ import re
 import signal
 import socket
 import ssl
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -680,3 +681,17 @@ def test_a_maelstrom_dir_that_does_not_exist_is_created(tmp_path, monkeypatch):
     ):
         run_server([(DEFAULT_HOST, None)], DEFAULT_PORT)
     assert home.is_dir()
+
+
+@pytest.mark.parametrize(
+    ("hours", "idle_stop"),
+    [
+        pytest.param(0.0, None, id="off"),
+        pytest.param(6.0, timedelta(hours=6), id="on"),
+    ],
+)
+def test_the_idle_stop_limit_comes_from_the_config(
+    tmp_path, monkeypatch, hours, idle_stop
+):
+    orch = _orchestrator(tmp_path, monkeypatch, agent_idle_stop_hours=hours)
+    assert orch._idle_stop == idle_stop

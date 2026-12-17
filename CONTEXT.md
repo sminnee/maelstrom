@@ -244,6 +244,12 @@ Retired because several consecutive `list` calls did not name the agent, rather 
 `stop` ended it. The record says which, because a `list` revives only a swept one.
 _Avoid_: Reaped, culled, timed out.
 
+**Idle stop**:
+A stop the orchestrator makes on an agent that has been idle longer than `agent_idle_stop_hours`,
+and that nothing else will wake. It is an ordinary resumable stop, so a `list` does not revive the
+agent. The **Foreman**, a delegated agent and a remote host's agent are never idle-stopped.
+_Avoid_: Timeout, reap, auto-kill.
+
 **Revived**:
 An Agent record that read `ended` and is set back to `running`, because its agent turned out to be
 alive. Keeps the task and the start the agent really had, which a fresh adoption would lose. A

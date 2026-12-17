@@ -292,6 +292,11 @@ ends, and then delivers them in order.
 
 To bring a stopped agent back, type in its composer and send. The message is its first turn.
 
+An agent that stays idle for 2 hours stops by itself, to free memory. Its composer resumes it the
+same way. An agent does not stop while something waits on you in its task, a Gate job runs in its
+worktree, its task has a PR that is not merged, or it waits on a merge. The Foreman never stops
+this way. The limit is `agent_idle_stop_hours` in [the configuration](../reference/configuration.md).
+
 When the agent is idle or stopped and holds 100k tokens or more, the composer shows a **Compact
 first** toggle. The toggle
 is on once the agent's cache has gone cold, 58 minutes after its last request: a message then
