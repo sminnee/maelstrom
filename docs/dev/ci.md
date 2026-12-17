@@ -20,10 +20,12 @@ The web dev server loads the plugin's source, so `vite-plugin-mael-jig/**` is in
 scope too. The `jig` gate scope holds the plugin alone, so a change to `orchestrator-ui/` does not
 rerun the pack smoke, which installs from the network.
 
-`site` is a group of two members for the public site in `site/`: `site.test` runs the link check's
-own tests, and `site.build` builds the site and runs the link check on `site/dist/`. The site reads
-the brand's `tokens.css` and `mark.svg`, and the favicon set, from `orchestrator-ui/`. Those files
-are in the `site` gate scope, so a token change reruns the gate.
+`site` is a group of two members for the public site in `site/`: `site.test` runs the tests of the
+link check and of `lib/docs.mjs`, and `site.build` builds the site and runs the link check on
+`site/dist/`. The site reads the brand's `tokens.css` and `mark.svg`, and the favicon set, from
+`orchestrator-ui/`. It renders `docs/guide/`, `docs/reference/` and `CHANGELOG.md`, and a link
+to a missing file fails its build. `docs/`, `CONTEXT.md` and `CHANGELOG.md` are in the `site` gate
+scope with those files, so a token or doc change reruns the gate.
 
 A **gate scope** is the set of files a gate reads. tangier hashes the commands and the gate
 scope's content into a gate key. A pass is recorded under that key as a git ref under
