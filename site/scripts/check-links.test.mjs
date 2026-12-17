@@ -49,6 +49,20 @@ test('each broken link fails, and is named with its page', () => {
   });
 });
 
+test('each URL of a srcset is checked', () => {
+  const root = site({
+    'index.html':
+      '<picture><source srcset="/a-dark.webp, /a-dark@2x.webp 2x" media="(prefers-color-scheme: dark)">' +
+      '<img src="/a.webp" srcset="/a.webp 1x, /gone.webp 2x" alt=""></picture>',
+    'a.webp': '',
+    'a-dark.webp': '',
+  });
+  assert.deepEqual(run(root), {
+    code: 1,
+    stderr: 'index.html: /a-dark@2x.webp names no file\nindex.html: /gone.webp names no file\n',
+  });
+});
+
 test('a relative link resolves from the directory of its page', () => {
   const root = site({
     'guide/install/index.html': '<a href="../">Guide</a><a href="setup%20notes.html?v=1">Notes</a><a href="setup.html">Setup</a>',
