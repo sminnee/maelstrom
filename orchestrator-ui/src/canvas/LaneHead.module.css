@@ -1,20 +1,11 @@
-/* The lane head: a block of the lane colour. The name is inside it on Lamp and Spray only. */
 .laneBlock {
+  composes: eyebrow from global;
+  display: inline-flex;
+  align-items: center;
   flex: none;
-  width: calc(var(--u) * 2.25);
   height: calc(var(--u) * 2.25);
-  border-radius: var(--radius-chip);
-}
-/* A lane's own name keeps the lane colour over the label's Slate. */
-.named {
-  composes: eyebrow from global;
-  width: auto;
   padding: 0 var(--u);
-  white-space: nowrap;
-  color: var(--prussian);
-}
-.laneName {
-  composes: eyebrow from global;
+  border-radius: var(--radius-chip);
   white-space: nowrap;
 }
 /* The lane tick: a short bar of the lane colour, beside a node's facts. */

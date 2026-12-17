@@ -8,8 +8,8 @@ export interface LaneColour {
   /** `--lane-1` to `--lane-5`. */
   colour: string;
   dashed: boolean;
-  /** The name sits inside the lane block on Lamp and Spray only. */
-  labelOnColour: boolean;
+  /** `--lane-ink-1` to `--lane-ink-5`: the ink of the lane head's name on `colour`. */
+  ink: string;
 }
 
 /** The colour of the project at `index` among all the projects. A filter does not change it. */
@@ -18,7 +18,7 @@ export function laneColour(index: number): LaneColour {
   return {
     colour: `var(--lane-${place + 1})`,
     dashed: index >= LANE_COLOURS,
-    labelOnColour: place === 1 || place === 4,
+    ink: `var(--lane-ink-${place + 1})`,
   };
 }
 
