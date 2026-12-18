@@ -448,6 +448,8 @@ describe('the comm chips', () => {
     expect(
       within(node('NORT-12'))
         .getAllByRole('button')
+        // The node's Link handles are buttons too.
+        .filter((b) => !b.hasAttribute('data-link-side'))
         .map((b) => b.textContent),
     ).toEqual(['c3', 'Lantern', 'Night Owl']);
   });

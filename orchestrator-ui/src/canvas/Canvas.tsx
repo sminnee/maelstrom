@@ -19,6 +19,7 @@ import { EXPANDED_REACH, NodeCard, shapeRect, type Rect } from './NodeCard';
 import { SelectionBar } from './SelectionBar';
 import { useDeskViewStore } from './deskViewStore';
 import { useDeskLayout } from './useDeskLayout';
+import { useLinkDrag } from './useLinkDrag';
 import { SHOW_AT, scrollFrame, useDeskView } from './useDeskView';
 import { waitingTool } from './useWaitingTool';
 import { WorktreeCard } from './WorktreeCard';
@@ -71,6 +72,7 @@ export function Canvas() {
 
   const { packed, byId, worktreeAt } = useDeskLayout(world, filters);
   const { idPrefix } = useOwnHost();
+  const link = useLinkDrag(byId, world.tasks);
   // What each node and box reads from the world, in one pass, so they need not read it.
   const { waiting, usedBy } = useMemo(() => {
     const waiting = new Map(
@@ -271,6 +273,7 @@ export function Canvas() {
           waiting={waiting}
           usedBy={usedBy}
           onOpenWorktree={onOpenWorktree}
+          link={link}
         >
           {shownStop && (
             <NodeCard

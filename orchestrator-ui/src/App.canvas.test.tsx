@@ -11,6 +11,7 @@ import {
   commandsSince,
   exitAgent,
   isShowing,
+  listChips,
   nodeState,
   openSession,
   paneItem,
@@ -1354,5 +1355,128 @@ describe('selection', () => {
     await user.selectOptions(filter.getByLabelText('Branch'), '');
     await waitFor(() => expect(nodeEl('NORT-9.1')).toBeInTheDocument());
     expect(selected()).toEqual(['NORT-7']);
+  });
+});
+
+describe('follows links', () => {
+  /** The Link handle of a node: `follower` is the left one, `followed` the right one. */
+  const handle = (taskId: string, side: 'follower' | 'followed') =>
+    nodeEl(taskId)?.querySelector<HTMLElement>(`[data-link-side="${side}"]`) ?? null;
+
+  /** Press a handle and move past the drag threshold, over `over` when given. */
+  function dragFrom(taskId: string, side: 'follower' | 'followed', over?: Element) {
+    fireEvent.pointerDown(handle(taskId, side)!, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(over ?? window, { clientX: 140, clientY: 120 });
+  }
+
+  /** The follows each PATCH since `from` wrote, by task id. */
+  function followsWrites(server: FakeServer, from: number): [string, unknown][] {
+    return server.requests
+      .slice(from)
+      .filter((r) => r.method === 'PATCH' && r.path.startsWith('/api/tasks/'))
+      .map((r) => [r.path.slice('/api/tasks/'.length), (r.body as { follows?: unknown }).follows]);
+  }
+
+  /** The drawn link from `followed` to `follower`, by its hit path. */
+  const linkHit = (followed: string, follower: string) =>
+    document.querySelector(`[data-link="${followed}->${follower}"]`);
+
+  it('a drag from the left handle onto a node makes that node follow this one', async () => {
+    const { server } = await renderApp();
+    await screen.findAllByTestId('task-node');
+    const from = server.requests.length;
+    dragFrom('NORT-20', 'follower', nodeEl('NORT-15')!);
+    // The target can take the link, so it lights.
+    expect(nodeEl('NORT-15')).toHaveAttribute('data-link-ok');
+    expect(screen.getByTestId('link-draft')).toBeInTheDocument();
+    fireEvent.pointerUp(nodeEl('NORT-15')!);
+    // The click that ends the drag opens no card.
+    fireEvent.click(nodeEl('NORT-15')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await waitFor(() =>
+      expect(followsWrites(server, from)).toEqual([['NORT-15', ['NORT-12', 'NORT-20']]]),
+    );
+    expect(nodeEl('NORT-15')).not.toHaveAttribute('data-link-ok');
+    expect(screen.queryByTestId('link-draft')).toBeNull();
+    await waitFor(() => expect(linkHit('NORT-20', 'NORT-15')).toBeInTheDocument());
+  });
+
+  it('a drag from the right handle makes this node follow the other', async () => {
+    const { server } = await renderApp();
+    await screen.findAllByTestId('task-node');
+    const from = server.requests.length;
+    dragFrom('NORT-20', 'followed', nodeEl('NORT-7.1')!);
+    fireEvent.pointerUp(nodeEl('NORT-7.1')!);
+
+    await waitFor(() => expect(followsWrites(server, from)).toEqual([['NORT-20', ['NORT-7.1']]]));
+    await waitFor(() => expect(linkHit('NORT-7.1', 'NORT-20')).toBeInTheDocument());
+  });
+
+  it('a drop on a node that refuses the link, on the plane, or after Esc writes and opens nothing', async () => {
+    const { server } = await renderApp();
+    await screen.findAllByTestId('task-node');
+    const from = server.requests.length;
+    // NORT-9.1 follows NORT-9: NORT-9 cannot follow NORT-9.1. The target stays dark.
+    dragFrom('NORT-9', 'followed', nodeEl('NORT-9.1')!);
+    expect(nodeEl('NORT-9.1')).not.toHaveAttribute('data-link-ok');
+    fireEvent.pointerUp(nodeEl('NORT-9.1')!);
+    fireEvent.click(nodeEl('NORT-9.1')!);
+    dragFrom('NORT-20', 'follower');
+    fireEvent.pointerUp(screen.getByTestId('desk-world'));
+    fireEvent.click(handle('NORT-20', 'follower')!);
+    // Esc ends the drag: the release after it is no drop, and its click opens nothing.
+    dragFrom('NORT-20', 'follower', nodeEl('NORT-15')!);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('link-draft')).toBeNull();
+    fireEvent.pointerUp(nodeEl('NORT-15')!);
+    fireEvent.click(handle('NORT-20', 'follower')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // A write is async: one good drop after them shows that none of them wrote.
+    dragFrom('NORT-20', 'follower', nodeEl('NORT-15')!);
+    fireEvent.pointerUp(nodeEl('NORT-15')!);
+    await waitFor(() =>
+      expect(followsWrites(server, from)).toEqual([['NORT-15', ['NORT-12', 'NORT-20']]]),
+    );
+  });
+
+  it('a press that moves less than the drag threshold is no drag', async () => {
+    await renderApp();
+    await screen.findAllByTestId('task-node');
+    fireEvent.pointerDown(handle('NORT-20', 'follower')!, {
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(nodeEl('NORT-15')!, { clientX: 102, clientY: 101 });
+    expect(screen.queryByTestId('link-draft')).toBeNull();
+  });
+
+  it('the left handle opens New work on a task that follows the node; the right on one it follows', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await screen.findAllByTestId('task-node');
+    await user.click(screen.getByRole('button', { name: 'New task after Migrate to Postgres 16' }));
+
+    const form = screen.getByRole('dialog', { name: 'New work' });
+    expect(listChips(form, 'Follows')).toEqual(['Migrate to Postgres 16']);
+    expect(listChips(form, 'Followed by')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'Close' }));
+
+    await user.click(
+      screen.getByRole('button', { name: 'New task before Watch the migration PR' }),
+    );
+    const again = screen.getByRole('dialog', { name: 'New work' });
+    expect(listChips(again, 'Follows')).toBeNull();
+    expect(listChips(again, 'Followed by')).toEqual(['Watch the migration PR']);
+  });
+
+  it('draws no handle on a free agent', async () => {
+    await renderApp();
+    await screen.findAllByTestId('task-node');
+    expect(handle('NORT-9', 'follower')).toBeInTheDocument();
+    expect(handle('f2c6a9d4', 'follower')).toBeNull();
+    expect(handle('f2c6a9d4', 'followed')).toBeNull();
   });
 });

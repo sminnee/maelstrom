@@ -11,9 +11,11 @@ import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import { LaneHead } from './LaneHead';
 import { CloseChip } from './CloseChip';
 import { type Box, type Packed, type PackedLane, type ThinLink, type ZoneColumn } from './lanes';
+import { LinkDraft } from './LinkDraft';
 import { EXPANDED_REACH } from './NodeCard';
 import type { ToolId } from './stageTools';
 import { TaskNode } from './TaskNode';
+import { LinkHandleContext, type LinkDrag } from './useLinkDrag';
 import { ZoneHeads } from './ZoneHeads';
 import styles from './DeskWorld.module.css';
 
@@ -33,6 +35,7 @@ export function DeskWorld({
   waiting,
   usedBy,
   onOpenWorktree,
+  link,
   children,
 }: {
   packed: Packed;
@@ -46,6 +49,8 @@ export function DeskWorld({
   /** The **Parent server** whose agent works in each worktree, by worktree id. */
   usedBy: ReadonlyMap<string, string>;
   onOpenWorktree: (worktree: Worktree) => void;
+  /** The **Link drag** of the desk: its handles, its draft line and its state. */
+  link: LinkDrag;
   children?: ReactNode;
 }) {
   const { width, height } = packed;
@@ -69,8 +74,12 @@ export function DeskWorld({
     >
       <ZoneHeads zones={packed.zones} />
       <div className={styles.scaled}>
-        <div className={styles.world} data-testid="desk-world">
-          <div className={styles.plane} style={{ height }}>
+        <div
+          className={styles.world}
+          data-testid="desk-world"
+          data-linking={link.linking || undefined}
+        >
+          <div className={styles.plane} style={{ height }} data-desk-plane>
             <DeskLines
               width={width}
               height={height}
@@ -91,22 +100,25 @@ export function DeskWorld({
                 onOpen={onOpenWorktree}
               />
             ))}
-            {packed.stops.map((stop) => (
-              <TaskNode
-                key={stop.node.id}
-                node={stop.node}
-                look={stop.look}
-                x={stop.x}
-                y={stop.y}
-                boxed={boxed.has(stop.node.id)}
-                expanded={stop.node.id === expandedNodeId}
-                selected={selection.has(stop.node.id)}
-                focused={stop.node.id === focused}
-                primary={stop.node.id === firstAttention}
-                foreign={stop.foreign}
-                waiting={waiting.get(stop.node.id) ?? null}
-              />
-            ))}
+            <LinkHandleContext value={link.onHandleDown}>
+              {packed.stops.map((stop) => (
+                <TaskNode
+                  key={stop.node.id}
+                  node={stop.node}
+                  look={stop.look}
+                  x={stop.x}
+                  y={stop.y}
+                  boxed={boxed.has(stop.node.id)}
+                  expanded={stop.node.id === expandedNodeId}
+                  selected={selection.has(stop.node.id)}
+                  focused={stop.node.id === focused}
+                  primary={stop.node.id === firstAttention}
+                  foreign={stop.foreign}
+                  waiting={waiting.get(stop.node.id) ?? null}
+                />
+              ))}
+            </LinkHandleContext>
+            <LinkDraft store={link.draft} />
             {children}
           </div>
         </div>

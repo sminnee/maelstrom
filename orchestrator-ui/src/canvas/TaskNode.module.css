@@ -57,3 +57,19 @@
 .node[data-focused] .text {
   box-shadow: inset 3px 0 0 var(--ink);
 }
+/* The Link handles show on a hovered node, or one that holds the focus, and hide while a
+   Link drag runs. */
+.node:hover [data-link-side],
+.node:focus-within [data-link-side] {
+  opacity: 1;
+}
+:global([data-linking]) .node [data-link-side] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The node under a Link drag that can take the link: an Ink ring round its shape. */
+.node[data-link-ok] .shape {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 50%;
+}

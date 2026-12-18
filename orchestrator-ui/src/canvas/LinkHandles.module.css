@@ -1,0 +1,44 @@
+/* The two Link handles of a task node, on the line of the node. See "Canvas" in
+   docs/design/brand-guide.md. `--reach` is from the centre of the shape to a handle. */
+.handles {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--slate);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--slate);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  line-height: 1;
+  cursor: crosshair;
+  touch-action: none;
+  /* Hidden until its node is hovered or holds the focus: `TaskNode.module.css` shows it. It
+     keeps the pointer while hidden, so the pointer can cross from the shape to it. */
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+.handle[data-link-side='follower'] {
+  left: calc(-1 * var(--reach));
+  transform: translate(-50%, -50%);
+}
+.handle[data-link-side='followed'] {
+  left: var(--reach);
+  transform: translate(-50%, -50%);
+}
+.handle:hover,
+.handle:focus-visible {
+  border-color: var(--ink);
+  color: var(--ink);
+}

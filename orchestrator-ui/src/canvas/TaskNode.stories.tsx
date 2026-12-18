@@ -7,6 +7,7 @@ import { createFakeServer } from '../fake/fakeServer';
 import { makeWorktree } from '../fake/fixtures';
 import { SCENARIOS } from '../fake/scenarios';
 import { TaskNode } from './TaskNode';
+import { LinkHandleContext } from './useLinkDrag';
 import { useWaitingTool } from './useWaitingTool';
 import type { GraphNode } from '../selectors/graph';
 import { comm } from '../fake/seedWorld';
@@ -209,5 +210,26 @@ export const FeedsComms: Story = () => (
         <Cell key={label} label={label} node={node} />
       ))}
     </div>
+  </Board>
+);
+
+/**
+ * The two **Link handle**s of a task node, shown as a hover shows them: a (+) in Slate on the
+ * line of the node, 10 px from the shape, each side. Check them on a quiet node and a card.
+ */
+export const LinkHandles: Story = () => (
+  <Board>
+    <style>{'[data-link-side] { opacity: 1 !important; }'}</style>
+    <LinkHandleContext value={() => {}}>
+      <div
+        style={{ display: 'flex', gap: 'var(--u-3)', alignItems: 'flex-start', paddingLeft: 16 }}
+      >
+        {byState
+          .filter(({ state }) => ['ready', 'working', 'needs-attention'].includes(state))
+          .map(({ state, label, node }) => (
+            <Cell key={state} label={`${state} · ${label}`} node={node} />
+          ))}
+      </div>
+    </LinkHandleContext>
   </Board>
 );

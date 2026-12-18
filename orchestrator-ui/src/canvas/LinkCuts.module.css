@@ -1,0 +1,7 @@
+/* The line of a running Link drag. */
+.draft {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
