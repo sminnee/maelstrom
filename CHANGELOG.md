@@ -161,6 +161,15 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **A launch onto a branch that conflicts with `main` starts its agent.** Before, the open ran a
+  headless repair session, and when it failed the launch was refused and the task stayed
+  `todo`. Now the rebase stays in progress, and the agent's first turn is a `sync.failed` event
+  with `trigger="open"`. The task prompt follows when that turn ends. A plan-mode task
+  resolves the conflict in auto mode, then plans in plan mode. `mael add` on a conflicting
+  branch opens the worktree and starts the agent, where it exited 1 before. See
+  [A conflict when a worktree opens](docs/guide/worktrees.md#a-conflict-when-a-worktree-opens).
+- **A conflict in the rebase of `mael gh create-pr` names `/resolve-rebase-conflicts`** beside
+  the manual `git` steps.
 - **A project lists its host needs in `host_checks:`, not in a `check_host_cmd:` script.** Each
   entry is a tool, a package, or a check command, with its install for each OS.
   `mael self check-host` installs a missing project tool after a yes. A new worktree prints the
@@ -307,6 +316,10 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Removed
 
+- **`--autorepair`, on `mael sync`, `mael sync-all`, `mael gh create-pr` and `mael merge
+  submit`.** No command starts a headless `claude -p` repair session, or aborts a rebase for
+  you. A conflict stays in progress for an agent, which runs `/resolve-rebase-conflicts`.
+  `mael sync --abort` still restores the worktree.
 - **The Withdrawn PR.** A withdrawn PR is unlinked from its task, not drawn grey and struck
   through.
 - **The `blocked` status.** Follows are the one way to make a task wait. The upgrade moves each

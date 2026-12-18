@@ -205,7 +205,6 @@ environment, asks the agent daemon to stop the agents running there, then signal
 | `--abort` | On conflict, abort the rebase and restore the worktree. |
 | `--close` | If the branch is empty after the rebase, delete it (local and remote) and close the worktree. Rejected with `--no-push`. |
 | `--no-push` | Rebase only, and leave the remote branch alone. Use it when something else may be working in the worktree. |
-| `--autorepair` | On conflict, run a headless Claude session (`/resolve-rebase-conflicts`) to resolve it and continue the rebase. Announces the repair, then streams the session's output to the console. Supersedes `--abort`: a failure aborts and restores the worktree, except where the session finished the rebase on another branch and there is nothing to abort. |
 | `--skip-pre-push` | Push without running the project's `pre_push_cmd`. For an emergency only. |
 
 Before it pushes, `mael sync` runs the project's [`pre_push_cmd`](configuration.md#pre_push_cmd)
@@ -218,29 +217,22 @@ on the rebased branch. A failed check leaves the branch rebased and unpushed.
 The fetch also brings local `main` up to `origin/main`. `mael sync` prints the move, or a
 warning on stderr when `main` cannot move. A warning does not change the exit status.
 
+Without `--abort`, a conflict leaves the rebase in progress. `mael sync` prints the manual
+steps and exits 1. An agent in the worktree finishes the rebase with
+`/resolve-rebase-conflicts`.
+
 ```bash
-mael sync --autorepair             # let a headless session resolve the conflict
 mael sync --squash --no-push       # tidy Land's fixup! commits, publish nothing
+mael sync --abort                  # restore the worktree on a conflict
 ```
 
 **`mael sync-all`**
 
-| Option | Description |
-|---|---|
-| `--autorepair` | On conflict, run a headless Claude session (`/resolve-rebase-conflicts`) to resolve it and continue. One session runs per conflicting worktree, in turn. |
-
-`mael sync-all` does not run the project's [`pre_push_cmd`](configuration.md#pre_push_cmd).
+`mael sync-all` rebases each worktree of the project in turn. A conflict stops the sweep, and
+leaves that rebase in progress. `mael sync-all` does not run the project's [`pre_push_cmd`](configuration.md#pre_push_cmd).
 When GitHub refuses a push, `mael sync-all` prints the refusal to stderr and goes on to the
 next worktree. At the end it names the refused worktrees and exits 1.
 
-```bash
-mael sync-all --autorepair         # repair each conflicting worktree in the sweep
-```
-
-`--autorepair` is available on every command that rebases: `mael sync`, `mael sync-all`,
-and `mael gh create-pr`. Each one is off by default. The flag starts an
-unattended agent, so it is for commands you run yourself. An agent already in a session
-resolves its own conflicts instead.
 
 ---
 
@@ -362,7 +354,7 @@ The Task tracker. See [tasks.md](../guide/tasks.md).
 | `mael task promote FILES...` | Create one task per draft file, chained in order. Print the ids and delete the files. |
 | `mael task load-many FILE` | Create a chain of tasks from a marked plan file. `-` reads stdin. |
 | `mael task next` | Print the id of the next actionable task. |
-| `mael task run ID` | Launch a task as a Claude session. Creates its worktree first, and rebases the branch onto `origin/main`. A reused worktree is rebased without pushing. A failed rebase blocks the launch and leaves the task TODO. A recycled or reused worktree gets its `.env` rebuilt, as `mael add` does; a failed rebuild warns and does not block the launch. |
+| `mael task run ID` | Launch a task as a Claude session. Creates its worktree first, and rebases the branch onto `origin/main`. A reused worktree is rebased without pushing. A conflict leaves the rebase in progress, and the agent resolves it first; see [A conflict when a worktree opens](../guide/worktrees.md#a-conflict-when-a-worktree-opens). A rebase that did not run, such as after a failed fetch, blocks the launch and leaves the task TODO. A recycled or reused worktree gets its `.env` rebuilt, as `mael add` does; a failed rebuild warns and does not block the launch. |
 | `mael task list` | List actionable tasks. `--all-projects` lists the tasks of every project, with a `PROJECT` column; it is refused together with `--project`. `--search TEXT` keeps only the tasks whose title or content holds `TEXT`, ignoring case. Both keep the `--status`, `--parent`, `--all-todo` and `--all` filters. |
 | `mael task show ID` | Show a summary of a task. For a template, the `schedule:` line ends with the **Schedule zone**, as the orchestrator read it at start. |
 | `mael task get-status [ID]` | Print a task's status alone. Defaults to `$MAEL_TASK_ID`. |
@@ -969,7 +961,7 @@ its unfinished Queue build. A submit after a merge opens a new one.
 
 | Option | Description |
 |---|---|
-| `--draft`, `--wait`, `--wait-for-review`, `--squash`, `--autorepair`, `--skip-pre-push` | `merge: github` only. As for `mael gh create-pr`. |
+| `--draft`, `--wait`, `--wait-for-review`, `--squash`, `--skip-pre-push` | `merge: github` only. As for `mael gh create-pr`. |
 | `--target TEXT` | Project/worktree target for directory resolution. |
 
 **`mael merge status`**
@@ -1039,13 +1031,15 @@ A failed body write warns and still returns the PR URL — the branch is pushed 
 The command runs the project's [pre-push check](../guide/pull-requests.md#the-pre-push-check)
 after its last rebase, then pushes once. A failed check pushes nothing and opens no PR.
 
+A conflict in that rebase pushes nothing, and leaves the rebase in progress. The error names
+`/resolve-rebase-conflicts` and the manual `git` steps.
+
 | Option | Description |
 |---|---|
 | `--draft` | Create as a draft PR. |
 | `--wait` | Wait for CI checks to finish after creating the PR. |
 | `--wait-for-review` | Wait until a reviewer leaves feedback. Exits 0 on the first review, 2 on timeout. |
 | `--squash` | Autosquash `fixup!` commits before pushing. |
-| `--autorepair` | On a conflict in the rebase before the push, run a headless Claude session (`/resolve-rebase-conflicts`) to resolve it and continue. |
 | `--skip-pre-push` | Push without running the project's `pre_push_cmd`. For an emergency only. |
 | `--target TEXT` | Project/worktree target for directory resolution. |
 

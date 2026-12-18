@@ -110,9 +110,10 @@ references only. Use `--cli` for Codex or OpenCode.
 Opening a worktree also rebases its branch onto `main` first, so the session always
 starts on current code. This matters when the branch already exists: a branch preserved by
 `mael close --force`, or one that only lives on the remote, is checked out at its own tip
-and can be many commits behind. A conflict is handed to a headless Claude session that
-resolves it — see [the sync section](#keeping-worktrees-current). If the rebase cannot be
-completed, `mael add` reports the failure and does not start the session.
+and can be many commits behind. A conflict stays in progress, and the session starts with it
+as its first job — see [A conflict when a worktree opens](#a-conflict-when-a-worktree-opens).
+If the rebase cannot run at all, such as after a failed fetch, `mael add` reports the failure
+and does not start the session.
 
 A worktree with a rebase in progress, as a merged sync leaves one on a conflict, is not rebased
 again. The session starts mid-rebase.
@@ -251,7 +252,6 @@ mael sync                  # rebase this worktree onto main
 mael sync --squash         # autosquash fixup! commits while rebasing
 mael sync --abort          # on conflict, abort and restore rather than stopping mid-rebase
 mael sync --close          # if the branch is empty after rebasing, delete it and close
-mael sync --autorepair     # on conflict, let a headless Claude session resolve it
 mael sync-all              # every worktree in the project
 ```
 
@@ -259,62 +259,31 @@ When the branch is on the remote, `mael sync` runs the project's
 [pre-push check](../reference/configuration.md#pre_push_cmd) before it pushes. A failed check
 leaves the branch rebased and unpushed. `--skip-pre-push` pushes without it.
 
-`--abort` is worth knowing: without it, a conflicting rebase leaves the worktree
-mid-operation for you to resolve. With it, the worktree returns to its prior state.
+Without `--abort`, a conflict leaves the rebase in progress, for an agent to resolve. An agent
+in the worktree runs `/resolve-rebase-conflicts`: it resolves each conflict by intent and
+continues the rebase to its end. With `--abort`, the worktree returns to its prior state.
 
-`--autorepair` tries to finish the job instead. On a conflict it runs a headless Claude
-session (`/resolve-rebase-conflicts`) in the worktree. That session resolves each conflict
-by intent, continues the rebase to its end, and hands back. `mael sync` then checks the
-result and pushes. This is the same repair the open flow uses, so you can run it by hand
-after a blocked `mael add`.
+### A conflict when a worktree opens
 
-One repair attempt is made. If the session fails, exits non-zero, or leaves the rebase
-unfinished, `mael sync` aborts the rebase and restores the worktree. `--autorepair`
-supersedes `--abort`.
+A launch opens its worktree, and the open rebases the branch onto `origin/main`. A conflict
+does not stop the launch. The rebase stays in progress, install waits, and the agent starts.
 
-One case ends differently. A session that finished the rebase but left the worktree on
-another branch has nothing to abort. `mael sync` says which branch you are on, and prints
-the steps to finish by hand.
+The agent's first turn is a `sync.failed` event with `trigger="open"`. It names the conflict
+and `HEAD`, and tells the agent to finish the rebase. Its prompt follows:
 
-The repair session loads `/resolve-rebase-conflicts` from the core plugin of the `mael` that
-runs it.
+| Launch | How the prompt follows |
+|---|---|
+| The orchestrator UI, `mael task run --daemon`, `mael task add --run` | As the second turn, after the first turn ends |
+| `mael task run --cli`, `mael task add --run --cli`, `mael task next --run`, `mael add`, a scheduled local launch | In the same first turn, below the event |
 
-The repair session runs unattended, in the same auto permission mode as a `mode: auto`
-task. The session edits files in the worktree and runs the project's checks without asking.
-It is told never to abort the rebase, never to push, and never to change branch. This is
-the same session the open flow starts, so `mael add` on a conflicting branch also starts an
-unattended agent.
+A plan-mode task resolves the conflict in auto mode, since plan mode cannot edit files. The
+orchestrator sets plan mode again before the second turn. A launch in the second row tells the
+agent to enter plan mode itself once the rebase is done.
 
-Maelstrom announces the repair before the session starts, then streams the session's output
-to your console as it works:
+`mael add --no-agent` and `mael add --open` start no agent. They report the conflict, and the
+rebase stays in progress until you resolve it or run `mael sync --abort`.
 
-```
-Syncing bravo with origin/main...
-Rebase conflict on feature/work. Starting autorepair: a headless Claude session
-resolves the conflicts and continues the rebase.
-$ claude -p /resolve-rebase-conflicts --permission-mode auto --strict-mcp-config
-...session output...
-```
-
-A repair takes up to 600 seconds. Watch the streamed output to see what the session
-changed, and why a rebase that failed now passes.
-
-Every command that rebases takes the flag:
-
-```bash
-mael sync --autorepair                    # this worktree
-mael sync --squash --no-push --autorepair # tidy fixups, publish nothing
-mael sync-all --autorepair                # every worktree, one session per conflict
-mael gh create-pr --autorepair            # the rebase before the push
-```
-
-`--autorepair` is off by default on all four. The flag starts an unattended agent, so it
-is for commands you run yourself. An agent already in a session resolves its own conflicts
-instead of starting a second session to do it.
-
-Opening a worktree is the exception: it always repairs, with no flag to ask for it. An open
-runs unattended — `mael task run` starts a session nobody is watching — so a conflict that
-stopped and waited would strand the task.
+An open that did not rebase at all, such as one with a failed fetch, still refuses the launch.
 
 ## After a merge
 

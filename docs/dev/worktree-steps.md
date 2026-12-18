@@ -148,7 +148,7 @@ project root, because a linked worktree has its own `FETCH_HEAD` that no other c
 |---|---|---|
 | `tidy_branches` | `0`, with `prune=True` | A recent fetch without `--prune` cannot tell a deleted remote branch from an unfetched one |
 | `create_pr`'s retry after `main` moved | `0` | The first attempt's fetch is still fresh, and does not show the move |
-| sync-all's worktree syncs, the autorepair second pass | `math.inf` | The fetch already ran |
+| sync-all's worktree syncs | `math.inf` | The fetch already ran |
 
 A fetch narrowed to named refs runs with `--no-write-fetch-head`. The stamp means every ref is
 fresh, and a narrow fetch must not claim that.

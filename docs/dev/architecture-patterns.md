@@ -129,16 +129,6 @@ worktree steps. The CLI passes a stderr echo. The orchestrator passes a logger.
 >   the per-engine table live in `services.py`; the two-phase start (containers
 >   first, VM IP injected into sibling command services' spawn env) lives in
 >   [`env.py`](../../lib/domain/src/mael_domain/env.py).
-> - resolving a rebase conflict
->   ([`rebase_repair.py`](../../lib/domain/src/mael_domain/rebase_repair.py)), which runs
->   `claude -p /resolve-rebase-conflicts` in the conflicted worktree. Contained
->   because the subprocess is reached through an
->   injectable `repair_runner` on both autorepair entry points
->   (`sync_worktree_with_autorepair` and `squash_worktree_with_autorepair`), so
->   the state machine around it — abort on failure, verify the branch, re-sync to
->   push — is exercised against real git with a fake runner. The module is a
->   leaf: it imports only the standard library and `shell`, which is itself a
->   leaf, so `worktree.py` can call it without reaching the launcher layer.
 
 ### 3. One error contract
 
