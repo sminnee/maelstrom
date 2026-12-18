@@ -67,3 +67,14 @@ export function withoutRef(text: string, attachment: Attachment): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
+/**
+ * Whether the text holds an attachment ref.
+ *
+ * Every ref, uploaded or imported from Linear, links to `{{MAEL_TASK_DIR}}/images/`, and the
+ * stored content keeps it. This is the link target the server's `attachment_urls` matches, so
+ * prose that only names the token is not a ref.
+ */
+export function hasAttachmentRef(text: string): boolean {
+  return text.includes(']({{MAEL_TASK_DIR}}/images/');
+}

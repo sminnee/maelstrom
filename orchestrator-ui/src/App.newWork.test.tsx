@@ -14,6 +14,16 @@ describe('new work', () => {
     return screen.getByRole('dialog', { name: 'New work' });
   }
 
+  /** Attach `shot.png` on the New work form, and wait for its ref in the prose. */
+  async function attachPng(user: ReturnType<typeof userEvent.setup>, form: HTMLElement) {
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
+      type: 'image/png',
+    });
+    await user.upload(within(form).getByLabelText('Attach file', { selector: 'input' }), png);
+    const prose = within(form).getByLabelText('What needs doing?') as HTMLTextAreaElement;
+    await waitFor(() => expect(prose.value).toContain('![shot.png]('));
+  }
+
   /**
    * The agent this run started, not one the seeded world already held.
    * The fake host mints a started agent's id with a `new` prefix, and the
@@ -388,12 +398,27 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the export');
+    await attachPng(user, form);
     await user.click(within(form).getByRole('switch', { name: 'Sensitive attachments' }));
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
     const create = server.requests.find((r) => r.method === 'POST' && r.path === '/api/tasks');
     expect(create?.body).toMatchObject({ sensitive: true });
+  });
+
+  it('shows the sensitive switch only once the task has an attachment', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const form = await openNewWork(user);
+    await user.type(within(form).getByLabelText('What needs doing?'), 'Read the export');
+    expect(within(form).queryByRole('switch', { name: 'Sensitive attachments' })).toBeNull();
+
+    await attachPng(user, form);
+    expect(within(form).getByRole('switch', { name: 'Sensitive attachments' })).toBeDefined();
+
+    await user.click(within(form).getByRole('button', { name: 'Remove shot.png' }));
+    expect(within(form).queryByRole('switch', { name: 'Sensitive attachments' })).toBeNull();
   });
 
   it('starts the task it creates when Start is pressed instead', async () => {
@@ -579,12 +604,7 @@ describe('new work', () => {
     const user = userEvent.setup();
     await renderApp();
     const form = await openNewWork(user);
-    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
-      type: 'image/png',
-    });
-    await user.upload(within(form).getByLabelText('Attach file', { selector: 'input' }), png);
-    const draft = within(form).getByLabelText('What needs doing?') as HTMLTextAreaElement;
-    await waitFor(() => expect(draft.value).toContain('![shot.png]('));
+    await attachPng(user, form);
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
@@ -1071,12 +1091,8 @@ describe('new work', () => {
     await user.click(within(form).getByRole('button', { name: 'Free agent' }));
     await user.type(within(form).getByLabelText('Branch'), 'feat/logs');
 
-    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
-      type: 'image/png',
-    });
-    await user.upload(within(form).getByLabelText('Attach file', { selector: 'input' }), png);
+    await attachPng(user, form);
     const draft = within(form).getByLabelText('What needs doing?');
-    await waitFor(() => expect((draft as HTMLTextAreaElement).value).toContain('![shot.png]('));
     await user.type(draft, 'why does this look wrong?');
     await user.click(within(form).getByRole('button', { name: 'Start' }));
 
@@ -1098,14 +1114,9 @@ describe('new work', () => {
     const form = await openNewWork(user);
     await user.type(within(form).getByLabelText('What needs doing?'), 'Fix the header');
 
-    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', {
-      type: 'image/png',
-    });
     // One attach control on this surface: the prose field *is* the task's
     // content, so there is no second field to ask for the same text twice.
-    await user.upload(within(form).getByLabelText('Attach file', { selector: 'input' }), png);
-    const prose = within(form).getByLabelText('What needs doing?');
-    await waitFor(() => expect((prose as HTMLTextAreaElement).value).toContain('![shot.png]('));
+    await attachPng(user, form);
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     const created = await waitFor(() => {
