@@ -890,6 +890,14 @@ describe('what the agent says it is doing', () => {
 });
 
 describe('the state in words', () => {
+  /**
+   * The question on the Decision card at the tab foot. Until the agent's detail
+   * holds the wait, the transcript row draws the prompt; the card then takes it
+   * and the row's buttons go. A test that clicks the row's button can lose that
+   * race on a slow run.
+   */
+  const footDecision = () => within(tabBody()).findByTestId('decision');
+
   it('the session tab names the wait when its agent is blocked on the user', async () => {
     const { server } = await renderApp();
     askQuestion(server);
@@ -926,7 +934,7 @@ describe('the state in words', () => {
     await user.click(await within(expanded()).findByRole('link', { name: 'Open the session' }));
     // The tab owns the prompt only while no node is expanded on its agent.
     pressKey('Escape');
-    await user.click(await within(tabBody()).findByRole('button', { name: 'Decline' }));
+    await user.click(within(await footDecision()).getByRole('button', { name: 'Decline' }));
     expect(await within(tabBody()).findByTestId('question-declined')).toHaveTextContent('Declined');
     expect(server.requests.find((r) => r.path.endsWith('/deny'))?.body).toEqual({
       requestId: 'req-nort9-q',
@@ -941,10 +949,9 @@ describe('the state in words', () => {
     clickNode('NORT-9');
     await user.click(await within(expanded()).findByRole('link', { name: 'Open the session' }));
     pressKey('Escape');
-    await user.click(
-      await within(tabBody()).findByRole('button', { name: 'More ways to decline' }),
-    );
-    await user.click(within(tabBody()).getByRole('menuitem', { name: 'Decline & stop' }));
+    const decision = await footDecision();
+    await user.click(within(decision).getByRole('button', { name: 'More ways to decline' }));
+    await user.click(within(decision).getByRole('menuitem', { name: 'Decline & stop' }));
     expect(await within(tabBody()).findByTestId('question-declined')).toHaveTextContent(
       'Declined · Interrupted by user',
     );
