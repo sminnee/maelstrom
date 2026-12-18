@@ -76,6 +76,33 @@ describe('the expanded node', () => {
     expect(screen.getByRole('dialog', { name: 'Plan the order export' })).toBeInTheDocument();
   });
 
+  it('clicking the task id sets the Search to it, replacing a typed Search; a second click clears it', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp();
+    const deskIds = () =>
+      screen.getAllByTestId('task-node').map((node) => node.getAttribute('data-task-id'));
+    await user.click(screen.getByRole('button', { name: 'Open the search' }));
+    await user.type(screen.getByLabelText('Search'), 'order');
+    await waitFor(() => expect(router.state.location.search).toBe('?q=order'));
+
+    clickNode('NORT-7');
+    const idButton = () =>
+      within(screen.getByTestId('node-id-line')).getByRole('button', { name: 'NORT-7' });
+    expect(idButton()).toHaveAttribute('aria-pressed', 'false');
+    await user.click(idButton());
+    expect(router.state.location.search).toBe('?q=NORT-7');
+    expect(router.state.location.pathname).toBe('/desk/graph/task/NORT-7');
+    expect(screen.getByLabelText('Search')).toHaveValue('NORT-7');
+    expect(deskIds().sort()).toEqual(['NORT-7', 'NORT-7.1']);
+    expect(idButton()).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(idButton());
+    expect(router.state.location.search).toBe('');
+    expect(screen.queryByLabelText('Search')).not.toBeInTheDocument();
+    expect(deskIds()).toContain('NORT-9');
+    expect(idButton()).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('opens on the card the URL names, and Back collapses a card the click opened', async () => {
     const { router } = await renderApp({ url: '/desk/task/NORT-7' });
     expect(screen.getByRole('dialog', { name: 'Plan the order export' })).toBeInTheDocument();

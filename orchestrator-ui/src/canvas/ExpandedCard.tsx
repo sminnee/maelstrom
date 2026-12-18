@@ -12,6 +12,7 @@ import { buildEnded } from '../protocol/entities';
 import { ago, clockTime, silentFor } from '../protocol/time';
 import type { TranscriptItem } from '../protocol/transcript';
 import { cardPr } from '../selectors/cardPr';
+import { searchIs } from '../selectors/filters';
 import type { GraphNode } from '../selectors/graph';
 import { isLive, nodeIdLine, nodeTitle, nodeWorktree } from '../selectors/graph';
 import { endedBadly, nodeUnit, unitWords } from '../selectors/operations';
@@ -22,6 +23,7 @@ import { ReplyField } from '../session/ReplyField';
 import { LastSaid } from '../session/LastSaid';
 import { toolCallTitle } from '../session/toolCards';
 import { PanelLink } from '../shell/PanelLink';
+import { useGo, useLoc } from '../nav/useNav';
 import { useAppStore } from '../store/store';
 import { AppButton } from '../ui/AppButton';
 import { CommandSet } from '../ui/CommandSet';
@@ -130,13 +132,19 @@ function WorkCard({
   // card. A Decision on the card holds the answer, so it takes the primary.
   const firstVariant = look.waits === 'attention' && !deciding ? 'primary' : 'ink';
   const before = followed(world.tasks, task?.follows ?? []);
+  const go = useGo();
+  const { filters } = useLoc();
+  const idLine = nodeIdLine(node);
+  // A task's id sets the Search to itself: its dotted child ids match it too.
+  const idFiltered = searchIs(filters, idLine);
+  const toggleIdFilter = () => go({ filters: { text: idFiltered ? '' : idLine } });
 
   return (
     <>
       <Head title={nodeTitle(node, idPrefix)} closeControl={closeControl} />
       <div className={`${styles.facts} ${styles.statusLine}`} data-testid="node-id-line">
         {showProject && task && <span className={styles.project}>{task.project}</span>}
-        <TaskId id={nodeIdLine(node)} />
+        <TaskId id={idLine} pressed={idFiltered} onToggle={task ? toggleIdFilter : undefined} />
         {task && <Tag>{statusWords(task.status)}</Tag>}
         <span
           className={`${styles.agentState} ${
