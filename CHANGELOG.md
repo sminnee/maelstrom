@@ -125,8 +125,8 @@ release while that section is empty, and retitles it to the version it is releas
 - **A project can check the host for its own tools.** Set `check_host_cmd:` in
   `.maelstrom.yaml` to a command that exits non-zero, and says what to install, when a tool is
   missing. `mael self check-host`, `mael project check` and `mael project add` run it in `_main`
-  and show its output. Maelstrom installs nothing. See
-  [`check_host_cmd:`](docs/reference/configuration.md#check_host_cmd).
+  and show its output. Maelstrom installs nothing. `host_checks:` replaces it: see
+  [`host_checks:`](docs/reference/configuration.md#host_checks).
 - **Update maelstrom from the Welcome dialog.** The **Update maelstrom** button asks to confirm,
   with the number of live agents the restart stops, then starts an update job. The dialog
   follows the job through the orchestrator restart, and shows the new version or the failure.
