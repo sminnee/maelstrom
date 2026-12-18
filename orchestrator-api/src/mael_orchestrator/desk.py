@@ -66,6 +66,19 @@ def remove(table: DeskTable, desk_id: str) -> DeskTable:
     return {k: v for k, v in table.items() if k != desk_id}
 
 
+def rekey(table: DeskTable, old_desk_id: str, new_desk_id: str) -> DeskTable:
+    """The table with the entry at ``old_desk_id`` moved to ``new_desk_id``.
+
+    The entry keeps its ``addedAt``, so a renamed task keeps its place. The
+    table is unchanged when ``old_desk_id`` is not on the desk.
+    """
+    entry = table.get(old_desk_id)
+    if entry is None:
+        return dict(table)
+    rest = {k: v for k, v in table.items() if k != old_desk_id}
+    return {**rest, new_desk_id: {**entry, "id": new_desk_id}}
+
+
 def prune(
     table: DeskTable, task_ids: Container[str], projects: Iterable[str]
 ) -> DeskTable:

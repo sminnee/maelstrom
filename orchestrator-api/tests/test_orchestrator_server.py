@@ -39,6 +39,7 @@ from mael_agent.agent_wire import (
 )
 from mael_agent.host_ids import IdSpace
 from mael_common.audit_log import AuditLog
+from mael_common.process_table import ProcessTableUnavailable
 from mael_daemon.agent_model import (
     AgentState,
     build_agent_row,
@@ -2466,6 +2467,119 @@ def test_a_deleted_tasks_desk_entry_goes_with_it(harness):
     before, after = run(scenario())
     assert [e["id"] for e in before["desk"]] == ["task:northwind/NORT-7"]
     assert [e["id"] for e in after["desk"]] == []
+
+
+# -- the rename of a task --
+
+
+def test_rename_task_moves_the_row_and_its_follower(harness):
+    harness.add_task("NORT-7")
+    harness.add_task("NORT-8", follows=["NORT-7"])
+
+    async def scenario():
+        async with harness.client() as api:
+            reply = await api.post(
+                "/api/tasks/northwind/NORT-7/rename", {"id": "NORT-9"}
+            )
+            return reply, await api.get_json("/api/tasks/northwind/NORT-8")
+
+    reply, follower = run(scenario())
+    assert (reply.status, reply.body) == (200, {"taskId": "northwind/NORT-9"})
+    assert follower["follows"] == ["northwind/NORT-9"]
+    assert run(harness.store.load(PROJECT, "NORT-7")) is None
+
+
+def test_rename_task_R1_a_taken_id_is_refused_invalid(harness):
+    harness.add_task("NORT-7")
+    harness.add_task("NORT-8")
+
+    async def scenario():
+        async with harness.client() as api:
+            return await api.post(
+                "/api/tasks/northwind/NORT-7/rename", {"id": "NORT-8"}
+            )
+
+    reply = run(scenario())
+    assert (reply.status, reply.body["error"]["code"]) == (400, "invalid")
+    assert "already exists" in reply.body["error"]["message"]
+
+
+def test_rename_task_R2_a_live_agent_refuses_the_rename(harness):
+    an_agent_on_a_task(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            async with api.events() as stream:
+                await stream.next("reset")
+                await wait_until(lambda: "ag1" in harness.orch.world["agents"])
+                return await api.post("/api/tasks/northwind/NORT-7/rename", {"id": "x"})
+
+    reply = run(scenario())
+    assert (reply.status, reply.body["error"]["code"]) == (400, "invalid")
+    assert "live session" in reply.body["error"]["message"]
+    assert run(harness.store.load(PROJECT, "NORT-7")) is not None
+
+
+@pytest.mark.parametrize(
+    ("reading", "refusal"),
+    [
+        pytest.param({session_of("NORT-7")}, "live session", id="claude-process"),
+        pytest.param(
+            ProcessTableUnavailable("no ps"), "no ps", id="unreadable-process-table"
+        ),
+    ],
+)
+def test_rename_task_R2_a_live_claude_process_refuses_the_rename(
+    store, reading, refusal
+):
+    async def live_session_ids():
+        if isinstance(reading, Exception):
+            raise reading
+        return reading
+
+    harness = Harness(store, live_session_ids=live_session_ids)
+    harness.add_task("NORT-7", session=session_of("NORT-7"))
+
+    async def scenario():
+        async with harness.client() as api:
+            return await api.post("/api/tasks/northwind/NORT-7/rename", {"id": "x"})
+
+    reply = run(scenario())
+    assert (reply.status, reply.body["error"]["code"]) == (400, "invalid")
+    assert refusal in reply.body["error"]["message"]
+    assert run(harness.store.load(PROJECT, "NORT-7")) is not None
+
+
+def test_rename_task_R2_the_live_session_of_another_task_does_not_refuse(store):
+    async def live_session_ids():
+        return {"sess-other"}
+
+    harness = Harness(store, live_session_ids=live_session_ids)
+    harness.add_task("NORT-7", session=session_of("NORT-7"))
+
+    async def scenario():
+        async with harness.client() as api:
+            return await api.post("/api/tasks/northwind/NORT-7/rename", {"id": "x"})
+
+    reply = run(scenario())
+    assert reply.status == 200
+    assert run(harness.store.load(PROJECT, "x")) is not None
+
+
+def test_rename_task_E8_the_desk_entry_moves_to_the_new_id(harness):
+    harness.add_task("NORT-7")
+
+    async def scenario():
+        async with harness.client() as api:
+            await api.post("/api/desk", {"id": "task:northwind/NORT-7"})
+            before = await api.get_json("/api/desk")
+            await api.post("/api/tasks/northwind/NORT-7/rename", {"id": "NORT-9"})
+            return before, await api.get_json("/api/desk")
+
+    before, after = run(scenario())
+    [entry] = after["desk"]
+    assert entry["id"] == "task:northwind/NORT-9"
+    assert entry["addedAt"] == before["desk"][0]["addedAt"]
 
 
 def test_desk_remove_takes_a_url_encoded_desk_id(harness):

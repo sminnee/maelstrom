@@ -3831,6 +3831,7 @@ class Orchestrator:
             "desk.dismiss": self._operate,
             "task.setStatus": self._set_status,
             "task.update": self._update_task,
+            "task.rename": self._rename_task,
             "task.delete": self._delete_task,
             "task.registerPr": self._register_task_pr,
             "task.withdrawPr": self._withdraw_task_pr,
@@ -6748,6 +6749,38 @@ class Orchestrator:
             sender=command.get("session"),
         )
 
+    async def _rename_task(self, command: dict[str, Any]) -> dict[str, Any]:
+        """Give a task a new id, and move its desk entry to it (``rename-task`` R2, E8)."""
+        task_id = command["taskId"]
+        task = self.world["tasks"][task_id]
+        live = f"Task {task_id} has a live session; close it before changing its id"
+        if self._has_live_agent(task):
+            return _refused("invalid", live)
+        try:
+            running = await self._live_session_ids()
+        except ProcessTableUnavailable as exc:
+            return _refused("invalid", f"Task {task_id} was not renamed: {exc}")
+        if {entry["id"] for entry in task["sessions"]} & running:
+            return _refused("invalid", live)
+        new_key = wire_task_key(task["project"], command["id"])
+
+        async def move_desk_entry() -> None:
+            # Before the refresh: its prune would drop the entry at the old id.
+            await self._set_desk(
+                desk_model.rekey(
+                    self.world["desk"],
+                    desk_id_for_task(task_id),
+                    desk_id_for_task(new_key),
+                )
+            )
+
+        reply = await self._write_task(
+            self.tasks.rename, task_id, command["id"], after_write=move_desk_entry
+        )
+        if reply["ok"]:
+            reply["result"] = {"taskId": new_key}
+        return reply
+
     async def _register_task_pr(self, command: dict[str, Any]) -> dict[str, Any]:
         """Register a PR on a task: what a delegated agent's ``gh-pr`` link sends."""
         task_id = command["taskId"]
@@ -7112,6 +7145,7 @@ class Orchestrator:
         task_id: str,
         *args: Any,
         sender: str | None = None,
+        after_write: Callable[[], Awaitable[None]] | None = None,
     ) -> dict[str, Any]:
         """One notebook write, then the upsert it caused, then the reply.
 
@@ -7121,7 +7155,8 @@ class Orchestrator:
         refresh races the poll, so the client could get its reply first.
 
         ``sender`` is the session that asked for the write; see
-        ``_task_edit_senders``.
+        ``_task_edit_senders``. ``after_write`` runs after a write that
+        succeeds and before the refresh.
         """
         if sender:
             self._task_edit_senders[task_id] = sender
@@ -7134,6 +7169,8 @@ class Orchestrator:
                 return _refused("invalid", str(exc))
             except TaskSourceRemote as exc:
                 return _refused("unreachable", str(exc))
+            if after_write is not None:
+                await after_write()
             await self.refresh_tasks(force=True)
         finally:
             if sender:
