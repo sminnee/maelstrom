@@ -263,6 +263,45 @@ describe('packLanes', () => {
     const implied = packed({ tasks: [queued('a'), after('b', 'a'), after('c', 'b', 'a')] });
     expect(implied.links).toEqual([]);
     expect(stopOf(implied, 'c').y).toBe(stopOf(implied, 'a').y);
+    // The implied link has nothing to cut.
+    expect(implied.cuts.map((c) => c.id).sort()).toEqual(['a->b', 'b->c']);
+  });
+
+  it('names the two tasks of each row piece, branch and thin link', () => {
+    // A row d -> b -> a, a branch c -> a, and a thin link from r to the earlier q.
+    const r = running('r');
+    const p = packed({
+      tasks: [queued('a'), after('b', 'a'), after('c', 'a'), after('d', 'b')],
+    });
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => stopOf(p, id));
+    expect(
+      p.cuts.map(({ id, follower, followed, at }) => ({ id, follower, followed, at })),
+    ).toEqual([
+      // A row piece is cut at its middle.
+      { id: 'b->d', follower: 'd', followed: 'b', at: { x: (d!.x + b!.x) / 2, y: d!.y } },
+      { id: 'a->b', follower: 'b', followed: 'a', at: { x: (b!.x + a!.x) / 2, y: a!.y } },
+      // A branch is cut on its level piece, on the row of its head.
+      { id: 'a->c', follower: 'c', followed: 'a', at: { x: expect.any(Number), y: c!.y } },
+    ]);
+    const ca = p.cuts[2];
+    expect(ca!.at.x).toBeGreaterThan(c!.x);
+    expect(ca!.at.x).toBeLessThan(a!.x);
+    expect(ca!.d).toMatch(new RegExp(`^M${c!.x} ${c!.y}H.*L${a!.x} ${a!.y}$`));
+
+    const back = packed({
+      tasks: [queued('q'), { ...r.task, follows: ['q'] }],
+      agents: [r.agent],
+    });
+    const [q, rr] = ['q', 'r'].map((id) => stopOf(back, id));
+    expect(back.cuts).toEqual([
+      {
+        id: 'q->r',
+        follower: 'r',
+        followed: 'q',
+        d: back.links[0]!.path,
+        at: { x: (q!.x + rr!.x) / 2, y: (q!.y + rr!.y) / 2 },
+      },
+    ]);
   });
 
   it('hangs a task with no follows link on a stub below a Loose row, below the train lines', () => {

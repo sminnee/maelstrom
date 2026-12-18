@@ -213,6 +213,18 @@ export interface ThinLink {
   colour: string;
 }
 
+/**
+ * One drawn link that a **Link cut** can remove: a row piece, a branch or a **Follows link**.
+ * `d` is its hit path and `at` its cut point, in plane px.
+ */
+export interface LinkCut {
+  id: string;
+  follower: string;
+  followed: string;
+  d: string;
+  at: { x: number; y: number };
+}
+
 export interface Packed {
   width: number;
   height: number;
@@ -221,6 +233,8 @@ export interface Packed {
   stops: Stop[];
   boxes: Box[];
   links: ThinLink[];
+  /** Each drawn link, with the two tasks it joins. A link that `reduceEdges` hides has none. */
+  cuts: LinkCut[];
 }
 
 /** The ranks of the running zone: attention, then unanswered, then working. */
@@ -440,6 +454,9 @@ export function packLanes(
   const boxes: Box[] = [];
   const lanes: PackedLane[] = [];
   const links: ThinLink[] = [];
+  const cuts: LinkCut[] = [];
+  const cut = (follower: string, followed: string, d: string, x: number, y: number) =>
+    cuts.push({ id: `${followed}->${follower}`, follower, followed, d, at: { x, y } });
   const placeOf = new Map<string, { x: number; y: number }>();
   const counts = zoneRecord(() => 0);
   for (const lane of desk) {
@@ -527,16 +544,16 @@ export function packLanes(
         const lane = laneOf.get(item.node.id)!;
         const to = items[i + 1]!.x;
         pieces.push({ d: `M${item.x} ${y}H${to}`, lane });
+        cut(item.node.id, items[i + 1]!.node.id, `M${item.x} ${y}H${to}`, (item.x + to) / 2, y);
         levels.push({ y, from: item.x, to, lane });
       });
       if (row.joins !== null) {
         const head = items.at(-1)!;
         const lane = laneOf.get(head.node.id)!;
         const joined = placeOf.get(row.joins)!;
-        pieces.push({
-          d: `M${head.x} ${y}H${joined.x - 56}L${joined.x - 28} ${y - 28}V${joined.y + 28}L${joined.x} ${joined.y}`,
-          lane,
-        });
+        const d = `M${head.x} ${y}H${joined.x - 56}L${joined.x - 28} ${y - 28}V${joined.y + 28}L${joined.x} ${joined.y}`;
+        pieces.push({ d, lane });
+        cut(head.node.id, row.joins, d, (head.x + joined.x - 56) / 2, y);
         levels.push({ y, from: head.x, to: joined.x - 56, lane });
         uprights.push({ x: joined.x - 28, from: joined.y + 28, to: y - 28 });
       }
@@ -550,11 +567,11 @@ export function packLanes(
       }
     }
     for (const { follower, followed } of packed.links) {
-      links.push({
-        id: `${followed}->${follower}`,
-        path: thinPath(placeOf.get(follower)!, placeOf.get(followed)!),
-        colour: laneOf.get(follower)!.colour,
-      });
+      const from = placeOf.get(follower)!;
+      const to = placeOf.get(followed)!;
+      const path = thinPath(from, to);
+      links.push({ id: `${followed}->${follower}`, path, colour: laneOf.get(follower)!.colour });
+      cut(follower, followed, path, (from.x + to.x) / 2, (from.y + to.y) / 2);
     }
     return { id: plan.id, segments: mergeSegments(pieces), gaps: mergeSegments(gaps) };
   };
@@ -637,5 +654,6 @@ export function packLanes(
     stops,
     boxes,
     links,
+    cuts,
   };
 }
