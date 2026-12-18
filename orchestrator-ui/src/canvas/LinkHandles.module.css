@@ -1,0 +1,63 @@
+/* The two Link handles of a task node, on the line of the node. See "Canvas" in
+   docs/design/brand-guide.md. `--reach` is from the centre of the shape to a handle. */
+.handles {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--slate);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  line-height: 1;
+  cursor: crosshair;
+  touch-action: none;
+  /* Hidden until its node is hovered or holds the focus: `TaskNode.module.css` shows it. It
+     keeps the pointer while hidden, so the pointer can cross from the shape to it. */
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+.handle[data-link-side='follower'] {
+  left: calc(-1 * var(--reach));
+  transform: translate(-50%, -50%);
+}
+.handle[data-link-side='followed'] {
+  left: var(--reach);
+  transform: translate(-50%, -50%);
+}
+.handle:hover,
+.handle:focus-visible {
+  color: var(--ink);
+}
+/* The outline is drawn around the centre of the button, in the coordinates of `capPath`. The
+   path takes the pointer, so the whole outline is a handle, not only the `+`. */
+.shape {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Chrome paints no SVG of zero size. */
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.shape path {
+  fill: var(--panel);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  pointer-events: visiblePainted;
+}
+.plus {
+  position: relative;
+}

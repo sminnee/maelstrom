@@ -4,6 +4,7 @@ import type { GraphNode } from '../selectors/graph';
 import { nodeUnit } from '../selectors/operations';
 import { NodeIcon } from '../ui/NodeIcon';
 import { nodeSize, type NodeLook } from './nodeLook';
+import { LinkHandles } from './LinkHandles';
 import { NodeAction } from './NodeAction';
 import { NodeText } from './NodeText';
 import type { ToolId } from './stageTools';
@@ -76,6 +77,7 @@ export const TaskNode = memo(function TaskNode({
           decorative
         />
       </span>
+      <LinkHandles node={node} size={nodeSize(look)} />
       <div
         className={`${styles.text} ${card ? `${textStyles.card} ${styles.card}` : styles.quiet}`}
         data-waits={look.waits}

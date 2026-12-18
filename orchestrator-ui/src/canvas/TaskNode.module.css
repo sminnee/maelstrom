@@ -57,3 +57,33 @@
 .node[data-focused] .text {
   box-shadow: inset 3px 0 0 var(--ink);
 }
+/* The Link handles show on a hovered node, or one that holds the focus. While a Link drag
+   runs, only two show: the pressed handle, and the handle where the link lands. */
+.node:hover [data-link-side],
+.node:focus-within [data-link-side] {
+  opacity: 1;
+}
+:global([data-linking]) .node [data-link-side] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* A hidden cap must not catch the drop, but the shown landing handle belongs to the target. */
+:global([data-linking]) .node [data-link-side] path {
+  pointer-events: none;
+}
+:global([data-linking]) .node[data-link-ok='follower'] [data-link-side='follower'] path,
+:global([data-linking]) .node[data-link-ok='followed'] [data-link-side='followed'] path {
+  pointer-events: visiblePainted;
+}
+:global([data-linking]) .node [data-link-from],
+:global([data-linking]) .node[data-link-ok='follower'] [data-link-side='follower'],
+:global([data-linking]) .node[data-link-ok='followed'] [data-link-side='followed'] {
+  opacity: 1;
+  color: var(--ink);
+}
+/* The node under a Link drag that can take the link: an Ink ring round its shape. */
+.node[data-link-ok] .shape {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 50%;
+}

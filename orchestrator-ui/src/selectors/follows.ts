@@ -44,6 +44,19 @@ function reach(
 }
 
 /**
+ * True when `follower` following `followed` closes a cycle: `followed` already follows
+ * `follower`, direct or indirect. Only the `before` reach of `followed` is walked.
+ */
+export function followsClosesCycle(
+  tasks: Record<TaskId, TaskRow>,
+  follower: TaskId,
+  followed: TaskId,
+): boolean {
+  if (follower === followed) return true;
+  return reach(tasks, followed, (t) => tasks[t]?.follows ?? []).some((t) => t.id === follower);
+}
+
+/**
  * What a task follows once it follows `followed` too. The write replaces the
  * whole list, so it carries every id the task already had. An id that is
  * already there is not written twice.

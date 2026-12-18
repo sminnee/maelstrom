@@ -636,9 +636,39 @@ A follower sits on the **Follows row** of the task it follows, left of it. A lin
 shows is a thin **Follows link**. `reduceEdges` in
 `canvas/reduce.ts` drops a link that a path through unfinished tasks implies, so the canvas draws
 fewer links than the Task tracker holds. The expanded card names the unfinished task that a task
-follows: "After <id> <title>". The canvas has no (+) on a node, and the task editor edits
-follows. `followsAfterConnect` and `followsAfterDisconnect` in
-`selectors/follows.ts` compute the new `follows` list for the editor.
+follows: "After <id> <title>".
+
+The canvas also makes and cuts follows links. Each task node has a **Link handle** on each side
+of its shape (`canvas/LinkHandles.tsx`). A handle shows when its node is hovered or holds the
+focus. A free agent and an opening node have none.
+
+- **A click on a handle opens New work** on a `link` seed in the node's project. The left handle
+  sets Follows: the new task follows this one. The right handle sets Followed by.
+- **A drag from a handle is a Link drag** (`canvas/useLinkDrag.ts`). A move over 4 px draws a
+  curve from the round end of the handle to the pointer (`canvas/LinkDraft.tsx`). The pressed
+  handle gets `data-link-from`, so it stays shown. A node that can take the link gets
+  `data-link-ok`, set to its landing side: it shows that handle, and the curve snaps to it. On release over a task node, `linkWrite` in `canvas/connect.ts`
+  gives the one task to write and its whole new `follows`. A Follows row puts the follower on
+  the left, so the link draws in the direction of the drag.
+- **`linkWrite` refuses** the node itself, a node with no task, a link that exists, and a cycle
+  (`followsClosesCycle` in `selectors/follows.ts`). The server refuses a cycle too. The client check keeps such a target dark, so the user sees
+  no failed write. Two tasks of two projects may link.
+- **The drop reads its node from the `pointerup` event target**, with `closest('[data-task-id]')`.
+  It needs no hit test, so it works in jsdom as in the browser. A touch press captures the
+  pointer to the handle, so the press releases that capture. A release on the plane, or Esc,
+  writes nothing. The click that ends a drag opens no card and no New work.
+- **A Link cut** (`canvas/LinkCuts.tsx`) removes one drawn link. `packLanes` names the follower
+  and the followed task of each row piece, branch and thin link in `cuts`, with a hit path and a
+  cut point. The pieces of one colour merge into one path, so the hover needs these. A hover
+  draws the link thicker in Ink and shows a ×. A click writes the follower's `follows` without
+  the followed id. A refused cut shows "!" on the ×, with the message as its title. A hidden ×
+  takes no pointer, because a cut point can sit over a node that the link does not join.
+
+Each write reads the whole `follows` list from the world, never the drawn links, and nothing is
+optimistic. A link draws, or goes, when the refetched world holds the change. A link that
+`reduceEdges` hides has no cut on the board; the task editor still edits it.
+`followsAfterConnect` and `followsAfterDisconnect` in `selectors/follows.ts` compute the new list
+for the canvas and for the editor.
 
 The expanded card (`canvas/ExpandedCard.tsx`) shows the title; the status line (the task id, the
 status of the task as a tag, the state of the agent, the comm); the worktree chip and the branch;
@@ -1762,7 +1792,7 @@ moves. The form is one step: everything the work needs is on one surface.
 - **Follows and Followed by**, in a task's Advanced, link the new task to others. Follows is sent
   as the new task's `follows`. Followed by is a field of the dialog only: after the create, the
   dialog adds the new task's id to the `follows` of each task it names, with
-  `followsAfterConnect`, as a wire drag does. When that update is refused, the task exists, so the
+  `followsAfterConnect`, as a **Link drag** does. When that update is refused, the task exists, so the
   dialog releases the held draft, stays open, and says the task was created. A second Save then
   cannot write a copy. A task node's (+) seeds both fields with a `link` seed, which replaces the
   two lists and keeps the prose.

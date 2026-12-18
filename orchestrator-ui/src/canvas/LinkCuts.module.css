@@ -1,0 +1,63 @@
+/* The Link cut of each drawn link. See "Canvas" in docs/design/brand-guide.md. */
+.svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+/* A wide invisible twin of the link, so the pointer finds it. */
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+}
+/* The hovered link: thicker, in Ink. */
+.hovered {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: calc(var(--lane-width) + 2px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A 16 px quiet button. Hidden until its link is hovered; a refused cut keeps it up, as the
+   link stays drawn and the button carries the refusal. */
+.cut {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--slate);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--slate);
+  font-size: var(--text-label);
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+  /* A hidden × can sit over a node it does not belong to: it takes no pointer until shown. */
+  pointer-events: none;
+}
+.cut[data-visible],
+.cut:focus-visible,
+.cut[data-state='error'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cut:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+/* The line of a running Link drag: as wide as a lane line, in Slate. */
+.draft {
+  fill: none;
+  stroke: var(--slate);
+  stroke-width: var(--lane-width);
+  stroke-linecap: round;
+}
