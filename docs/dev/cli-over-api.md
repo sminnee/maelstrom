@@ -66,7 +66,7 @@ The client chooses the server by the state a command touches:
 | Tasks, Task documents | `OrchestratorClient.for_tasks()` | The parent when `task_parent()` names one, else `orchestrator_url:` |
 | Worktrees, env, agents | `OrchestratorClient.from_config()` | `orchestrator_url:`: the own server, always |
 
-`for_tasks()` serves `task add/show/read/list/status/rm/run/promote/load-many`, `doc *`, the
+`for_tasks()` serves `task add/show/read/list/status/update/rm/run/promote/load-many`, `doc *`, the
 launch, and the `gh` PR commands.
 `mael list`, `list-all`, `close` and `rm` use `from_config()`.
 
@@ -85,7 +85,7 @@ command works as a local one. See [remote-hosts.md](remote-hosts.md).
 
 | Class | Commands | Why |
 |---|---|---|
-| **A. Thin over REST: the routes exist** | `task update`, `list`, `list-all`, `comms new/list/close/edit`, `close`, `rm`, `close --trash`, `agent cost`, `attention` (`GET /api/waiting`), `task list --search` (`GET /api/tasks/search`), `doc approve/request-changes` | The state is the server's. Both sides already call the same domain function. |
+| **A. Thin over REST: the routes exist** | `list`, `list-all`, `comms new/list/close/edit`, `close`, `rm`, `close --trash`, `agent cost`, `attention` (`GET /api/waiting`), `task list --search` (`GET /api/tasks/search`), `doc approve/request-changes` | The state is the server's. Both sides already call the same domain function. |
 | **B. Thin after API work** | `task next/log/reconcile`, `comms link/landings`, `sync`, `env start/stop/restart/reset/status`, `gh create-pr` (the push), `wiki list/read/update` | Each needs a new route or field. `sync`, `create-pr` and `env start` also need a streamed long command. |
 | **C. Stays local** | `self *`, `project check`, `session info/list`, `task edit`, `comms edit` with no options, `task add --run --cli`, `task add --edit`, `task run --cli`, `agent attach/tail` | Bootstrap must work with the server down: `self setup` installs it, and `self restart orchestrator` restarts it. The rest use the TTY or `$EDITOR`, or exec into the caller's shell. |
 | **D. Not state: no reason to move** | `gh read-pr/check-log/download-artifact/show-code/has-pr/wait-for-pr`, `git status/squash-branch/uncommit-branch/merge`, `linear *` but `plan`, `sentry *`, `uptimerobot *`, `slack *` | They call git or a third-party API. The server holds none of that state, so a hop gains nothing. |
@@ -96,6 +96,9 @@ command works as a local one. See [remote-hosts.md](remote-hosts.md).
 `mael list` and `mael list-all` read `GET /api/worktrees?max_age=10`. See the route table in
 [orchestrator-server.md](orchestrator-server.md). The PR state they show comes from the server's
 `PrStateCache` alone.
+
+`mael task update` sends `PATCH /api/tasks/{project}/{id}`. Its `--id` then sends
+`POST /api/tasks/{project}/{id}/rename`. A refused field stops the update before the id changes.
 
 `mael task add`, `promote` and `load-many` post to `POST /api/tasks`, `POST /api/tasks/promote`
 and `POST /api/tasks/load-many`. `mael linear plan` calls `task add`, so it moved with it. The
@@ -149,7 +152,7 @@ Foreman cannot take. The table lists each one, and whether it needs a command.
 | Operations | Mark seen, retry | `POST /api/operations/{id}/seen`, `/retry` | No command: console view state |
 | Tasks | Infer title and branch | `POST /api/tasks/infer` | No command: a form helper |
 
-Some CLI writes go past the server: `task update/edit/log`, `comms *`, and `agent *`, which goes to the agent daemon. The migration
+Some CLI writes go past the server: `task edit/log`, `comms *`, and `agent *`, which goes to the agent daemon. The migration
 order below covers them.
 
 ## The package split

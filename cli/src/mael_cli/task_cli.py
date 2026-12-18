@@ -36,7 +36,6 @@ from mael_domain import task as model  # noqa: F401  (module, used as `model.*`)
 from mael_domain import task as task_model
 from mael_domain.build_runs import BuildRuns, parse_trigger
 from mael_domain.build_runs_github import GhBuildRuns
-from mael_domain.comm_store import CommStore, SqliteCommStore
 from mael_domain.context import load_global_config, resolve_context, resolve_project
 from mael_domain.protocol import StatusMoved, TaskDetail, TaskFollower, TaskRow
 from mael_domain.shared_dir import core_plugin_dir
@@ -201,30 +200,6 @@ async def _table() -> SqliteTaskTable:
             raise click.ClickException(str(exc)) from exc
         _CHECKED = True
     return table
-
-
-async def _comm_store() -> CommStore:
-    """The comm store, in the same database as the task table.
-
-    ``_table`` opens and checks that database, and ``open_task_table`` keeps it.
-    """
-    await _table()
-    assert _DB is not None
-    return SqliteCommStore(_DB)
-
-
-async def _checked_comms(comms: tuple[str, ...]) -> list[str]:
-    """The ``--comm`` values, each checked to name a comm. ``''`` gives ``[]``.
-
-    The CLI checks and the model does not, so a typo shows at once rather than
-    as a task linked to nothing.
-    """
-    ids = [c for c in comms if c]
-    store = await _comm_store()
-    for id in ids:
-        if await store.read(id) is None:
-            raise click.ClickException(f"Comm not found: {id}")
-    return list(dict.fromkeys(ids))
 
 
 #: Whether this invocation has already checked the schema. One check per
@@ -487,8 +462,8 @@ def _task_call(
     """Call the task or its ``action`` on the server that holds the task.
 
     ``method`` defaults to POST with a ``body``, else GET. Each id is quoted,
-    so an id with ``/`` or ``?`` in it names no other route. An unknown id is
-    "Task not found".
+    so an id with ``/`` or ``?`` in it names no other route. An unknown task
+    is "Task not found".
     """
     path = f"/api/tasks/{quote(project, safe='')}/{quote(id, safe='')}"
     if action:
@@ -497,7 +472,8 @@ def _task_call(
     try:
         return OrchestratorClient.for_tasks().request(method, path, body)
     except OrchestratorRefused as exc:
-        if exc.code == "unknown_id":
+        # Only the task's own refusal: an unknown comm is "unknown_id" too.
+        if exc.code == "unknown_id" and exc.message.startswith("No task "):
             raise click.ClickException(f"Task not found: {id}") from exc
         raise
 
@@ -2106,8 +2082,6 @@ async def task_update(
     branch: str | None,
     command: str | None,
     mode: str | None,
-    # Shadows the `task as model` module alias for this body, which therefore
-    # reaches the model layer via the `task_model` binding (see the imports).
     model: str | None,
     execute_model: str | None,
     priority: str | None,
@@ -2122,82 +2096,40 @@ async def task_update(
 ) -> None:
     """Update a task's fields (title, branch, command, mode, model, actions, post-merge, schedule, trigger, comms, sensitive, content).
 
-    With ``--id`` the task is re-keyed first (rewriting follows/parent references
-    that point at it), then the remaining field updates apply to the new id.
+    With ``--id`` the fields are written first, then the task is re-keyed
+    (rewriting follows/parent references that point at it).
+    Both go through the orchestrator server that holds the task.
     """
-    refuse_with_parent("task update")
     proj = resolve_project(project)
-    table = await _table()
     content = _read_content_file(content_file) if content_file is not None else None
-    comm_ids = await _checked_comms(comms) if comms else None
+    fields = {
+        "title": title,
+        "branch": branch,
+        "content": content,
+        "command": command,
+        "mode": mode,
+        "model": model,
+        "executeModel": execute_model,
+        "priority": priority,
+        "preAction": pre_action,
+        "postAction": post_action,
+        "postMerge": post_merge,
+        "schedule": schedule,
+        "trigger": trigger,
+        "comms": [c for c in comms if c] if comms else None,
+        "sensitive": sensitive,
+    }
+    body = {k: v for k, v in fields.items() if v is not None}
 
-    target = id
-    renamed = False
-    if new_id is not None and new_id != id:
-        # Refuse re-keying a running task. Its sessions move with the row, but
-        # its worktree and branch are tied to the old id.
-        try:
-            t = await task_model.load(table, proj, id)
-        except KeyError:
-            raise click.ClickException(f"Task not found: {id}")
-        if t.status == task_model.STATUS_IN_PROGRESS:
-            raise click.ClickException(
-                f"Cannot change the id of in-progress task {id}; move it back to todo first."
-            )
-        # Re-keying underneath a live session would orphan it. Asked directly,
-        # not via `check_not_live`, whose message advises a relaunch. Swept here,
-        # not at the top: only this path asks, and the sweep shells out.
-        sweep = session_discovery.LiveSessionSet()
-        live = next(
-            (
-                found
-                for entry in t.sessions
-                if (found := sweep.for_session_id(entry.id)) is not None
-            ),
-            None,
-        )
-        if live is not None:
-            raise click.ClickException(
-                f"Task {id} has a live Claude session (pid {live.pid}); "
-                f"close it before changing its id."
-            )
-        try:
-            await task_model.rename(table, proj, id, new_id)
-        except KeyError:
-            raise click.ClickException(f"Task not found: {id}")
-        except ValueError as e:
-            raise click.ClickException(str(e))
-        target = new_id
-        renamed = True
-
-    try:
-        await task_model.update(
-            table,
-            proj,
-            target,
-            title=title,
-            branch=branch,
-            content=content,
-            command=command,
-            mode=mode,
-            model=model,
-            execute_model=execute_model,
-            priority=priority,
-            pre_action=pre_action,
-            post_action=post_action,
-            post_merge=post_merge,
-            schedule=schedule,
-            trigger=trigger,
-            comms=comm_ids,
-            sensitive=sensitive,
-        )
-    except KeyError:
-        raise click.ClickException(f"Task not found: {target}")
-    except ValueError as e:
-        raise click.ClickException(str(e))
-    if renamed:
-        click.echo(f"Renamed {id} -> {target}.")
-    click.echo(f"Updated {target}.")
+    renaming = new_id is not None and new_id != id
+    # The fields go first: a typo in a field is refused before the id changes.
+    # With no field and no rename, the server refuses the PATCH (update-task R1).
+    if body or not renaming:
+        _task_call(proj, id, body={**body, **calling_session()}, method="PATCH")
+        click.echo(f"Updated {id}.")
+    if renaming:
+        _task_call(proj, id, "rename", {"id": new_id})
+        click.echo(f"Renamed {id} -> {new_id}.")
 
 
 @task.command("edit")

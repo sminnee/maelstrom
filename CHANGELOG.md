@@ -170,6 +170,11 @@ release while that section is empty, and retitles it to the version it is releas
   [A conflict when a worktree opens](docs/guide/worktrees.md#a-conflict-when-a-worktree-opens).
 - **A conflict in the rebase of `mael gh create-pr` names `/resolve-rebase-conflicts`** beside
   the manual `git` steps.
+- **`mael task update` writes through the orchestrator server.** It now works on a host with
+  `parent:` and in a delegated agent. It needs the server, as `mael task status` does. A
+  renamed task stays on the canvas, and the agent that edits its own task is not told of the
+  edit. A call with no field is refused: "Nothing to change". `--id` refuses an in-progress
+  task and a task with a live session. The server checks `--trigger` too.
 - **A project lists its host needs in `host_checks:`, not in a `check_host_cmd:` script.** Each
   entry is a tool, a package, or a check command, with its install for each OS.
   `mael self check-host` installs a missing project tool after a yes. A new worktree prints the

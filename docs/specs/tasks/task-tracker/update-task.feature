@@ -25,8 +25,7 @@ Feature: Update task
   # --- Code ---
   # Primary seam: `mael_domain.task.update`
   # Held today at: R1 in `validate_command("task.update")`. E2 in `task.update`.
-  #   `mael task follow` and `unfollow` go through the orchestrator server.
-  #   `mael task update` in a terminal writes through `task.update`, and `mael task edit` writes
-  #   through `edit_in_editor`: neither keeps R1.
+  #   `mael task update`, `follow` and `unfollow` go through the orchestrator server.
+  #   `mael task edit` writes through `edit_in_editor`, and does not keep R1.
   # Outer seams: `mael task update`, `mael task follow`, `mael task unfollow`, `mael task edit`,
   #   `PATCH /api/tasks/{project}/{id}`, `mael comms link`

@@ -390,8 +390,8 @@ prints each action's line on stderr. The server writes each task that `add`, `pr
 
 An edit of a task tells its live agent with an External event. `status`, `follow` and `unfollow`
 send the caller's `CLAUDE_CODE_SESSION_ID`, so the agent that made the edit is not told of it,
-unless the edit makes the task follow unfinished work. `mael task update` and `mael task edit`
-send no session, so the caller's agent hears its own edit.
+unless the edit makes the task follow unfinished work. `mael task update` sends it too.
+`mael task edit` sends no session, so the caller's agent hears its own edit.
 
 A host can keep its tasks on a parent server. In a delegated agent, `MAEL_PARENT_URL` names the
 parent. On a host with `parent:` in its config, that key names it for every command. Then these
@@ -401,7 +401,7 @@ unlink their PRs there. The commands below still use the local state
 database, so they refuse with "`mael <cmd>` uses the local state database, and this agent's task
 is on `<url>`." With `parent:`, the message ends "this host's tasks are on `<url>`."
 
-- `task log`, `next`, `edit`, `reconcile` and `update`
+- `task log`, `next`, `edit` and `reconcile`
 - `task run --cli`, `task add --edit` and `task add --run --cli`
 - `comms new`, `list`, `close`, `edit`, `link` and `landings`
 - `wiki` and each of its commands
@@ -508,10 +508,12 @@ mael task promote .drafts/d1.md .drafts/d2.md --follow-end '*'  # append to the 
 The field flags below are a **subset** of `add`'s, in long form only. `task update` has no
 short flags, and it cannot set `--parent`, `--follow`, `--follow-end`, `--from`, `--template`,
 `--edit`, `--run`, `--cli` or `--daemon`. A task's parent and its chain position are set at creation.
+The command writes through the orchestrator server that holds the task. A call with no field
+flag and no `--id` is refused: "Nothing to change".
 
 | Option | Description |
 |---|---|
-| `--id TEXT` | Re-key the task to a new id, rewriting `follows` and `parent` references that point at it. Applied first; the other flags then apply to the new id. A sensitive task is refused. |
+| `--id TEXT` | Re-key the task to a new id, rewriting `follows` and `parent` references that point at it. Applied after the other flags, so a refused flag leaves the id unchanged. A sensitive task, an in-progress task and a task with a live session are refused. |
 | `--project TEXT` | Project name. Default: from the current directory. |
 | `--command TEXT` | Skill the launched session runs. May carry arguments, e.g. `"review-codebase lib/domain"`. |
 | `--mode TEXT` | Session mode, e.g. `plan`, `auto`, `normal`. |

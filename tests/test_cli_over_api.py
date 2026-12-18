@@ -743,7 +743,10 @@ def test_follow_shows_the_server_s_refusal(table, start_server):
     assert follows_of(table, "NORT-1") == []
 
 
-@pytest.mark.parametrize("command", [["show"], ["read"], ["status", "done"]])
+@pytest.mark.parametrize(
+    "command",
+    [["show"], ["read"], ["status", "done"], ["update", "--branch", "x"]],
+)
 def test_an_unknown_task_is_refused(start_server, command):
     start_server()
 
@@ -751,6 +754,128 @@ def test_an_unknown_task_is_refused(start_server, command):
 
     assert result.exit_code == 1
     assert result.output == "Error: Task not found: NORT-404\n"
+
+
+# --- task update ---
+
+
+def test_update_writes_the_fields_on_the_server(table, start_server, tmp_path):
+    seed(table, title="Old", id="NORT-1", branch="feat/old")
+    start_server()
+    prose = tmp_path / "prose.md"
+    prose.write_text("New prose.")
+
+    result = mael_task(
+        "update", "NORT-1", "New title",
+        "--project", PROJECT,
+        "--branch", "feat/new",
+        "--pre-action", "linear.in-progress",
+        "--schedule", "0 9 * * 1",
+        "--trigger", "gh-action/nightly.yml",
+        "--content-file", str(prose),
+        "--sensitive",
+    )  # fmt: skip
+
+    assert result.output == "Updated NORT-1.\n"
+    task = asyncio.run(model.load(table, PROJECT, "NORT-1"))
+    assert (task.title, task.branch, task.content.strip()) == (
+        "New title",
+        "feat/new",
+        "New prose.",
+    )
+    assert (task.pre_action, task.schedule, task.trigger) == (
+        "linear.in-progress",
+        "0 9 * * 1",
+        "gh-action/nightly.yml",
+    )
+    assert task.sensitive is True
+
+
+def test_update_id_writes_the_fields_then_renames(table, start_server):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task(
+        "update", "NORT-1", "--id", "NORT-9", "--branch", "x", "--project", PROJECT
+    )
+
+    assert result.output == "Updated NORT-1.\nRenamed NORT-1 -> NORT-9.\n"
+    assert asyncio.run(table.load(PROJECT, "NORT-1")) is None
+    assert asyncio.run(model.load(table, PROJECT, "NORT-9")).branch == "x"
+
+
+def test_update_id_alone_renames_with_one_call(table, start_server):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task("update", "NORT-1", "--id", "NORT-9", "--project", PROJECT)
+
+    assert result.exit_code == 0
+    assert result.output == "Renamed NORT-1 -> NORT-9.\n"
+    assert asyncio.run(model.load(table, PROJECT, "NORT-9")).title == "Old"
+
+
+def test_update_id_of_the_same_id_does_not_rename(table, start_server):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task(
+        "update", "NORT-1", "--id", "NORT-1", "--branch", "x", "--project", PROJECT
+    )
+
+    assert result.output == "Updated NORT-1.\n"
+    assert asyncio.run(model.load(table, PROJECT, "NORT-1")).branch == "x"
+
+
+def test_update_sends_an_empty_value_as_a_clear(table, start_server):
+    """``--comm ''`` clears the comms, ``--schedule ''`` the schedule."""
+    task = seed(table, title="Old", id="NORT-1", schedule="0 9 * * 1", sensitive=True)
+    task.comms = ["c1"]
+    asyncio.run(table.save(task))
+    start_server()
+
+    result = mael_task(
+        "update", "NORT-1", "--comm", "", "--schedule", "", "--no-sensitive",
+        "--project", PROJECT,
+    )  # fmt: skip
+
+    assert result.output == "Updated NORT-1.\n"
+    task = asyncio.run(model.load(table, PROJECT, "NORT-1"))
+    assert (task.comms, task.schedule, task.sensitive) == ([], "", False)
+
+
+def test_update_with_no_field_is_refused(table, start_server):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task("update", "NORT-1", "--project", PROJECT)
+
+    assert result.exit_code == 1
+    assert result.output == "Error: Nothing to change\n"
+
+
+def test_update_of_an_unknown_comm_names_the_comm(table, start_server):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task(
+        "update", "NORT-1", "--comm", "c9", "--id", "NORT-9", "--project", PROJECT
+    )
+
+    assert result.exit_code == 1
+    assert result.output == "Error: No comm c9\n"
+    assert asyncio.run(table.load(PROJECT, "NORT-1")) is not None
+
+
+def test_update_with_a_parent_writes_on_the_parent(table, start_server):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    served = start_server()
+    point_parent_at(served.url)
+
+    result = mael_task("update", "NORT-1", "--branch", "x", "--project", PROJECT)
+
+    assert result.output == "Updated NORT-1.\n"
+    assert asyncio.run(model.load(table, PROJECT, "NORT-1")).branch == "x"
 
 
 def test_an_id_that_is_not_one_names_no_other_task(table, start_server):

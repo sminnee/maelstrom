@@ -28,6 +28,11 @@ from mael_orchestrator.server import Orchestrator
 from mael_orchestrator.sources import InMemoryWorktreeSource, NotebookTaskSource
 
 
+async def _no_live_sessions() -> set[str]:
+    """Never the real machine's claude processes."""
+    return set()
+
+
 @pytest.fixture
 def table() -> InMemoryTaskTable:
     return InMemoryTaskTable()
@@ -63,6 +68,7 @@ def start_server(table, home) -> Iterator:
             worktrees or InMemoryWorktreeSource(),
             ScriptedAsyncDaemonClient(rows={row["id"]: row for row in agents or []}),
             clock=lambda: NOW,
+            live_session_ids=_no_live_sessions,
         )
         store = InMemoryAuthStore()
         loop = asyncio.new_event_loop()
