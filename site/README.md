@@ -21,7 +21,7 @@ on an edit to a file in `site/`. It does not reload on an edit to a doc: restart
 (cd site && pnpm install)   # bin/install does this in a worktree
 pnpm --dir site build    # writes site/dist/
 pnpm --dir site gate     # builds, checks for 404.html, the social card, sitemap.xml and robots.txt, then each internal link
-pnpm --dir site test     # the tests of the link check and of lib/docs.mjs
+pnpm --dir site test     # the tests of the link check, of lib/docs.mjs and of the Viewer-request function
 ```
 
 `site/dist/` holds a directory with an `index.html` for each page, `404.html`, `favicon.ico`,
@@ -41,6 +41,33 @@ are. `site/` holds no copy. `lib/docs.mjs` reads the markdown at build time:
 `src/_data/docOrder.js` gives the order of the pages, the label of each in the side list, and
 its line on `/guide/` or `/reference/`. **A new guide needs a row there.** The build fails on a
 doc with no row, and on a row with no doc.
+
+## Publish it
+
+`.github/workflows/deploy.yml` publishes the site on each push to `main` that changes it. To
+publish again, use Actions → deploy → Run workflow. The workflow has three jobs:
+
+| Job | What it does |
+| --- | --- |
+| `changes` | Runs `tangier changemap github-outputs` on the push. The other jobs run only when it sets `site-deploy-touched`. A manual run always sets it. |
+| `build` | Runs `pnpm --dir site test` and the site gate, and keeps `site/dist/` as an artifact. |
+| `publish` | Runs in the GitHub Environment `site`, which allows only `main`. Assumes the publish role, then runs `site/scripts/deploy.sh`. |
+
+The `site-deploy` tag in `pipeline.toml` holds every input of the site, and `deploy.yml`. A push
+that changes none of them publishes nothing. After a failed publish, rerun the workflow.
+`site/scripts/deploy.sh` does three steps:
+
+1. Sync `site/dist/` to the bucket, and delete each file that `dist/` does not hold.
+2. Update and publish the Viewer-request function from `site/edge/viewer-request.js`.
+3. Invalidate `/*` on the distribution.
+
+Each step can repeat. Only the `publish` job has
+the publish role, and it installs no dependencies.
+
+The `aws-infra` project owns the role, the bucket, the distribution and the function's config. A
+change to them is an `aws-infra` task. The GitHub Environment `site` holds four variables, which
+come from `aws-infra`: `AWS_PUBLISH_ROLE_ARN`, `SITE_BUCKET`, `SITE_DISTRIBUTION_ID` and
+`SITE_VIEWER_REQUEST_FUNCTION`.
 
 ## Make the captures
 
