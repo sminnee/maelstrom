@@ -178,6 +178,9 @@ It keeps branch commits and ignored files such as `.env`.
 
 ### A rebase left the worktree mid-operation
 
+A sync or an open leaves a conflict in progress for an agent. The worktree's agent runs
+`/resolve-rebase-conflicts` to finish the rebase. To restore the worktree instead:
+
 ```bash
 mael sync --abort      # abort and restore instead of stopping mid-rebase
 ```

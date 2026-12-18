@@ -265,11 +265,13 @@ next task. `--branch` removes the fallback.
 Ordering is by priority (critical → low), then oldest first. A task is a candidate only when
 everything it follows is done.
 
-Launching a task opens its worktree, which rebases the branch onto `main` first. If
-that rebase fails — a conflict the headless repair session could not resolve, or an offline
-fetch — the launch is blocked and the task stays `todo`. Nothing is left half-done: the task
-re-fires on the next `mael task next --run`. Fix the branch first, with
-`mael sync --autorepair` in the worktree or a rebase by hand.
+Launching a task opens its worktree, which rebases the branch onto `main` first. A conflict
+does not block the launch. The rebase stays in progress, and the task's agent resolves it
+first, then does the task. See
+[A conflict when a worktree opens](worktrees.md#a-conflict-when-a-worktree-opens).
+
+A rebase that did not run, such as one after an offline fetch, blocks the launch, and the
+task stays `todo`. The task re-fires on the next `mael task next --run`.
 
 ## Watching
 

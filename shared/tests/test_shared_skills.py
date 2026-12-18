@@ -38,7 +38,8 @@ class TestSkillFrontmatterNames:
 
     A skill is invoked as ``/<name>``, and launch sites hard-code those slash
     names: ``mael task add --command plan-task`` and the literal
-    ``/resolve-rebase-conflicts`` in ``rebase_repair.py``. A plugin skill is
+    ``/resolve-rebase-conflicts`` in the ``sync.failed`` text of
+    ``external_event.py``. A plugin skill is
     namespaced (``/maelstrom:plan-task``); the bare name resolves only when
     ``name:`` sets it. So guard the pairing rather than trust each file.
     """

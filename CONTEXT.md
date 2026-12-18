@@ -64,7 +64,7 @@ Put a branch into a worktree ready to work in: create the worktree, recycle a cl
 reuse the one that already holds the branch, then rebase the branch onto `main` before the
 session starts. A reused worktree keeps the setup it has, except its `.env`, and its rebase
 does not push. A recycled or reused worktree gets its `.env` rebuilt from the project root's
-`.env`.
+`.env`. A conflict stays in progress, and the agent the launch starts resolves it first.
 _Avoid_: Set up (a worktree), provision. "Set up" names **Project setup**.
 
 **Merged sync**:
@@ -72,7 +72,7 @@ The rebase of a worktree onto `origin/main` after its branch's PR merges, droppi
 commits. It never pushes. A conflict stays in progress for an agent: the worktree's live agent,
 or a free agent the orchestrator starts. An agent working in the worktree finishes its turn
 first. See `docs/dev/orchestrator-server.md`, "The merged sync".
-_Avoid_: Post-merge sync. Autorepair is the headless repair of `mael sync --autorepair`, a different thing.
+_Avoid_: Post-merge sync.
 
 **Close**:
 Return a worktree to an empty slot: detach to `origin/main`, free the port allocation, keep the
@@ -1113,8 +1113,8 @@ _Avoid_: Auto-compact (that is the harness's own), self-compact
 
 **Agent queue**:
 The orchestrator's ordered steps for one agent: `say`, `compact`, `resume`, `stop` and `sync`. A
-**Compaction request**, an **End-session request** and a **Merged sync** add a step that waits for
-the turn to end.
+**Compaction request**, an **End-session request**, a **Merged sync** and the prompt of a launch
+onto a conflict add a step that waits for the turn to end.
 See `docs/dev/orchestrator-server.md`, "The agent queue".
 _Avoid_: Chain (a task chain), Build queue (the `merge: local` queue), hold
 

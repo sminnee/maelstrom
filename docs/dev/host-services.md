@@ -212,7 +212,7 @@ The skills ship as two plugins in one local plugin marketplace, `shared/plugins/
 **Each launch loads the core plugin of the code that launches it.** The client passes
 `core_plugin_dir()` from `mael_domain/shared_dir.py`. The daemon puts it on the `claude` argv
 as `--plugin-dir`, as it does with `system_prompt_file`; the daemon cannot import `mael_domain`.
-The pane launcher and the headless rebase repair add the same flag. So a worktree's dev
+The pane launcher adds the same flag. So a worktree's dev
 orchestrator runs that worktree's skills, and a skill edit can be tested before it merges. A
 `--plugin-dir` copy replaces a global install of the same plugin for that session.
 

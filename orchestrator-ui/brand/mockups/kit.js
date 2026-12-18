@@ -533,7 +533,6 @@ function menuGroups(t, w, named) {
       [
         item('Sync', 'sync', w && !merged),
         item('and squash', 'sync', w && !merged, 'squash-fixups', { sub: true }),
-        item('and autorepair', 'sync', w && !merged, null, { sub: true }),
         item('Turn auto-merge on', 'merge', w?.pr && !merged, 'auto-merge'),
         item(`Merge PR ${w?.pr?.[0]}`, 'merge', w?.pr?.[1] === 'open', 'merge'),
       ],

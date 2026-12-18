@@ -261,7 +261,7 @@ tag says the turn is from outside, the attributes are its facts, and the body is
 | `orchestrator` | `session.compacted`, `session.not_compacted` | A compaction request |
 | `orchestrator` | `task.updated`, `task.queued` | A task edit |
 | `orchestrator` | `document.not_stored` | A delegated agent's presentation the parent did not store |
-| `orchestrator` | `sync.succeeded`, `sync.failed` | A **Merged sync**, or the UI's Sync |
+| `orchestrator` | `sync.succeeded`, `sync.failed` | A **Merged sync**, the UI's Sync, or an open that left a conflict |
 
 **One delivery path.** `Orchestrator._tell` renders the event and sends it as a `say` to each
 agent in turn, and answers who took it and who refused. `_tell_worktree` wraps it for the
@@ -374,6 +374,18 @@ otherwise, and a conflict told to an agent that is ending is lost.
 A worktree on a **Remote host** gets no merged sync. Its row names the host's paths.
 
 The UI's Sync uses the same `_sync_outcome`, with `trigger="user"`. See "Closing a worktree".
+
+### A launch onto a conflict
+
+The open before an agent start rebases the branch. A conflict stays in progress, and
+`WorktreeSetup.conflict` holds git's message and the short `HEAD`. `check_synced` lets the
+launch go ahead. Only an open whose rebase did not run, such as on a fetch failure, refuses.
+
+`start_agent` in `_agent_start_steps` then swaps the start's prompt for the `sync.failed`
+event, with `trigger="open"`. The start's own prompt becomes a gated `say` step on the agent's
+queue, so it goes after the first turn ends. A plan-mode start runs its first turn in `auto`
+mode, because plan mode cannot edit files. Its `say` step carries `mode="plan"`, and
+`_run_step` sends `set-mode` before the turn.
 
 ### Task edits
 
@@ -688,7 +700,7 @@ A queue holds steps, and one runner task runs them in order:
 
 | Step | Runs | Done when |
 | --- | --- | --- |
-| `say` | One turn, through `_tell_now` | The host takes it |
+| `say` | One turn, through `_tell_now`. With a `mode`, a `set-mode` goes first | The host takes it |
 | `compact` | `/compact`, unless it was already sent | The boundary or the refusal comes, or the backstop |
 | `resume` | The host's `resume`, with a `compact` or `say` step at the head as the child's first turn | The host accepts the spawn |
 | `stop` | `agent.stop` through `handle_command`: a **Terminate** | The operation starts |
@@ -696,7 +708,8 @@ A queue holds steps, and one runner task runs them in order:
 
 A **gated** step waits for the agent's current turn to end. The compaction request and the
 end-session request are gated, because the agent may still be writing the turn. A merged sync is
-gated on a working agent, because the rebase moves files under it. A live turn end
+gated on a working agent, because the rebase moves files under it. The prompt of a launch onto
+a conflict is gated, because the agent must finish the rebase first. A live turn end
 opens the gates. A turn end in replay drops the gated steps, because the run that read it live
 acted on them.
 
