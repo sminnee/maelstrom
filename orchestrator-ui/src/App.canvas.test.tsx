@@ -1453,6 +1453,26 @@ describe('follows links', () => {
     expect(screen.queryByTestId('link-draft')).toBeNull();
   });
 
+  it('the × on a hovered link cuts that link and keeps the other follows', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    await screen.findAllByTestId('task-node');
+    // NORT-9.1 follows NORT-20 too.
+    dragFrom('NORT-9.1', 'followed', nodeEl('NORT-20')!);
+    fireEvent.pointerUp(nodeEl('NORT-20')!);
+    await waitFor(() => expect(linkHit('NORT-20', 'NORT-9.1')).toBeInTheDocument());
+    const from = server.requests.length;
+    await user.hover(linkHit('NORT-9', 'NORT-9.1')!);
+    const cut = screen.getByRole('button', {
+      name: 'Cut the link from Watch the migration PR to Migrate to Postgres 16',
+    });
+    expect(cut).toHaveAttribute('data-visible');
+    await user.click(cut);
+
+    expect(followsWrites(server, from)).toEqual([['NORT-9.1', ['NORT-20']]]);
+    await waitFor(() => expect(linkHit('NORT-9', 'NORT-9.1')).toBeNull());
+  });
+
   it('the left handle opens New work on a task that follows the node; the right on one it follows', async () => {
     const user = userEvent.setup();
     await renderApp();

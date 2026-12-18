@@ -10,7 +10,15 @@ import { PrRef } from '../ui/meta/PrRef';
 import { ProjectWarningMark } from '../ui/ProjectWarningMark';
 import { LaneHead } from './LaneHead';
 import { CloseChip } from './CloseChip';
-import { type Box, type Packed, type PackedLane, type ThinLink, type ZoneColumn } from './lanes';
+import {
+  type Box,
+  type Packed,
+  type PackedLane,
+  type Stop,
+  type ThinLink,
+  type ZoneColumn,
+} from './lanes';
+import { LinkCuts } from './LinkCuts';
 import { LinkDraft } from './LinkDraft';
 import { EXPANDED_REACH } from './NodeCard';
 import type { ToolId } from './stageTools';
@@ -36,6 +44,7 @@ export function DeskWorld({
   usedBy,
   onOpenWorktree,
   link,
+  byId,
   children,
 }: {
   packed: Packed;
@@ -51,6 +60,8 @@ export function DeskWorld({
   onOpenWorktree: (worktree: Worktree) => void;
   /** The **Link drag** of the desk: its handles, its draft line and its state. */
   link: LinkDrag;
+  /** Each drawn node's stop, by node id: a **Link cut** reads the follower's task from it. */
+  byId: ReadonlyMap<string, Stop>;
   children?: ReactNode;
 }) {
   const { width, height } = packed;
@@ -88,6 +99,7 @@ export function DeskWorld({
               lanes={packed.lanes}
               links={packed.links}
             />
+            <LinkCuts cuts={packed.cuts} byId={byId} width={width} height={height} />
             {packed.lanes.map((lane) => (
               <LaneLabels key={lane.id} lane={lane} width={width} onOpen={onOpenWorktree} />
             ))}
