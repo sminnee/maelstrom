@@ -2410,7 +2410,7 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/self/update` | | `self.update` | `202 {}` once the OS supervisor has the **Update job**. `409 cannot_update` on a development build, or with the stderr of a refused `mael self update --detach` |
 | `POST /api/hosts/{name}/self/update` | | | The same, on the named **Remote host**. See [dispatch by name](remote-hosts.md#by-name) |
 | `POST /api/tasks/{project}/{id}/status` | `{status}` | `task.setStatus` | `StatusMoved`: `status`, the status the task moved to (the `done` verb resolves to one); `actionLines`, the lines the status actions reported; and, when the move makes the task **Done**, the `follower`, with its `state`: `running`, `resume`, `waiting` or `next` (see `FollowerState` in `protocol.py`). The source reports an in-progress follower as `running`; the server makes it `resume` or `waiting` when no agent is live on it. `actionLines` and `follower` are absent when empty |
-| `PATCH /api/tasks/{project}/{id}` | the fields to write | `task.update` | `{}` |
+| `PATCH /api/tasks/{project}/{id}` | the fields to write, `preAction`, `postAction`, `schedule` and `trigger` among them | `task.update` | `{}` |
 | `DELETE /api/tasks/{project}/{id}` | | `task.delete` | `{}` |
 | `POST /api/tasks/{project}/{id}/documents` | `{name, kind?, title?, body}` | `taskDocument.add` | `{uri, version}` |
 | `POST /api/tasks/{project}/{id}/documents/presented` | A `Presented` record (`Presented.to_json`), with `replay` and `verdict` | — | `{state: stored\|needs-body\|none, version?, reviewStatus?}`. A **Remote host**'s `store_document`: see "A delegated agent's document on the parent". An unknown task is `unknown_id`, and a body for another task is `invalid` |

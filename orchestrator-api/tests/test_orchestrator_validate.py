@@ -527,7 +527,13 @@ def test_update_task_R1_one_field_is_a_change():
 
 
 @pytest.mark.parametrize(
-    "fields", [{"executeModel": "claude:opus"}, {"postMerge": "Check the deploy."}]
+    "fields",
+    [
+        {"executeModel": "claude:opus"},
+        {"postMerge": "Check the deploy."},
+        {"preAction": "linear.in-progress"},
+        {"postAction": "linear.done"},
+    ],
 )
 def test_update_task_R1_a_renamed_field_alone_is_a_change(fields):
     # The membership check must go by the wire name, not the model's.
@@ -549,6 +555,7 @@ def test_update_task_R1_no_field_is_refused():
         pytest.param({"priority": "urgent"}, "invalid", id="priority"),
         pytest.param({"mode": "turbo"}, "invalid", id="mode"),
         pytest.param({"follows": ["northwind/NOPE"]}, "unknown_id", id="follows"),
+        pytest.param({"trigger": "nightly"}, "invalid", id="trigger"),
     ],
 )
 def test_task_I2_an_update_refuses_an_illegal_value(fields, refusal):
