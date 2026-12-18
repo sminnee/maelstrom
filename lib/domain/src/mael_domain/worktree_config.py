@@ -51,6 +51,8 @@ def apply_worktree_config(
     project_path: Path,
     worktree_path: Path,
     worktree_name: str,
+    *,
+    tracked: bool = True,
 ) -> ConfigWrite:
     """Write the worktree config, and commit the tracked files it changed.
 
@@ -62,6 +64,10 @@ def apply_worktree_config(
 
     It runs the project host check, with the stamp, and ``CLAUDE.local.md``
     lists each unmet entry, so the agent can tell the user.
+
+    ``tracked=False`` writes ``CLAUDE.local.md`` alone. A worktree with a rebase
+    in progress has a detached HEAD, so tracked edits could not be committed, and
+    the agent that resolves the rebase would fold them into a replayed commit.
 
     Args:
         project_path: Path to the project root (bare repo).
@@ -75,6 +81,10 @@ def apply_worktree_config(
     local_md_written = _write_claude_local_md(
         project_path, worktree_path, worktree_name, host_unmet
     )
+    if not tracked:
+        return ConfigWrite(
+            local_md_written=local_md_written, committed=False, host_unmet=host_unmet
+        )
     if local_md_written:
         changed |= _ensure_claude_md_import(worktree_path)
         changed |= _ensure_gitignore_entry(worktree_path, ".claude/CLAUDE.local.md")

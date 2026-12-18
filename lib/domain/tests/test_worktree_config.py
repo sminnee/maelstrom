@@ -188,6 +188,25 @@ class TestWriteConfig:
         assert "old content" not in content
         assert "Always load the `/mael` skill" in content
 
+    def test_untracked_only_writes_the_local_file_alone(self, tmp_path, monkeypatch):
+        """A worktree mid-rebase gets CLAUDE.local.md and no tracked edit."""
+        project_path = tmp_path / "myproject"
+        project_path.mkdir()
+        worktree_path = project_path / "myproject-alpha"
+        worktree_path.mkdir()
+        (worktree_path / "CLAUDE.md").write_text("# Project\n")
+        monkeypatch.setattr("mael_domain.ports.get_app_url", lambda *a: None)
+
+        result = apply_worktree_config(
+            project_path, worktree_path, "alpha", tracked=False
+        )
+
+        assert result.local_md_written and not result.committed
+        assert (worktree_path / ".claude" / "CLAUDE.local.md").exists()
+        assert (worktree_path / "CLAUDE.md").read_text() == "# Project\n"
+        assert not (worktree_path / ".gitignore").exists()
+        assert not (worktree_path / "AGENTS.md").exists()
+
     def test_adds_import_to_existing_claude_md(self, tmp_path, monkeypatch):
         """Test that @.claude/CLAUDE.local.md is prepended to CLAUDE.md."""
         project_path = tmp_path / "myproject"

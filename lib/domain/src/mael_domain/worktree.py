@@ -1,6 +1,5 @@
 """Worktree management for maelstrom projects."""
 
-import dataclasses
 import math
 import shutil
 import subprocess
@@ -37,7 +36,6 @@ from .ports import (
     remove_port_allocation,
 )
 from .project_host_check import UnmetEntry
-from .rebase_repair import run_resolve_rebase_session
 from .session_discovery import LiveSessionSet
 from .worktree_config import apply_worktree_config
 from .worktree_model import (
@@ -659,7 +657,6 @@ class SyncResult:
     aborted: bool = False  # rebase aborted on conflict (--abort)
     closed: bool = False  # branch was empty: deleted + worktree closed (--close)
     deleted_remote: bool = False  # remote branch also deleted
-    repaired: bool = False  # conflicts were resolved by a headless Claude session
 
 
 @dataclass
@@ -1323,200 +1320,6 @@ def short_head(worktree_path: Path) -> str:
         ["rev-parse", "--short", "HEAD"], cwd=worktree_path, quiet=True, check=False
     )
     return found.stdout.strip() if found.returncode == 0 else ""
-
-
-def _repair_conflicted_rebase(
-    worktree_path: Path,
-    first: SyncResult,
-    repair_runner: Callable[[Path], subprocess.CompletedProcess] | None,
-    announce: Callable[[str], None],
-) -> SyncResult | None:
-    """Run one repair session over a conflicted rebase.
-
-    Shared by the sync and squash autorepair variants: both leave the conflict in
-    place, hand the tree to one session, and check the same three things. They
-    differ only in the rebase that came before and what follows a repair.
-
-    Returns:
-        ``None`` when the rebase is repaired and the caller may continue. A
-        ``SyncResult`` when the repair did not happen or did not work — the
-        caller returns it unchanged.
-    """
-    # ``had_conflicts`` means "the rebase exited non-zero", which covers failures
-    # with nothing to resolve — a refused rebase, a bad --autosquash target, a
-    # locked index. Only a rebase left in progress has conflicts to repair;
-    # anything else would spend a whole repair session to reach the same error.
-    if not rebase_in_progress(worktree_path):
-        return first
-
-    # The session streams its own output. Say what started it first, so the
-    # console does not go from a sync line straight to a Claude session with
-    # nothing to explain why an agent is now running.
-    announce(
-        f"Rebase conflict on {first.branch}. Starting autorepair: a headless "
-        f"Claude session resolves the conflicts and continues the rebase."
-    )
-
-    runner = repair_runner or run_resolve_rebase_session
-    try:
-        proc = runner(worktree_path)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        _abort_rebase(worktree_path)
-        return SyncResult(
-            success=False,
-            branch=first.branch,
-            message=f"Autorepair session failed: {e}; rebase aborted.",
-            had_conflicts=True,
-            aborted=True,
-        )
-
-    if proc.returncode != 0 or rebase_in_progress(worktree_path):
-        _abort_rebase(worktree_path)
-        return SyncResult(
-            success=False,
-            branch=first.branch,
-            message="Autorepair did not complete the rebase; aborted and restored.",
-            had_conflicts=True,
-            aborted=True,
-        )
-
-    landed_on = get_current_branch(worktree_path)
-    if landed_on != first.branch:
-        return SyncResult(
-            success=False,
-            branch=first.branch,
-            message=(
-                f"Autorepair finished the rebase but left the worktree on "
-                f"{landed_on}, not {first.branch}. Check out {first.branch} "
-                f"again by hand, then re-run the sync."
-            ),
-            had_conflicts=True,
-        )
-
-    return None
-
-
-def rebase_worktree_with_autorepair(
-    worktree_path: Path,
-    *,
-    max_age: float | None = None,
-    squash: bool = True,
-    repair_runner: Callable[[Path], subprocess.CompletedProcess] | None = None,
-    announce: Callable[[str], None] = print_flushed,
-) -> SyncResult:
-    """Rebase a worktree, resolving a conflict with a headless Claude session.
-
-    The no-push counterpart of :func:`sync_worktree_with_autorepair`, built on
-    :func:`rebase_worktree`. A repaired rebase is the whole job here: nothing is
-    published, so the branch is left rebased and unpushed for the caller to
-    inspect.
-
-    Only one repair attempt is made, and every failure path aborts the rebase.
-
-    Args:
-        worktree_path: Path to the worktree directory.
-        max_age: Passed to :func:`rebase_worktree`.
-        squash: If True, autosquash ``fixup!`` commits while rebasing.
-        repair_runner: Callable taking the worktree path and returning a
-            ``CompletedProcess``. Defaults to the real headless session; tests
-            substitute their own.
-        announce: Callable taking one line of progress text. Defaults to a
-            flushed ``print``; the CLI passes ``click.echo``.
-
-    Returns:
-        SyncResult. ``repaired`` is True when a repair session fixed the rebase.
-        ``pushed`` is always False — this function never pushes.
-    """
-    first = rebase_worktree(
-        worktree_path,
-        max_age=max_age,
-        squash=squash,
-        abort_on_conflict=False,
-    )
-    if first.success or not first.had_conflicts:
-        return first  # success, or a fetch failure there is no repairing
-
-    failure = _repair_conflicted_rebase(worktree_path, first, repair_runner, announce)
-    if failure is not None:
-        return failure
-
-    # The rebase is finished and nothing needs pushing, so the repair is the
-    # whole result. Build it fresh rather than from ``first``: that result
-    # carries the conflict flags of the rebase the repair just resolved.
-    return SyncResult(
-        success=True,
-        branch=first.branch,
-        message=f"Rebased {first.branch} onto origin/main",
-        repaired=True,
-    )
-
-
-def sync_worktree_with_autorepair(
-    worktree_path: Path,
-    *,
-    max_age: float | None = None,
-    squash: bool = False,
-    close_if_empty: bool = False,
-    pre_push: bool = True,
-    token: str | None = None,
-    repair_runner: Callable[[Path], subprocess.CompletedProcess] | None = None,
-    announce: Callable[[str], None] = print_flushed,
-) -> SyncResult:
-    """Sync a worktree, resolving a rebase conflict with a headless Claude session.
-
-    Runs :func:`sync_worktree` first. A conflict is left in place — not aborted —
-    so the repair session sees the conflicted tree. The session
-    (``/resolve-rebase-conflicts``) resolves the conflicts and continues the
-    rebase; a second sync then completes the push.
-
-    Only one repair attempt is made. Every failure path aborts the rebase, so the
-    worktree is never left mid-rebase for the caller to trip over. The exception
-    is a repair session that finished the rebase but left the worktree on another
-    branch: there is nothing to abort, and the state needs a human.
-
-    Args:
-        worktree_path: Path to the worktree directory.
-        max_age: Passed to :func:`rebase_worktree`.
-        squash: If True, autosquash ``fixup!`` commits while rebasing.
-        close_if_empty: If True, delete an empty branch and close the worktree.
-        pre_push: If True, run the project's ``pre_push_cmd`` before the push.
-        token: A GitHub token for the push; see :func:`sync_worktree`.
-        repair_runner: Callable taking the worktree path and returning a
-            ``CompletedProcess``. Defaults to the real headless session; tests
-            substitute their own.
-        announce: Callable taking one line of progress text. Defaults to a
-            flushed ``print``; the CLI passes ``click.echo``.
-
-    Returns:
-        SyncResult. ``repaired`` is True when a repair session fixed the rebase.
-    """
-    first = sync_worktree(
-        worktree_path,
-        max_age=max_age,
-        squash=squash,
-        abort_on_conflict=False,
-        close_if_empty=close_if_empty,
-        pre_push=pre_push,
-        token=token,
-    )
-    if first.success or not first.had_conflicts:
-        return first  # success, or a fetch failure there is no repairing
-
-    failure = _repair_conflicted_rebase(worktree_path, first, repair_runner, announce)
-    if failure is not None:
-        return failure
-
-    # The rebase is done, so this second pass is a no-op rebase that pushes.
-    final = sync_worktree(
-        worktree_path,
-        max_age=math.inf,
-        squash=squash,
-        abort_on_conflict=True,
-        close_if_empty=close_if_empty,
-        pre_push=pre_push,
-        token=token,
-    )
-    return dataclasses.replace(final, repaired=True) if final.success else final
 
 
 def merge_to_main(
@@ -3184,6 +2987,17 @@ def find_worktree_by_branch(
     return None
 
 
+@dataclass(frozen=True)
+class OpenConflict:
+    """A rebase conflict the open left in progress, for the agent it starts.
+
+    ``message`` is git's message. ``head`` is the short ``HEAD`` mid-rebase.
+    """
+
+    message: str
+    head: str
+
+
 @dataclass
 class WorktreeSetup:
     """Result of :func:`setup_worktree_for_branch`.
@@ -3195,16 +3009,18 @@ class WorktreeSetup:
     ``sync`` is the result of the rebase that runs when the worktree is opened.
     Only ``"reused"`` skips the push, and only ``"reused"`` leaves ``sync`` at
     ``None`` — a live session in the worktree skips the rebase, and ``_main`` is
-    never rebased. A ``sync`` that
-    failed means the branch was not rebased: the caller must block the launch
-    rather than start a session on stale code. The worktree itself is still set
-    up, so a repair in place and a re-run will pick it up.
+    never rebased.
+
+    ``conflict`` is set when that rebase stopped on a conflict that is still in
+    progress. :func:`mael_domain.task_launch.check_synced` decides which failed
+    syncs block a launch.
     """
 
     path: Path
     name: str  # worktree folder name: a NATO name, e.g. "bravo", or "_main"
     action: str  # "reused" | "recycled" | "created"
     sync: SyncResult | None = None
+    conflict: OpenConflict | None = None
 
     @property
     def rebuilds_env(self) -> bool:
@@ -3247,9 +3063,18 @@ def _rebase_reused_worktree(
         return None
     # The rebase's own fetch finds this one fresh, and skips.
     _fetch_and_announce(worktree_path.parent, announce)
-    return rebase_worktree_with_autorepair(
-        worktree_path, squash=False, announce=announce
-    )
+    return rebase_worktree(worktree_path, squash=False)
+
+
+def _open_conflict(worktree_path: Path, sync: SyncResult | None) -> OpenConflict | None:
+    """The conflict an open's rebase left in progress, if it left one.
+
+    ``had_conflicts`` also covers a rebase that refused to start. Only a rebase
+    left in progress has a conflict for the agent to resolve.
+    """
+    if sync is None or sync.success or not rebase_in_progress(worktree_path):
+        return None
+    return OpenConflict(message=sync.message, head=short_head(worktree_path))
 
 
 def _fetch_and_announce(project_path: Path, announce: Callable[[str], None]) -> None:
@@ -3321,7 +3146,13 @@ def setup_worktree_for_branch(
         if name is None:
             raise ValueError(f"Could not derive worktree name from '{existing.name}'.")
         sync = _rebase_reused_worktree(existing, live=live, announce=announce)
-        return WorktreeSetup(path=existing, name=name, action="reused", sync=sync)
+        return WorktreeSetup(
+            path=existing,
+            name=name,
+            action="reused",
+            sync=sync,
+            conflict=_open_conflict(existing, sync),
+        )
 
     # Fetch before the claim, which holds the repo scope that ensure_fetched
     # takes too, and before the reads of origin/* below.
@@ -3375,24 +3206,27 @@ def setup_worktree_for_branch(
     # commits behind origin/main. Sync before install so install runs against the
     # rebased tree. close_if_empty stays off: a brand-new branch is "empty" and
     # must never be deleted here. No pre-push check: an open must not wait for it.
-    sync = sync_worktree_with_autorepair(
-        worktree_path, pre_push=False, token=token, announce=announce
-    )
+    sync = sync_worktree(worktree_path, pre_push=False, token=token)
 
     # Finalize (recycle + create): write the worktree config, which checks the
     # host, then run install.
     # The config is written even when the sync failed. The worktree exists
-    # either way, and the caller's advice for a failed sync is to repair it in
-    # the worktree — which never writes the config, so skipping it here would
-    # leave CLAUDE.local.md missing until the next `mael add`. Install is
-    # skipped instead: it must not run against a tree that was never rebased.
+    # either way, and a conflict goes to the agent the launch starts — which
+    # never writes the config, so skipping it here would leave CLAUDE.local.md
+    # missing until the next `mael add`. Install is skipped instead: it must
+    # not run against a tree that was never rebased, or is mid-rebase.
     # After the sync, so the config commit sits on the rebased tip.
-    config = apply_worktree_config(project_path, worktree_path, name)
+    conflict = _open_conflict(worktree_path, sync)
+    config = apply_worktree_config(
+        project_path, worktree_path, name, tracked=conflict is None
+    )
     _announce_host_check(config.host_unmet, announce)
     if run_install and sync.success:
         run_install_cmd(worktree_path)
 
-    return WorktreeSetup(path=worktree_path, name=name, action=action, sync=sync)
+    return WorktreeSetup(
+        path=worktree_path, name=name, action=action, sync=sync, conflict=conflict
+    )
 
 
 def _announce_host_check(

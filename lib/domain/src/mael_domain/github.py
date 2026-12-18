@@ -67,14 +67,12 @@ from .worktree import (
     get_current_branch,
     main_moved,
     rebase_worktree,
-    rebase_worktree_with_autorepair,
     run_git,
     run_pre_push_cmd,
 )
 from .worktree_model import (
     MAIN_BRANCH,
     ORIGIN_MAIN,
-    REPAIRED_MESSAGE,
     print_flushed,
 )
 
@@ -615,7 +613,6 @@ def create_pr(
     draft: bool = False,
     task_id: str | None = None,
     squash: bool = False,
-    autorepair: bool = False,
     pre_push: bool = True,
     announce: Callable[[str], None] = print_flushed,
 ) -> PushedPr:
@@ -629,9 +626,6 @@ def create_pr(
         draft: Create as draft PR (only if creating new PR).
         task_id: Optional Mael task id to append to a new PR title.
         squash: If True, autosquash ``fixup!`` commits during the rebase.
-        autorepair: If True, a conflict in the rebase starts a headless
-            Claude session to resolve it. Off by default: a PR push must not
-            start an agent unasked.
         pre_push: If True, run the project's ``pre_push_cmd`` after the last
             rebase. Off only for an emergency push.
         announce: Callable taking one line of progress text. Defaults to a
@@ -659,8 +653,6 @@ def create_pr(
         _rebase_before_push(
             cwd,
             squash=squash,
-            autorepair=autorepair,
-            announce=announce,
             max_age=None if attempt == 1 else 0,
         )
         if not check:
@@ -784,35 +776,21 @@ def _rebase_before_push(
     cwd: Path,
     *,
     squash: bool,
-    autorepair: bool,
-    announce: Callable[[str], None],
     max_age: float | None,
 ) -> None:
     """Rebase onto ``origin/main`` without pushing; raise if it fails."""
-    if autorepair:
-        result = rebase_worktree_with_autorepair(
-            cwd, max_age=max_age, squash=squash, announce=announce
-        )
-    else:
-        result = rebase_worktree(cwd, max_age=max_age, squash=squash)
+    result = rebase_worktree(cwd, max_age=max_age, squash=squash)
     if not result.success:
-        # An aborted rebase is restored, so the manual-resolution steps would
-        # name a rebase that is no longer there. A repair that failed without
-        # aborting — one that landed on the wrong branch — still needs them.
-        if result.had_conflicts and not result.aborted:
+        if result.had_conflicts:
             raise SyncFailed(
-                "Sync failed due to conflicts. Resolve them first:\n"
+                "Sync failed due to conflicts. The rebase is still in progress.\n"
+                "Resolve it with /resolve-rebase-conflicts, or by hand:\n"
                 "  git status\n"
                 "  # resolve conflicts\n"
                 "  git add <files>\n"
                 "  git rebase --continue"
             )
         raise SyncFailed(f"Sync failed: {result.message}")
-
-    # The push publishes commits the session rewrote, so say so before it lands
-    # in a PR.
-    if result.repaired:
-        announce(REPAIRED_MESSAGE)
 
 
 def _write_pr_body(

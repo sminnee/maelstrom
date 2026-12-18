@@ -204,12 +204,6 @@ class UncommitResult:
     """Each uncommitted commit, oldest first."""
 
 
-# Printed when an autorepair session resolved the conflicts. Every command that
-# takes --autorepair reports it: a repaired tree holds commits an agent
-# rewrote, and it must never read as a clean rebase.
-REPAIRED_MESSAGE = "Rebase conflicts resolved by a headless Claude session."
-
-
 def print_flushed(line: str) -> None:
     """Default ``announce`` for the model layer: print a line and flush it.
 

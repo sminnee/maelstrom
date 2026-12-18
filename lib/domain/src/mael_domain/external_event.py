@@ -55,9 +55,11 @@ DOCUMENT_NOT_STORED = "document.not_stored"
 SYNC_SUCCEEDED = "sync.succeeded"
 SYNC_FAILED = "sync.failed"
 
-#: What started a sync: a PR merge (a **Merged sync**), or the user's Sync.
+#: What started a sync: a PR merge (a **Merged sync**), the user's Sync, or
+#: the open before a launch.
 SYNC_BY_MERGE = "merge"
 SYNC_BY_USER = "user"
+SYNC_BY_OPEN = "open"
 
 #: The task fields whose change tells the task's agent. See "Task edits" in
 #: ``docs/dev/orchestrator-server.md``.
