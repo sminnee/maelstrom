@@ -22,6 +22,7 @@ Feature: Task
         | id        | letters, digits, ".", "-" and "_", with no path in it  | p.3       | ../a   | unsafe task id      |
         | Follows   | tasks that exist, of any project                       | acme/a    | zzzz   | no task zzzz        |
         | comm link | a comm that exists                                     | c3        | c99    | no comm c99         |
+        | trigger   | gh-action/<workflow>[@<branch>] [<conclusion>,...]     | gh-action/nightly.yml | nightly | 'nightly' is not 'gh-action/<workflow>...' |
 
     # A move also takes the word `done`: see set-task-status.feature.
     # An update checks only the comm links that it adds.

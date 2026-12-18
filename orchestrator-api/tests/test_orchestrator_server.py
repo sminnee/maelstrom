@@ -2197,7 +2197,12 @@ def test_update_writes_only_the_fields_it_was_given(harness):
     async def scenario():
         async with harness.client() as api:
             reply = await api.patch(
-                "/api/tasks/northwind/NORT-7", {"title": "Export the orders"}
+                "/api/tasks/northwind/NORT-7",
+                {
+                    "title": "Export the orders",
+                    "preAction": "linear.in-progress",
+                    "schedule": "0 9 * * 1",
+                },
             )
             return reply, await api.get_json("/api/tasks/northwind/NORT-7")
 
@@ -2207,6 +2212,8 @@ def test_update_writes_only_the_fields_it_was_given(harness):
     assert task["title"] == "Export the orders"
     stored = run(model.load(harness.store, PROJECT, "NORT-7"))
     assert stored.title == "Export the orders"
+    assert stored.pre_action == "linear.in-progress"
+    assert stored.schedule == "0 9 * * 1"
     assert stored.branch == "feat/orders"
 
 

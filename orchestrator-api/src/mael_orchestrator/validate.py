@@ -49,6 +49,10 @@ EDITABLE = (
     "comms",
     "post_merge",
     "sensitive",
+    "pre_action",
+    "post_action",
+    "schedule",
+    "trigger",
 )
 
 #: The keys ``task.create`` writes: :data:`EDITABLE`, and the fields only a
@@ -60,11 +64,7 @@ EDITABLE = (
 CREATABLE = (
     *EDITABLE,
     "parent",
-    "pre_action",
-    "post_action",
     "status",
-    "schedule",
-    "trigger",
 )
 
 #: Wire keys that spell a model field differently, mapped wire -> model. Every
@@ -313,6 +313,20 @@ def _check_recipe(fields: dict[str, Any]) -> dict[str, str] | None:
     sensitive = fields.get("sensitive")
     if sensitive is not None and not isinstance(sensitive, bool):
         return _err("invalid", "sensitive must be true or false")
+    return None
+
+
+def _check_trigger(fields: dict[str, Any]) -> dict[str, str] | None:
+    """The refusal for a ``trigger`` that does not parse, or ``None``.
+
+    An empty trigger clears it, so only a non-empty one is parsed.
+    """
+    trigger = fields.get("trigger")
+    if trigger and parse_trigger(str(trigger)) is None:
+        return _err(
+            "invalid",
+            f"{trigger!r} is not 'gh-action/<workflow>[@<branch>] [<conclusion>,...]'",
+        )
     return None
 
 
@@ -1048,7 +1062,7 @@ def validate_command(
         title = fields.get("title")
         if title is not None and not str(title).strip():
             return _err("invalid", "A title is required")
-        error = _check_recipe(fields)
+        error = _check_recipe(fields) or _check_trigger(fields)
         if error:
             return error
         comms = fields.get("comms")
@@ -1144,13 +1158,9 @@ def validate_command(
         status = cmd.get("status")
         if status is not None and status != "template":
             return _err("invalid", f"A new task is todo or template, not {status}")
-        trigger = cmd.get("trigger")
-        if trigger and parse_trigger(str(trigger)) is None:
-            return _err(
-                "invalid",
-                f"{trigger!r} is not 'gh-action/<workflow>[@<branch>] "
-                "[<conclusion>,...]'",
-            )
+        error = _check_trigger(cmd)
+        if error:
+            return error
         comms = cmd.get("comms")
         if comms is not None:
             error = _check_comm_ids(world, [], comms)
