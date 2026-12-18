@@ -15,9 +15,8 @@
   min-width: 0;
   min-height: 0;
   padding: 0;
-  border: 1px solid var(--slate);
-  border-radius: 50%;
-  background: var(--panel);
+  border: 0;
+  background: none;
   color: var(--slate);
   font-family: var(--font-ui);
   font-size: var(--text-label);
@@ -39,6 +38,26 @@
 }
 .handle:hover,
 .handle:focus-visible {
-  border-color: var(--ink);
   color: var(--ink);
+}
+/* The outline is drawn around the centre of the button, in the coordinates of `capPath`. The
+   path takes the pointer, so the whole outline is a handle, not only the `+`. */
+.shape {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Chrome paints no SVG of zero size. */
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.shape path {
+  fill: var(--panel);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  pointer-events: visiblePainted;
+}
+.plus {
+  position: relative;
 }

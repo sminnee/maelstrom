@@ -54,10 +54,10 @@
   border-color: var(--ink);
   color: var(--ink);
 }
-/* The line of a running Link drag. */
+/* The line of a running Link drag: as wide as a lane line, in Slate. */
 .draft {
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 2px;
+  stroke: var(--slate);
+  stroke-width: var(--lane-width);
   stroke-linecap: round;
 }

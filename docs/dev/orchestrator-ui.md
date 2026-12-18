@@ -645,7 +645,9 @@ focus. A free agent and an opening node have none.
 - **A click on a handle opens New work** on a `link` seed in the node's project. The left handle
   sets Follows: the new task follows this one. The right handle sets Followed by.
 - **A drag from a handle is a Link drag** (`canvas/useLinkDrag.ts`). A move over 4 px draws a
-  line in Ink to the pointer. On release over a task node, `linkWrite` in `canvas/connect.ts`
+  curve from the round end of the handle to the pointer (`canvas/LinkDraft.tsx`). The pressed
+  handle gets `data-link-from`, so it stays shown. A node that can take the link gets
+  `data-link-ok`, set to its landing side: it shows that handle, and the curve snaps to it. On release over a task node, `linkWrite` in `canvas/connect.ts`
   gives the one task to write and its whole new `follows`. A Follows row puts the follower on
   the left, so the link draws in the direction of the drag.
 - **`linkWrite` refuses** the node itself, a node with no task, a link that exists, and a cycle
