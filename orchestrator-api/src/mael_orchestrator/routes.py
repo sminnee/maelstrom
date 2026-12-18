@@ -194,6 +194,7 @@ def build_app(
     app.router.add_post("/api/tasks/{project}/{id}/launch", _launch)
     app.router.add_post("/api/tasks/{project}/{id}/status", _set_status)
     app.router.add_patch("/api/tasks/{project}/{id}", _update_task)
+    app.router.add_post("/api/tasks/{project}/{id}/rename", _rename_task)
     app.router.add_delete("/api/tasks/{project}/{id}", _delete_task)
     app.router.add_put("/api/tasks/{project}/{id}/pr", _register_pr)
     app.router.add_delete("/api/tasks/{project}/{id}/pr", _withdraw_pr)
@@ -1345,6 +1346,15 @@ async def _update_task(request: web.Request) -> web.StreamResponse:
             "fields": {k: v for k, v in body.items() if k != "session"},
             **_sender(body),
         },
+    )
+
+
+async def _rename_task(request: web.Request) -> web.StreamResponse:
+    """Give a task a new bare id: ``{id}``. The reply is ``{taskId}``."""
+    task_id = _task_id(request)
+    return await _command(
+        request,
+        lambda body: {"type": "task.rename", "taskId": task_id, "id": body.get("id")},
     )
 
 

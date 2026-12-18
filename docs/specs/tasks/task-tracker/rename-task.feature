@@ -18,10 +18,23 @@ Feature: Rename task
 
   @id:R2
   Rule: A task with a Live session is not renamed
+    When the server cannot read the process table, it refuses.
+    Example: an agent runs on the task
+      Given the task "a" and a live agent on "a"
+      When "a" is renamed to "x"
+      Then it is refused: the task a has a live session
 
   @id:R6
   Rule: A Sensitive task is not renamed
     Its Bucket holds the old id.
+
+  @id:R7
+  Rule: An in-progress task is not renamed
+    Its worktree and its branch were chosen under the old id.
+    Example: an in-progress task
+      Given the task "a" with the Status in-progress
+      When "a" is renamed to "x"
+      Then it is refused: move it back to todo first
 
   @id:E3
   Rule: The renamed task keeps its Status, its content, its Task log and its Task runs
@@ -41,9 +54,12 @@ Feature: Rename task
   @id:E5
   Rule: A rename changes the task and each task that names it, or changes nothing
 
+  @id:E8
+  Rule: A renamed task on the desk stays on the desk, under its new id
+    It keeps the time it first came to the desk.
+
   # --- Code ---
   # Primary seam: `mael_domain.task.rename`
-  # Held today at: R1, R6 and the E rules in `task.rename`. R2 in `mael task update --id`, which
-  #   also refuses each in-progress task: an older form of R2 that no rule states.
-  #   The orchestrator server has no rename command.
-  # Outer seams: `mael task update --id`
+  # Held today at: R1, R6 and E3 to E5 in `task.rename`. R7 in
+  #   `validate_command("task.rename")`. R2 and E8 in the orchestrator server's `task.rename`.
+  # Outer seams: `mael task update --id`, `POST /api/tasks/{project}/{id}/rename`

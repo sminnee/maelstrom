@@ -564,6 +564,14 @@ def test_task_I2_an_update_refuses_an_illegal_value(fields, refusal):
     assert code(validate_command(world, cmd)) == refusal
 
 
+def test_rename_task_R7_an_in_progress_task_is_refused():
+    world = world_with(tasks=[make_task(status="in-progress")])
+    cmd = {"type": "task.rename", "taskId": "northwind/NORT-7", "id": "x"}
+    error = validate_command(world, cmd)
+    assert code(error) == "invalid"
+    assert "move it back to todo first" in error["message"]
+
+
 def test_task_I2_follows_an_update_accepts_a_known_task():
     world = world_with(tasks=[make_task(), make_task(id="northwind/NORT-8")])
     cmd = {

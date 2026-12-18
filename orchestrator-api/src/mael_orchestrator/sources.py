@@ -387,6 +387,17 @@ class TaskSource(Protocol):
         """
         ...
 
+    async def rename(self, task_id: str, new_id: str) -> None:
+        """Give a task the bare notebook id ``new_id``, in its own project.
+
+        Each Follows and Parent that names the task moves with it.
+
+        Raises:
+            KeyError: If no task has ``task_id``.
+            ValueError: If ``new_id`` is unsafe or taken, or the task is sensitive.
+        """
+        ...
+
     async def register_pr(self, task_id: str, number: int, url: str) -> None:
         """Add a PR to a task's Registered PRs.
 
@@ -864,7 +875,8 @@ class NotebookTaskSource:
         """Write a task's fields.
 
         Only the keys in :data:`~mael_orchestrator.validate.EDITABLE` are
-        written, so a client cannot reach a field the wire does not offer.
+        written, so a client cannot reach a field the wire does not offer. The
+        id is not one of them: :meth:`rename` changes it.
         """
         project, notebook_id = split_task_key(task_id)
         wanted = _rename_wire_fields(fields, EDITABLE)
@@ -875,6 +887,10 @@ class NotebookTaskSource:
         if "comms" in wanted:
             wanted["comms"] = list(dict.fromkeys(wanted["comms"]))
         await model.update(self.table, project, notebook_id, **wanted)
+
+    async def rename(self, task_id: str, new_id: str) -> None:
+        project, notebook_id = split_task_key(task_id)
+        await model.rename(self.table, project, notebook_id, new_id)
 
     async def register_pr(self, task_id: str, number: int, url: str) -> None:
         project, notebook_id = split_task_key(task_id)

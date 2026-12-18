@@ -22,6 +22,7 @@ from mael_domain.protocol import HOST_ID, Agent, RemoteHostState, Task, Worktree
 from mael_domain.task import (
     PROMOTABLE_FIELDS,
     STATUS_DONE,
+    STATUS_IN_PROGRESS,
     VALID_STATUSES,
     ends_build,
 )
@@ -1073,6 +1074,22 @@ def validate_command(
         follows = fields.get("follows")
         if follows is not None:
             return _check_follows(world, task_id, follows)
+        return None
+
+    if kind == "task.rename":
+        # R2, the Live session, is checked by the handler: it reads the
+        # process table, which the world does not hold.
+        task_id = cmd.get("taskId", "")
+        if task_id not in world["tasks"]:
+            return _err("unknown_id", f"No task {task_id}")
+        new_id = cmd.get("id")
+        if not isinstance(new_id, str) or not new_id.strip():
+            return _err("invalid", "id is the task's new id")
+        if world["tasks"][task_id]["status"] == STATUS_IN_PROGRESS:
+            return _err(
+                "invalid",
+                f"Task {task_id} is in progress; move it back to todo first",
+            )
         return None
 
     if kind in TASK_DOCUMENT_COMMANDS:
