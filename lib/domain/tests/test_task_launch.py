@@ -9,16 +9,19 @@ from pathlib import Path
 import pytest
 
 from mael_domain import task as model
+from mael_domain.external_event import render
 from mael_domain.session_discovery import LiveSession, LiveSessionSet
 from mael_domain.task_launch import (
     LaunchBlocked,
     check_not_live,
     check_synced,
+    conflict_first_prompt,
+    open_conflict_event,
     plan_launch,
     prepare_launch,
 )
 from mael_domain.task_table import InMemoryTaskTable
-from mael_domain.worktree import SyncResult, WorktreeSetup
+from mael_domain.worktree import OpenConflict, SyncResult, WorktreeSetup
 
 
 def test_plan_launch_derives_everything_from_the_task():
@@ -147,13 +150,59 @@ def test_check_not_live_refuses_a_task_with_a_live_session():
     check_not_live("NORT-7", "other", live)
 
 
+def _conflicted(head: str = "abc1234") -> WorktreeSetup:
+    return WorktreeSetup(
+        path=None,  # type: ignore[arg-type]
+        name="alpha",
+        action="reused",
+        sync=SyncResult(
+            success=False, branch="feat/x", message="CONFLICT", had_conflicts=True
+        ),
+        conflict=OpenConflict(message="CONFLICT in a.py", head=head),
+    )
+
+
 def test_check_synced_refuses_a_failed_sync_and_passes_one_that_never_ran():
     failed = WorktreeSetup(
         path=None,  # type: ignore[arg-type]
         name="alpha",
         action="recycled",
-        sync=SyncResult(success=False, branch="b", message="conflict"),
+        sync=SyncResult(success=False, branch="b", message="fetch failed"),
     )
-    with pytest.raises(LaunchBlocked, match="conflict"):
+    with pytest.raises(LaunchBlocked, match="fetch failed"):
         check_synced("NORT-7", "b", failed)
     check_synced("NORT-7", "b", WorktreeSetup(path=None, name="alpha", action="reused"))  # type: ignore[arg-type]
+    # A conflict passes: the launched agent resolves it.
+    check_synced("NORT-7", "feat/x", _conflicted())
+
+
+def test_open_conflict_event_is_sync_failed_with_trigger_open():
+    event = open_conflict_event(_conflicted())
+
+    assert event is not None
+    assert (event.type, event.attrs) == (
+        "sync.failed",
+        {
+            "worktree": "alpha",
+            "branch": "feat/x",
+            "trigger": "open",
+            "head": "abc1234",
+        },
+    )
+    assert (
+        open_conflict_event(WorktreeSetup(path=None, name="alpha", action="reused"))
+        is None
+    )  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("plan_mode", [False, True])
+def test_conflict_first_prompt_leads_with_the_event(plan_mode):
+    event = open_conflict_event(_conflicted())
+    assert event is not None
+
+    prompt = conflict_first_prompt(event, "/plan-task NORT-7\n\nDo it.", plan_mode)
+
+    assert prompt.startswith(render(event))
+    assert prompt.endswith("/plan-task NORT-7\n\nDo it.")
+    assert ("enter plan mode" in prompt) is plan_mode
+    assert conflict_first_prompt(event, "", plan_mode) == render(event)

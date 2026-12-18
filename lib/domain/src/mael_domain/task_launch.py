@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from mael_agent.harness_model import HARNESS_CLAUDE, resolve_model_reference
 
 from . import task as model
+from .external_event import SYNC_BY_OPEN, ExternalEvent, render, sync_event
 
 if TYPE_CHECKING:
     from .task_table import TaskTable
@@ -165,10 +166,51 @@ def check_not_live(task_id: str, session_id: str, live: LiveSessionSet) -> None:
 def check_synced(task_id: str, branch: str, setup: WorktreeSetup) -> None:
     """Refuse to run against code the open could not rebase.
 
+    A conflict passes: the rebase stays in progress, and the agent the launch
+    starts resolves it first (:func:`open_conflict_event`).
+
     Raises:
-        LaunchBlocked: When the open's sync ran and failed.
+        LaunchBlocked: When the open's sync ran and failed without a conflict,
+            such as a failed fetch.
     """
+    if setup.conflict is not None:
+        return
     if setup.sync is not None and not setup.sync.success:
         raise LaunchBlocked(
             f"Sync of {branch} failed; {task_id} left TODO: {setup.sync.message}"
         )
+
+
+def open_conflict_event(setup: WorktreeSetup) -> ExternalEvent | None:
+    """The ``sync.failed`` event for a conflict the open left, else ``None``.
+
+    The launched agent gets it as its first turn, before its prompt.
+    """
+    if setup.conflict is None or setup.sync is None:
+        return None
+    return sync_event(
+        setup.name,
+        setup.sync.branch,
+        setup.conflict.head,
+        trigger=SYNC_BY_OPEN,
+        conflict=setup.conflict.message,
+    )
+
+
+def conflict_first_prompt(event: ExternalEvent, prompt: str, plan_mode: bool) -> str:
+    """One first turn for a CLI launch: the event, then the start prompt.
+
+    A CLI launch has no agent queue to send the prompt as a second turn. A
+    plan-mode task starts in auto mode, so it can finish the rebase, and
+    enters plan mode itself afterwards.
+    """
+    lines = [render(event), ""]
+    if not prompt:
+        return lines[0]
+    then = "When the rebase is done, carry on with the task below."
+    if plan_mode:
+        then = (
+            "When the rebase is done, enter plan mode, then carry on with the "
+            "task below."
+        )
+    return "\n".join([*lines, then, "", prompt])

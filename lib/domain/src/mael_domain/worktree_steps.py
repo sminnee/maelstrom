@@ -326,9 +326,8 @@ async def run_sequence(
 
     ``announce`` is the live edge: every line reaches it as it happens, and the
     same lines are returned. It is the argument
-    :func:`mael_domain.worktree.sync_worktree_with_autorepair` and
-    ``setup_worktree_for_branch`` already take, so this is the existing
-    convention. The CLI passes ``click.echo``; the server passes a collector,
+    :func:`mael_domain.worktree.setup_worktree_for_branch` already takes, so
+    this is the existing convention. The CLI passes ``click.echo``; the server passes a collector,
     and hears each step through ``hook``.
 
     ``executor`` is where a blocking step runs. ``None`` uses the loop's

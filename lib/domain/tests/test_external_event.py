@@ -14,6 +14,7 @@ from mael_domain.external_event import (
     MERGE_MERGED,
     ORCHESTRATOR,
     SYNC_BY_MERGE,
+    SYNC_BY_OPEN,
     SYNC_BY_USER,
     TASK_QUEUED,
     TASK_UPDATED,
@@ -548,8 +549,24 @@ class TestSyncEvent:
                 "/resolve-rebase-conflicts to finish it. Git said:\n\n"
                 "CONFLICT in a.py",
             ),
+            (
+                SYNC_BY_OPEN,
+                "CONFLICT in a.py",
+                "sync.failed",
+                {},
+                "feat/x was rebased onto origin/main, and the rebase stopped on a "
+                "conflict. The rebase is still in progress in this worktree. Run "
+                "/resolve-rebase-conflicts to finish it. Git said:\n\n"
+                "CONFLICT in a.py",
+            ),
         ],
-        ids=["merge-succeeded", "user-succeeded", "merge-failed", "user-failed"],
+        ids=[
+            "merge-succeeded",
+            "user-succeeded",
+            "merge-failed",
+            "user-failed",
+            "open-failed",
+        ],
     )
     def test_the_event_names_the_trigger_and_the_outcome(
         self, trigger, conflict, type_, attrs, body

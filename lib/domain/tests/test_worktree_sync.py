@@ -1,14 +1,13 @@
-"""Real-git tests for syncing a worktree: rebase, push, close, autorepair.
+"""Real-git tests for syncing a worktree: rebase, push, close.
 
 Covers ``rebase_worktree`` and ``sync_worktree`` with their ``abort_on_conflict``
-and ``close_if_empty`` flags, the autorepair wrappers, and the sync
-``setup_worktree_for_branch`` runs when it opens a worktree. The repo follows the
+and ``close_if_empty`` flags, and the sync ``setup_worktree_for_branch`` runs
+when it opens a worktree. The repo follows the
 source → bare-remote → working-clone pattern of ``project_with_worktree``. The
 ``mael sync`` flag handling is tested in ``cli/tests/test_sync_flags.py``.
 """
 
 import math
-import os
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -26,7 +25,6 @@ from git_helpers import (
 )
 
 from mael_domain.ports import get_port_allocation, record_port_allocation
-from mael_domain.rebase_repair import _REPAIR_TIMEOUT, run_resolve_rebase_session
 from mael_domain.task_launch import LaunchBlocked, check_synced
 from mael_domain.worktree import (
     find_worktree_by_branch,
@@ -34,10 +32,8 @@ from mael_domain.worktree import (
     merged_sync,
     rebase_in_progress,
     rebase_worktree,
-    rebase_worktree_with_autorepair,
     setup_worktree_for_branch,
     sync_worktree,
-    sync_worktree_with_autorepair,
 )
 from mael_domain.worktree_config import ConfigWrite
 
@@ -198,372 +194,6 @@ class TestSyncClose:
         # Branch still present, not detached.
         assert not is_detached(worktree_path)
         assert branch_exists(project_path, "feature/work")
-
-
-# ---------------------------------------------------------------------------
-# sync_worktree_with_autorepair
-# ---------------------------------------------------------------------------
-
-
-def _repairing_runner(worktree_path: Path):
-    """A stub repair session that actually resolves the README conflict."""
-    (worktree_path / "README.md").write_text("# Merged version\n")
-    run_git(worktree_path, "add", "README.md")
-    subprocess.run(
-        ["git", "rebase", "--continue"],
-        cwd=worktree_path,
-        check=True,
-        capture_output=True,
-        env={**os.environ, "GIT_EDITOR": "true"},
-    )
-    return subprocess.CompletedProcess(
-        args=["claude"], returncode=0, stdout="", stderr=""
-    )
-
-
-def _idle_runner(worktree_path: Path):
-    """A stub repair session that exits cleanly without touching the rebase."""
-    return subprocess.CompletedProcess(
-        args=["claude"], returncode=0, stdout="", stderr=""
-    )
-
-
-class TestRunResolveRebaseSession:
-    """The real repair runner. Every other test substitutes its own."""
-
-    def test_runs_the_resolve_command_headlessly_in_the_worktree(
-        self, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(
-            "mael_domain.rebase_repair.core_plugin_dir", lambda: Path("/core")
-        )
-        with patch("mael_domain.rebase_repair.run_cmd") as run:
-            run_resolve_rebase_session(tmp_path)
-
-        argv, kwargs = run.call_args.args[0], run.call_args.kwargs
-        assert argv[0] == "claude"
-        assert "-p" in argv
-        assert "/resolve-rebase-conflicts" in argv
-        # Unattended: the session must not stop to ask for permission, and must
-        # not load project MCP servers.
-        assert argv[argv.index("--permission-mode") + 1] == "auto"
-        assert "--strict-mcp-config" in argv
-        # The skill is in the core plugin, which the session loads.
-        assert argv[argv.index("--plugin-dir") + 1] == "/core"
-        # It runs in the worktree, so it sees the mid-rebase tree.
-        assert kwargs["cwd"] == tmp_path
-        # A non-zero exit is a result to inspect, not an exception to raise.
-        assert kwargs["check"] is False
-        assert kwargs["timeout"] == _REPAIR_TIMEOUT
-
-    def test_streams_session_output_to_the_console(self, tmp_path):
-        """The repair can run for minutes: the user watches it work.
-
-        Capturing the output would hold it until the session exits, so the
-        console stays silent for the whole repair.
-        """
-        with patch("mael_domain.rebase_repair.run_cmd") as run:
-            run_resolve_rebase_session(tmp_path)
-
-        assert run.call_args.kwargs["stream"] is True
-
-
-class TestSyncAutorepair:
-    """`sync_worktree_with_autorepair` against real git, repair session stubbed."""
-
-    def test_successful_repair_completes_the_rebase_and_pushes(
-        self, project_with_worktree
-    ):
-        project_path, worktree_path, remote_path = project_with_worktree
-        push_branch(worktree_path, "feature/work")
-        make_conflict(project_path, worktree_path, remote_path)
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=_repairing_runner,
-        )
-
-        assert result.success is True, result.message
-        assert result.repaired is True
-        assert not rebase_in_progress(worktree_path)
-        assert get_current_branch(worktree_path) == "feature/work"
-        # The branch was pushed: origin now matches the rebased local tip.
-        assert result.pushed is True
-        run_git(worktree_path, "fetch", "origin")
-        assert rev_parse(worktree_path, "origin/feature/work") == rev_parse(
-            worktree_path
-        )
-
-    def test_announces_the_repair_before_the_session_starts(
-        self, project_with_worktree, capsys
-    ):
-        """The session streams its own output, so say what started it.
-
-        Without this the console jumps from a sync line to raw Claude output
-        with nothing to explain why an agent is running.
-        """
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-
-        seen = []
-
-        def announcing_runner(path):
-            # Drain on the way in, so what is captured is what the console had
-            # before the session started — not a summary printed afterwards.
-            seen.append(capsys.readouterr().out)
-            return _repairing_runner(path)
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=announcing_runner,
-        )
-
-        assert result.success is True, result.message
-        assert "Starting autorepair" in seen[0]
-
-    def test_the_caller_can_supply_its_own_announce(self, project_with_worktree):
-        """The model layer stays click-free.
-
-        The CLI passes ``click.echo`` so the line goes out the same way as every
-        other command message, without ``worktree.py`` importing click.
-        """
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-        lines = []
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=_repairing_runner,
-            announce=lines.append,
-        )
-
-        assert result.success is True, result.message
-        assert any("Starting autorepair" in line for line in lines)
-
-    def test_repair_that_does_nothing_aborts_and_restores(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-        head_before = rev_parse(worktree_path)
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=_idle_runner,
-        )
-
-        assert result.success is False
-        assert result.aborted is True
-        assert result.repaired is False
-        assert not rebase_in_progress(worktree_path)
-        assert rev_parse(worktree_path) == head_before
-
-    def test_repair_session_failure_aborts(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-        head_before = rev_parse(worktree_path)
-
-        def failing(path):
-            return subprocess.CompletedProcess(
-                args=["claude"], returncode=1, stdout="", stderr="boom"
-            )
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=failing,
-        )
-
-        assert result.success is False
-        assert result.aborted is True
-        assert not rebase_in_progress(worktree_path)
-        assert rev_parse(worktree_path) == head_before
-
-    def test_repair_that_raises_aborts_the_rebase(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-        head_before = rev_parse(worktree_path)
-
-        def exploding(path):
-            raise OSError("claude: not found")
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=exploding,
-        )
-
-        assert result.success is False
-        assert result.aborted is True
-        assert "claude: not found" in result.message
-        assert not rebase_in_progress(worktree_path)
-        assert rev_parse(worktree_path) == head_before
-
-    def test_repair_leaving_the_wrong_branch_fails_naming_the_branch(
-        self, project_with_worktree
-    ):
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-
-        def wanders(path):
-            _repairing_runner(path)
-            run_git(path, "checkout", "-b", "some/other-branch")
-            return subprocess.CompletedProcess(
-                args=["claude"], returncode=0, stdout="", stderr=""
-            )
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=wanders,
-        )
-
-        assert result.success is False
-        # Both branches are named: the one expected, and the one it is on now —
-        # without the latter the user cannot tell what to check back out.
-        assert "feature/work" in result.message
-        assert "some/other-branch" in result.message
-
-    def test_clean_rebase_never_calls_the_repair_runner(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        create_commit(worktree_path, "feature.txt", "feature\n", "Feature commit")
-        push_to_origin_main(project_path, remote_path)
-        runner = MagicMock()
-
-        result = sync_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=runner,
-        )
-
-        assert result.success is True
-        assert result.repaired is False
-        runner.assert_not_called()
-
-    def test_rebase_failing_without_a_conflict_never_calls_the_repair_runner(
-        self, project_with_worktree
-    ):
-        """A rebase can fail with no conflict, leaving no rebase in progress.
-
-        ``rebase_worktree`` reports ``had_conflicts`` for any non-zero rebase
-        exit, so the conflict flag alone must not trigger a repair session:
-        there would be nothing for it to resolve.
-        """
-        project_path, worktree_path, remote_path = project_with_worktree
-        create_commit(worktree_path, "feature.txt", "feature\n", "Feature commit")
-        push_to_origin_main(project_path, remote_path)
-        runner = MagicMock()
-
-        # A stale index.lock makes git refuse to rebase at all: the rebase exits
-        # non-zero, and no rebase is left in progress.
-        lock = Path(
-            run_git(
-                worktree_path, "rev-parse", "--git-path", "index.lock"
-            ).stdout.strip()
-        )
-        if not lock.is_absolute():
-            lock = worktree_path / lock
-        lock.write_text("")
-        try:
-            result = sync_worktree_with_autorepair(
-                worktree_path,
-                max_age=math.inf,
-                repair_runner=runner,
-            )
-        finally:
-            lock.unlink(missing_ok=True)
-
-        assert result.success is False
-        runner.assert_not_called()
-        assert not rebase_in_progress(worktree_path)
-
-    def test_fetch_failure_blocks_before_any_repair(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        run_git(
-            worktree_path,
-            "remote",
-            "set-url",
-            "origin",
-            str(project_path / "nonexistent.git"),
-        )
-        runner = MagicMock()
-
-        result = sync_worktree_with_autorepair(worktree_path, repair_runner=runner)
-
-        assert result.success is False
-        assert result.had_conflicts is False
-        assert "fetch" in result.message.lower()
-        runner.assert_not_called()
-
-
-class TestSquashAutorepair:
-    """`rebase_worktree_with_autorepair`: repair a rebase, and never push."""
-
-    def test_successful_repair_completes_the_rebase_without_pushing(
-        self, project_with_worktree
-    ):
-        """The squash variant rebases only.
-
-        `mael sync --no-push` publishes nothing, so a repaired rebase must leave
-        origin where it was.
-        """
-        project_path, worktree_path, remote_path = project_with_worktree
-        push_branch(worktree_path, "feature/work")
-        origin_before = rev_parse(worktree_path, "origin/feature/work")
-        make_conflict(project_path, worktree_path, remote_path)
-
-        result = rebase_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=_repairing_runner,
-        )
-
-        assert result.success is True, result.message
-        assert result.repaired is True
-        assert not rebase_in_progress(worktree_path)
-        assert get_current_branch(worktree_path) == "feature/work"
-        # Nothing was published: origin still points where it did.
-        assert result.pushed is False
-        run_git(worktree_path, "fetch", "origin")
-        assert rev_parse(worktree_path, "origin/feature/work") == origin_before
-        # A successful result never reports conflicts: the repair resolved them,
-        # and a caller reading the flag would see a conflict that is gone.
-        assert result.had_conflicts is False
-
-    def test_repair_that_does_nothing_aborts_and_restores(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        make_conflict(project_path, worktree_path, remote_path)
-        head_before = rev_parse(worktree_path)
-
-        result = rebase_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=_idle_runner,
-        )
-
-        assert result.success is False
-        assert result.aborted is True
-        assert result.repaired is False
-        assert not rebase_in_progress(worktree_path)
-        assert rev_parse(worktree_path) == head_before
-
-    def test_clean_rebase_never_calls_the_repair_runner(self, project_with_worktree):
-        project_path, worktree_path, remote_path = project_with_worktree
-        create_commit(worktree_path, "feature.txt", "feature\n", "Feature commit")
-        push_to_origin_main(project_path, remote_path)
-        runner = MagicMock()
-
-        result = rebase_worktree_with_autorepair(
-            worktree_path,
-            max_age=math.inf,
-            repair_runner=runner,
-        )
-
-        assert result.success is True
-        assert result.repaired is False
-        runner.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -803,109 +433,92 @@ class TestSetupWorktreeSyncOnOpen:
         assert result.sync.pushed is False  # no origin/<branch> to push to
         assert get_current_branch(result.path) == "feature/brand-new"
 
-    def test_conflicting_branch_with_failed_repair_blocks_and_aborts(
-        self, project_with_worktree, quiet_finalize
+    def test_a_conflict_on_open_stays_in_progress_and_is_reported(
+        self, project_with_worktree
     ):
-        project_path, worktree_path, remote_path = project_with_worktree
-        branch = self._conflicting_branch(project_path, worktree_path, remote_path)
-
-        with patch(
-            "mael_domain.worktree.run_resolve_rebase_session",
-            side_effect=_idle_runner,
-        ):
-            result = setup_worktree_for_branch(
-                project_path,
-                "test-repo",
-                branch,
-                no_recycle=True,
-                run_install=False,
-            )
-
-        assert result.sync is not None
-        assert result.sync.success is False
-        assert result.sync.aborted is True
-        assert not rebase_in_progress(result.path)
-        # No conflict residue: tracked files are clean (the generated .env is
-        # untracked maelstrom state, not rebase leftovers).
-        tracked = run_git(result.path, "status", "--porcelain", "--untracked-files=no")
-        assert tracked.stdout.strip() == ""
-
-    def test_a_blocked_worktree_is_still_finalized(self, project_with_worktree):
-        """A failed sync must not leave the worktree without CLAUDE.local.md.
-
-        The user's documented recovery is `mael sync --autorepair` in the
-        worktree, which rebases but never finalizes. If finalize were skipped
-        here, nothing short of another `mael add` would ever write it.
-        """
         project_path, worktree_path, remote_path = project_with_worktree
         branch = self._conflicting_branch(project_path, worktree_path, remote_path)
 
         with (
             patch("mael_domain.worktree.setup_claude_memory_symlink"),
-            patch("mael_domain.worktree.run_install_cmd"),
+            patch("mael_domain.worktree.run_install_cmd") as install,
             patch(
                 "mael_domain.worktree.apply_worktree_config",
                 return_value=ConfigWrite(False, False, []),
             ) as local_md,
-            patch(
-                "mael_domain.worktree.run_resolve_rebase_session",
-                side_effect=_idle_runner,
-            ),
         ):
             result = setup_worktree_for_branch(
-                project_path,
-                "test-repo",
-                branch,
-                no_recycle=True,
-                run_install=False,
+                project_path, "test-repo", branch, no_recycle=True
             )
 
         assert result.sync is not None and result.sync.success is False
-        local_md.assert_called_once()
+        assert rebase_in_progress(result.path)
+        assert result.conflict is not None
+        assert rev_parse(result.path).startswith(result.conflict.head)
+        assert "could not apply" in result.conflict.message
+        # The agent the launch starts takes the conflict; install waits.
+        install.assert_not_called()
+        # The agent never writes the config, so the open writes the untracked part:
+        # a tracked edit would stay dirty and fold into a replayed commit.
+        assert local_md.call_args.kwargs == {"tracked": False}
+        check_synced("t1", branch, result)
 
-    def test_conflicting_branch_with_successful_repair_reports_repaired(
+    def test_a_conflict_on_reuse_stays_in_progress_and_is_reported(
         self, project_with_worktree, quiet_finalize
     ):
-        project_path, worktree_path, remote_path = project_with_worktree
-        branch = self._conflicting_branch(project_path, worktree_path, remote_path)
-
-        with patch(
-            "mael_domain.worktree.run_resolve_rebase_session",
-            side_effect=_repairing_runner,
-        ):
-            result = setup_worktree_for_branch(
-                project_path,
-                "test-repo",
-                branch,
-                no_recycle=True,
-                run_install=False,
-            )
-
-        assert result.sync is not None
-        assert result.sync.success is True, result.sync.message
-        assert result.sync.repaired is True
-
-    def test_a_failed_reuse_rebase_blocks_the_launch(
-        self, project_with_worktree, quiet_finalize
-    ):
-        """Reuse does not make stale code safe: an unrepaired conflict still blocks."""
         project_path, worktree_path, remote_path = project_with_worktree
         # Conflict the alpha worktree's own branch against origin/main.
         make_conflict(project_path, worktree_path, remote_path)
 
-        with patch(
-            "mael_domain.worktree.run_resolve_rebase_session",
-            side_effect=_idle_runner,
-        ):
-            result = setup_worktree_for_branch(
-                project_path,
-                "test-repo",
-                "feature/work",
-                run_install=False,
-            )
+        result = setup_worktree_for_branch(
+            project_path, "test-repo", "feature/work", run_install=False
+        )
 
         assert result.action == "reused"
+        assert rebase_in_progress(worktree_path)
+        assert result.conflict is not None
+        assert rev_parse(worktree_path).startswith(result.conflict.head)
+        check_synced("t1", "feature/work", result)
+
+    def test_a_failed_fetch_on_reuse_blocks_the_launch(
+        self, project_with_worktree, quiet_finalize
+    ):
+        """No rebase ran, so no conflict: the launch must not start on stale code."""
+        project_path, _, _ = project_with_worktree
+
+        with patch("mael_domain.worktree.ensure_fetched") as fetch:
+            fetch.side_effect = subprocess.CalledProcessError(1, ["git", "fetch"])
+            result = setup_worktree_for_branch(
+                project_path, "test-repo", "feature/work", run_install=False
+            )
+
         assert result.sync is not None and result.sync.success is False
+        assert result.conflict is None
+        with pytest.raises(LaunchBlocked):
+            check_synced("t1", "feature/work", result)
+
+    def test_a_rebase_that_refused_to_start_blocks_the_launch(
+        self, project_with_worktree, quiet_finalize
+    ):
+        """A locked index fails the rebase before it starts: nothing is left to resolve."""
+        project_path, worktree_path, remote_path = project_with_worktree
+        make_conflict(project_path, worktree_path, remote_path)
+        lock = Path(
+            run_git(
+                worktree_path, "rev-parse", "--git-path", "index.lock"
+            ).stdout.strip()
+        )
+        if not lock.is_absolute():
+            lock = worktree_path / lock
+        lock.touch()
+
+        result = setup_worktree_for_branch(
+            project_path, "test-repo", "feature/work", run_install=False
+        )
+
+        assert result.sync is not None and result.sync.success is False
+        assert not rebase_in_progress(worktree_path)
+        assert result.conflict is None
         with pytest.raises(LaunchBlocked):
             check_synced("t1", "feature/work", result)
 
@@ -922,9 +535,10 @@ class TestSetupWorktreeSyncOnOpen:
             project_path, "test-repo", "feature/work", run_install=False
         )
 
-        assert (result.action, result.path, result.sync) == (
+        assert (result.action, result.path, result.sync, result.conflict) == (
             "reused",
             worktree_path,
+            None,
             None,
         )
         assert rebase_in_progress(worktree_path)
