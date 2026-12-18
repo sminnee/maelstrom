@@ -51,8 +51,7 @@ Feature: Task
   # Held today at: no predicate. The refusals of `validate_command` in the orchestrator server
   #   keep I2 to I4 for a create, an update and a load. `task.move`, `task.rename` and
   #   `task.delete` keep their own part. The task table keeps I1.
-  # Doors that do not keep I2 and I3: `mael task update` in a terminal checks the Priority,
-  #   the mode and the comm links only, and `mael task edit` checks nothing. A load of task blocks does not check
+  # Doors that do not keep I2 and I3: `mael task edit` checks nothing. A load of task blocks does not check
   #   the Follows or the mode that a block names.
   # The code has one more Status, `template`, until Template is a type: a move to it or from it
   #   is accepted.

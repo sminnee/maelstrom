@@ -24,9 +24,7 @@ from mael_cli.cli import cli
 from mael_cli.integrations.linear_cli import cmd_plan
 from mael_cli.orchestrator_client import PARENT_URL_ENV, OrchestratorRefused
 from mael_common.shell import describe
-from mael_domain import session_discovery
 from mael_domain import task as model
-from mael_domain.comm_store import Comm, InMemoryCommStore
 from mael_domain.context import GlobalConfig
 from mael_domain.env import EnvRefresh
 from mael_domain.session_logs import SessionLog
@@ -166,100 +164,6 @@ def _patch_live_sessions(monkeypatch, sessions):
 
 
 # --- add: branch defaulting / override ---
-
-
-#: The real sweep class, bound at import. `_patch_sweep` replaces the name on
-#: the module, so it must build from this rather than re-reading the attribute
-#: it just overwrote — an autouse fixture patches once before each test does.
-_REAL_SESSION_SET = session_discovery.LiveSessionSet
-
-
-class TestUpdateRename:
-    @pytest.fixture(autouse=True)
-    def _no_live_session(self, monkeypatch):
-        # The --id re-key path sweeps for live claude processes. Inject an empty
-        # sweep through the documented seam — LiveSessionSet(sessions=...) — so
-        # no test shells out to `pgrep`/`lsof` and reads the real machine.
-        self._patch_sweep(monkeypatch, [])
-
-    @staticmethod
-    def _patch_sweep(monkeypatch, sessions):
-        monkeypatch.setattr(
-            task_cli.session_discovery,
-            "LiveSessionSet",
-            lambda *a, **kw: _REAL_SESSION_SET(sessions),
-        )
-
-    async def test_update_id_rekeys_task(self, runner, store):
-        old_id = (await model.create(store, project="p", title="E")).id
-        # The field update lands on the re-keyed task.
-        result = runner.invoke(
-            task_cli.task,
-            ["update", old_id, "--id", "new-id", "--branch", "choose/foo"],
-        )
-        assert result.exit_code == 0, result.output
-        assert (await model.load(store, "p", "new-id")).branch == "choose/foo"
-        with pytest.raises(KeyError):
-            await model.load(store, "p", old_id)
-        assert "Renamed" in result.output
-        assert "new-id" in result.output
-
-    async def test_rename_task_R2_a_live_session_refuses_the_rename(
-        self, runner, store, monkeypatch
-    ):
-        t = await model.create(store, project="p", title="E")
-        old_id = t.id
-        # A live claude carrying the session id this task stores.
-        self._patch_sweep(
-            monkeypatch,
-            [
-                session_discovery.LiveSession(
-                    pid=123,
-                    cwd=Path("/tmp/wt"),
-                    session_id=await _with_session(store, t, "sess-e"),
-                )
-            ],
-        )
-        result = runner.invoke(task_cli.task, ["update", old_id, "--id", "new-id"])
-        assert result.exit_code != 0
-        assert "live Claude session" in result.output
-        assert "123" in result.output  # names the pid to close
-        assert "changing its id" in result.output  # the action it refused
-        assert (await model.load(store, "p", old_id)).id == old_id
-
-    async def test_rename_task_R2_a_live_session_of_another_task_does_not_block(
-        self, runner, store, monkeypatch
-    ):
-        # Keyed on this task's own session id, not on worktree occupancy: a
-        # sibling task's session shares the worktree and must not block.
-        t = await model.create(store, project="p", title="E")
-        old_id = t.id
-        await _with_session(store, t, "sess-e")
-        self._patch_sweep(
-            monkeypatch,
-            [
-                session_discovery.LiveSession(
-                    pid=123,
-                    cwd=Path("/tmp/wt"),
-                    session_id="sess-other",
-                )
-            ],
-        )
-        result = runner.invoke(task_cli.task, ["update", old_id, "--id", "new-id"])
-        assert result.exit_code == 0, result.output
-        assert (await model.load(store, "p", "new-id")).id == "new-id"
-
-    async def test_update_same_id_applies_field_changes(self, runner, store):
-        old_id = (await model.create(store, project="p", title="E")).id
-        result = runner.invoke(
-            task_cli.task,
-            ["update", old_id, "still works", "--id", old_id],
-        )
-        assert result.exit_code == 0, result.output
-        loaded = await model.load(store, "p", old_id)
-        assert loaded.title == "still works"
-        # Same-id is not a rename, so no "Renamed" line.
-        assert "Renamed" not in result.output
 
 
 # --- next: selection ---
@@ -1073,7 +977,9 @@ class TestSessions:
         assert json.loads(result.output) == self.LOGS
 
     def test_an_unknown_task_is_refused(self, runner, server):
-        server.request.side_effect = OrchestratorRefused("unknown_id", "No task", 404)
+        server.request.side_effect = OrchestratorRefused(
+            "unknown_id", "No task p/T-9", 404
+        )
         result = runner.invoke(task_cli.task, ["sessions", "T-9", "--project", "p"])
         assert result.exit_code != 0
         assert "Task not found: T-9" in result.output
@@ -1375,63 +1281,10 @@ class TestEnvThreading:
 # --- update ---
 
 
-class TestUpdate:
-    async def test_update_title_and_branch(self, runner, store):
-        t = await model.create(store, project="p", title="alpha", command="/plan-task")
-        result = runner.invoke(
-            task_cli.task, ["update", t.id, "new title", "--branch", "feat/foo"]
-        )
-        assert result.exit_code == 0, result.output
-        assert f"Updated {t.id}" in result.output
-        reloaded = await model.load(store, "p", t.id)
-        assert reloaded.title == "new title"
-        assert reloaded.branch == "feat/foo"
-        # A flag left out is no edit; a flag set to '' clears the field.
-        assert reloaded.command == "/plan-task"
-
-    async def test_update_content_from_stdin(self, runner, store):
-        t = await model.create(store, project="p", title="alpha", content="old body")
-        result = runner.invoke(
-            task_cli.task,
-            ["update", t.id, "--content-file", "-"],
-            input="new body\n",
-        )
-        assert result.exit_code == 0, result.output
-        assert (await model.load(store, "p", t.id)).content == "new body"
-
-    def test_update_unknown_id_errors(self, runner, store):
-        result = runner.invoke(task_cli.task, ["update", "nope", "--branch", "x"])
-        assert result.exit_code != 0
-        assert "Task not found" in result.output
-
-
 # --- duplicate (--from) ---
 
 
 # --- templates + schedule metadata ---
-
-
-class TestCommFlag:
-    @pytest.fixture
-    async def comms(self, monkeypatch):
-        comms = InMemoryCommStore()
-        for id in ("c1", "c2"):
-            await comms.save(Comm(id=id, title=id))
-
-        async def _comm_store():
-            return comms
-
-        monkeypatch.setattr(task_cli, "_comm_store", _comm_store)
-        return comms
-
-    async def test_update_replaces_and_an_empty_value_clears(
-        self, runner, store, comms
-    ):
-        tid = (await model.create(store, project="p", title="T", comms=["c1"])).id
-        runner.invoke(task_cli.task, ["update", tid, "--comm", "c2"])
-        assert (await model.load(store, "p", tid)).comms == ["c2"]
-        runner.invoke(task_cli.task, ["update", tid, "--comm", ""])
-        assert (await model.load(store, "p", tid)).comms == []
 
 
 class TestSensitive:
@@ -1446,13 +1299,6 @@ class TestSensitive:
         runner.invoke(task_cli.task, ["add", "T", "-p", "p", *args])
         assert client.post.call_args.args[1].get("sensitive") is sent
 
-    @pytest.mark.parametrize("before", [False, True])
-    async def test_update_sets_and_clears(self, runner, store, before):
-        tid = (await model.create(store, project="p", title="T", sensitive=before)).id
-        flag = "--no-sensitive" if before else "--sensitive"
-        assert runner.invoke(task_cli.task, ["update", tid, flag]).exit_code == 0
-        assert (await model.load(store, "p", tid)).sensitive is not before
-
 
 class TestTemplates:
     async def test_template_invisible_to_next(self, runner, store):
@@ -1461,27 +1307,6 @@ class TestTemplates:
         )
         result = runner.invoke(task_cli.task, ["next"])
         assert result.exit_code != 0  # no actionable task
-
-    async def test_update_schedule_round_trips(self, runner, store):
-        tid = (
-            await model.create(
-                store, project="p", title="Tmpl", status=model.STATUS_TEMPLATE
-            )
-        ).id
-        runner.invoke(task_cli.task, ["update", tid, "--schedule", "0 9 * * 1-5"])
-        assert (await model.load(store, "p", tid)).schedule == "0 9 * * 1-5"
-        result = runner.invoke(
-            task_cli.task, ["update", tid, "--trigger", "gh-action/nightly.yml"]
-        )
-        assert result.exit_code == 0, result.output
-        assert (await model.load(store, "p", tid)).trigger == "gh-action/nightly.yml"
-        refused = runner.invoke(
-            task_cli.task, ["update", tid, "--trigger", "nightly.yml"]
-        )
-        assert refused.exit_code != 0
-        assert (await model.load(store, "p", tid)).trigger == "gh-action/nightly.yml"
-        runner.invoke(task_cli.task, ["update", tid, "--trigger", ""])
-        assert (await model.load(store, "p", tid)).trigger == ""
 
 
 # --- add-scheduled ---
@@ -1683,7 +1508,6 @@ class TestAddScheduled:
         pytest.param(["task", "next"], id="task next"),
         pytest.param(["task", "edit", "T-1"], id="task edit"),
         pytest.param(["task", "reconcile"], id="task reconcile"),
-        pytest.param(["task", "update", "T-1", "a title"], id="task update"),
         pytest.param(["task", "run", "T-1", "--cli"], id="task run --cli"),
         pytest.param(["task", "add", "a title", "--edit"], id="task add --edit"),
         pytest.param(
