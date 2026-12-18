@@ -1386,8 +1386,12 @@ describe('follows links', () => {
     await screen.findAllByTestId('task-node');
     const from = server.requests.length;
     dragFrom('NORT-20', 'follower', nodeEl('NORT-15')!);
-    // The target can take the link, so it lights.
-    expect(nodeEl('NORT-15')).toHaveAttribute('data-link-ok');
+    // The pressed handle stays, and the target can take the link: it lights, and shows the
+    // handle where the link lands.
+    expect(nodeEl('NORT-20')!.querySelector('[data-link-side="follower"]')).toHaveAttribute(
+      'data-link-from',
+    );
+    expect(nodeEl('NORT-15')).toHaveAttribute('data-link-ok', 'followed');
     expect(screen.getByTestId('link-draft')).toBeInTheDocument();
     fireEvent.pointerUp(nodeEl('NORT-15')!);
     // The click that ends the drag opens no card.
@@ -1398,6 +1402,7 @@ describe('follows links', () => {
       expect(followsWrites(server, from)).toEqual([['NORT-15', ['NORT-12', 'NORT-20']]]),
     );
     expect(nodeEl('NORT-15')).not.toHaveAttribute('data-link-ok');
+    expect(document.querySelector('[data-link-from]')).toBeNull();
     expect(screen.queryByTestId('link-draft')).toBeNull();
     await waitFor(() => expect(linkHit('NORT-20', 'NORT-15')).toBeInTheDocument());
   });
@@ -1407,6 +1412,7 @@ describe('follows links', () => {
     await screen.findAllByTestId('task-node');
     const from = server.requests.length;
     dragFrom('NORT-20', 'followed', nodeEl('NORT-7.1')!);
+    expect(nodeEl('NORT-7.1')).toHaveAttribute('data-link-ok', 'follower');
     fireEvent.pointerUp(nodeEl('NORT-7.1')!);
 
     await waitFor(() => expect(followsWrites(server, from)).toEqual([['NORT-20', ['NORT-7.1']]]));

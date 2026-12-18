@@ -324,10 +324,15 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - **A row passes over a branch with a gap.** A crossing must not read as a join.
 - A Follows link that no row shows is a thin line in the lane colour of the follower. It is below
   the nodes, and it can cross a line.
-- **A task node has a Link handle on each side.** A small (+) in Slate, on the line of the
-  node, 10 px from the shape. It shows on hover or focus, and hides while a drag runs.
-- **A drag from a handle draws a line in Ink to the pointer.** A node that can take the link
-  has an Ink ring under the pointer. A node that cannot has none.
+- **A task node has a Link handle on each side.** A handle is a cap in Slate, on the line of
+  the node, with a `+` at its middle. Its outer end is round. Its inner end is concave and
+  follows the shape 3 px from it, so the handles and the shape read as one pill:
+  `(+( o )+)`. It shows on hover or focus.
+- **A drag from a handle draws a curve in Slate, as wide as a lane line.** It leaves the
+  handle straight out of its side. While the drag runs, the pressed handle shows in Ink.
+- **A node that can take the link shows its landing handle in Ink**, on the opposite side, and
+  an Ink ring round its shape. The curve snaps into that handle from the side. A node that
+  cannot take the link shows neither.
 - **A hovered link draws thicker, in Ink, with a × at its middle.** The × is a 16 px quiet
   button. The link stays drawn until the world drops it.
 - A worktree box is a dashed Slate outline with a label. A worktree that can close is one chip

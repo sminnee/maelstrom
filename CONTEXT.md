@@ -1452,7 +1452,7 @@ nothing.
 _Avoid_: Wire, edge
 
 **Link handle**:
-The (+) on each side of a task node on the **Canvas**. A click opens New work on a linked task:
+The cap with a + on each side of a task node on the **Canvas**. A click opens New work on a linked task:
 on the left, a task that follows this one; on the right, a task this one follows. A drag makes a
 **Link drag**.
 _Avoid_: Anchor, port, plus button
