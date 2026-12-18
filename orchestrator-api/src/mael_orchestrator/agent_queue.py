@@ -44,11 +44,15 @@ class _Step:
 
 @dataclass(eq=False)
 class Say(_Step):
-    """One turn: an External event, or a plain turn such as a jig instruction."""
+    """One turn: an External event, or a plain turn such as a jig instruction.
+
+    ``mode`` is a permission mode the agent is set to before the turn.
+    """
 
     kind: ClassVar[str] = "say"
     turn: ExternalEvent | str
     attachments: list[dict[str, str]] | None = None
+    mode: str | None = None
 
 
 @dataclass(eq=False)

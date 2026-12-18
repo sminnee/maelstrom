@@ -198,7 +198,12 @@ from mael_domain.task_documents import (
     Presented,
     ReviewGroup,
 )
-from mael_domain.task_launch import LaunchBlocked, check_not_live, check_synced
+from mael_domain.task_launch import (
+    LaunchBlocked,
+    check_not_live,
+    check_synced,
+    open_conflict_event,
+)
 from mael_domain.task_metadata_generator import lead_with_number
 from mael_domain.task_purge import Purged
 from mael_domain.worktree import WorktreeSetup
@@ -618,6 +623,26 @@ class _Launching:
     handed_off: bool = False
     #: The launch starts a **New session**, not the task's current one.
     new_session: bool = False
+
+
+def _conflict_first(
+    spec: dict[str, Any], event: ExternalEvent | None
+) -> tuple[dict[str, Any], Say | None]:
+    """The start spec, and the turn after it, for an open that left a conflict.
+
+    The agent starts on the ``sync.failed`` event. Its own prompt, if any, is
+    a gated turn after it. A plan-mode start resolves in auto mode, since plan
+    mode cannot edit files, and goes back to plan mode for its prompt.
+    """
+    if event is None:
+        return spec, None
+    prompt = str(spec.get("prompt") or "")
+    plan = model_permission_mode(str(spec.get("mode") or "")) == "plan"
+    start = {**spec, "prompt": render_event(event)}
+    if plan:
+        start["mode"] = AUTO
+    then = Say(prompt, gated=True, mode="plan" if plan else None) if prompt else None
+    return start, then
 
 
 def _opened(setup: WorktreeSetup) -> str:
@@ -2841,6 +2866,21 @@ class Orchestrator:
         agent_id = queue.agent_id
         match step:
             case Say():
+                if step.mode is not None:
+                    refused = await self._ask_host(
+                        {"cmd": "set-mode", "id": agent_id, "mode": step.mode}
+                    )
+                    if refused:
+                        # Not sent: a plan task's prompt in auto mode could edit
+                        # files with no plan approved.
+                        log.warning(
+                            "agent %s: mode %s not set, turn not sent: %s",
+                            agent_id,
+                            step.mode,
+                            refused["error"]["message"],
+                        )
+                        step.finish(refused)
+                        return False
                 _, refusals = await self._tell_now(
                     [agent_id], step.turn, step.attachments
                 )
@@ -5527,7 +5567,8 @@ class Orchestrator:
 
         async def start_agent() -> StepOutcome:
             assert launching.setup is not None  # open_worktree ran first
-            payload = self._start_payload(spec, launching.setup.path, prompt_file)
+            start, then = _conflict_first(spec, open_conflict_event(launching.setup))
+            payload = self._start_payload(start, launching.setup.path, prompt_file)
             reply = await self.daemon.request(payload)
             agent_id = reply.get("id") if "error" not in reply else None
             if not agent_id:
@@ -5550,6 +5591,8 @@ class Orchestrator:
                 # The desk join is explicit: ``_adopt`` alone does not file an
                 # agent, only the reconcile that follows one does.
                 await self._join_desk(agent_id)
+            if then is not None:
+                self._enqueue(agent_id, then)
             return StepOutcome(messages=[f"Started {agent_id}."])
 
         return open_worktree, write_env, start_agent
