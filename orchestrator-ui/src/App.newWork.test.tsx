@@ -398,12 +398,27 @@ describe('new work', () => {
     const { server } = await renderApp();
     const form = await openNewWork(user);
     await user.type(within(form).getByLabelText('What needs doing?'), 'Read the export');
+    await attachPng(user, form);
     await user.click(within(form).getByRole('switch', { name: 'Sensitive attachments' }));
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New work' })).toBeNull());
     const create = server.requests.find((r) => r.method === 'POST' && r.path === '/api/tasks');
     expect(create?.body).toMatchObject({ sensitive: true });
+  });
+
+  it('shows the sensitive switch only once the task has an attachment', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const form = await openNewWork(user);
+    await user.type(within(form).getByLabelText('What needs doing?'), 'Read the export');
+    expect(within(form).queryByRole('switch', { name: 'Sensitive attachments' })).toBeNull();
+
+    await attachPng(user, form);
+    expect(within(form).getByRole('switch', { name: 'Sensitive attachments' })).toBeDefined();
+
+    await user.click(within(form).getByRole('button', { name: 'Remove shot.png' }));
+    expect(within(form).queryByRole('switch', { name: 'Sensitive attachments' })).toBeNull();
   });
 
   it('starts the task it creates when Start is pressed instead', async () => {
