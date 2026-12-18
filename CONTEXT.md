@@ -1451,6 +1451,22 @@ task that is left of its follower. A link that a path through unfinished tasks i
 nothing.
 _Avoid_: Wire, edge
 
+**Link handle**:
+The (+) on each side of a task node on the **Canvas**. A click opens New work on a linked task:
+on the left, a task that follows this one; on the right, a task this one follows. A drag makes a
+**Link drag**.
+_Avoid_: Anchor, port, plus button
+
+**Link drag**:
+A drag from a **Link handle** onto another task node, which writes a follows link in the
+direction of the handle.
+_Avoid_: Wire, connect
+
+**Link cut**:
+The × on a hovered **Follows link**, row piece or branch, which removes that one link from the
+follower's follows.
+_Avoid_: Disconnect, unwire
+
 **Can close row**:
 The row of chips below a **Lane** that lists each open worktree that holds no node, or only done
 nodes. Each chip names the worktree and why it can close: "#N merged", "detached" or "no task",
