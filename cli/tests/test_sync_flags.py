@@ -201,74 +201,50 @@ class TestSyncNoPush:
             patch("mael_cli.cli.resolve_context", return_value=self._ctx()),
             patch("mael_cli.cli.ensure_fetched", return_value=None),
             patch("mael_cli.cli.sync_worktree", return_value=rebased) as sync,
-            patch(
-                "mael_cli.cli.sync_worktree_with_autorepair", return_value=rebased
-            ) as sync_repair,
             patch("mael_cli.cli.rebase_worktree", return_value=rebased) as squash,
-            patch(
-                "mael_cli.cli.rebase_worktree_with_autorepair", return_value=rebased
-            ) as squash_repair,
         ):
             result = runner.invoke(cli, ["sync", "myproject.alpha", *args])
-        return result, (sync, sync_repair, squash, squash_repair)
+        return result, (sync, squash)
 
     def test_no_push_rebases_without_pushing(self):
-        result, (sync, sync_repair, squash, squash_repair) = self._run(["--no-push"])
+        result, (sync, squash) = self._run(["--no-push"])
 
         assert result.exit_code == 0, result.output
         squash.assert_called_once()
         sync.assert_not_called()
-        sync_repair.assert_not_called()
-        squash_repair.assert_not_called()
 
     def test_no_push_does_not_autosquash_by_default(self):
-        _, (_, _, squash, _) = self._run(["--no-push"])
+        _, (_, squash) = self._run(["--no-push"])
 
         _, kwargs = squash.call_args
         assert kwargs["squash"] is False
 
     def test_squash_no_push_autosquashes(self):
-        _, (_, _, squash, _) = self._run(["--squash", "--no-push"])
+        _, (_, squash) = self._run(["--squash", "--no-push"])
 
         _, kwargs = squash.call_args
         assert kwargs["squash"] is True
 
-    def test_no_push_with_autorepair_uses_the_repairing_rebase(self):
-        result, (sync, sync_repair, squash, squash_repair) = self._run(
-            ["--no-push", "--autorepair"]
-        )
-
-        assert result.exit_code == 0, result.output
-        squash_repair.assert_called_once()
-        squash.assert_not_called()
-        sync.assert_not_called()
-        sync_repair.assert_not_called()
-
     def test_pushing_stays_the_default(self):
-        result, (sync, _, squash, _) = self._run([])
+        result, (sync, squash) = self._run([])
 
         assert result.exit_code == 0, result.output
         sync.assert_called_once()
         squash.assert_not_called()
 
     def test_the_pre_push_check_runs_by_default(self):
-        _, (sync, _, _, _) = self._run([])
+        _, (sync, _) = self._run([])
 
         assert sync.call_args.kwargs["pre_push"] is True
 
     def test_skip_pre_push_reaches_the_sync(self):
-        _, (sync, _, _, _) = self._run(["--skip-pre-push"])
+        _, (sync, _) = self._run(["--skip-pre-push"])
 
         assert sync.call_args.kwargs["pre_push"] is False
 
-    def test_skip_pre_push_reaches_the_repairing_sync(self):
-        _, (_, sync_repair, _, _) = self._run(["--autorepair", "--skip-pre-push"])
-
-        assert sync_repair.call_args.kwargs["pre_push"] is False
-
     def test_no_push_with_close_is_a_usage_error(self):
         """--close deletes the remote branch, which is a push."""
-        result, (_, _, squash, _) = self._run(["--no-push", "--close"])
+        result, (_, squash) = self._run(["--no-push", "--close"])
 
         assert result.exit_code != 0
         assert "--no-push cannot be combined with --close" in result.output

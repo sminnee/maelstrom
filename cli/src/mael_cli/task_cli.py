@@ -48,6 +48,8 @@ from mael_domain.task_launch import (
     LaunchBlocked,
     check_not_live,
     check_synced,
+    conflict_first_prompt,
+    open_conflict_event,
     prepare_launch,
 )
 from mael_domain.task_table import SqliteTaskTable
@@ -253,6 +255,23 @@ def _check_trigger(
     return value
 
 
+def echo_open_conflict(message: str, *, agent: bool = True) -> None:
+    """Say that the open left a conflict, and who resolves it.
+
+    ``agent=False`` is a launch that starts no agent, so the advice is the
+    user's own.
+    """
+    click.echo(message, err=True)
+    if agent:
+        advice = "The agent resolves it with /resolve-rebase-conflicts."
+    else:
+        advice = (
+            "Resolve it with /resolve-rebase-conflicts in an agent, or run "
+            "mael sync --abort to restore the worktree."
+        )
+    click.echo(f"The rebase is still in progress. {advice}", err=True)
+
+
 async def _run_task(
     table: SqliteTaskTable,
     project: str,
@@ -351,13 +370,18 @@ async def _run_task(
             )
         except (ValueError, WorktreeError) as e:
             raise click.ClickException(str(e))
-        # Opening the worktree rebased its branch onto origin/main. If that failed,
-        # block: an unattended session must not run against stale code. The failure
-        # lands before the in-progress write below, so the task never leaves TODO.
+        # Before the in-progress write below, so a refused launch leaves the task TODO.
         try:
             check_synced(task.id, branch, result)
         except LaunchBlocked as e:
             raise click.ClickException(str(e))
+        prompt = plan.prompt
+        conflict = open_conflict_event(result)
+        if result.conflict is not None and conflict is not None:
+            echo_open_conflict(result.conflict.message)
+            prompt = conflict_first_prompt(conflict, plan.prompt, perm == "plan")
+            if perm == "plan":
+                perm = "auto"
         # A rejected push is not a failed sync: the rebase landed, so the session may
         # start. Say so anyway — the branch and its remote have diverged, and nobody
         # is watching this run to notice.
@@ -407,6 +431,7 @@ async def _run_task(
                 model=plan.model,
                 harness=ref.harness,
                 plugin_dir=core_plugin_dir(),
+                prompt=prompt if conflict is not None else None,
             ),
             cwd=result.path,
             env=session_env,
@@ -421,7 +446,7 @@ async def _run_task(
         resume=resume,
         model=plan.model,
         execute_model=plan.execute_model,
-        prompt=plan.prompt,
+        prompt=prompt,
     )
     if not started:
         # No agent started, so roll the task back to TODO — a task that never

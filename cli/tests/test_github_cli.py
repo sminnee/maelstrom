@@ -158,13 +158,6 @@ class TestGhCliRegistration:
         assert result.exit_code == 0, result.output
         return mock_create.call_args.kwargs
 
-    def test_create_pr_passes_autorepair_through(self):
-        assert self._run_create_pr(["--autorepair"])["autorepair"] is True
-
-    def test_create_pr_leaves_autorepair_off_by_default(self):
-        """A PR push must not start an agent unasked."""
-        assert self._run_create_pr([])["autorepair"] is False
-
     def test_create_pr_runs_the_pre_push_check_by_default(self):
         assert self._run_create_pr([])["pre_push"] is True
 

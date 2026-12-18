@@ -72,6 +72,21 @@ class TestAddLauncher:
         assert wait_for_install("proj", "bravo") is not None
         assert log.read_text().split() == [str(worktree)]
 
+    def test_no_install_starts_while_a_rebase_is_in_progress(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        monkeypatch.setattr(
+            "mael_cli.worktree_launcher.rebase_in_progress", lambda _: True
+        )
+        worktree = tmp_path / "proj" / "proj-bravo"
+        worktree.mkdir(parents=True)
+        (worktree / ".maelstrom.yaml").write_text('install_cmd: "pwd"\n')
+
+        with patch("mael_cli.worktree_launcher.subprocess.Popen") as popen:
+            assert start_install_async(worktree) is None
+        popen.assert_not_called()
+
     @pytest.mark.asyncio
     async def test_regular_cli_runs_in_the_prepared_worktree(self, tmp_path):
         with patch("mael_cli.worktree_launcher.subprocess.run") as run:
@@ -212,7 +227,9 @@ class TestAddLauncher:
                 terminal=True,
                 harness="daemon",
             )
-        start.assert_awaited_once_with(tmp_path, model=None, execute_model=None)
+        start.assert_awaited_once_with(
+            tmp_path, model=None, execute_model=None, prompt=""
+        )
         run.assert_not_called()
 
     @pytest.mark.asyncio

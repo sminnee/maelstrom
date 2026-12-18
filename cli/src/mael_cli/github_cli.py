@@ -84,11 +84,6 @@ def _handle_wait_for_review(cwd: Path) -> None:
 )
 @click.option("--squash", is_flag=True, help="Autosquash fixup! commits before pushing")
 @click.option(
-    "--autorepair",
-    is_flag=True,
-    help="On a conflict in the rebase before the push, run a headless Claude session (/resolve-rebase-conflicts) to resolve it and continue",
-)
-@click.option(
     "--skip-pre-push",
     is_flag=True,
     help="Push without running the project's pre_push_cmd (emergency only)",
@@ -97,7 +92,7 @@ def _handle_wait_for_review(cwd: Path) -> None:
     "--target", default=None, help="Project/worktree target for directory resolution"
 )
 async def gh_create_pr(
-    draft, wait, wait_for_review_flag, squash, autorepair, skip_pre_push, target
+    draft, wait, wait_for_review_flag, squash, skip_pre_push, target
 ):
     """Create a PR for the current worktree (or push if PR exists).
 
@@ -110,7 +105,6 @@ async def gh_create_pr(
         wait=wait,
         wait_for_review_flag=wait_for_review_flag,
         squash=squash,
-        autorepair=autorepair,
         skip_pre_push=skip_pre_push,
         target=target,
     )
@@ -122,7 +116,6 @@ async def create_pr_command(
     wait: bool = False,
     wait_for_review_flag: bool = False,
     squash: bool = False,
-    autorepair: bool = False,
     skip_pre_push: bool = False,
     target: str | None = None,
 ) -> None:
@@ -148,7 +141,6 @@ async def create_pr_command(
             draft=draft,
             task_id=task_id,
             squash=squash,
-            autorepair=autorepair,
             pre_push=not skip_pre_push,
             announce=click.echo,
         )
