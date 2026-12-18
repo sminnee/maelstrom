@@ -65,6 +65,7 @@ from mael_domain.external_event import (
     pr_events,
 )
 from mael_domain.external_event import parse as parse_external_event
+from mael_domain.external_event import render as render_event
 from mael_domain.feedback import format_controls, format_pick
 from mael_domain.github_model import PrStatus, RateLimited
 from mael_domain.integrations.errors import IntegrationError
@@ -90,6 +91,7 @@ from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir, foreman_d
 from mael_domain.state_db.migrate import open_state_db
 from mael_domain.system_info import SystemPaths
 from mael_domain.task_attachments import InMemoryTaskAttachmentTable, attachment_id
+from mael_domain.task_launch import open_conflict_event
 from mael_domain.task_metadata_generator import TaskNames
 from mael_domain.task_table import InMemoryTaskTable
 from mael_domain.worktree import CloseResult, WorktreeSetup
@@ -1992,7 +1994,7 @@ def test_the_server_answers_while_a_launch_opens_its_worktree(harness):
 
 
 @pytest.mark.parametrize("model_name", ["", "codex:sol"])
-def test_a_launch_blocked_by_a_failed_sync_leaves_the_task_todo(store, model_name):
+def test_a_launch_whose_open_could_not_fetch_leaves_the_task_todo(store, model_name):
     """A never-run Codex task has no session yet, and is still checked."""
     from mael_domain.worktree import SyncResult
 
@@ -2002,7 +2004,7 @@ def test_a_launch_blocked_by_a_failed_sync_leaves_the_task_todo(store, model_nam
         path=Path(WORKTREE_PATH),
         name="alpha",
         action="recycled",
-        sync=SyncResult(success=False, branch=branch, message="rebase conflict"),
+        sync=SyncResult(success=False, branch=branch, message="fetch failed"),
     )
 
     async def scenario():
@@ -2011,10 +2013,92 @@ def test_a_launch_blocked_by_a_failed_sync_leaves_the_task_todo(store, model_nam
 
     op = run(scenario())
     assert op["state"] == "refused"
-    assert "rebase conflict" in op["words"]
+    assert "fetch failed" in op["words"]
     assert [s["state"] for s in op["steps"]] == ["refused", "pending", "pending"]
     assert run(model.load(harness.store, PROJECT, "NORT-7")).status == "todo"
     assert not [c for c in harness.daemon.calls if c["cmd"] == "start"]
+
+
+def _conflicted_open(project, branch):
+    from mael_domain.worktree import OpenConflict, SyncResult
+
+    return WorktreeSetup(
+        path=Path(WORKTREE_PATH),
+        name="alpha",
+        action="reused",
+        sync=SyncResult(
+            success=False, branch=branch, message="CONFLICT", had_conflicts=True
+        ),
+        conflict=OpenConflict(message="CONFLICT (content): app.py", head="abc1234"),
+    )
+
+
+def _launch_on_a_conflict(harness) -> list[dict]:
+    """Launch NORT-7 onto a conflict, end the agent's first turn, and return
+    the host calls after the start."""
+
+    async def scenario():
+        async with harness.client() as api:
+            op = await operated(api, "/api/tasks/northwind/NORT-7/launch")
+            assert op["state"] == "done", op
+            await wait_until(lambda: "new1" in harness.daemon.attached)
+            harness.daemon.push("new1", end_turn())
+            await wait_until(
+                lambda: any(
+                    c["cmd"] in ("say", "set-mode") for c in harness.daemon.calls
+                )
+            )
+            await asyncio.sleep(0.05)  # a say would follow the set-mode at once
+            return harness.daemon.calls
+
+    return run(scenario())
+
+
+def test_a_launch_whose_open_left_a_conflict_starts_on_the_sync_failed_event(
+    harness,
+):
+    harness.add_task("NORT-7", command="plan-task", mode="auto", content="Do it.")
+    opened: list[WorktreeSetup] = []
+
+    def open_worktree(project, branch):
+        opened.append(_conflicted_open(project, branch))
+        return opened[-1]
+
+    harness.opener.open_worktree = open_worktree
+
+    calls = _launch_on_a_conflict(harness)
+
+    start = next(c for c in calls if c["cmd"] == "start")
+    assert start["prompt"] == render_event(open_conflict_event(opened[0]))
+    assert start["mode"] == "auto"
+    [said] = [c for c in calls if c["cmd"] == "say"]
+    assert said["text"] == "/plan-task NORT-7\n\nDo it."
+    assert not [c for c in calls if c["cmd"] == "set-mode"]
+
+
+def test_a_plan_launch_with_a_conflict_resolves_in_auto_then_plans(harness):
+    harness.add_task("NORT-7", command="plan-task", mode="plan", content="Do it.")
+    harness.opener.open_worktree = _conflicted_open
+
+    calls = _launch_on_a_conflict(harness)
+
+    start = next(c for c in calls if c["cmd"] == "start")
+    assert start["mode"] == "auto"
+    later = [c for c in calls if c["cmd"] in ("set-mode", "say")]
+    assert [(c["cmd"], c.get("mode")) for c in later] == [
+        ("set-mode", "plan"),
+        ("say", None),
+    ]
+
+
+def test_a_refused_plan_mode_holds_back_the_task_prompt(harness):
+    harness.add_task("NORT-7", command="plan-task", mode="plan", content="Do it.")
+    harness.opener.open_worktree = _conflicted_open
+    harness.daemon.replies["set-mode"] = [{"error": "no such mode"}]
+
+    calls = _launch_on_a_conflict(harness)
+
+    assert [c["cmd"] for c in calls if c["cmd"] in ("set-mode", "say")] == ["set-mode"]
 
 
 # -- the desk --
