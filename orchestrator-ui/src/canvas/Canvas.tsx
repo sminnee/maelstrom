@@ -274,6 +274,7 @@ export function Canvas() {
           usedBy={usedBy}
           onOpenWorktree={onOpenWorktree}
           link={link}
+          byId={byId}
         >
           {shownStop && (
             <NodeCard
