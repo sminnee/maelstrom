@@ -15,9 +15,10 @@ from click.testing import CliRunner
 
 from mael_cli.cli import cli, pr_display
 from mael_domain.env import EnvRefresh
+from mael_domain.external_event import parse as parse_external_event
 from mael_domain.github_model import PrState, PrStatus, PullRequestNotMergeable
 from mael_domain.project_scaffold import scaffold_files
-from mael_domain.worktree import SyncResult, WorktreeSetup
+from mael_domain.worktree import OpenConflict, SyncResult, WorktreeSetup
 from mael_domain.worktree_model import (
     CopyBackResult,
     UnclosableWorktreeError,
@@ -630,19 +631,13 @@ class TestCmdAddRecycle:
         stack.enter_context(patch("mael_domain.worktree.apply_worktree_config"))
         stack.enter_context(patch("mael_domain.worktree.run_install_cmd"))
         # An opened worktree is rebased before finalize; these mocks have no real
-        # git. A reused worktree takes the no-push variant, a new one the pushing
-        # variant, so both are stubbed.
+        # git. A reused worktree takes the no-push rebase, a new one the pushing
+        # sync, so both are stubbed.
         stack.enter_context(
-            patch(
-                "mael_domain.worktree.sync_worktree_with_autorepair",
-                return_value=_sync_result(),
-            )
+            patch("mael_domain.worktree.sync_worktree", return_value=_sync_result())
         )
         stack.enter_context(
-            patch(
-                "mael_domain.worktree.rebase_worktree_with_autorepair",
-                return_value=_sync_result(),
-            )
+            patch("mael_domain.worktree.rebase_worktree", return_value=_sync_result())
         )
         # The recycle env block stays CLI-side and derives the NATO name there too.
         stack.enter_context(
@@ -780,19 +775,13 @@ class TestCmdAddExistingBranch:
             )
         )
         # An opened worktree is rebased before finalize; these mocks have no real
-        # git. A reused worktree takes the no-push variant, a new one the pushing
-        # variant, so both are stubbed.
+        # git. A reused worktree takes the no-push rebase, a new one the pushing
+        # sync, so both are stubbed.
         stack.enter_context(
-            patch(
-                "mael_domain.worktree.sync_worktree_with_autorepair",
-                return_value=_sync_result(),
-            )
+            patch("mael_domain.worktree.sync_worktree", return_value=_sync_result())
         )
         stack.enter_context(
-            patch(
-                "mael_domain.worktree.rebase_worktree_with_autorepair",
-                return_value=_sync_result(),
-            )
+            patch("mael_domain.worktree.rebase_worktree", return_value=_sync_result())
         )
 
         mocks = {
@@ -872,6 +861,7 @@ class TestCmdAddExistingBranch:
                 model=None,
                 execute_model=None,
                 no_agent=False,
+                prompt="",
             )
             mocks["create_worktree"].assert_not_called()
             # cmd_add no longer runs install itself; the launcher owns it.
@@ -909,9 +899,9 @@ class TestCmdAddExistingBranch:
 
 
 class TestCmdAddSync:
-    """`mael add` reports the open-flow sync, and blocks the launch when it fails."""
+    """`mael add` reports the open-flow sync, and blocks the launch when it did not rebase."""
 
-    def _run(self, tmp_path, sync):
+    def _run(self, tmp_path, sync, conflict=None):
         """Invoke `mael add feat-x` with a stubbed setup carrying ``sync``."""
         from contextlib import ExitStack
 
@@ -936,6 +926,7 @@ class TestCmdAddSync:
                         name="bravo",
                         action="created",
                         sync=sync,
+                        conflict=conflict,
                     ),
                 )
             )
@@ -944,18 +935,17 @@ class TestCmdAddSync:
             result = CliRunner().invoke(cli, ["add", "feat-x"])
         return result, launch
 
-    def test_aborted_conflict_blocks_the_launch(self, tmp_path):
-        sync = _failed_sync(
-            "Autorepair did not complete the rebase; aborted and restored.",
-            had_conflicts=True,
-            aborted=True,
-        )
-        result, launch = self._run(tmp_path, sync)
+    def test_a_conflict_is_reported_and_the_launch_proceeds(self, tmp_path):
+        sync = _failed_sync("CONFLICT (content): a.py", had_conflicts=True)
+        conflict = OpenConflict(message="CONFLICT (content): a.py", head="abc1234")
+        result, launch = self._run(tmp_path, sync, conflict=conflict)
 
-        assert result.exit_code == 1
-        assert "aborted and restored" in result.output
-        assert "mael sync --autorepair" in result.output
-        launch.assert_not_called()
+        assert result.exit_code == 0, result.output
+        assert "CONFLICT (content): a.py" in result.output
+        assert "/resolve-rebase-conflicts" in result.output
+        assert "Installer: skipped while the rebase is in progress." in result.output
+        event = parse_external_event(launch.call_args.kwargs["prompt"])
+        assert event is not None and event.type == "sync.failed"
 
     def test_fetch_failure_blocks_the_launch(self, tmp_path):
         sync = _failed_sync("Failed to fetch from origin: no route")
@@ -966,16 +956,14 @@ class TestCmdAddSync:
         launch.assert_not_called()
 
     def test_successful_sync_is_reported_and_the_launch_proceeds(self, tmp_path):
-        sync = _sync_result(
-            repaired=True, pushed=True, push_message="Pushed feat-x to origin"
-        )
+        sync = _sync_result(pushed=True, push_message="Pushed feat-x to origin")
         result, launch = self._run(tmp_path, sync)
 
         assert result.exit_code == 0, result.output
         assert "Successfully rebased feat-x onto origin/main" in result.output
         assert "Pushed feat-x to origin" in result.output
-        assert "resolved by a headless Claude session" in result.output
         launch.assert_called_once()
+        assert launch.call_args.kwargs["prompt"] == ""
 
     def test_a_sync_that_never_ran_reports_nothing(self, tmp_path):
         """``sync is None`` prints nothing and never blocks."""
@@ -986,115 +974,10 @@ class TestCmdAddSync:
         launch.assert_called_once()
 
 
-class TestCmdSyncAutorepair:
-    """`mael sync --autorepair` routing and reporting."""
+class TestCmdSyncAll:
+    """`mael sync-all` sweeps each worktree."""
 
-    def _run(self, args, sync_result, tmp_path):
-        from contextlib import ExitStack
-
-        worktree_path = tmp_path / "proj-bravo"
-        worktree_path.mkdir()
-        ctx = MagicMock(project="proj", worktree="bravo", worktree_path=worktree_path)
-
-        with ExitStack() as stack:
-            stack.enter_context(patch("mael_cli.cli.resolve_context", return_value=ctx))
-            plain = stack.enter_context(patch("mael_cli.cli.sync_worktree"))
-            repair = stack.enter_context(
-                patch(
-                    "mael_cli.cli.sync_worktree_with_autorepair",
-                    return_value=sync_result,
-                )
-            )
-            plain.return_value = sync_result
-            result = CliRunner().invoke(cli, ["sync", *args])
-        return result, plain, repair
-
-    def test_flag_routes_to_the_autorepair_sync(self, tmp_path):
-        result, plain, repair = self._run(["--autorepair"], _sync_result(), tmp_path)
-
-        assert result.exit_code == 0, result.output
-        repair.assert_called_once()
-        plain.assert_not_called()
-
-    def test_without_the_flag_the_plain_sync_runs(self, tmp_path):
-        result, plain, repair = self._run([], _sync_result(), tmp_path)
-
-        assert result.exit_code == 0, result.output
-        plain.assert_called_once()
-        repair.assert_not_called()
-
-    def test_repaired_success_says_so(self, tmp_path):
-        result, _, _ = self._run(
-            ["--autorepair"], _sync_result(repaired=True), tmp_path
-        )
-
-        assert result.exit_code == 0, result.output
-        assert "resolved by a headless Claude session" in result.output
-
-    def test_failure_exits_non_zero_without_conflict_help(self, tmp_path):
-        sync = _failed_sync(
-            "Autorepair did not complete the rebase; aborted and restored.",
-            had_conflicts=True,
-            aborted=True,
-        )
-        result, _, _ = self._run(["--autorepair"], sync, tmp_path)
-
-        assert result.exit_code == 1
-        assert "aborted and restored" in result.output
-        # No mid-rebase state remains, so the manual-resolution help is not printed.
-        assert "git rebase --continue" not in result.output
-
-    def test_a_failure_that_left_a_rebase_still_prints_the_manual_help(self, tmp_path):
-        """Not every autorepair failure aborts.
-
-        A session that finished the rebase on the wrong branch leaves work for a
-        human, so the resolution steps must survive.
-        """
-        sync = _failed_sync(
-            "Autorepair finished the rebase but left the worktree on other.",
-            had_conflicts=True,
-            aborted=False,
-        )
-        result, _, _ = self._run(["--autorepair"], sync, tmp_path)
-
-        assert result.exit_code == 1
-        assert "git rebase --continue" in result.output
-
-    def test_sync_all_flag_routes_to_the_autorepair_sync(self, tmp_path):
-        """`mael sync-all --autorepair` repairs each worktree it sweeps."""
-        from contextlib import ExitStack
-
-        project_path = tmp_path / "proj"
-        wt_path = project_path / "proj-bravo"
-        wt_path.mkdir(parents=True)
-        ctx = MagicMock(project="proj", project_path=project_path)
-
-        with ExitStack() as stack:
-            stack.enter_context(patch("mael_cli.cli.resolve_context", return_value=ctx))
-            stack.enter_context(
-                patch(
-                    "mael_cli.cli.list_worktrees",
-                    return_value=[MagicMock(path=wt_path, branch="feature/work")],
-                )
-            )
-            stack.enter_context(patch("mael_cli.cli.ensure_fetched", return_value=None))
-            plain = stack.enter_context(patch("mael_cli.cli.sync_worktree"))
-            repair = stack.enter_context(
-                patch(
-                    "mael_cli.cli.sync_worktree_with_autorepair",
-                    return_value=_sync_result(repaired=True),
-                )
-            )
-            result = CliRunner().invoke(cli, ["sync-all", "--autorepair"])
-
-        assert result.exit_code == 0, result.output
-        repair.assert_called_once()
-        plain.assert_not_called()
-        assert "resolved by a headless Claude session" in result.output
-        # A sweep would run the project's pre-push check once per worktree.
-        assert repair.call_args.kwargs["pre_push"] is False
-
-    def test_sync_all_without_the_flag_uses_the_plain_sync(self, tmp_path):
+    def test_sync_all_skips_the_pre_push_check(self, tmp_path):
         from contextlib import ExitStack
 
         project_path = tmp_path / "proj"
@@ -1117,14 +1000,10 @@ class TestCmdSyncAutorepair:
                     return_value=_sync_result(),
                 )
             )
-            repair = stack.enter_context(
-                patch("mael_cli.cli.sync_worktree_with_autorepair")
-            )
             result = CliRunner().invoke(cli, ["sync-all"])
 
         assert result.exit_code == 0, result.output
         plain.assert_called_once()
-        repair.assert_not_called()
         assert plain.call_args.kwargs["pre_push"] is False
 
     def test_sync_all_sweeps_on_past_a_refused_push_then_fails(self, tmp_path):
@@ -1167,48 +1046,6 @@ class TestCmdSyncAutorepair:
         assert plain.call_count == 2
         assert "Push failed: denied" in result.stderr
         assert "All worktrees synced successfully." not in result.output
-
-    def test_the_start_of_an_autorepair_reaches_the_terminal(self, tmp_path):
-        """The model layer stays click-free, so it announces with bare print.
-
-        Ordering and wording are covered at the model layer, in test_sync_flags.
-        The one thing only this layer can show is that a non-click.echo line
-        still reaches the user through Click's output machinery.
-        """
-        from contextlib import ExitStack
-
-        worktree_path = tmp_path / "proj-bravo"
-        worktree_path.mkdir()
-        ctx = MagicMock(project="proj", worktree="bravo", worktree_path=worktree_path)
-
-        with ExitStack() as stack:
-            stack.enter_context(patch("mael_cli.cli.resolve_context", return_value=ctx))
-            # Stop after the announcement: a conflicted rebase is set up in
-            # test_sync_flags, and this asserts only that the line gets out.
-            stack.enter_context(
-                patch(
-                    "mael_domain.worktree.sync_worktree",
-                    return_value=_failed_sync(
-                        "Rebase hit conflicts", had_conflicts=True
-                    ),
-                )
-            )
-            stack.enter_context(
-                patch(
-                    "mael_domain.worktree.rebase_in_progress",
-                    return_value=True,
-                )
-            )
-            stack.enter_context(
-                patch(
-                    "mael_domain.worktree.run_resolve_rebase_session",
-                    side_effect=OSError("claude: not found"),
-                )
-            )
-            stack.enter_context(patch("mael_domain.worktree._abort_rebase"))
-            result = CliRunner().invoke(cli, ["sync", "--autorepair"])
-
-        assert "Starting autorepair" in result.output
 
 
 class TestProjectAdd:

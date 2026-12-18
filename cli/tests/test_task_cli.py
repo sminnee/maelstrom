@@ -30,8 +30,9 @@ from mael_domain.comm_store import Comm, InMemoryCommStore
 from mael_domain.context import GlobalConfig
 from mael_domain.env import EnvRefresh
 from mael_domain.session_logs import SessionLog
+from mael_domain.task_launch import open_conflict_event
 from mael_domain.task_table import InMemoryTaskTable
-from mael_domain.worktree import SyncResult, WorktreeSetup
+from mael_domain.worktree import OpenConflict, SyncResult, WorktreeSetup
 from mael_domain.worktree_model import CopyBackResult
 
 
@@ -78,6 +79,19 @@ class ThreadedCliRunner(CliRunner):
 @pytest.fixture
 def runner() -> CliRunner:
     return ThreadedCliRunner()
+
+
+def _conflicted_setup(wt_path) -> WorktreeSetup:
+    """An open whose rebase stopped on a conflict."""
+    return WorktreeSetup(
+        path=wt_path,
+        name="bravo",
+        action="created",
+        sync=SyncResult(
+            success=False, branch="feat/x", message="CONFLICT", had_conflicts=True
+        ),
+        conflict=OpenConflict(message="CONFLICT (content): a.py", head="abc1234"),
+    )
 
 
 @pytest.fixture
@@ -392,7 +406,7 @@ class TestRun:
         assert f"Left {t.id} TODO" in result.output
         assert t.id in result.output
 
-    async def test_run_blocks_and_leaves_the_task_todo_when_the_sync_fails(
+    async def test_run_blocks_and_leaves_the_task_todo_when_the_fetch_fails(
         self, runner, store, launch
     ):
         # The worktree's branch could not be rebased onto origin/main, so the
@@ -405,9 +419,7 @@ class TestRun:
             sync=SyncResult(
                 success=False,
                 branch="feat/x",
-                message="Autorepair did not complete the rebase; aborted and restored.",
-                had_conflicts=True,
-                aborted=True,
+                message="Failed to fetch from origin: no route",
             ),
         )
         t = await model.create(store, project="p", title="Plan it")
@@ -419,6 +431,51 @@ class TestRun:
         launch.session.assert_not_called()
         assert "Sync" in result.output
         assert t.id in result.output
+
+    @pytest.mark.parametrize(
+        ("mode", "launched_mode"), [("auto", "auto"), ("plan", "auto")]
+    )
+    async def test_run_with_a_conflict_launches_with_the_event_first(
+        self, runner, store, launch, monkeypatch, mode, launched_mode
+    ):
+        combined = MagicMock(return_value="the combined turn")
+        monkeypatch.setattr(task_cli, "conflict_first_prompt", combined)
+        setup = _conflicted_setup(launch.wt_path)
+        launch.setup.return_value = setup
+        t = await model.create(
+            store, project="p", title="Plan it", mode=mode, content="Do it."
+        )
+
+        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
+
+        assert result.exit_code == 0, result.output
+        assert "/resolve-rebase-conflicts" in result.output
+        stored = await model.load(store, "p", t.id)
+        assert stored.status == model.STATUS_IN_PROGRESS
+        kwargs = launch.session.call_args.kwargs
+        assert kwargs["permission_mode"] == launched_mode
+        assert kwargs["prompt"] == "the combined turn"
+        combined.assert_called_once_with(
+            open_conflict_event(setup), ANY, mode == "plan"
+        )
+
+    async def test_run_cli_with_a_conflict_puts_the_event_in_the_first_turn(
+        self, runner, store, launch, monkeypatch
+    ):
+        calls = []
+        monkeypatch.setattr(
+            task_cli, "exec_cmd", lambda cmd, **kw: calls.append(describe(cmd))
+        )
+        launch.setup.return_value = _conflicted_setup(launch.wt_path)
+        t = await model.create(store, project="p", title="Plan it", mode="plan")
+
+        result = runner.invoke(task_cli.task, ["run", t.id, "--cli"])
+
+        assert result.exit_code == 0, result.output
+        [line] = calls
+        assert "mael task prompt" not in line
+        assert "sync.failed" in line
+        assert "--permission-mode auto" in line
 
     async def test_next_run_reports_a_failed_push_but_still_launches(
         self, runner, store, launch

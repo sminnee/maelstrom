@@ -85,18 +85,13 @@ def _refuse_flags(mode: str, **flags: Any) -> None:
 )
 @click.option("--squash", is_flag=True, help="GitHub: autosquash fixup! commits first")
 @click.option(
-    "--autorepair",
-    is_flag=True,
-    help="GitHub: resolve a rebase conflict with a headless Claude session",
-)
-@click.option(
     "--skip-pre-push",
     is_flag=True,
     help="GitHub: push without the project's pre_push_cmd (emergency only)",
 )
 @click.option("--target", default=None, help="Project/worktree target")
 async def merge_submit(
-    draft, wait, wait_for_review_flag, squash, autorepair, skip_pre_push, target
+    draft, wait, wait_for_review_flag, squash, skip_pre_push, target
 ):
     """Submit the task's work to merge.
 
@@ -113,7 +108,6 @@ async def merge_submit(
             wait=wait,
             wait_for_review_flag=wait_for_review_flag,
             squash=squash,
-            autorepair=autorepair,
             skip_pre_push=skip_pre_push,
             target=target,
         )
@@ -124,7 +118,6 @@ async def merge_submit(
         wait=wait,
         wait_for_review=wait_for_review_flag,
         squash=squash,
-        autorepair=autorepair,
         skip_pre_push=skip_pre_push,
     )
     task_id = _resolve_task_id(None)

@@ -46,6 +46,7 @@ from mael_common.shell import (
 from mael_domain import install_status
 from mael_domain.config import load_config_or_default
 from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir
+from mael_domain.worktree import rebase_in_progress
 
 
 def start_install_async(worktree_path: Path) -> Path | None:
@@ -53,9 +54,12 @@ def start_install_async(worktree_path: Path) -> Path | None:
 
     Returns its log, or ``None`` without an ``install_cmd``. The installer writes
     its exit code to the install status, which ``mael env status`` shows.
+
+    A rebase in progress also returns ``None``: an open that left a conflict hands
+    the tree to the agent, and an install must not run against conflict markers.
     """
     install_cmd = load_config_or_default(worktree_path).install_cmd
-    if not install_cmd:
+    if not install_cmd or rebase_in_progress(worktree_path):
         return None
     names = install_status.names_from_path(worktree_path)
     argv = install_status.install_argv(*names, install_cmd)
@@ -148,12 +152,14 @@ async def launch_add_in_worktree(
     model: str | None = None,
     execute_model: str | None = None,
     no_agent: bool = False,
+    prompt: str = "",
 ) -> bool:
     """Start the agent or shell for a prepared ``mael add`` worktree.
 
     With no ``terminal``, ``--no-agent`` stops after the worktree, and the
     caller refuses ``--cli`` before it gets here. Otherwise ``--no-agent`` runs
-    a subshell and ``--cli`` runs the harness in this terminal.
+    a subshell and ``--cli`` runs the harness in this terminal. ``prompt`` is
+    the agent's first turn, if any.
     """
     if no_agent:
         if not terminal:
@@ -162,13 +168,13 @@ async def launch_add_in_worktree(
         return result.returncode == 0
     if harness == TRANSPORT_DAEMON:
         agent_id = await start_agent_in_worktree(
-            worktree_path, model=model, execute_model=execute_model
+            worktree_path, model=model, execute_model=execute_model, prompt=prompt
         )
         if agent_id:
             _announce_started(agent_id)
         return agent_id is not None
     result = subprocess.run(
-        build_harness_command(model=model, plugin_dir=core_plugin_dir()),
+        build_harness_command(model=model, plugin_dir=core_plugin_dir(), prompt=prompt),
         cwd=worktree_path,
     )
     return result.returncode == 0
@@ -238,8 +244,11 @@ def build_harness_command(
     model: str | None = None,
     harness: str | None = None,
     plugin_dir: Path | None = None,
+    prompt: str = "",
 ) -> list[str]:
     """Build the direct CLI command selected by ``model``.
+
+    ``prompt``, when set, is the session's first turn, as the last argument.
 
     ``harness`` remains an optional compatibility selector for callers that
     deliberately run another CLI. A model from the other prefix then supplies
@@ -265,6 +274,8 @@ def build_harness_command(
         argv += ["-c", CODEX_CORE_PLUGIN_ARG]
     if selected == HARNESS_CLAUDE and session_id:
         argv += ["--resume", session_id] if resume else ["--session-id", session_id]
+    if prompt:
+        argv.append(prompt)
     return argv
 
 
@@ -279,9 +290,27 @@ def build_task_launch_line(
     model: str | None = None,
     harness: str | None = None,
     plugin_dir: Path | None = None,
+    prompt: str | None = None,
 ) -> ShellExpr:
-    """Build a task prompt command for the CLI selected by its model."""
+    """Build a task prompt command for the CLI selected by its model.
+
+    ``prompt`` replaces ``mael task prompt``'s output, for a launch that
+    composes its own first turn.
+    """
     command_env = dict(env or {})
+    if prompt is not None:
+        return Command(
+            build_harness_command(
+                permission_mode,
+                session_id,
+                resume=resume,
+                model=model,
+                harness=harness,
+                plugin_dir=plugin_dir,
+                prompt=prompt,
+            ),
+            env=command_env,
+        )
     prompt_argv = ["mael", "task", "prompt", task_id, "--project", project]
     harness_argv = build_harness_command(
         permission_mode,

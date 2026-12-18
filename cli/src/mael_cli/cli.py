@@ -27,6 +27,7 @@ from mael_domain.context import (
     resolve_context,
     validate_project_name,
 )
+from mael_domain.external_event import render as render_event
 from mael_domain.github import create_project_repo, wait_for_merge
 from mael_domain.github_model import GitHubError, PrState, PrStatus
 from mael_domain.list_all import session_display
@@ -35,20 +36,19 @@ from mael_domain.ports import get_app_url
 from mael_domain.project_host_check import check_project_host
 from mael_domain.protocol import Project, Worktree
 from mael_domain.state_db.types import StateDbError
+from mael_domain.task_launch import open_conflict_event
 from mael_domain.worktree import (
     FETCH_ERRORS,
-    SyncResult,
     UpdateMainResult,
+    WorktreeSetup,
     add_project,
     create_worktree,
     ensure_fetched,
     get_worktree_dirty_files,
     list_worktrees,
     rebase_worktree,
-    rebase_worktree_with_autorepair,
     setup_worktree_for_branch,
     sync_worktree,
-    sync_worktree_with_autorepair,
     tidy_branches,
 )
 from mael_domain.worktree_close import (
@@ -61,7 +61,6 @@ from mael_domain.worktree_model import (
     MAIN_BRANCH,
     MAIN_WORKTREE_FOLDER,
     ORIGIN_MAIN,
-    REPAIRED_MESSAGE,
     WorktreeError,
     extract_project_name,
     extract_worktree_name_from_folder,
@@ -98,7 +97,7 @@ from .session_cli import session as session_cli
 from .table_cli import draw_table
 from .task_cli import _harness_options as _harness_flags
 from .task_cli import _table as task_table
-from .task_cli import resolve_harness_or_fail
+from .task_cli import echo_open_conflict, resolve_harness_or_fail
 from .task_cli import task as task_cli
 from .wiki_cli import wiki as wiki_cli
 from .worktree_launcher import (
@@ -123,9 +122,17 @@ async def _finish_add(
     execute_model: str | None,
     open_editor: bool,
     no_agent: bool,
+    prompt: str = "",
+    conflict: bool = False,
 ) -> None:
-    """Start the installer, then the prepared worktree's agent or shell."""
-    if log := start_install_async(worktree_path):
+    """Start the installer, then the prepared worktree's agent or shell.
+
+    ``prompt`` is the agent's first turn, if any. ``conflict`` is an open that
+    left its rebase in progress, so the installer waits for the resolve.
+    """
+    if conflict:
+        click.echo("Installer: skipped while the rebase is in progress.")
+    elif log := start_install_async(worktree_path):
         click.echo(f"Installer: started in the background. Log: {log}")
     else:
         click.echo("Installer: no install command configured.")
@@ -145,34 +152,29 @@ async def _finish_add(
         model=model,
         execute_model=execute_model,
         no_agent=no_agent,
+        prompt=prompt,
     ):
         raise click.ClickException("the selected worktree surface did not start")
 
 
-def _report_open_sync(sync: SyncResult | None) -> None:
+def _report_open_sync(setup: WorktreeSetup, *, agent: bool) -> None:
     """Echo the result of the sync that ran when a worktree was opened.
 
-    ``None`` means no sync ran, so there is nothing to say. A failure exits
-    non-zero: the caller must not launch a session onto code that was never
-    rebased.
+    ``setup.sync`` is ``None`` when no sync ran, so there is nothing to say. A
+    conflict is reported and stays in progress; ``agent`` says whether the add
+    starts an agent to resolve it. Any other failure exits non-zero: the caller
+    must not launch a session onto code that was never rebased.
     """
+    sync = setup.sync
     if sync is None:
         return
-
+    if setup.conflict is not None:
+        echo_open_conflict(setup.conflict.message, agent=agent)
+        return
     if not sync.success:
-        if sync.had_conflicts:
-            click.echo(sync.message, err=True)
-            click.echo(
-                "Resolve them by running `mael sync --autorepair` in the worktree, "
-                "or rebase by hand.",
-                err=True,
-            )
-            raise SystemExit(1)
         raise click.ClickException(f"Sync failed: {sync.message}")
 
     click.echo(sync.message)
-    if sync.repaired:
-        click.echo(REPAIRED_MESSAGE)
     if sync.push_message:
         # A rejected push still leaves a usable worktree, so the launch goes
         # ahead — but the branch and its remote have diverged, which is a
@@ -499,9 +501,8 @@ async def cmd_add(
         click.echo(f"Worktree created at: {worktree_path}")
         click.echo(f"  → {ctx.project}/{wt_name} (created)")
 
-    # Opening a worktree rebases its branch onto origin/main first. A failed sync
-    # blocks the launch: a session must never start on unrebased code.
-    _report_open_sync(result.sync)
+    _report_open_sync(result, agent=not (no_agent or open))
+    conflict = open_conflict_event(result)
 
     if result.rebuilds_env:
         refresh_worktree_env(
@@ -525,6 +526,8 @@ async def cmd_add(
         execute_model=execute_model,
         open_editor=open,
         no_agent=no_agent,
+        prompt=render_event(conflict) if conflict is not None else "",
+        conflict=conflict is not None,
     )
 
 
@@ -868,23 +871,15 @@ def _echo_main_update(update: UpdateMainResult | None, indent: str = "") -> None
     help="Rebase only; leave the remote branch alone",
 )
 @click.option(
-    "--autorepair",
-    is_flag=True,
-    help="On rebase conflict, run a headless Claude session "
-    "(/resolve-rebase-conflicts) to resolve and continue",
-)
-@click.option(
     "--skip-pre-push",
     is_flag=True,
     help="Push without running the project's pre_push_cmd (emergency only)",
 )
-def cmd_sync(target, squash, abort, close, no_push, autorepair, skip_pre_push):
+def cmd_sync(target, squash, abort, close, no_push, skip_pre_push):
     """Rebase worktree against origin/main.
 
-    With --autorepair, a rebase conflict starts a headless Claude session that
-    resolves it and continues the rebase. This supersedes --abort: an autorepair
-    failure aborts and restores the worktree, except where the session finished
-    the rebase on another branch and there is nothing to abort.
+    A conflict leaves the rebase in progress, for an agent to resolve with
+    /resolve-rebase-conflicts. --abort restores the worktree instead.
 
     With --no-push the branch is rebased and left unpushed, so the remote keeps
     the history it has. Use it when something else may be working in the
@@ -924,25 +919,10 @@ def cmd_sync(target, squash, abort, close, no_push, autorepair, skip_pre_push):
     except FETCH_ERRORS:
         pass
     if no_push:
-        if autorepair:
-            result = rebase_worktree_with_autorepair(
-                worktree_path,
-                squash=squash,
-                announce=click.echo,
-            )
-        else:
-            result = rebase_worktree(
-                worktree_path,
-                squash=squash,
-                abort_on_conflict=abort,
-            )
-    elif autorepair:
-        result = sync_worktree_with_autorepair(
+        result = rebase_worktree(
             worktree_path,
             squash=squash,
-            close_if_empty=close,
-            pre_push=not skip_pre_push,
-            announce=click.echo,
+            abort_on_conflict=abort,
         )
     else:
         result = sync_worktree(
@@ -958,8 +938,6 @@ def cmd_sync(target, squash, abort, close, no_push, autorepair, skip_pre_push):
             click.echo(result.message)
             return
         click.echo(result.message)
-        if result.repaired:
-            click.echo(REPAIRED_MESSAGE)
         if result.push_failed:
             click.echo(result.push_message, err=True)
             raise SystemExit(1)
@@ -970,10 +948,8 @@ def cmd_sync(target, squash, abort, close, no_push, autorepair, skip_pre_push):
             tell_pr_changed(ctx.project, result.branch)
         return
 
-    # Handle conflicts. An aborted rebase is restored, so the manual-resolution
-    # help would name a rebase that is no longer there — that covers most
-    # autorepair failures. A repair that failed without aborting, by landing on
-    # the wrong branch, still needs the help.
+    # Handle conflicts. An aborted rebase (--abort) is restored, so the
+    # manual-resolution help would name a rebase that is no longer there.
     if result.had_conflicts:
         if result.aborted:
             click.echo(result.message, err=True)
@@ -1178,18 +1154,10 @@ async def cmd_close(targets, wait, timeout, interval, force, discard, trash):
 
 @cli.command("sync-all")
 @click.argument("project", required=False, default=None)
-@click.option(
-    "--autorepair",
-    is_flag=True,
-    help="On rebase conflict, run a headless Claude session "
-    "(/resolve-rebase-conflicts) to resolve it and continue",
-)
-def cmd_sync_all(project, autorepair):
+def cmd_sync_all(project):
     """Sync all worktrees in a project against their bases.
 
-    With --autorepair, a rebase conflict starts a headless Claude session that
-    resolves it and continues the rebase. One session runs per conflicting
-    worktree, in turn.
+    A conflict stops the sweep and leaves that rebase in progress.
     """
     try:
         ctx = resolve_context(
@@ -1242,20 +1210,10 @@ def cmd_sync_all(project, autorepair):
         )
         click.echo(f"Syncing {display_name} ({wt.branch})...")
         # No pre-push check: a sweep would run it once per worktree.
-        if autorepair:
-            result = sync_worktree_with_autorepair(
-                wt.path,
-                max_age=math.inf,
-                pre_push=False,
-                announce=click.echo,
-            )
-        else:
-            result = sync_worktree(wt.path, max_age=math.inf, pre_push=False)
+        result = sync_worktree(wt.path, max_age=math.inf, pre_push=False)
 
         if result.success:
             click.echo(f"  {result.message}")
-            if result.repaired:
-                click.echo(f"  {REPAIRED_MESSAGE}")
             if result.push_message:
                 click.echo(f"  {result.push_message}", err=result.push_failed)
             if result.push_failed:
@@ -1264,13 +1222,6 @@ def cmd_sync_all(project, autorepair):
                 tell_pr_changed(project_name, result.branch)
             click.echo()
             continue
-
-        # An aborted rebase is restored, so the manual-resolution steps would
-        # name a rebase that is no longer there. A repair that failed without
-        # aborting still leaves the worktree needing hands-on work.
-        if result.aborted:
-            click.echo(f"  {result.message}", err=True)
-            raise SystemExit(1)
 
         # Handle failure - stop immediately
         if result.had_conflicts:
@@ -1283,7 +1234,8 @@ def cmd_sync_all(project, autorepair):
                     f"  git log {result.merge_base}..{result.upstream_head} --oneline"
                 )
             click.echo()
-            click.echo("To resolve conflicts:")
+            click.echo("To resolve conflicts, run /resolve-rebase-conflicts there,")
+            click.echo("or by hand:")
             click.echo(f"  cd {wt.path}")
             click.echo("  git status")
             click.echo("  # edit files to resolve conflicts")
