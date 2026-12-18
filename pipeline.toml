@@ -138,6 +138,13 @@ paths = [
 ]
 
 # A change to how CI runs reruns every gate.
+# What .github/workflows/deploy.yml publishes, and how. Its `changes` job reads `site-deploy-touched`:
+# a push to main that touches this tag builds and publishes the Site.
+[site-deploy]
+paths = [".github/workflows/deploy.yml"]
+depends = "site-gate-inputs"
+touched = true
+
 [ci-inputs]
 paths = ["pipeline.toml", ".github/workflows/test.yml"]
 

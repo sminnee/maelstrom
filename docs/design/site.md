@@ -143,10 +143,10 @@ the site never forks them.
   are in it, and checks each internal link, picture source and fragment.
 - **A relative link in a doc to a file that does not exist fails the build.** See
   `site/README.md`, "The docs pages".
+- **Each push to `main` publishes it.** See `site/README.md`, "Publish it". The `aws-infra`
+  project owns the bucket, CloudFront, the certificate and DNS.
 
 ## Out of scope
 
-- The hosting: the S3 bucket, CloudFront, the certificate, DNS and the deploy step. A later
-  task in the `aws-infra` project does it.
 - Analytics, a blog, a newsletter form and search.
 - Motion of the mark.

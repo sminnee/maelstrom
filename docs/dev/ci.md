@@ -137,6 +137,10 @@ tagged.
 by hand on `main`. See "The package is released on its own" in
 [orchestrator-ui.md](orchestrator-ui.md).
 
+`.github/workflows/deploy.yml` publishes the Site on each push to `main` that changes it. The
+`site-deploy` tag in `pipeline.toml` says which files change it. See
+"Publish it" in [`site/README.md`](../../site/README.md).
+
 A bundle's requirements come from `uv.lock`, and its wheels install with `--no-deps`. So each CI
 job runs `uv sync --locked`, and a `pyproject.toml` change without `uv lock` fails CI.
 
