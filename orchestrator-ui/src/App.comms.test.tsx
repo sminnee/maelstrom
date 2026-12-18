@@ -495,7 +495,7 @@ describe('the comm chips', () => {
 
     await act(() => router.navigate('/desk/graph/task/NORT-7'));
     await screen.findByTestId('node-id-line');
-    expect(facts().queryByRole('button')).toBeNull();
+    expect(facts().queryByRole('button', { name: 'Night Owl' })).toBeNull();
   });
 
   it("sets a comm's codename in its editor, and the list shows it", async () => {

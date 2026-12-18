@@ -59,6 +59,10 @@ export const showsProject = (filters: Filters) => !filters.project;
 /** The Search text as it matches: trimmed, lower case. Empty means no search. */
 const needleOf = (filters: Filters) => filters.text.trim().toLowerCase();
 
+/** Whether the Search, as it matches, is `text`. */
+export const searchIs = (filters: Filters, text: string) =>
+  needleOf(filters) === text.toLowerCase();
+
 /** Whether a Search is in force. */
 export const searching = (filters: Filters) => needleOf(filters) !== '';
 
