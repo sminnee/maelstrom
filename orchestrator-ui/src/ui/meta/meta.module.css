@@ -8,6 +8,28 @@
   color: var(--code-number);
   white-space: nowrap;
 }
+/* The toggle id: the look of the id, with no button chrome. */
+button.taskId {
+  margin: 0;
+  padding: 0 var(--u-half);
+  margin-inline: calc(var(--u-half) * -1);
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+button.taskId:hover {
+  background: var(--bg-hover);
+  text-decoration: underline;
+}
+button.taskId:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+button.taskId[aria-pressed='true'] {
+  color: var(--ground);
+  background: var(--code-number);
+}
 .worktree {
   display: inline-block;
   flex: none;

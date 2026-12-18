@@ -43,6 +43,14 @@ export const Key: Story = () => (
   </div>
 );
 
+/** The task id of an expanded card: a toggle of the Search, off and on. */
+export const TaskIdToggle: Story = () => (
+  <div style={{ ...row, padding: 'var(--u-3)' }}>
+    <TaskId id="zcxi" onToggle={() => {}} />
+    <TaskId id="zcxi" pressed onToggle={() => {}} />
+  </div>
+);
+
 /** The status and state column of the task list: a quiet task, a working one, an attention item. */
 export const StatusAndState: Story = () => (
   <div style={{ display: 'grid', gap: 'var(--u)', padding: 'var(--u-3)', width: 320 }}>
