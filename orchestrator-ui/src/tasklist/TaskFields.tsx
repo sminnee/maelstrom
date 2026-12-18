@@ -10,7 +10,7 @@ import type { PermissionMode } from '../protocol/modes';
 import { MODES } from '../protocol/modes';
 import { UNSET_MODEL, MODELS, EXECUTE_MODELS } from '../protocol/models';
 import { KNOWN_COMMANDS } from '../protocol/phase';
-import { withoutRef, type Attachment } from '../api/attachments';
+import { hasAttachmentRef, withoutRef, type Attachment } from '../api/attachments';
 import { followsAfterConnect, followsAfterDisconnect } from '../selectors/follows';
 import { AttachField } from '../ui/AttachField';
 import { ComboBox, type ComboOption } from '../ui/ComboBox';
@@ -201,7 +201,12 @@ export function TaskContentField({
   );
 }
 
-/** Whether the task is sensitive: the switch under the content that holds its attachments. */
+/**
+ * Whether the task is sensitive: the switch under the content that holds its attachments.
+ *
+ * It shows only when the content holds an attachment ref, or when the task is already
+ * sensitive, so the user can turn the flag off. Removing the last attachment does not reset it.
+ */
 export function TaskSensitiveField({
   draft,
   onChange,
@@ -209,6 +214,7 @@ export function TaskSensitiveField({
   draft: TaskDraft;
   onChange: (patch: Partial<TaskDraft>) => void;
 }) {
+  if (!draft.sensitive && !hasAttachmentRef(draft.content)) return null;
   return (
     <div className={styles.sensitive}>
       <Toggle

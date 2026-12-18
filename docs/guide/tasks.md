@@ -170,7 +170,8 @@ Mark a task sensitive when its attachments hold data you must not keep, such as 
 mael task add "Read the export" --sensitive
 ```
 
-In the orchestrator UI, the switch is **Sensitive attachments**. Maelstrom deletes the task's
+In the orchestrator UI, the switch is **Sensitive attachments**. It shows under the content once
+the task has an attachment, or when the task is already sensitive. Maelstrom deletes the task's
 attachments and session transcripts after the task is done or cancelled and its agent has ended.
 This cannot be undone.
 

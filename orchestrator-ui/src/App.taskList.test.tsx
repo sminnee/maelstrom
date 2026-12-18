@@ -284,6 +284,26 @@ describe('the task list', () => {
     expect(within(editor).getByRole('radio', { name: 'High' })).not.toBeChecked();
   });
 
+  it('shows the sensitive switch in the editor for a sensitive task with no attachment', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    // NORT-9's content holds no attachment ref.
+    server.world.tasks['NORT-9']!.sensitive = true;
+    await goToList(user);
+    const editor = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    expect(within(editor).getByRole('switch', { name: 'Sensitive attachments' })).toBeChecked();
+  });
+
+  it('shows the sensitive switch in the editor for an attachment an earlier session made', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp();
+    // The stored content holds the token, not the URL the editor shows.
+    server.world.tasks['NORT-9']!.content = 'See ![shot.png]({{MAEL_TASK_DIR}}/images/b1/shot.png)';
+    await goToList(user);
+    const editor = await openForEditing(user, 'NORT-9', 'Migrate to Postgres 16');
+    expect(within(editor).getByRole('switch', { name: 'Sensitive attachments' })).not.toBeChecked();
+  });
+
   it("offers the project's task skills, and reads a held skill pair as the skill", async () => {
     const user = userEvent.setup();
     const { server } = await renderApp();
