@@ -70,8 +70,8 @@ cmd = "pnpm --dir vite-plugin-mael-jig test"
 [gate.jig.smoke]
 cmd = "pnpm --dir vite-plugin-mael-jig smoke"
 
-# The public site: its own package. `test` runs the tests of the link check and of
-# `lib/docs.mjs`;
+# The public site: its own package. `test` runs the tests of the link check, of
+# `lib/docs.mjs` and of the Viewer-request function;
 # `build` builds the site and runs the link check on `site/dist/`.
 [gate.site]
 scope = ["site-gate-inputs", "ci-inputs"]

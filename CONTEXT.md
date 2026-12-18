@@ -1986,3 +1986,8 @@ How a reader meets maelstrom before an install. See [`docs/design/site.md`](docs
 The public site at `maelstrom.sminn.ee`, built from `site/` into plain files. It uses the brand of
 the orchestrator UI, and its `site` service serves it in a worktree.
 _Avoid_: website, landing page, marketing site
+
+**Viewer-request function**:
+The CloudFront Function that runs on each request to the Site. It maps a page URL to the page's
+`index.html`. Its code is `site/edge/viewer-request.js`, and each deploy publishes it.
+_Avoid_: edge function, rewrite rule
