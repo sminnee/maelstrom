@@ -496,6 +496,35 @@ class TestServicesConfig:
         config = MaelstromConfig.from_dict(data)
         assert config.services[0].shared is False
 
+    def test_parse_secrets(self):
+        """secrets: lists the Secret names a service gets; the config collects them."""
+        data = {
+            "services": {
+                "api": {"command": "serve", "secrets": ["STRIPE_KEY", "DB_PASSWORD"]},
+                "worker": {"command": "work", "secrets": ["DB_PASSWORD"]},
+                "web": {"command": "web"},
+            }
+        }
+        config = MaelstromConfig.from_dict(data)
+        assert config.services[0].secrets == ["STRIPE_KEY", "DB_PASSWORD"]
+        assert config.declared_secrets() == ["STRIPE_KEY", "DB_PASSWORD"]
+        assert config.has_declared_secrets is True
+
+    def test_secrets_defaults_empty(self):
+        """A service with no secrets: key declares none."""
+        config = MaelstromConfig.from_dict({"services": {"w": {"command": "serve"}}})
+        assert config.services[0].secrets == []
+        assert config.has_declared_secrets is False
+
+    @pytest.mark.parametrize(
+        "secrets", ["STRIPE_KEY", ["STRIPE-KEY"], [1], {"STRIPE_KEY": "x"}]
+    )
+    def test_secrets_must_be_a_list_of_secret_names(self, secrets):
+        """A secrets: value that is not a list of Secret names fails, naming the service."""
+        data = {"services": {"api": {"command": "serve", "secrets": secrets}}}
+        with pytest.raises(ValueError, match="'api'.*secrets"):
+            MaelstromConfig.from_dict(data)
+
     def test_parse_optional_service(self):
         """optional: true parses onto the service."""
         data = {"services": {"ladle": {"command": "ladle serve", "optional": True}}}

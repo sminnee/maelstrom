@@ -8,9 +8,9 @@ import os
 import signal
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from string import Template
 from subprocess import DEVNULL, STDOUT, Popen
@@ -29,6 +29,7 @@ from .install_status import log_dir, wait_for_install
 from .live_feedback_key import sign
 from .notebook_root import NotebookRootUnset
 from .protocol import EnvStateName
+from .secrets import SecretResolver
 from .services import (
     ENGINES,
     build_command_service,
@@ -76,6 +77,10 @@ class ResolvedService:
     container_name: str | None = None
     host_var: str | None = None
     env: dict[str, str] = field(default_factory=dict)
+    # The Secret names the service declares, and their values once a start
+    # resolves them. The values never reach a state file.
+    secrets: list[str] = field(default_factory=list)
+    secret_values: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -228,6 +233,7 @@ def _resolve_service_def(svc: ServiceDef, project: str) -> ResolvedService:
             container_name=cname,
             host_var=svc.host_var,
             env=dict(svc.env),
+            secrets=list(svc.secrets),
         )
     return ResolvedService(
         name=svc.name,
@@ -235,6 +241,7 @@ def _resolve_service_def(svc: ServiceDef, project: str) -> ResolvedService:
         shared=svc.shared,
         optional=svc.optional,
         env=dict(svc.env),
+        secrets=list(svc.secrets),
     )
 
 
@@ -446,7 +453,15 @@ def _signed_feedback_url(url: str, service: str) -> str:
         return _with_query(url, service=service)
 
 
-def build_service_env(worktree_path: Path) -> dict[str, str]:
+#: What a Service the orchestrator server starts does not inherit from the
+#: server: the roots name the server's own notebook and agents, and a dev
+#: orchestrator or daemon must name its own in its ``.env``.
+SERVER_ROOT_ENV = ("MAEL_NOTEBOOK_ROOT", "MAEL_AGENT_ROOT", "MAEL_PRODUCTION")
+
+
+def build_service_env(
+    worktree_path: Path, *, withheld: Iterable[str] = (), server: bool = False
+) -> dict[str, str]:
     """Build the environment dict for spawned services.
 
     Starts with the current process environment, minus the variables no child
@@ -455,6 +470,11 @@ def build_service_env(worktree_path: Path) -> dict[str, str]:
     over both: it can restore a stripped variable, and an empty
     ``MAEL_FEEDBACK_URL`` switches **Live feedback** off.
 
+    ``withheld`` names the project's Declared secrets: none is in the result,
+    from the ``.env`` or the process. Each Service adds its own values at its
+    spawn. ``server`` drops :data:`SERVER_ROOT_ENV` from the process before
+    the ``.env`` overlay, so only the ``.env`` can name them.
+
     The dev variables go in beneath the ``.env``, so a ``.env`` written before
     one of them existed still expands ``${DEV_SCHEME}`` in a service's ``env:``.
     The certificate paths go only with ``DEV_SCHEME=https``. A ``.env`` written
@@ -462,6 +482,9 @@ def build_service_env(worktree_path: Path) -> dict[str, str]:
     filled-in paths would serve TLS to clients that dial plain HTTP.
     """
     env = sanitise_child_env(os.environ)
+    if server:
+        for key in SERVER_ROOT_ENV:
+            env.pop(key, None)
     env.update(dev_env_vars())
     # The URL names a worktree and a service, so an inherited one names
     # another's: a `mael env start` run from inside a service would pass it on.
@@ -473,7 +496,102 @@ def build_service_env(worktree_path: Path) -> dict[str, str]:
     if env.get("DEV_SCHEME") != "https":
         for key in TLS_ENV_VARS:
             env.pop(key, None)
+    for key in withheld:
+        env.pop(key, None)
     return env
+
+
+class ServerStartsSecrets(RuntimeError):
+    """A start with no resolver, of a Service that declares secrets."""
+
+    def __init__(self, services: list[str]) -> None:
+        super().__init__(
+            f"{', '.join(services)} declare secrets, so the orchestrator server "
+            "starts them. Run `mael env start`, or start them from the UI."
+        )
+
+
+def resolve_service_secrets(
+    services: list[ResolvedService], project: str, secrets: SecretResolver | None
+) -> dict[str, dict[str, str]]:
+    """The values of each Service's Declared secrets, by Service name.
+
+    One resolve covers every name, so one refusal names each missing secret.
+
+    Raises:
+        ServerStartsSecrets: A Service declares secrets and ``secrets`` is ``None``.
+        SecretError: The store is locked, or a secret has no value.
+    """
+    declaring = [s for s in services if s.secrets]
+    if not declaring:
+        return {}
+    if secrets is None:
+        raise ServerStartsSecrets([s.name for s in declaring])
+    values = secrets(
+        list(dict.fromkeys(n for s in declaring for n in s.secrets)), project
+    )
+    return {s.name: {n: values[n] for n in s.secrets} for s in declaring}
+
+
+def check_secrets(
+    store: EnvStore,
+    worktree_path: Path,
+    project: str,
+    services: list[str] | None,
+    secrets: SecretResolver | None,
+) -> None:
+    """Refuse as the start after a restart's stop of ``services`` would, and change nothing.
+
+    A restart calls it before its stop, so a missing secret never leaves the
+    environment down.
+
+    Raises:
+        ServerStartsSecrets, SecretError: As :func:`resolve_service_secrets`.
+    """
+    # Lenient: a restart must still stop a service that a pull renamed, and
+    # the start after it makes the refusal.
+    local, shared = _start_selection(worktree_path, project, services, strict=False)
+    if services is not None and not any(s.name in services for s in shared):
+        # A named restart keeps its shared subscription, so a live shared
+        # Service stays up and needs no secret.
+        shared = _not_live_shared(store, project, shared)
+    resolve_service_secrets(local + shared, project, secrets)
+
+
+def _not_live_shared(
+    store: EnvStore, project: str, shared: list[ResolvedService]
+) -> list[ResolvedService]:
+    """The shared Services of ``shared`` that do not run, so a start spawns them."""
+    state = load_shared_state(store, project)
+    if state is None:
+        return shared
+    live = {s.name for s in state.services if is_service_alive(s.pid)}
+    return [s for s in shared if s.name not in live]
+
+
+def _start_selection(
+    worktree_path: Path, project: str, names: list[str] | None, *, strict: bool
+) -> tuple[list[ResolvedService], list[ResolvedService]]:
+    """The local and the shared Services that a start of ``names`` brings up.
+
+    A named request that holds no shared service still gets the project's
+    shared services, so the named service can reach the database. ``strict``
+    refuses an undeclared name as :func:`get_services` does; without it, an
+    undeclared name selects nothing.
+    """
+    if strict:
+        selected = get_services(worktree_path, project, names=names)
+    else:
+        selected = [
+            _resolve_service_def(svc, project)
+            for svc in load_config_or_default(worktree_path).services
+            if (svc.name in names if names is not None else not svc.optional)
+        ]
+    local = [s for s in selected if not s.shared]
+    shared = [s for s in selected if s.shared]
+    if names is not None and not shared:
+        shared = [s for s in get_services(worktree_path, project) if s.shared]
+    return local, shared
 
 
 def is_service_alive(pid: int) -> bool:
@@ -634,8 +752,14 @@ def _spawn_services(
                 env["MAEL_FEEDBACK_URL"], svc.name
             )
         if svc.env:
-            expanded = {k: Template(v).safe_substitute(env) for k, v in svc.env.items()}
+            # The secrets too, so ``URL: x://u:${PASSWORD}@h`` composes one.
+            scope = {**env, **svc.secret_values}
+            expanded = {
+                k: Template(v).safe_substitute(scope) for k, v in svc.env.items()
+            }
             svc_env = {**svc_env, **expanded}
+        # After the env: merge, so a Service's env: cannot override a secret.
+        svc_env.update(svc.secret_values)
         log_file = log_dir / f"{svc.name}.log"
         _roll_over_if_large(log_file)
         # Appended, not truncated: a service is usually restarted right after
@@ -869,6 +993,12 @@ def _should_install(
     return services is None or status is None or not status.passed
 
 
+def _with_secrets(
+    svc: ResolvedService, values: dict[str, dict[str, str]]
+) -> ResolvedService:
+    return replace(svc, secret_values=values[svc.name]) if svc.name in values else svc
+
+
 def start_env(
     store: EnvStore,
     project: str,
@@ -878,6 +1008,7 @@ def start_env(
     skip_install: bool | None = None,
     services: list[str] | None = None,
     runner: ContainerRunner = _default_container_runner,
+    secrets: SecretResolver | None = None,
 ) -> EnvState:
     """Start services for a worktree environment.
 
@@ -901,7 +1032,16 @@ def start_env(
     ``runner`` is the container-CLI invoker used for ``container inspect`` VM-IP
     discovery; tests inject a fake.
 
+    ``secrets`` resolves the Declared secrets; the orchestrator server passes
+    its vault's. Each Service gets its own, and no other Service gets a
+    declared name. A resolver makes the start a server start: see
+    :data:`SERVER_ROOT_ENV`.
+
     Raises:
+        ServerStartsSecrets: If a Service to start declares secrets and there
+            is no resolver. Nothing starts.
+        SecretError: If the store is locked or a secret has no value. Nothing
+            starts.
         RuntimeError: If the project defines no services.
         ValueError: If a named service is not declared.
         TimeoutError: If an apple-container host var never resolves (start aborts).
@@ -912,15 +1052,9 @@ def start_env(
     ensure_configured_dev_cert()
     cleanup_stale_env(store, project, worktree)
 
-    all_services = get_services(worktree_path, project, names=services)
-    local_services = [s for s in all_services if not s.shared]
-    shared_services = [s for s in all_services if s.shared]
-
-    if services is not None and not shared_services:
-        # A named request holding no shared service still needs the project's
-        # shared services up, so the named service can reach the database.
-        declared = get_services(worktree_path, project)
-        shared_services = [s for s in declared if s.shared]
+    local_services, shared_services = _start_selection(
+        worktree_path, project, services, strict=True
+    )
 
     # A start reconciles rather than refuses: whatever is already up is left
     # alone and the rest is started, so running it twice is harmless.
@@ -934,10 +1068,24 @@ def start_env(
     }
     local_services = [s for s in local_services if s.name not in running]
 
+    # Before the install and each spawn: one refusal names each missing secret.
+    # A shared Service that runs already is only subscribed to: it needs none.
+    values = resolve_service_secrets(
+        local_services + _not_live_shared(store, project, shared_services),
+        project,
+        secrets,
+    )
+    local_services = [_with_secrets(s, values) for s in local_services]
+    shared_services = [_with_secrets(s, values) for s in shared_services]
+
     if _should_install(skip_install, services, project, worktree):
         run_install_cmd(worktree_path, (project, worktree))
 
-    env = build_service_env(worktree_path)
+    env = build_service_env(
+        worktree_path,
+        withheld=load_config_or_default(worktree_path).declared_secrets(),
+        server=secrets is not None,
+    )
     now = now_iso()
 
     # Handle shared services (populates env with any shared host vars)
@@ -1329,6 +1477,8 @@ def refresh_env(
     worktree_path: Path,
     *,
     force_restart: bool = False,
+    secrets: SecretResolver | None = None,
+    restart: Callable[[], list[str]] | None = None,
 ) -> EnvRefresh:
     """Rebuild a worktree's ``.env`` from the parent template.
 
@@ -1336,6 +1486,10 @@ def refresh_env(
     Running services restart only when the content changed: a reopen that
     changes nothing must not bounce a running env. ``force_restart`` restarts
     them anyway, for an explicit ``mael env reset``.
+
+    ``secrets`` goes to the restart. ``restart`` replaces it: the CLI passes a
+    restart on the orchestrator server for an environment that declares
+    secrets. Its lines are the stop messages, and there is no new state.
 
     Raises:
         RestartFailed: If the services stopped and could not start again.
@@ -1352,8 +1506,12 @@ def refresh_env(
     if not any(is_service_alive(s.pid) for s in state.services):
         return EnvRefresh(copy_back, changed)
 
+    if restart is not None:
+        return EnvRefresh(copy_back, changed, restart())
     # stop_env reads no .env, so stopping after the rewrite is safe.
-    stop_messages, new_state = restart_services(store, project, worktree, worktree_path)
+    stop_messages, new_state = restart_services(
+        store, project, worktree, worktree_path, secrets=secrets
+    )
     return EnvRefresh(copy_back, changed, stop_messages, new_state)
 
 
@@ -1376,6 +1534,7 @@ def restart_services(
     services: list[str] | None = None,
     *,
     skip_install: bool = True,
+    secrets: SecretResolver | None = None,
 ) -> tuple[list[str], EnvState]:
     """Stop ``services``, then start them. Omit ``services`` for the whole environment.
 
@@ -1386,7 +1545,10 @@ def restart_services(
         RestartFailed: If the start fails after the stop, so the services are down.
         ValueError: If a named service is not declared, and nothing was stopped.
         RuntimeError: If the project defines no services, and nothing was stopped.
+        ServerStartsSecrets, SecretError: If a secret refuses, and nothing was
+            stopped.
     """
+    check_secrets(store, worktree_path, project, services, secrets)
     messages: list[str] = []
     if load_env_state(store, project, worktree) is not None:
         messages = stop_env(
@@ -1400,6 +1562,7 @@ def restart_services(
             worktree_path,
             skip_install=skip_install,
             services=services,
+            secrets=secrets,
         )
     except (RuntimeError, ValueError, TimeoutError) as e:
         if messages:
