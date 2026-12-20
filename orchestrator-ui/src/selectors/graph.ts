@@ -18,7 +18,7 @@ import { phaseForTask } from '../protocol/phase';
 import type { Progress, Zone } from '../protocol/progress';
 import { isWorking, progressOf, zoneForState } from '../protocol/progress';
 import type { AgentStatusFilter, Filters } from './filters';
-import { branchKey, matchesText, searching } from './filters';
+import { allowsProject, branchKey, matchesText, searching } from './filters';
 import { byName, trackedAgents, worktreeName } from './worktrees';
 import { hasRegisteredPr } from './cardPr';
 
@@ -252,7 +252,7 @@ function attentionFrom(
 function filteredTasks(world: WorldView, filters: Filters): TaskRow[] {
   return Object.values(world.tasks)
     .filter((t) => t.status !== 'template')
-    .filter((t) => !filters.project || t.project === filters.project)
+    .filter((t) => allowsProject(filters, t.project))
     .filter((t) => !filters.branch || branchKey(t.project, t.branch) === filters.branch)
     .filter((t) => !filters.comm || t.comms.includes(filters.comm))
     .filter((t) => matchesText([t.id, t.notebookId, t.title], filters))
@@ -391,7 +391,7 @@ export function deriveGraph(world: WorldView, opts: GraphOptions): Graph {
   const drawn = new Set(nodes.map((n) => n.id));
   const plain = (opts.filters.agentStatus ?? 'all') === 'all' && !searching(opts.filters);
   for (const op of plain && !opts.filters.comm ? openingOperations(world, drawn) : []) {
-    if (opts.filters.project && op.project !== opts.filters.project) continue;
+    if (!allowsProject(opts.filters, op.project)) continue;
     const worktree = op.worktreeId ? world.worktrees[op.worktreeId] : undefined;
     if (
       opts.filters.branch &&
@@ -451,7 +451,7 @@ function allowsAgent(filters: Filters, agent: Agent, worktree: Worktree | undefi
   // A comm links tasks, so an agent with none never matches one.
   if (filters.comm) return false;
   const project = agent.project || worktree?.project || '';
-  if (filters.project && project !== filters.project) return false;
+  if (!allowsProject(filters, project)) return false;
   if (filters.branch && branchKey(project, worktree?.branch ?? '') !== filters.branch) return false;
   return true;
 }
@@ -496,7 +496,7 @@ function listEmptyWorktrees(
   const held = new Set(nodes.map((n) => n.worktree));
   for (const worktree of Object.values(world.worktrees).sort(byName)) {
     if (worktree.isClosed || worktree.nato === '_main' || held.has(worktree)) continue;
-    if (filters.project && worktree.project !== filters.project) continue;
+    if (!allowsProject(filters, worktree.project)) continue;
     laneOf(worktree.project).emptyWorktrees.push(worktree);
   }
 }

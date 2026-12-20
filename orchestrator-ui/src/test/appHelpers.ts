@@ -191,3 +191,31 @@ export function listChips(form: HTMLElement, label: string): string[] | null {
     .queryAllByRole('button', { name: /^Remove / })
     .map((b) => b.getAttribute('aria-label')!.replace(/^Remove /, ''));
 }
+
+type Scope = ReturnType<typeof within>;
+
+/** The trigger of the Project filter's menu. Its name is the label, then the pick in words. */
+export const projectField = (scope: Scope) => scope.getByRole('button', { name: /^Project / });
+
+/** The Project pick in words, as the field shows it: `all`, or the projects joined by ", ". */
+export const projectPick = (scope: Scope) => projectField(scope).textContent;
+
+/** Toggle projects in the Project filter's menu, then close the menu. The Filter popout stays open. */
+export async function toggleProjects(user: UserEvent, scope: Scope, ...projects: string[]) {
+  await user.click(projectField(scope));
+  for (const project of projects)
+    await user.click(scope.getByRole('menuitemcheckbox', { name: project }));
+  // The trigger closes its menu, where an Escape could also close the sheet around it.
+  await user.click(projectField(scope));
+}
+
+/** The projects the Project filter's menu offers, in order. Opens the menu and closes it. */
+export async function offeredProjects(user: UserEvent, scope: Scope) {
+  await user.click(projectField(scope));
+  const offered = scope
+    .getAllByRole('menuitemcheckbox')
+    // The last child is the label: the check box before it is hidden from the item's name.
+    .map((item: HTMLElement) => item.lastChild?.textContent);
+  await user.click(projectField(scope));
+  return offered;
+}

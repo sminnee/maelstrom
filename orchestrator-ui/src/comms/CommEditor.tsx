@@ -16,6 +16,7 @@ import { clockTime } from '../protocol/time';
 import { useLoc } from '../nav/useNav';
 import { useNewWork } from '../nav/useOverlays';
 import { categories, defaultProject, landingStrip } from '../selectors/comms';
+import { onlyProject } from '../selectors/filters';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { ComboBox } from '../ui/ComboBox';
@@ -111,7 +112,7 @@ function CommForm({
           content: '',
           recipients: [],
           category: '',
-          project: filters.project ?? '',
+          project: onlyProject(filters) ?? '',
           codename: '',
         },
   );
@@ -129,7 +130,7 @@ function CommForm({
       category,
       project: projectPicked
         ? d.project
-        : defaultProject(comms ?? [], category.trim()) || (filters.project ?? ''),
+        : defaultProject(comms ?? [], category.trim()) || (onlyProject(filters) ?? ''),
     }));
   // What the recipient field holds but has not added yet. Save adds it too.
   const [recipient, setRecipient] = useState('');

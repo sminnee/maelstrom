@@ -316,7 +316,7 @@ describe('deriveGraph', () => {
     it('draws no such lane for a project the filter leaves out', () => {
       const graph = deriveGraph(drawnWorld({ worktrees, tasks }), {
         ...unfiltered,
-        filters: { ...noFilters(), project: 'northwind' },
+        filters: { ...noFilters(), projects: ['northwind'] },
       });
       expect(graph.groups.map((g) => g.id)).toEqual(['northwind']);
     });
@@ -364,18 +364,19 @@ describe('deriveGraph', () => {
     expect(graph.nodes.map((n) => n.id)).toEqual(['T1']);
   });
 
-  it('the project filter keeps only that project and its group', () => {
+  it('the project filter keeps only the picked projects and their groups', () => {
     const world = drawnWorld({
       tasks: [
         makeTask({ id: 'T1', project: 'northwind' }),
         makeTask({ id: 'T2', project: 'maelstrom' }),
+        makeTask({ id: 'T3', project: 'riverbend' }),
       ],
     });
     const graph = deriveGraph(world, {
-      filters: { ...noFilters(), project: 'maelstrom' },
+      filters: { ...noFilters(), projects: ['maelstrom', 'riverbend'] },
     });
-    expect(graph.nodes.map((n) => n.id)).toEqual(['T2']);
-    expect(graph.groups.map((g) => g.id)).toEqual(['maelstrom']);
+    expect(graph.nodes.map((n) => n.id).sort()).toEqual(['T2', 'T3']);
+    expect(graph.groups.map((g) => g.id).sort()).toEqual(['maelstrom', 'riverbend']);
   });
 
   it('the text filter keeps tasks whose id, notebook id or title holds it, whatever its case', () => {
@@ -485,11 +486,11 @@ describe('free agents', () => {
       agents: [freeAgent()],
       desk: [],
     });
-    const kept = { filters: { ...noFilters(), project: 'northwind' } };
+    const kept = { filters: { ...noFilters(), projects: ['northwind'] } };
     expect(deriveGraph(world, kept).nodes.map((n) => n.id)).toEqual(['free1']);
 
     const otherProject = {
-      filters: { ...noFilters(), project: 'maelstrom' },
+      filters: { ...noFilters(), projects: ['maelstrom'] },
     };
     expect(deriveGraph(world, otherProject).nodes).toHaveLength(0);
 
@@ -606,7 +607,7 @@ describe('operations on the board', () => {
 
   it('hides an opening node of another project, or under a text search', () => {
     const world = worldWith({ operations: [op({ id: 'op1', kind: 'start' })] });
-    expect(zones(world, { ...noFilters(), project: 'maelstrom' })).toEqual({});
+    expect(zones(world, { ...noFilters(), projects: ['maelstrom'] })).toEqual({});
     expect(zones(world, { ...noFilters(), text: 'export' })).toEqual({});
   });
 

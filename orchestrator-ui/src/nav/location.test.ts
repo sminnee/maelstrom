@@ -43,7 +43,11 @@ describe('the URL of a location', () => {
     ],
     [
       '/desk/graph?project=northwind&branch=northwind/main',
-      { filters: { project: 'northwind', branch: 'northwind/main' } },
+      { filters: { projects: ['northwind'], branch: 'northwind/main' } },
+    ],
+    [
+      '/desk/graph?project=maelstrom,northwind',
+      { filters: { projects: ['maelstrom', 'northwind'] } },
     ],
     ['/desk/graph?agents=working-idle', { filters: { agentStatus: 'working-idle' } }],
     [
@@ -121,6 +125,14 @@ describe('the URL of a location', () => {
     expect(toHref(withLoc(open, { projectDetail: null }))).toBe('/desk/graph');
   });
 
+  it('gives one URL to one set of picked projects', () => {
+    const picked = withLoc(defaultLoc(), { filters: { projects: ['northwind', 'maelstrom'] } });
+    expect(toHref(picked)).toBe('/desk/graph?project=maelstrom,northwind');
+    expect(parse('/desk/graph?project=maelstrom,maelstrom')!.filters.projects).toEqual([
+      'maelstrom',
+    ]);
+  });
+
   it('reads a value it does not know as the default', () => {
     expect(
       parse('/desk/graph?zone=sideways&agents=asleep&panel=nothing/x&status=bogus&dtab=nope'),
@@ -148,9 +160,9 @@ describe('withLoc', () => {
   });
 
   it('merges a filter into the others', () => {
-    const loc = withLoc(defaultLoc(), { filters: { project: 'northwind' } });
+    const loc = withLoc(defaultLoc(), { filters: { projects: ['northwind'] } });
     expect(withLoc(loc, { filters: { agentStatus: 'idle' } }).filters).toEqual({
-      project: 'northwind',
+      projects: ['northwind'],
       branch: null,
       agentStatus: 'idle',
       text: '',

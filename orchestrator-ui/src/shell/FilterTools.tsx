@@ -15,7 +15,7 @@ import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { MultiSelect } from '../ui/MultiSelect';
 import { useAnchorName } from '../ui/useAnchorName';
-import { CommField } from './FilterBar';
+import { CommField, ProjectField } from './FilterBar';
 import { SearchField } from './SearchField';
 import menuStyles from '../ui/popoverMenu.module.css';
 import barStyles from './FilterBar.module.css';
@@ -109,15 +109,15 @@ export function FilterTools({
   const go = useGo();
   const comms = useComms().data?.comms ?? [];
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
-  const { project, branch } = filters;
+  const { projects, branch } = filters;
   const popout = usePopout();
   // The desk options run the graph over every task, so build them only on a change of the
   // world or the filters, and only while the popout shows them or a branch chip names one.
   const needed = popout.open || branch !== null;
   const options = useWorldSelect(
     useCallback(
-      (world) => (needed ? filterOptions(world, { project, branch }, [view]) : NO_OPTIONS),
-      [needed, project, branch, view],
+      (world) => (needed ? filterOptions(world, { projects, branch }, [view]) : NO_OPTIONS),
+      [needed, projects, branch, view],
     ),
   );
   // Not while the world loads: a branch from a copied link names work that has not arrived.
@@ -135,10 +135,10 @@ export function FilterTools({
 
   const agentStatus = filters.agentStatus ?? 'all';
   const chips: Chip[] = [
-    filters.project !== null && {
+    filters.projects.length > 0 && {
       field: 'Project',
-      value: filters.project,
-      remove: () => setFilters({ project: null }),
+      value: filters.projects.join(', '),
+      remove: () => setFilters({ projects: [] }),
     },
     filters.branch !== null && {
       field: 'Branch',
@@ -191,20 +191,7 @@ export function FilterTools({
       >
         <div className={menuStyles.group}>Add a filter</div>
         <div className={barStyles.stack}>
-          <label className={barStyles.field}>
-            <span>Project</span>
-            <select
-              value={filters.project ?? ''}
-              onChange={(e) => setFilters({ project: e.target.value || null, branch: null })}
-            >
-              <option value="">all</option>
-              {options.projects.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ProjectField projects={options.projects} />
           <label className={barStyles.field}>
             <span>Branch</span>
             <select

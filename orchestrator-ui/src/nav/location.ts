@@ -281,7 +281,7 @@ export function locAt(screen: Screen, params: Params, search: string): Loc {
     card: screen.card && id ? { kind: screen.card, id } : null,
     panel: parsePanel(q.get('panel')),
     filters: {
-      project: q.get('project') || null,
+      projects: [...new Set((q.get('project') ?? '').split(',').filter(Boolean))],
       branch: q.get('branch') || null,
       agentStatus:
         agents && agents in AGENT_STATUS_LABELS ? (agents as Filters['agentStatus']) : 'all',
@@ -318,7 +318,10 @@ export function toHref(loc: Loc): string {
   const params: [string, string | null][] = [
     ['desk', loc.view !== 'desk' && loc.mode !== DEFAULT_DESK_MODE ? loc.mode : null],
     ['panel', loc.panel && panelValue(loc.panel)],
-    ['project', loc.filters.project],
+    [
+      'project',
+      loc.filters.projects.length > 0 ? [...loc.filters.projects].sort().join(',') : null,
+    ],
     ['branch', loc.filters.branch],
     [
       'agents',
