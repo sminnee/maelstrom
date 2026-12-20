@@ -37,7 +37,7 @@ from mael_domain.auth.store import SqliteAuthStore
 from mael_domain.cmux.mael_layout import MaelCmux
 from mael_domain.comm_store import SqliteCommStore, SqliteCommUpdateStore
 from mael_domain.config import MaelstromConfig
-from mael_domain.context import load_global_config
+from mael_domain.context import GlobalConfig, load_global_config
 from mael_domain.desk_store import SqliteDeskStore
 from mael_domain.env import refresh_env
 from mael_domain.env_store import JsonEnvStore
@@ -487,6 +487,13 @@ def build_orchestrator(
     )
 
 
+def _perf_log(config: GlobalConfig) -> AuditLog | None:
+    """The **Perf log** when the config sets ``ui_perf: true``."""
+    if not config.ui_perf:
+        return None
+    return AuditLog(notebook_root() / "ui-perf.jsonl", backups=2, log_line=False)
+
+
 #: What git says when an HTTPS clone needs a password and may not ask.
 NO_CREDENTIALS = "terminal prompts disabled"
 #: Appended to a refusal that holds ``NO_CREDENTIALS``.
@@ -634,7 +641,13 @@ def run_server(
         )
         serving = asyncio.ensure_future(
             serve_app(
-                build_app(orchestrator, party, web_root=web_root, voice=OpenAIVoice()),
+                build_app(
+                    orchestrator,
+                    party,
+                    web_root=web_root,
+                    voice=OpenAIVoice(),
+                    perf_log=_perf_log(load_global_config()),
+                ),
                 binds,
                 port,
             )

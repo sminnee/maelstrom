@@ -23,6 +23,7 @@ from aiohttp import BodyPartReader, WSCloseCode, WSMsgType, web
 from yarl import URL
 
 from mael_agent.host_ids import owner_of
+from mael_common.audit_log import AuditLog
 from mael_domain import task_documents
 from mael_domain.agent_cost import build_cost_report, empty_cost_report
 from mael_domain.auth.model import DELEGATE, hash_secret
@@ -82,6 +83,8 @@ ORCH = web.AppKey("orch", Orchestrator)
 SOCKETS: web.AppKey[set] = web.AppKey("sockets", set)
 #: Where the app keeps its speech provider; ``None`` has none.
 VOICE: web.AppKey[Voice | None] = web.AppKey("voice")
+#: The **Perf log**, or ``None`` when the config's ``ui_perf`` is off.
+PERF_LOG: web.AppKey[AuditLog | None] = web.AppKey("perf_log")
 
 #: The largest clip a transcription takes, so a huge upload is not held in memory.
 MAX_VOICE_CLIP_BYTES = 25 * 1024 * 1024
@@ -100,6 +103,7 @@ def build_app(
     auth: AuthParty,
     web_root: Path | None = None,
     voice: Voice | None = None,
+    perf_log: AuditLog | None = None,
 ) -> web.Application:
     """The app that serves ``orch``: its routes, and its start and stop.
 
@@ -109,6 +113,8 @@ def build_app(
     ``auth`` decides who may reach each ``/api`` route. ``web_root`` is the
     built UI, served beside the API on one origin. ``voice`` serves the
     ``/api/voice`` routes; ``None`` makes them say voice is not available.
+    ``perf_log`` takes the UI's ``/api/perf`` records; ``None`` turns perf
+    reporting off.
     """
     # The audit first, so it records the refusals and forwards of the rest.
     # Auth before the forward, so this server admits each request it forwards.
@@ -118,6 +124,7 @@ def build_app(
     app[ORCH] = orch
     app[AUTH] = auth
     app[VOICE] = voice
+    app[PERF_LOG] = perf_log
 
     app[SOCKETS] = set()
 
@@ -254,6 +261,8 @@ def build_app(
     app.router.add_post("/api/push/devices/{id}/test", _test_push_device)
     app.router.add_put("/api/push/presence/{id}", _push_presence)
     app.router.add_get("/api/voice", _voice)
+    app.router.add_get("/api/perf/config", _perf_config)
+    app.router.add_post("/api/perf", _perf)
     app.router.add_post("/api/voice/transcription", _voice_transcription)
     app.router.add_post("/api/voice/speech", _voice_speech)
     app.router.add_get("/api/attachments/{project}/{bucket}/{name}", _serve_attachment)
@@ -2131,6 +2140,43 @@ async def _push_presence(request: web.Request) -> web.Response:
         locked=locked,
     )
     return web.json_response({})
+
+
+# -- perf log --
+
+#: The largest batch of perf records the UI may post.
+PERF_MAX_BYTES = 256 * 1024
+
+
+async def _perf_config(request: web.Request) -> web.Response:
+    """Whether the UI reports its slow inputs: the config's ``ui_perf`` is on."""
+    return web.json_response({"enabled": request.app[PERF_LOG] is not None})
+
+
+async def _perf(request: web.Request) -> web.Response:
+    """Append a batch of the UI's perf records to the **Perf log**.
+
+    The server stamps each record's ``ts``: a ``ts`` from the UI is dropped. See "Perf log" in
+    ``docs/dev/orchestrator-server.md``.
+    """
+    perf_log = request.app[PERF_LOG]
+    if perf_log is None:
+        return error_response("perf_unavailable", "Perf reporting is off")
+    data = bytearray()
+    async for chunk in request.content.iter_any():
+        data += chunk
+        if len(data) > PERF_MAX_BYTES:
+            return error_response("too_large", "The perf batch is too large")
+    try:
+        records = json.loads(data)
+    except ValueError:
+        records = None
+    if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+        return error_response("invalid", "The body is not a list of objects")
+    audit_note(request, records=len(records))
+    stamped = [{k: v for k, v in r.items() if k != "ts"} for r in records]
+    await asyncio.to_thread(lambda: [perf_log.write(r) for r in stamped])
+    return web.Response(status=204)
 
 
 # -- voice --

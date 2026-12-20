@@ -151,6 +151,8 @@ class GlobalConfig:
     #: How long an agent stays idle before the **Idle stop** stops it, in
     #: hours. ``0`` turns the idle stop off.
     agent_idle_stop_hours: float = DEFAULT_AGENT_IDLE_STOP_HOURS
+    #: Whether the orchestrator keeps the **Perf log**. Only ``true`` is on.
+    ui_perf: bool = False
 
     def schedule_zone(self) -> ZoneInfo:
         """The schedule zone. Raises ``ValueError`` on an unknown name."""
@@ -282,6 +284,7 @@ class GlobalConfig:
             ),
             parent=_remote_host(data.get("parent")),
             agent_idle_stop_hours=_idle_stop_hours(data.get("agent_idle_stop_hours")),
+            ui_perf=data.get("ui_perf") is True,
         )
 
 

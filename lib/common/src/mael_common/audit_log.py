@@ -3,7 +3,8 @@
 The orchestrator server and the agent daemon each keep one. A record says who
 changed what; ``docs/dev/orchestrator-server.md`` and ``docs/dev/agent-daemon.md``
 list the fields each writes. The files are owner-only: a record holds command
-lines and paths.
+lines and paths. The **Perf log** reuses the class for the UI's perf records, with
+``log_line=False``.
 """
 
 import json
@@ -30,20 +31,28 @@ class AuditLog:
     """
 
     def __init__(
-        self, path: Path, *, max_bytes: int = MAX_BYTES, backups: int = BACKUPS
+        self,
+        path: Path,
+        *,
+        max_bytes: int = MAX_BYTES,
+        backups: int = BACKUPS,
+        log_line: bool = True,
     ) -> None:
+        """``log_line=False`` is for a log too busy for the server log."""
         self.path = path
+        self._log_line = log_line
         self._max_bytes = max_bytes
         self._backups = backups
         self._lock = threading.Lock()
 
     def write(self, record: dict[str, Any]) -> None:
-        """Append ``record`` with a ``ts``, and log one INFO line of it."""
+        """Append ``record`` with a ``ts``, and log one INFO line of it, unless ``log_line`` is off."""
         line = json.dumps(
             {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), **record},
             default=str,
         )
-        log.info("audit %s", line)
+        if self._log_line:
+            log.info("audit %s", line)
         data = (line + "\n").encode()
         try:
             with self._lock:

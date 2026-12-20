@@ -4,6 +4,8 @@ import json
 import logging
 import stat
 
+import pytest
+
 from mael_common.audit_log import AuditLog
 
 
@@ -40,3 +42,16 @@ def test_a_record_that_cannot_be_written_logs_a_warning_and_does_not_raise(
         audit.write({"n": 1})
 
     assert "could not write the audit record" in caplog.text
+
+
+@pytest.mark.parametrize("log_line", [True, False])
+def test_each_record_gets_a_ts_and_an_info_line_unless_log_line_is_off(
+    tmp_path, caplog, log_line
+):
+    path = tmp_path / "audit.jsonl"
+    with caplog.at_level(logging.INFO, logger="mael_common.audit_log"):
+        AuditLog(path, log_line=log_line).write({"kind": "frame"})
+
+    record = json.loads(path.read_text())
+    assert record["kind"] == "frame" and "ts" in record
+    assert ("audit " in caplog.text) == log_line
