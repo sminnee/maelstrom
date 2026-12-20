@@ -18,9 +18,11 @@ from collections.abc import Callable
 from concurrent.futures import Executor
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
-from .env import start_env, stop_env
+from .env import check_secrets, start_env, stop_env
 from .env_store import JsonEnvStore
+from .secrets import SecretResolver
 from .worktree import (
     SyncResult,
     merged_sync,
@@ -60,10 +62,22 @@ def _sync(worktree_path: Path, squash: bool, token: str | None) -> SyncResult:
 
 
 def _start(
-    project: str, worktree: str, worktree_path: Path, services: list[str] | None
+    project: str,
+    worktree: str,
+    worktree_path: Path,
+    services: list[str] | None,
+    *,
+    install: bool | None,
+    secrets: SecretResolver | None,
 ) -> list[str]:
     state = start_env(
-        JsonEnvStore(), project, worktree, worktree_path, services=services
+        JsonEnvStore(),
+        project,
+        worktree,
+        worktree_path,
+        services=services,
+        skip_install=None if install is None else not install,
+        secrets=secrets,
     )
     return [
         f"{service.name}: started"
@@ -82,6 +96,15 @@ def _stop(
         services=services,
         worktree_path=worktree_path,
     )
+
+
+def _check(
+    worktree_path: Path,
+    project: str,
+    services: list[str] | None,
+    secrets: SecretResolver | None,
+) -> None:
+    check_secrets(JsonEnvStore(), worktree_path, project, services, secrets)
 
 
 @dataclass(frozen=True)
@@ -115,12 +138,28 @@ class SyncSteps:
     in_progress: Callable[[Path], bool] = rebase_in_progress
 
 
+class StartStep(Protocol):
+    """The start step: a test double must take the same keywords."""
+
+    def __call__(
+        self,
+        project: str,
+        worktree: str,
+        worktree_path: Path,
+        services: list[str] | None,
+        *,
+        install: bool | None,
+        secrets: SecretResolver | None,
+    ) -> list[str]: ...
+
+
 @dataclass
 class EnvSteps:
     """The collaborators the environment operation drives."""
 
-    start: Callable[[str, str, Path, list[str] | None], list[str]] = _start
+    start: StartStep = _start
     stop: Callable[[str, str, Path, list[str] | None], list[str]] = _stop
+    check: Callable[[Path, str, list[str] | None, SecretResolver | None], None] = _check
 
 
 def _report(
@@ -259,6 +298,8 @@ async def run_env(
     action: str,
     *,
     service: str | None = None,
+    install: bool | None = None,
+    secrets: SecretResolver | None = None,
     steps: EnvSteps | None = None,
     announce: Callable[[str], None] = lambda line: None,
     executor: Executor | None = None,
@@ -271,7 +312,10 @@ async def run_env(
     would not die hides the fault behind a running service.
 
     ``service`` names the one service to act on; omit it for the whole
-    environment.
+    environment. ``install`` forces the install step on or off; ``None``
+    leaves it to the start. ``secrets`` resolves the Declared secrets. A
+    restart checks them before its stop, so a missing secret leaves the
+    environment up.
 
     Never raises for a failure: read ``result.ok``.
     """
@@ -281,6 +325,11 @@ async def run_env(
     def stop() -> StepOutcome:
         if action not in (STOP, RESTART):
             return StepOutcome()
+        if action == RESTART:
+            try:
+                steps.check(worktree_path, project, services, secrets)
+            except Exception as exc:  # noqa: BLE001 — the caller reads the refusal
+                return StepOutcome(blocked=f"Could not restart the environment: {exc}")
         try:
             return StepOutcome(
                 messages=list(steps.stop(project, worktree, worktree_path, services))
@@ -293,7 +342,16 @@ async def run_env(
             return StepOutcome()
         try:
             return StepOutcome(
-                messages=list(steps.start(project, worktree, worktree_path, services))
+                messages=list(
+                    steps.start(
+                        project,
+                        worktree,
+                        worktree_path,
+                        services,
+                        install=install,
+                        secrets=secrets,
+                    )
+                )
             )
         except Exception as exc:  # noqa: BLE001 — the caller reads the refusal
             return StepOutcome(blocked=f"Could not start the environment: {exc}")

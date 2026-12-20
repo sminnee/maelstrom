@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from mael_domain.secrets import MissingSecrets
 from mael_domain.worktree import SyncResult
 from mael_domain.worktree_ops import (
     EnvSteps,
@@ -42,8 +43,9 @@ def sync_steps(**over) -> SyncSteps:
 
 def env_steps(**over) -> EnvSteps:
     defaults = dict(
-        start=lambda project, worktree, path, services: [],
+        start=lambda project, worktree, path, services, **_: [],
         stop=lambda project, worktree, path, services: [],
+        check=lambda path, project, services, secrets: None,
     )
     return EnvSteps(**{**defaults, **over})
 
@@ -241,7 +243,7 @@ class TestEnvActions:
             PROJECT_PATH,
             "start",
             steps=env_steps(
-                start=lambda p, w, path, services: order.append("start") or [],
+                start=lambda p, w, path, services, **_: order.append("start") or [],
                 stop=lambda p, w, path, services: order.append("stop") or [],
             ),
         )
@@ -257,7 +259,7 @@ class TestEnvActions:
             PROJECT_PATH,
             "stop",
             steps=env_steps(
-                start=lambda p, w, path, services: order.append("start") or [],
+                start=lambda p, w, path, services, **_: order.append("start") or [],
                 stop=lambda p, w, path, services: order.append("stop") or [],
             ),
         )
@@ -273,7 +275,7 @@ class TestEnvActions:
             PROJECT_PATH,
             "restart",
             steps=env_steps(
-                start=lambda p, w, path, services: order.append("start") or [],
+                start=lambda p, w, path, services, **_: order.append("start") or [],
                 stop=lambda p, w, path, services: order.append("stop") or [],
             ),
         )
@@ -283,7 +285,9 @@ class TestEnvActions:
         """The card starts one optional service, not the whole environment."""
         asked: list[tuple[str, list[str] | None]] = []
         steps = env_steps(
-            start=lambda p, w, path, services: asked.append(("start", services)) or [],
+            start=lambda p, w, path, services, **_: (
+                asked.append(("start", services)) or []
+            ),
             stop=lambda p, w, path, services: asked.append(("stop", services)) or [],
         )
         for action in ("start", "stop"):
@@ -306,13 +310,13 @@ class TestEnvActions:
             PROJECT_PATH,
             "start",
             steps=env_steps(
-                start=lambda p, w, path, services: ["web: started on 3320"]
+                start=lambda p, w, path, services, **_: ["web: started on 3320"]
             ),
         )
         assert any("web: started" in line for line in result.messages)
 
     async def test_a_failed_start_is_blocked_rather_than_raised(self):
-        def boom(project, worktree, path, services):
+        def boom(project, worktree, path, services, **_):
             raise OSError("port in use")
 
         result = await run_env(
@@ -325,6 +329,43 @@ class TestEnvActions:
         )
         assert not result.ok
         assert "port in use" in result.blocked
+
+    async def test_install_and_the_resolver_pass_to_the_start(self):
+        start = MagicMock(return_value=[])
+
+        def resolve(names, project):
+            return {}
+
+        await run_env(
+            "myproject",
+            "alpha",
+            WORKTREE_PATH,
+            PROJECT_PATH,
+            "start",
+            install=True,
+            secrets=resolve,
+            steps=env_steps(start=start),
+        )
+        assert start.call_args.kwargs == {"install": True, "secrets": resolve}
+
+    async def test_a_restart_whose_secrets_refuse_does_not_stop(self):
+        """A missing secret must not leave the environment down."""
+        stop, start = MagicMock(return_value=[]), MagicMock(return_value=[])
+
+        def refuse(path, project, services, secrets):
+            raise MissingSecrets(["TOKEN"])
+
+        result = await run_env(
+            "myproject",
+            "alpha",
+            WORKTREE_PATH,
+            PROJECT_PATH,
+            "restart",
+            steps=env_steps(stop=stop, start=start, check=refuse),
+        )
+        assert "TOKEN" in (result.blocked or "")
+        stop.assert_not_called()
+        start.assert_not_called()
 
     async def test_a_restart_whose_stop_fails_does_not_start(self):
         """A half-restart is worse than a refused one: it hides the fault."""

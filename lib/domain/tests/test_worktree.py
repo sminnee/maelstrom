@@ -1574,6 +1574,25 @@ class TestRegenerateEnvFile:
         ]
         assert yay_lines == ["YAY=install_secret"]
 
+    def test_a_declared_secret_is_not_copied_forward(self, tmp_path):
+        """A Declared secret reaches its Service from the store, never the .env."""
+        from mael_domain.worktree import regenerate_env_file
+
+        project_path = tmp_path / "project"
+        project_path.mkdir()
+        worktree_path = project_path / "project-bravo"
+        worktree_path.mkdir()
+        (worktree_path / ".maelstrom.yaml").write_text(
+            "services:\n  api:\n    command: serve\n    secrets: [TOKEN]\n"
+        )
+        (project_path / ".env").write_text("TOKEN=s3cret\nKEPT=1\n")
+
+        regenerate_env_file(project_path, worktree_path, "bravo")
+
+        worktree_vars = read_env_file(worktree_path)
+        assert "TOKEN" not in worktree_vars
+        assert worktree_vars["KEPT"] == "1"
+
     def test_blank_sentinel_without_prior_value_yields_no_line(self, tmp_path):
         """A parent-only blank marker never leaks into a worktree with no prior value."""
         from mael_domain.worktree import regenerate_env_file
@@ -2185,6 +2204,24 @@ class TestCopyBackNewEnvVars:
         parent_vars = parse_env_text((project / ".env").read_text())
         assert parent_vars["STRIPE_KEY"] == "sk_test"
         assert parent_vars["EXISTING"] == "1"
+
+    def test_a_declared_secret_is_never_copied_back(self, tmp_path):
+        """A worktree the import missed must not put the secret back in the root."""
+        project, worktree = self._setup(tmp_path)
+        (project / ".env").write_text("EXISTING=1\n")
+        (worktree / ".maelstrom.yaml").write_text(
+            "services:\n  api:\n    command: serve\n    secrets: [TOKEN]\n"
+        )
+        _write_worktree_env(
+            worktree,
+            {"WORKTREE": "charlie"},
+            user_lines="EXISTING=1\nTOKEN=s3cret\nNEW=2",
+        )
+
+        result = copy_back_new_env_vars(project, worktree)
+
+        assert result.added == {"NEW": "2"}
+        assert "TOKEN" not in parse_env_text((project / ".env").read_text())
 
     def test_managed_keys_never_copied_back(self, tmp_path):
         project, worktree = self._setup(tmp_path)

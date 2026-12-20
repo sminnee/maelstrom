@@ -13,7 +13,7 @@ decision is table-testable — see ``docs/dev/architecture-patterns.md``.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -395,6 +395,26 @@ def parse_env_text(text: str) -> dict[str, str]:
                 value = value[1:-1]
             env_vars[key.strip()] = value
     return env_vars
+
+
+def env_text_without(text: str, names: Iterable[str]) -> str:
+    """``text`` of a ``.env`` without the lines that set one of ``names``.
+
+    Each other line, comments and blank lines too, stays as it is.
+    """
+    drop = set(names)
+    if not drop:
+        return text
+    kept = [
+        line
+        for line in text.splitlines(keepends=True)
+        if not (
+            "=" in line
+            and not line.lstrip().startswith("#")
+            and line.split("=", 1)[0].strip() in drop
+        )
+    ]
+    return "".join(kept)
 
 
 @dataclass
