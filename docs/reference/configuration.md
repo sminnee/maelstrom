@@ -232,6 +232,7 @@ Each entry is a named service. Maelstrom infers the type: an `engine` makes it a
 | `host_var` | string | container | Variable that receives the polled VM IP. Only valid for `apple-container`, and only meaningful when `shared: true`. |
 | `ports` | list of string | both | Named ports this service owns. Each becomes `${<NAME>_PORT}`. A port whose name has an `APP` or `FRONTEND` segment, such as `LADLE_APP` or `FAKE_FRONTEND_HMR`, is web-facing: the service's first one is its link in the orchestrator. |
 | `env` | map | both | Extra environment variables for the service. |
+| `secrets` | list of string | both | **Declared secrets**: the Secret names the service gets from the Secret store at start. See below. |
 | `shared` | bool | both | Default `false`. When true, the service is shared across worktrees in the project. |
 | `optional` | bool | both | Default `false`. When true, `mael env start` skips the service. Start it with `mael env start <name>`. |
 
@@ -244,6 +245,7 @@ Maelstrom rejects the config when any of these is true:
 - `args` is set on a command service.
 - `host_var` is set on a service that is not `apple-container`.
 - A service is both `shared` and `optional`.
+- `secrets` is not a list of Secret names: letters, digits and `_`, not starting with a digit.
 
 ```yaml
 services:
@@ -281,6 +283,28 @@ services:
     args: ["-c", "max_locks_per_transaction=1024"]
     env:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+```
+
+#### `secrets:`
+
+A service that lists a name under `secrets:` gets that Secret's value as an environment variable
+at start. The project's value wins over a global one. No other service gets the name, from the
+`.env` or from the process that starts it, and no worktree `.env` holds it.
+
+The service's `env:` can compose a secret, as in `URL: postgres://u:${DB_PASSWORD}@db`. A
+container service gets a secret only through `env:`: write `DB_PASSWORD: ${DB_PASSWORD}`.
+
+An environment that declares a secret starts on the orchestrator server, which holds the Secret
+store. A service that the server starts does not inherit the server's `MAEL_NOTEBOOK_ROOT`,
+`MAEL_AGENT_ROOT` or `MAEL_PRODUCTION`. See
+[dev-environments.md](../guide/dev-environments.md#declare-the-secrets-a-service-needs) for the
+refusals, `mael secret import`, and the roots a dev orchestrator needs.
+
+```yaml
+services:
+  api:
+    command: uv run serve
+    secrets: [STRIPE_KEY, DB_PASSWORD]
 ```
 
 ### `linear:`

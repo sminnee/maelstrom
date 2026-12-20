@@ -743,6 +743,7 @@ the server. No command prints a value. See
 | `mael secret set NAME` | Store the Secret `NAME` for the cwd's project. `-p PROJECT` names another project, and `--global` stores it for every project. The value comes from a prompt with no echo, or from stdin when it is piped, never from an argument. A second `set` replaces the value. Needs an unlocked store. |
 | `mael secret list` | Print each Secret's name, scope and set date. Works on a locked store. |
 | `mael secret rm NAME` | Remove the Secret `NAME`. Takes `-p PROJECT` and `--global` as `set` does. An unknown name is an error. Needs an unlocked store. |
+| `mael secret import NAME --service SVC` | Move `NAME` from the project root `.env` into the store, at the project scope or with `--global`. `-p PROJECT` must name the project of the current worktree. Then add `NAME` to the [`secrets:`](configuration.md#secrets) of each `--service` in this worktree's `.maelstrom.yaml`, and remove `NAME` from each `.env` of the project. Repeat `--service` for each service. It checks the `.env`, the services and the config edit first, so a refusal changes no file. Each other line of `.maelstrom.yaml` stays as it is. Commit `.maelstrom.yaml` after. |
 
 `NAME` is the environment variable that carries the Secret: letters, digits and `_`.
 
@@ -752,6 +753,7 @@ printf '%s' "$KEY" | mael secret set STRIPE_KEY # this project
 mael secret set OPENAI_API_KEY --global         # prompts for the value
 mael secret list
 mael secret rm STRIPE_KEY
+mael secret import STRIPE_KEY --service api --service worker
 ```
 
 ---
@@ -915,6 +917,12 @@ See [dev-environments.md](../guide/dev-environments.md).
 | `mael env stop-all` | Stop every running environment. |
 | `mael env reset` | Regenerate the `.env` file, e.g. after changing ports in `.maelstrom.yaml`. Always restarts running services. Also rewrites the worktree config (see `mael add`). |
 
+When a service of the environment declares [`secrets:`](configuration.md#secrets), `env start`,
+`env restart` and `env reset`'s restart run on the orchestrator server, which holds the Secret
+store. The command prints the server's step log and waits up to 15 minutes. A refusal, such as
+a missing secret or a locked store, exits 1 with the server's message. `env restart --changed`
+refuses for such an environment. `env stop` and `env status` stay local.
+
 ```bash
 mael env start                     # install, then start every non-optional service
 mael env start ladle               # start the service 'ladle', alone
@@ -931,7 +939,7 @@ mael env restart --changed         # restart what the last pull changed
 |---|---|---|
 | `env start` | `--skip-install` | Skip the install step before starting, also when the last install did not pass. |
 | `env restart` | `--install` | Run the install step before starting. |
-| `env restart` | `--changed` | Restart only the running services whose service version moved. Takes no `SERVICE` and no `--install`. |
+| `env restart` | `--changed` | Restart only the running services whose service version moved. Takes no `SERVICE` and no `--install`. Refused for an environment that declares secrets. |
 | `env start`, `env stop`, `env restart`, `env logs`, `env status`, `env reset` | `-w`, `--worktree TARGET` | The worktree, as `project.worktree` — e.g. `-w askastro.b`. Default: the current directory. A positional `TARGET` on `status` and `reset` is a deprecated alias for `-w`. |
 | `env logs` | `-n INTEGER` | Number of lines to show. Default: 100. |
 | `env logs` | `-f`, `--follow` | Follow log output. |

@@ -121,13 +121,18 @@ with `newSession` for `--new-session`; `--cli` stays local. `mael gh create-pr`,
 `withdraw-pr` call `PUT` and `DELETE /api/tasks/{p}/{id}/pr`. `withdraw-pr` with no number reads
 the task first, and names the PR that the reply no longer lists.
 
+`mael env start`, `restart` and `reset` post to `POST /api/worktrees/{id}/env` for an environment
+that declares a secret. `run_env_on_server` polls `GET /api/operations`, and prints each new line
+of `GET /api/operations/{id}/log`, for up to 15 minutes. An environment with no Declared secret
+still starts in the CLI.
+
 ## API gaps
 
 | Gap | Commands it blocks |
 |---|---|
 | No route for a task log append | `task log` |
 | No actionable or next filter on `GET /api/tasks` | `task next`. It could filter the full list, as `task list` does. |
-| No streamed long command | `sync` and `create-pr` with a `pre_push_cmd`, and `env start`. They run for minutes, and the agent reads their output. This needs a job id and a log stream, on the WebSocket pattern the transcripts use. |
+| No streamed long command | `sync` and `create-pr` with a `pre_push_cmd`. They run for minutes, and the agent reads their output. This needs a job id and a log stream, on the WebSocket pattern the transcripts use. `env start` polls an Operation's log instead: see Done. |
 
 The wire task is a projection of the Task tracker row: `branch` is the default branch when the row
 has none, and `log` is a list of entries. So `task read` prints the server's own rendering,

@@ -1968,9 +1968,15 @@ because it is one operation with two settings, not two operations. A conflict is
 the rebase stays in progress, the operation ends done, and `_sync_outcome` tells the worktree's
 agent `sync.failed`, or starts a free agent. A refused push blocks the operation. `env`
 takes an action, and `restart` is `stop` then `start` rather than a third code path. `env` also
-takes an optional `service`, which names one optional service to start or stop alone. The
-validator refuses a `service` that is not an optional service in the worktree's `env.services`,
-and refuses `restart` with a `service`.
+takes an optional `service`, which names one service to start, stop or restart alone. The
+validator refuses a `service` that is not in the worktree's `env.services`. An optional
+`install`, `true` or `false`, forces the install step on or off; without it, the start decides.
+
+`serve` builds one `SecretVault` and gives it to the app and to `build_orchestrator`, so an
+unlock reaches each env start. The env start, and a launch's `.env` refresh, take its `resolve`
+as the resolver of each **Declared secret**. A restart checks the secrets before its stop step,
+so a missing secret leaves the environment up. A Service the server starts does not inherit the
+server's `MAEL_NOTEBOOK_ROOT`, `MAEL_AGENT_ROOT` or `MAEL_PRODUCTION`.
 
 Each blocks for tens of seconds, so each runs as an **Operation** (see "Operations" below), and its
 blocking steps run on the worktree pool. The refresh runs at the end of the operation, whichever
@@ -2488,7 +2494,7 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/worktrees/{id}/sync` | `mode` | `worktree.sync` | `202 {operationId}` |
 | `POST /api/worktrees/{id}/merge-pr` | | `worktree.mergePr` | `202 {operationId}` |
 | `POST /api/worktrees/{id}/auto-merge` | `on` | `worktree.autoMerge` | `{on}` |
-| `POST /api/worktrees/{id}/env` | `action`, `service` | `worktree.env` | `202 {operationId}` |
+| `POST /api/worktrees/{id}/env` | `action`, `service`, `install` | `worktree.env` | `202 {operationId}` |
 | `POST /api/worktrees/{id}/terminal` | | `worktree.createTerminal` | `{shellUrl}`. Not forwarded for a host-owned id. The route adds `clientHost`, from the peer IP, and `worktreeHost`; see [Remote clients](cmux.md#remote-clients) |
 | `POST /api/terminals` | `worktreeId`, or `name` and `sshTarget` | `worktree.createTerminal` for a `worktreeId` | `{shellUrl}`: a terminal in this machine's cmux, in its own worktree or an SSH shell on `sshTarget`. See [Remote clients](cmux.md#remote-clients) |
 | `POST /api/worktrees/{id}/comments` | `comments`, a list of change comments | `worktree.comment` | `{agentIds, refused}` |

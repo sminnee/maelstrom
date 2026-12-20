@@ -1,7 +1,7 @@
 # Dev-env secrets live in a brokered Secret store
 
 Status: accepted, 2026-11-28
-Rollout: partial, 1 of 5
+Rollout: partial, 2 of 5
 
 A project's secrets leave the `.env` files. Each **Secret** has one encrypted copy, in the
 **Secret store** under the notebook root. A Service names the secrets it needs in
@@ -76,7 +76,7 @@ Done for a line means: its PR is merged, and a test in `tests/` runs its behavio
 orchestrator server.
 
 - [x] The Secret store in the orchestrator server, and `mael secret unlock`, `set`, `list`, `rm`
-- [ ] Services declare their secrets, and the server injects them. `mael secret import` moves
+- [x] Services declare their secrets, and each gets its values at start from the server. `mael secret import` moves
       values out of the project `.env`.
 - [ ] The UI unlocks the store, shows missing secrets, and reveals a value after a Passkey
       sign-in. Sandbox deny rules cover the store's files.
