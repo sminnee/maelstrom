@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import '../styles/fonts';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/text.css';
 import { trackVisualViewport } from '../layout/visualViewport';
+import { startReact } from '../perf/start';
 import { routes } from '../nav/routes';
 import { FakeApp } from './FakeApp';
 import { ScenarioIndex } from './ScenarioIndex';
@@ -17,6 +17,12 @@ trackVisualViewport(document.documentElement, window.visualViewport);
 const params = new URLSearchParams(window.location.search);
 const scenario = window.location.pathname.match(/^\/scenario\/([^/]+)/)?.[1] ?? null;
 
+// The fake records slow inputs, for a local baseline; `?perf=off` runs plain React. It posts
+// nothing: records stay in `window.__maelPerf`.
+const createRoot = await startReact(params.get('perf') !== 'off', {
+  basename: scenario ? `/scenario/${scenario}` : '',
+  post: () => undefined,
+});
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {isScenarioName(scenario) ? (

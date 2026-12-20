@@ -1,6 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { keys } from '../api/keys';
 import type { ChangeNotice } from '../api/types';
+import { marked } from '../perf/marks';
 
 /**
  * The part of an `EventSource` the stream uses, so a test can drive a fake
@@ -122,6 +123,7 @@ export function startChangeStream(opts: ChangeStreamOptions): () => void {
     flushTimer = null;
     const batch = [...pending];
     pending.clear();
+    marked('world.notice');
     for (const [id, queryKey] of batch) invalidate(id, queryKey);
   };
 

@@ -1,5 +1,6 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { timed } from '../perf/marks';
 import type { Worktree } from '../protocol/entities';
 import { deriveGraph } from '../selectors/graph';
 import { projectOrder } from '../selectors/laneColour';
@@ -60,8 +61,10 @@ export function useDeskLayout(world: WorldView, filters: Filters): DeskLayout {
 }
 
 const layout = (world: WorldView, filters: Filters): Packed =>
-  packLanes(
-    deriveGraph(world, { filters }),
-    projectOrder(world),
-    (node, look) => waitingTool(world, node, look) !== null,
+  timed('desk.layout', () =>
+    packLanes(
+      deriveGraph(world, { filters }),
+      projectOrder(world),
+      (node, look) => waitingTool(world, node, look) !== null,
+    ),
   );
