@@ -1674,9 +1674,9 @@ async def _auto_merge_worktree_pr(request: web.Request) -> web.StreamResponse:
 
 
 async def _env_worktree(request: web.Request) -> web.StreamResponse:
-    """Start, stop or restart a worktree's environment, or one optional service.
+    """Start, stop or restart a worktree's environment, or one service of it.
 
-    Services take time to come up.
+    ``install`` forces the install step on or off. Services take time to come up.
     """
     worktree_id = request.match_info["id"]
     return await _command(
@@ -1686,6 +1686,7 @@ async def _env_worktree(request: web.Request) -> web.StreamResponse:
             "worktreeId": worktree_id,
             "action": body.get("action", "start"),
             "service": body.get("service"),
+            "install": body.get("install"),
         },
         status=202,
     )

@@ -12387,6 +12387,27 @@ def test_starting_one_service_passes_its_name_to_the_model(harness):
     assert acted == [("start", "ladle")]
 
 
+def test_an_install_in_the_body_reaches_the_start(harness):
+    asked: list[bool | None] = []
+    harness.worktrees.env = lambda p, n, path, action, service, **kw: asked.append(
+        kw["install"]
+    )
+
+    async def scenario():
+        async with harness.client() as api:
+            await operated(
+                api, "/api/worktrees/northwind-alpha/env", {"action": "start"}
+            )
+            return await operated(
+                api,
+                "/api/worktrees/northwind-alpha/env",
+                {"action": "start", "install": True},
+            )
+
+    assert run(scenario())["state"] == "done"
+    assert asked == [None, True]
+
+
 def test_an_env_call_with_no_action_starts(harness):
     acted: list[str] = []
     harness.worktrees.env = lambda p, n, path, action, service, **_: acted.append(

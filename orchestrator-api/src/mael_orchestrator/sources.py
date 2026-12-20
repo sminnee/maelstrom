@@ -175,9 +175,10 @@ RemoveWorktree = CloseWorktree
 class EnvWorktree(Protocol):
     """Starts or stops a worktree's environment.
 
-    ``(project, nato, path, action, service, *, hook) -> None`` where
+    ``(project, nato, path, action, service, *, hook, install) -> None`` where
     ``action`` is ``start``, ``stop`` or ``restart``, and ``service`` names one
-    optional service, or is ``None`` for the whole environment. The environment
+    service, or is ``None`` for the whole environment. ``install`` forces the
+    install step on or off; ``None`` leaves it to the start. The environment
     is keyed by project and worktree name, but a start reads the checkout's own
     ``.env`` and services, so the path comes too.
     """
@@ -191,6 +192,7 @@ class EnvWorktree(Protocol):
         service: str | None,
         *,
         hook: StepHook,
+        install: bool | None = None,
     ) -> Awaitable[None] | None: ...
 
 

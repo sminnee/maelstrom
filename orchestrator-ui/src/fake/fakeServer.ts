@@ -968,7 +968,7 @@ function actOnEnv(env: WorktreeEnv, action: string, service: string | undefined)
     return {
       ...env,
       services: env.services.map((s) =>
-        s.name === service ? { ...s, running: action === 'start' } : s,
+        s.name === service ? { ...s, running: action !== 'stop' } : s,
       ),
     };
   }
@@ -2360,11 +2360,11 @@ function command(
     }
     const named = str('service');
     const env: WorktreeEnv = worktree.env ?? { state: 'stopped', services: [] };
-    if (named !== undefined) {
-      if (!env.services.some((s) => s.optional && s.name === named)) {
-        return error(400, 'invalid', `${named} is not an optional service`);
-      }
-      if (action === 'restart') return error(400, 'invalid', 'A single service cannot restart');
+    if (named !== undefined && !env.services.some((s) => s.name === named)) {
+      return error(400, 'invalid', `${id} has no service ${named}`);
+    }
+    if (b.install !== undefined && b.install !== null && typeof b.install !== 'boolean') {
+      return error(400, 'invalid', 'install is true or false');
     }
     const subject = named ? `${named} in ${worktree.nato}` : `the environment of ${worktree.nato}`;
     const [doing, done] = ENV_WORDS[action]!;

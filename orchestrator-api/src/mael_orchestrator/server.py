@@ -6345,9 +6345,9 @@ class Orchestrator:
             # one waits it out. A refusal means the reading was stale.
             await self.refresh_worktrees(extra_branches={row["branch"]})
 
-        def work(*args: Any) -> Callable[[StepHook], Awaitable[None]]:
+        def work(*args: Any, **kwargs: Any) -> Callable[[StepHook], Awaitable[None]]:
             return lambda hook: self._run_worktree_op(
-                fn, project, nato, path, *args, hook=hook
+                fn, project, nato, path, *args, hook=hook, **kwargs
             )
 
         run = work()
@@ -6398,7 +6398,7 @@ class Orchestrator:
                 f"{service} in {nato}" if service else f"the environment of {nato}"
             )
             doing, done = _ENV_WORDS[command["action"]]
-            run = work(command["action"], service)
+            run = work(command["action"], service, install=command.get("install"))
         return OperationPlan(
             op_kind,
             frozenset({worktree_key(worktree_id)}),

@@ -10,7 +10,7 @@ import ssl
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
@@ -242,7 +242,7 @@ def test_build_orchestrator_wires_the_notebook_list_all_and_a_worktree_opener(
         refresh.return_value.changed = False
         refresh.return_value.copy_back.added = []
         refresh.return_value.copy_back.conflicts = []
-        orchestrator = build_orchestrator()
+        orchestrator = build_orchestrator(vault=MagicMock())
         opened = orchestrator.opener.open_worktree("northwind", "feat/x")
         assert orchestrator.opener.refresh_env is not None
         refresh.assert_not_called()
@@ -298,7 +298,7 @@ def test_a_failed_env_refresh_is_a_warning_line_not_a_fault(tmp_path, monkeypatc
             side_effect=ValueError("bad yaml"),
         ),
     ):
-        refresh_env = build_orchestrator().opener.refresh_env
+        refresh_env = build_orchestrator(vault=MagicMock()).opener.refresh_env
         assert refresh_env is not None
         lines = refresh_env("p", setup)
     assert lines == ["Warning: .env not refreshed: bad yaml"]
@@ -327,7 +327,7 @@ def _orchestrator(tmp_path, monkeypatch, table=None, **config):
         ),
         patch("mael_orchestrator.cli.open_state_db"),
     ):
-        return build_orchestrator()
+        return build_orchestrator(vault=MagicMock())
 
 
 @pytest.mark.parametrize(
@@ -695,3 +695,65 @@ def test_the_idle_stop_limit_comes_from_the_config(
 ):
     orch = _orchestrator(tmp_path, monkeypatch, agent_idle_stop_hours=hours)
     assert orch._idle_stop == idle_stop
+
+
+def test_the_vault_reaches_each_env_start_as_the_resolver(tmp_path, monkeypatch):
+    """One vault: an unlock through the app reaches the start, with its install."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from mael_domain.secret_store import FileSecretStore
+    from mael_domain.secrets import SecretVault
+    from mael_domain.worktree_steps import SequenceResult
+
+    monkeypatch.setenv("MAEL_AGENT_ROOT", str(tmp_path / "root"))
+    vault = SecretVault(FileSecretStore(tmp_path / "secrets"))
+    run_env = AsyncMock(return_value=SequenceResult(messages=[]))
+    with (
+        patch(
+            "mael_orchestrator.cli.load_global_config",
+            return_value=GlobalConfig(projects_dir=tmp_path),
+        ),
+        patch("mael_orchestrator.cli.SqliteTaskTable"),
+        patch("mael_orchestrator.cli.open_state_db"),
+        patch("mael_orchestrator.cli.run_env", run_env),
+    ):
+        worktrees = build_orchestrator(vault=vault).worktrees
+        assert isinstance(worktrees, ListAllWorktreeSource)
+        assert worktrees.env is not None
+        asyncio.run(
+            worktrees.env(  # type: ignore[misc]
+                "northwind",
+                "alpha",
+                "/p",
+                "start",
+                None,
+                hook=MagicMock(),
+                install=True,
+            )
+        )
+    assert run_env.call_args.kwargs["secrets"] == vault.resolve
+    assert run_env.call_args.kwargs["install"] is True
+
+
+def test_the_vault_reaches_the_env_refresh_of_an_opened_worktree(tmp_path, monkeypatch):
+    """A reused worktree's ``.env`` rebuild resolves from the app's one vault."""
+    from mael_domain.secret_store import FileSecretStore
+    from mael_domain.secrets import SecretVault
+    from mael_domain.worktree import WorktreeSetup
+
+    monkeypatch.setenv("MAEL_AGENT_ROOT", str(tmp_path / "root"))
+    vault = SecretVault(FileSecretStore(tmp_path / "secrets"))
+    setup = WorktreeSetup(path=tmp_path / "p-alpha", name="alpha", action="reused")
+    with (
+        patch(
+            "mael_orchestrator.cli.load_global_config",
+            return_value=GlobalConfig(projects_dir=tmp_path),
+        ),
+        patch("mael_orchestrator.cli.SqliteTaskTable"),
+        patch("mael_orchestrator.cli.open_state_db"),
+        patch("mael_orchestrator.cli.refresh_env") as refresh_env,
+    ):
+        write_env = build_orchestrator(vault=vault).opener.refresh_env
+        assert write_env is not None
+        write_env("p", setup)
+    assert refresh_env.call_args.kwargs["secrets"] == vault.resolve
