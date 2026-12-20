@@ -992,7 +992,11 @@ describe('grouping and filters', () => {
     filter = await openFilter(user);
     expect(filter.getByLabelText('Branch')).toHaveValue('northwind/spike/graphql');
 
-    // Changing the Project filter clears the branch, so nothing is kept.
+    // The branch stays while its project is picked or none is, and goes when another is picked.
+    await toggleProjects(user, filter, 'northwind');
+    expect(filter.getByLabelText('Branch')).toHaveValue('northwind/spike/graphql');
+    await toggleProjects(user, filter, 'northwind');
+    expect(filter.getByLabelText('Branch')).toHaveValue('northwind/spike/graphql');
     await toggleProjects(user, filter, 'maelstrom');
     expect(filter.getByLabelText('Branch')).toHaveValue('');
     await toggleProjects(user, filter, 'maelstrom');

@@ -272,7 +272,9 @@ that opens the search field. A field with text stays open. While a filter or a s
 "Clear filters" clears them all, and sets Tasks' status back to Open. `shell/DeskTools.tsx` adds the
 **Desk mode** switch, and the zoom tools in graph mode. Project and Branch apply to Desk and Tasks
 only. The Project filter takes several projects: `ProjectField` in `shell/FilterBar.tsx` is a
-`MultiSelect`, in the popout and in the narrow side sheet. No picked project is every project. The Project and Branch options are what the views on
+`MultiSelect`, in the popout and in the narrow side sheet. No picked project is every project. A
+new Project filter keeps the Branch filter while it holds the branch's project or holds none
+(`projectsPicked` in `selectors/filters.ts`). The Project and Branch options are what the views on
 screen draw. `filterOptions` in `selectors/filterOptions.ts` reads the Desk's options off
 `deriveGraph`, so no Desk option filters the canvas to nothing. A selected value stays offered
 across a view switch. A selected branch drops out once no view in the world names it. Desk has an
