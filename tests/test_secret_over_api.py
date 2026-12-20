@@ -1,10 +1,20 @@
 """``mael secret`` against a real orchestrator server."""
 
+import os
+import time
+from pathlib import Path
+
 import pytest
 from click.testing import CliRunner
 from served_orchestrator import PROJECT
 
+from mael_cli.env_cli import env as env_group
 from mael_cli.secret_cli import secret
+from mael_domain.secret_store import FileSecretStore, secrets_dir
+from mael_domain.secrets import SecretVault
+from mael_domain.worktree_ops import run_env
+from mael_orchestrator.sources import CloseBlocked, InMemoryWorktreeSource
+from mael_orchestrator.world_build import worktree_entity
 
 pytestmark = pytest.mark.binds_socket
 
@@ -70,3 +80,95 @@ def test_a_command_outside_a_project_asks_for_a_scope(
 
     assert result.exit_code == 1
     assert "--global" in result.output
+
+
+TOKEN_VALUE = "t0ken-value"
+
+
+@pytest.fixture
+def served_env(start_server, home):
+    """A served orchestrator whose env operation starts real Services.
+
+    Service ``a`` declares ``TOKEN`` and ``b`` does not. Each writes the
+    ``TOKEN`` it got to a file in the worktree. The env source runs the model
+    as ``build_orchestrator`` wires it: with the vault's resolver.
+    """
+    project_path = home / "Projects" / PROJECT
+    worktree = project_path / f"{PROJECT}-alpha"
+    worktree.mkdir(parents=True)
+    (project_path / ".mael").touch()
+    (worktree / ".maelstrom.yaml").write_text(
+        "services:\n"
+        "  a:\n"
+        '    command: echo "${TOKEN:-none}" > got-a\n'
+        "    secrets: [TOKEN]\n"
+        "  b:\n"
+        '    command: echo "${TOKEN:-none}" > got-b\n'
+    )
+    vault = SecretVault(FileSecretStore(secrets_dir()))
+
+    async def env(project, nato, path, action, service, *, hook, install=None):
+        ran = await run_env(
+            project,
+            nato,
+            Path(path),
+            project_path,
+            action,
+            service=service,
+            install=install,
+            secrets=vault.resolve,
+            hook=hook,
+        )
+        if not ran.ok:
+            raise CloseBlocked(ran.blocked or "The environment did not change")
+
+    source = InMemoryWorktreeSource(
+        worktrees=[worktree_entity(PROJECT, {"name": "alpha", "path": str(worktree)})],
+        env=env,
+    )
+    start_server(source, vault=vault)
+
+    def mael_env(*args: str):
+        return CliRunner().invoke(
+            env_group,
+            [*args, "--skip-install", "-w", f"{PROJECT}.alpha"],
+            catch_exceptions=False,
+        )
+
+    return mael_env, worktree
+
+
+def _read_when_written(path, timeout=10.0) -> str:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists() and path.read_text().endswith("\n"):
+            return path.read_text().strip()
+        time.sleep(0.05)
+    raise AssertionError(f"{path} was never written")
+
+
+@pytest.mark.e2e  # spawns real Services
+def test_only_the_declaring_service_gets_its_secret(served_env):
+
+    mael_env, worktree = served_env
+    mael_secret("unlock", stdin=PASSPHRASE)
+    mael_secret("set", "TOKEN", "-p", PROJECT, stdin=TOKEN_VALUE)
+
+    result = mael_env("start")
+
+    assert result.exit_code == 0, result.output
+    assert _read_when_written(worktree / "got-a") == TOKEN_VALUE
+    assert _read_when_written(worktree / "got-b") == "none"
+    assert TOKEN_VALUE not in result.output
+    # The served store is under this test's own notebook root.
+    assert (Path(os.environ["MAEL_NOTEBOOK_ROOT"]) / "secrets" / "store.json").exists()
+
+
+def test_a_start_with_the_secret_unset_names_it(served_env):
+    mael_env, _ = served_env
+    mael_secret("unlock", stdin=PASSPHRASE)
+
+    result = mael_env("start")
+
+    assert result.exit_code == 1
+    assert "TOKEN" in result.output

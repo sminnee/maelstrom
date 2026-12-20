@@ -21,6 +21,7 @@ from served_orchestrator import NOW, OTHER_PROJECT, PROJECT, Served, point_confi
 from mael_agent.agent_transport import ScriptedAsyncDaemonClient
 from mael_domain.auth.keys import ensure_keys
 from mael_domain.auth.store import InMemoryAuthStore
+from mael_domain.secrets import SecretVault
 from mael_domain.task_table import InMemoryTaskTable
 from mael_orchestrator.auth import AuthParty
 from mael_orchestrator.routes import build_app, serving
@@ -55,13 +56,15 @@ def start_server(table, home) -> Iterator:
 
     The server is started lazily by :func:`start`, so a test seeds the table
     first and the server's first read holds what it seeded. ``agents`` are the
-    agent host's rows, as ``mael agent list --json`` prints them.
+    agent host's rows, as ``mael agent list --json`` prints them. ``vault``
+    is the Secret store the app's routes hold.
     """
     holder: dict = {}
 
     def start(
         worktrees: InMemoryWorktreeSource | None = None,
         agents: list[dict] | None = None,
+        vault: SecretVault | None = None,
     ) -> Served:
         orch = Orchestrator(
             NotebookTaskSource(table, lambda: [PROJECT, OTHER_PROJECT]),
@@ -79,7 +82,7 @@ def start_server(table, home) -> Iterator:
             # The keys go into the notebook root, where the CLI reads them.
             await ensure_keys(store)
             party = AuthParty(store, user_name="maelstrom (test)")
-            app = build_app(orch, party)
+            app = build_app(orch, party, vault=vault)
             async with serving(app, [("127.0.0.1", None)], 0) as port:
                 holder["port"] = port
                 ready.set()

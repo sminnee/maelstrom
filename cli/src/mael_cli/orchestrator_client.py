@@ -19,8 +19,8 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from dataclasses import dataclass
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlsplit
 

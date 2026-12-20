@@ -119,4 +119,6 @@ def _check(text: str, name: str, services: list[str]) -> None:
     except (yaml.YAMLError, AttributeError, KeyError, TypeError):
         ok = False
     if not ok:
-        raise ValueError("The edit of the config did not parse. Add the secret by hand.")
+        raise ValueError(
+            "The edit of the config did not parse. Add the secret by hand."
+        )
