@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -61,6 +61,7 @@ from .worktree_model import (
     apply_preserved_values,
     describe_branch_deletion,
     describe_commits,
+    env_text_without,
     extract_project_name,
     extract_worktree_name_from_folder,
     get_worktree_folder_name,
@@ -2343,6 +2344,9 @@ def _build_env_file(
     # Read .env from project root as raw text if present (e.g., /Projects/myapp/.env)
     project_env_file = project_path / ".env"
     template_text = project_env_file.read_text() if project_env_file.exists() else None
+    if template_text is not None:
+        # A Declared secret reaches only its own Service, from the store.
+        template_text = env_text_without(template_text, config.declared_secrets())
 
     # Generate environment variables
     generated_vars = {
@@ -2819,7 +2823,7 @@ def copy_back_new_env_vars(project_path: Path, worktree_path: Path) -> CopyBackR
     the source of truth.
 
     Only **new** keys are copied: present in the worktree, absent from the parent,
-    and not maelstrom-managed. Copy-back is purely additive — a key present in
+    not maelstrom-managed, and not a Declared secret. Copy-back is purely additive — a key present in
     both with a differing value is reported as a conflict and left untouched.
 
     Args:
@@ -2831,6 +2835,7 @@ def copy_back_new_env_vars(project_path: Path, worktree_path: Path) -> CopyBackR
     """
     worktree_vars = read_env_file(worktree_path)
     managed = managed_keys_in_env(worktree_path)
+    managed |= set(load_config_or_default(worktree_path).declared_secrets())
     user_vars = {k: v for k, v in worktree_vars.items() if k not in managed}
 
     parent_env = project_path / ".env"
@@ -2869,6 +2874,20 @@ def copy_back_new_env_vars(project_path: Path, worktree_path: Path) -> CopyBackR
             env.text = f"{existing}\n{block}" if existing else block
 
     return result
+
+
+def remove_env_keys(env_file: Path, names: Iterable[str]) -> bool:
+    """Remove each line that sets one of ``names`` from ``env_file``.
+
+    Returns whether the file changed. A missing file is not made.
+    """
+    if not env_file.exists():
+        return False
+    with locked_file(env_file, create=False) as env:
+        kept = env_text_without(env.text, names)
+        changed = kept != env.text
+        env.text = kept
+    return changed
 
 
 def write_env_file(
