@@ -392,9 +392,55 @@ The store is locked each time the orchestrator server starts, for example after
 `mael self update`. Run `mael secret unlock` again. A lost passphrase loses the store: delete
 `~/.maelstrom/state/secrets/` and set each Secret again.
 
-A Service does not get these values yet. The `secrets:` list of a Service, and
-`mael secret import` for the values in `.env`, come later. See
-[ADR 0007](../adr/0007-dev-env-secrets-in-a-brokered-store.md) for the design and its rollout.
+### Declare the secrets a Service needs
+
+A Service names the Secrets it needs under `secrets:`. It gets each value as an environment
+variable at start. No other Service gets the name, and no worktree `.env` holds it.
+
+```yaml
+services:
+  api:
+    command: uv run serve
+    secrets: [STRIPE_KEY]
+```
+
+**The orchestrator server starts the environment.** Only the server opens the store, so
+`mael env start`, `restart` and `reset` send an environment with a declared secret to it, and
+print its step log. A start refuses before any Service starts:
+
+- When a secret has no value, the refusal names each missing secret.
+- When the store is locked, the refusal names `mael secret unlock`.
+
+`mael env restart --changed` refuses for such an environment. Use `mael env restart`.
+
+### Move a value out of `.env`
+
+`mael secret import` moves one value in one step:
+
+```bash
+mael secret unlock
+mael secret import STRIPE_KEY --service api
+git add .maelstrom.yaml && git commit -m "chore: api declares STRIPE_KEY"
+```
+
+It puts the value from the project root `.env` in the store, adds `STRIPE_KEY` to the
+`secrets:` of `api` in this worktree's `.maelstrom.yaml`, and removes the line from each `.env`
+of the project. A worktree whose `.maelstrom.yaml` does not declare the name yet starts `api`
+without the value, until the change merges and the worktree syncs.
+
+### The roots of a Service the server starts
+
+A Service that the server starts does not inherit `MAEL_NOTEBOOK_ROOT`, `MAEL_AGENT_ROOT` or
+`MAEL_PRODUCTION` from the server. Else a dev orchestrator would use the production notebook,
+and so the production store. A worktree's orchestrator and agent daemon must name their roots in
+the `.env`. Put them in the project root `.env`, then run `mael env reset`:
+
+```bash
+MAEL_NOTEBOOK_ROOT=~/.maelstrom/notebooks/${WORKTREE}
+MAEL_AGENT_ROOT=~/.maelstrom/daemons/${WORKTREE}
+```
+
+See [ADR 0007](../adr/0007-dev-env-secrets-in-a-brokered-store.md) for the design and its rollout.
 
 ## Open an environment from another device
 

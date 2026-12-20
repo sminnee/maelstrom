@@ -808,6 +808,13 @@ orchestrator server opens it. It is locked at each server start, until `mael sec
 its passphrase.
 _Avoid_: Keyring, secrets file
 
+**Declared secret**:
+A **Secret** that a **Service** names under `secrets:` in `.maelstrom.yaml`. The Service gets
+its value at start, from the **Secret store**. No other Service gets it, and no worktree `.env`
+holds it. An environment with a Declared secret starts on the orchestrator server, which holds
+the store.
+_Avoid_: Injected secret, service secret
+
 ## Quality checks
 
 **Gate**:
