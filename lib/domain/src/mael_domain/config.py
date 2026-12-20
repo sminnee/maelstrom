@@ -16,6 +16,7 @@ from .ports import (
     PORT_BASE_CEILING,
 )
 from .project_host_check import HostCheckEntry, parse_host_checks
+from .secrets import SECRET_NAME
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +58,8 @@ class ServiceDef:
     ports: list[PortSpec] = field(default_factory=list)
     publish: list[str] = field(default_factory=list)  # ["${DB_PORT}:5432"]
     env: dict[str, str] = field(default_factory=dict)
+    # The Secret names this service gets at start. See "Declared secret".
+    secrets: list[str] = field(default_factory=list)
     dir: str | None = None  # command service
     command: str | None = None  # command service
     image: str | None = None  # container service
@@ -108,6 +111,12 @@ def _parse_service(name: str, data: dict) -> ServiceDef:
         raise ValueError(f"Service {name!r}: 'ports' must be a list of names")
     ports = [PortSpec(name=p) for p in raw_ports]
 
+    raw_secrets = data.get("secrets", [])
+    if not isinstance(raw_secrets, list) or not all(
+        isinstance(s, str) and SECRET_NAME.fullmatch(s) for s in raw_secrets
+    ):
+        raise ValueError(f"Service {name!r}: 'secrets' must be a list of Secret names")
+
     raw_args = data.get("args", [])
     if not isinstance(raw_args, list) or not all(isinstance(a, str) for a in raw_args):
         raise ValueError(f"Service {name!r}: 'args' must be a list of strings")
@@ -120,6 +129,7 @@ def _parse_service(name: str, data: dict) -> ServiceDef:
         ports=ports,
         publish=list(data.get("publish", [])),
         env=dict(data.get("env", {})),
+        secrets=list(dict.fromkeys(raw_secrets)),
         dir=data.get("dir"),
         command=data.get("command"),
         image=data.get("image"),
@@ -405,6 +415,15 @@ class MaelstromConfig:
     task_skills: list[TaskSkill] = field(default_factory=list)
     # The AWS profiles the project's agents may ask the user to log in to.
     aws_profiles: list[AwsProfile] = field(default_factory=list)
+
+    def declared_secrets(self) -> list[str]:
+        """Each Secret name a service declares, once, in declaration order."""
+        return list(dict.fromkeys(n for svc in self.services for n in svc.secrets))
+
+    @property
+    def has_declared_secrets(self) -> bool:
+        """Whether a service declares a secret, so the server starts the environment."""
+        return any(svc.secrets for svc in self.services)
 
     @classmethod
     def from_dict(cls, data: dict) -> "MaelstromConfig":

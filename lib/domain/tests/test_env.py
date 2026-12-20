@@ -20,6 +20,7 @@ from mael_domain.env import (
     ProcfileEntry,
     ResolvedService,
     RestartFailed,
+    ServerStartsSecrets,
     ServiceState,
     ServiceStatus,
     ServiceVersionError,
@@ -62,6 +63,7 @@ from mael_domain.env_store import InMemoryEnvStore, JsonEnvStore
 from mael_domain.install_status import install_argv, mark_running
 from mael_domain.live_feedback_key import verify
 from mael_domain.notebook_root import NOTEBOOK_ROOT_ENV
+from mael_domain.secrets import MissingSecrets
 from mael_domain.session_discovery import LiveSession
 from mael_domain.worktree import read_env_file
 from mael_domain.worktree_model import CopyBackResult
@@ -3534,6 +3536,34 @@ class TestRefreshEnv:
         mock_stop.assert_not_called()
         mock_start.assert_not_called()
 
+    @pytest.mark.parametrize("alive", [True, False], ids=["live", "down"])
+    @patch("mael_domain.env.stop_env")
+    def test_a_given_restart_replaces_the_local_one(self, mock_stop, alive, opened):
+        """The CLI restarts a declaring environment on the server, and only a live one."""
+        project_path, worktree_path = opened
+        store = InMemoryEnvStore()
+        save_env_state(store, self._web_state(worktree_path))
+        restarted = []
+
+        def restart():
+            restarted.append(True)
+            return ["restarted on the server"]
+
+        with patch("mael_domain.env.is_service_alive", return_value=alive):
+            result = refresh_env(
+                store,
+                "proj",
+                "bravo",
+                project_path,
+                worktree_path,
+                force_restart=True,
+                restart=restart,
+            )
+
+        assert bool(restarted) is alive
+        assert result.stop_messages == (["restarted on the server"] if alive else [])
+        mock_stop.assert_not_called()
+
     @patch("mael_domain.env.is_service_alive", return_value=True)
     @patch("mael_domain.env.start_env")
     @patch("mael_domain.env.stop_env", return_value=["web (pid 100): stopped"])
@@ -3551,7 +3581,13 @@ class TestRefreshEnv:
         assert result.changed is False
         assert result.stop_messages == ["web (pid 100): stopped"]
         mock_start.assert_called_once_with(
-            store, "proj", "bravo", worktree_path, skip_install=True, services=None
+            store,
+            "proj",
+            "bravo",
+            worktree_path,
+            skip_install=True,
+            services=None,
+            secrets=None,
         )
 
     @patch("mael_domain.env.is_service_alive", return_value=False)
@@ -3591,7 +3627,13 @@ class TestRefreshEnv:
             store, "proj", "bravo", services=None, worktree_path=worktree_path
         )
         mock_start.assert_called_once_with(
-            store, "proj", "bravo", worktree_path, skip_install=True, services=None
+            store,
+            "proj",
+            "bravo",
+            worktree_path,
+            skip_install=True,
+            services=None,
+            secrets=None,
         )
 
 
@@ -3687,6 +3729,235 @@ class TestStopEnvSharedOnlyRemainder:
 
         mock_remove.assert_called_once_with(store, "proj", "bravo")
         mock_save.assert_not_called()
+
+
+class TestServiceSecrets:
+    """A Service gets its Declared secrets at start, and no other Service does."""
+
+    @pytest.fixture
+    def worktree(self, tmp_path):
+        worktree = tmp_path / "wt"
+        worktree.mkdir()
+        (worktree / ".maelstrom.yaml").write_text(
+            "services:\n"
+            "  a:\n    command: run-a\n    secrets: [TOKEN, OTHER]\n"
+            "  b:\n    command: run-b\n"
+        )
+        (worktree / ".env").write_text("TOKEN=stale-line\n")
+        return worktree
+
+    @pytest.fixture
+    def spawned(self, tmp_path):
+        """The env of each spawn, by command."""
+        envs: dict[str, dict[str, str]] = {}
+
+        def popen(argv, **kwargs):
+            envs[argv[-1]] = kwargs["env"]
+            return MagicMock(pid=4242)
+
+        with (
+            patch("mael_domain.env.Popen", popen),
+            patch("mael_domain.env._get_log_dir", return_value=tmp_path / "logs"),
+            patch(
+                "mael_domain.env._get_shared_log_dir", return_value=tmp_path / "shared"
+            ),
+        ):
+            yield envs
+
+    @staticmethod
+    def _resolver(values):
+        def resolve(names, project):
+            missing = [n for n in names if n not in values]
+            if missing:
+                raise MissingSecrets(missing)
+            return {n: values[n] for n in names}
+
+        return resolve
+
+    def test_only_the_declaring_service_gets_the_value(
+        self, worktree, spawned, monkeypatch
+    ):
+        monkeypatch.setenv("TOKEN", "inherited")
+        resolve = self._resolver({"TOKEN": "t0k", "OTHER": "o"})
+        start_env(
+            InMemoryEnvStore(),
+            "proj",
+            "bravo",
+            worktree,
+            skip_install=True,
+            secrets=resolve,
+        )
+        assert spawned["run-a"]["TOKEN"] == "t0k"
+        assert spawned["run-a"]["OTHER"] == "o"
+        assert "TOKEN" not in spawned["run-b"]
+
+    def test_an_env_value_composes_a_secret(self, worktree, spawned):
+        (worktree / ".maelstrom.yaml").write_text(
+            "services:\n  a:\n    command: run-a\n    secrets: [TOKEN]\n"
+            "    env:\n      URL: x://u:${TOKEN}@h\n"
+        )
+        start_env(
+            InMemoryEnvStore(),
+            "proj",
+            "bravo",
+            worktree,
+            skip_install=True,
+            secrets=self._resolver({"TOKEN": "t0k"}),
+        )
+        assert spawned["run-a"]["URL"] == "x://u:t0k@h"
+
+    def test_a_shared_service_gets_its_value(self, worktree, spawned):
+        (worktree / ".maelstrom.yaml").write_text(
+            "services:\n  a:\n    command: run-a\n    shared: true\n"
+            "    secrets: [TOKEN]\n"
+        )
+        start_env(
+            InMemoryEnvStore(),
+            "proj",
+            "bravo",
+            worktree,
+            skip_install=True,
+            secrets=self._resolver({"TOKEN": "t0k"}),
+        )
+        assert spawned["run-a"]["TOKEN"] == "t0k"
+
+    @staticmethod
+    def _shared_record(store, pid):
+        save_shared_state(
+            store,
+            SharedEnvState(
+                project="proj",
+                worktree_path="/elsewhere",
+                started_at="2026-12-20T00:00:00+00:00",
+                services=[ServiceState("a", "run-a", pid, "/l", "2026")],
+                subscribers=["alpha"],
+            ),
+        )
+
+    @pytest.mark.parametrize(
+        ("live", "refused"), [(True, False), (False, True)], ids=["live", "down"]
+    )
+    def test_a_shared_service_that_runs_needs_no_secret(
+        self, live, refused, worktree, spawned
+    ):
+        """A start only subscribes to a live shared Service, so a lock does not refuse it."""
+        (worktree / ".maelstrom.yaml").write_text(
+            "services:\n  a:\n    command: run-a\n    shared: true\n"
+            "    secrets: [TOKEN]\n  b:\n    command: run-b\n"
+        )
+        store = InMemoryEnvStore()
+        self._shared_record(store, os.getpid())
+        with patch("mael_domain.env.is_service_alive", return_value=live):
+            if refused:
+                with pytest.raises(MissingSecrets, match="TOKEN"):
+                    start_env(
+                        store,
+                        "proj",
+                        "bravo",
+                        worktree,
+                        skip_install=True,
+                        secrets=self._resolver({}),
+                    )
+            else:
+                start_env(
+                    store,
+                    "proj",
+                    "bravo",
+                    worktree,
+                    skip_install=True,
+                    secrets=self._resolver({}),
+                )
+                assert "run-b" in spawned
+                state = load_shared_state(store, "proj")
+                assert state is not None
+                assert "bravo" in state.subscribers
+
+    @patch("mael_domain.env.stop_env", return_value=[])
+    def test_a_named_restart_needs_no_secret_of_a_live_shared_service(
+        self, _stop, worktree, spawned
+    ):
+        """The named restart keeps its shared subscription, so the check skips it."""
+        (worktree / ".maelstrom.yaml").write_text(
+            "services:\n  a:\n    command: run-a\n    shared: true\n"
+            "    secrets: [TOKEN]\n  b:\n    command: run-b\n"
+        )
+        store = InMemoryEnvStore()
+        self._shared_record(store, os.getpid())
+        restart_services(
+            store, "proj", "bravo", worktree, ["b"], secrets=self._resolver({})
+        )
+        assert "run-b" in spawned
+
+    @pytest.mark.parametrize("server", [True, False], ids=["server", "cli"])
+    def test_a_server_start_drops_the_inherited_roots(
+        self, server, worktree, spawned, monkeypatch
+    ):
+        """Only the ``.env`` names a served Service's roots; a CLI start keeps them."""
+        for key in ("MAEL_NOTEBOOK_ROOT", "MAEL_AGENT_ROOT", "MAEL_PRODUCTION"):
+            monkeypatch.setenv(key, "/server/" + key)
+        (worktree / ".env").write_text("MAEL_AGENT_ROOT=/own/agents\n")
+        start_env(
+            InMemoryEnvStore(),
+            "proj",
+            "bravo",
+            worktree,
+            skip_install=True,
+            services=["b"],
+            secrets=self._resolver({}) if server else None,
+        )
+        env = spawned["run-b"]
+        assert env["MAEL_AGENT_ROOT"] == "/own/agents"
+        assert ("MAEL_NOTEBOOK_ROOT" in env) is not server
+        assert ("MAEL_PRODUCTION" in env) is not server
+
+    def test_each_missing_name_in_one_refusal_and_nothing_spawned(
+        self, worktree, spawned
+    ):
+        with pytest.raises(MissingSecrets, match="TOKEN, OTHER"):
+            start_env(
+                InMemoryEnvStore(),
+                "proj",
+                "bravo",
+                worktree,
+                skip_install=True,
+                secrets=self._resolver({}),
+            )
+        assert spawned == {}
+
+    def test_no_resolver_refuses_and_names_the_server(self, worktree, spawned):
+        with pytest.raises(ServerStartsSecrets, match="a declare secrets.*server"):
+            start_env(InMemoryEnvStore(), "proj", "bravo", worktree, skip_install=True)
+        assert spawned == {}
+
+    def test_a_service_without_secrets_starts_with_no_resolver(self, worktree, spawned):
+        start_env(
+            InMemoryEnvStore(),
+            "proj",
+            "bravo",
+            worktree,
+            skip_install=True,
+            services=["b"],
+        )
+        assert "TOKEN" not in spawned["run-b"]
+
+    @patch("mael_domain.env.stop_env")
+    def test_a_restart_refuses_before_the_stop(self, mock_stop, worktree):
+        store = InMemoryEnvStore()
+        save_env_state(
+            store,
+            EnvState(
+                project="proj",
+                worktree="bravo",
+                worktree_path=str(worktree),
+                started_at="2026-12-20T00:00:00+00:00",
+                services=[ServiceState("a", "run-a", 1, "/l", "2026")],
+            ),
+        )
+        with pytest.raises(MissingSecrets, match="TOKEN"):
+            restart_services(
+                store, "proj", "bravo", worktree, secrets=self._resolver({})
+            )
+        mock_stop.assert_not_called()
 
 
 class TestServiceEnvExpands:

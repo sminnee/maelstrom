@@ -35,13 +35,18 @@ _NONCE_BYTES = 12
 _HEADER_AAD = b"mael-secret-store-key-v1"
 
 #: A Secret's name is the environment variable that carries it.
-_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+SECRET_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 #: A project's name is one path part of a store key.
 _PROJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 #: The most scrypt cost a header may ask for: 8 times the default's memory.
 _MAX_N = 2**20
 _MAX_R = 8
 _MAX_P = 4
+
+
+#: Gives the value of each of ``names`` for a project: :meth:`SecretVault.resolve`.
+#: An environment start takes one, so the domain needs no vault.
+SecretResolver = Callable[[Iterable[str], str | None], dict[str, str]]
 
 
 class SecretError(Exception):
@@ -308,7 +313,7 @@ class SecretVault:
 
         A Secret of that name and scope gets the new value.
         """
-        if not _NAME.fullmatch(name):
+        if not SECRET_NAME.fullmatch(name):
             raise BadSecret(
                 f"{name!r} is not a Secret name: use letters, digits and `_`."
             )
