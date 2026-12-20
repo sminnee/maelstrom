@@ -49,6 +49,16 @@ export const onlyProject = (filters: Pick<Filters, 'projects'>): string | null =
   filters.projects.length === 1 ? (filters.projects[0] ?? null) : null;
 
 /**
+ * The filter patch a new Project pick gives. The Branch filter names one project's work, so it
+ * drops when its project leaves a pick that is not empty.
+ */
+export function projectsPicked(filters: Filters, projects: string[]): Partial<Filters> {
+  const keepsBranch =
+    filters.branch !== null && allowsProject({ projects }, splitBranchKey(filters.branch).project);
+  return keepsBranch ? { projects } : { projects, branch: null };
+}
+
+/**
  * The new-work seed the filters in force give, or `null` when they name no single project, no
  * branch and no comm.
  */

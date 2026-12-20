@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { statusWords } from '../selectors/status';
 import type { AgentStatusFilter, Filters } from '../selectors/filters';
-import { AGENT_STATUS_LABELS } from '../selectors/filters';
+import { AGENT_STATUS_LABELS, projectsPicked } from '../selectors/filters';
 import { clearedFilters, filtersSet } from '../selectors/taskList';
 import { AppButton } from '../ui/AppButton';
 import { filterOptions, filterView } from '../selectors/filterOptions';
@@ -130,7 +130,7 @@ export function ProjectField({ projects }: { projects: readonly string[] }) {
       label="Project"
       options={projects.map((p) => ({ value: p, label: p }))}
       value={filters.projects}
-      onChange={(picked) => go({ filters: { projects: picked, branch: null } })}
+      onChange={(picked) => go({ filters: projectsPicked(filters, picked) })}
       emptyLabel="all"
     />
   );
