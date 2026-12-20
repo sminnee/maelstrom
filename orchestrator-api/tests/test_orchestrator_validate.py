@@ -1504,18 +1504,16 @@ class TestEnv:
         )
         assert validate_command(world, cmd) is None
 
-    def test_a_service_that_is_not_an_optional_one_is_refused(self):
-        """A core service goes with the whole environment, not on its own."""
+    def test_a_service_the_environment_lacks_is_refused(self):
         world = world_with(worktrees=[make_worktree(env=self.LADLE_ENV)])
-        for service in ("storybook", "web"):
-            error = validate_command(
-                world,
-                worktree_cmd(
-                    "worktree.env", "northwind-alpha", action="start", service=service
-                ),
-            )
-            assert code(error) == "invalid"
-            assert service in error["message"]
+        error = validate_command(
+            world,
+            worktree_cmd(
+                "worktree.env", "northwind-alpha", action="start", service="storybook"
+            ),
+        )
+        assert code(error) == "invalid"
+        assert "storybook" in error["message"]
 
     def test_a_service_that_is_not_a_name_is_refused(self):
         world = world_with(worktrees=[make_worktree(env=self.LADLE_ENV)])
@@ -1527,16 +1525,21 @@ class TestEnv:
         )
         assert code(error) == "invalid"
 
-    def test_restarting_one_service_is_refused(self):
+    @pytest.mark.parametrize("service", ["web", "ladle"])
+    def test_restarting_one_service_is_allowed(self, service):
+        """Any service restarts on its own, optional or not."""
         world = world_with(worktrees=[make_worktree(env=self.LADLE_ENV)])
-        error = validate_command(
-            world,
-            worktree_cmd(
-                "worktree.env", "northwind-alpha", action="restart", service="ladle"
-            ),
+        cmd = worktree_cmd(
+            "worktree.env", "northwind-alpha", action="restart", service=service
         )
-        assert code(error) == "invalid"
-        assert "restart" in error["message"]
+        assert validate_command(world, cmd) is None
+
+    def test_an_install_that_is_not_a_bool_is_refused(self):
+        world = world_with(worktrees=[make_worktree()])
+        cmd = worktree_cmd(
+            "worktree.env", "northwind-alpha", action="start", install="yes"
+        )
+        assert code(validate_command(world, cmd)) == "invalid"
 
     def test_an_environment_on_a_worktree_the_world_lacks_is_unknown_id(self):
         error = validate_command(

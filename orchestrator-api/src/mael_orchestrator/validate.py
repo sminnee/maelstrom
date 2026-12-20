@@ -731,11 +731,11 @@ def _worktree_error(
         if service is not None:
             if not isinstance(service, str):
                 return _err("invalid", "A service is named by a string")
-            optional = {s["name"] for s in worktree["env"]["services"] if s["optional"]}
-            if service not in optional:
-                return _err("invalid", f"{service} is not an optional service")
-            if action == "restart":
-                return _err("invalid", "A single service cannot restart")
+            declared = {s["name"] for s in worktree["env"]["services"]}
+            if service not in declared:
+                return _err("invalid", f"{worktree_id} has no service {service}")
+        if not isinstance(cmd.get("install"), bool | None):
+            return _err("invalid", "install is true or false")
 
     return None
 

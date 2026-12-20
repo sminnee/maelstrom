@@ -58,6 +58,8 @@ from mael_domain.orchestrator_data import SqliteOrchestratorDataStore
 from mael_domain.pr_ledger_store import SqlitePrLedgerStore
 from mael_domain.push.store import PushDeviceStore, SqlitePushDeviceStore
 from mael_domain.release_bundle.layout import installed_web_root
+from mael_domain.secret_store import FileSecretStore, secrets_dir
+from mael_domain.secrets import SecretResolver, SecretVault
 from mael_domain.session_logs import SessionLogArchive
 from mael_domain.ssh_target import SshTarget
 from mael_domain.state_db.db import StateDb
@@ -125,7 +127,12 @@ log = logging.getLogger(__name__)
 WORKTREE_WORKERS = 4
 
 
-def _refresh_env(project: str, project_path: Path, setup: WorktreeSetup) -> list[str]:
+def _refresh_env(
+    project: str,
+    project_path: Path,
+    setup: WorktreeSetup,
+    secrets: SecretResolver | None = None,
+) -> list[str]:
     """Rebuild an opened worktree's ``.env``, and say what it did.
 
     A failure only warns: a bad ``.maelstrom.yaml`` or an unwritable ``.env``
@@ -133,7 +140,12 @@ def _refresh_env(project: str, project_path: Path, setup: WorktreeSetup) -> list
     """
     try:
         refresh = refresh_env(
-            JsonEnvStore(), project, setup.name, project_path, setup.path
+            JsonEnvStore(),
+            project,
+            setup.name,
+            project_path,
+            setup.path,
+            secrets=secrets,
         )
     except Exception as exc:  # noqa: BLE001 — broad on purpose, see above
         return [f"Warning: .env not refreshed: {exc}"]
@@ -156,6 +168,7 @@ def build_orchestrator(
     executor: Executor | None = None,
     worktree_executor: Executor | None = None,
     db: StateDb | None = None,
+    vault: SecretVault,
 ) -> Orchestrator:
     """An orchestrator over the real notebook, ``list-all`` and agent host.
 
@@ -169,9 +182,14 @@ def build_orchestrator(
     ``db`` is the state database, which now holds the tasks as well as the
     desk. It is never migrated here: an ordinary open refuses a database
     behind this build.
+
+    ``vault`` is the **Secret store** the environment starts resolve from. The
+    app's secret routes must hold the same one, so an unlock reaches a start.
+    It has no default, so no caller builds a second vault by mistake.
     """
     config = load_global_config()
     projects_dir = config.projects_dir
+    secrets = vault.resolve
     # Resolved once: the tasks and the desk share one database, so opening a
     # second here would give the two halves of the world separate connections
     # and separate revision counters.
@@ -201,7 +219,7 @@ def build_orchestrator(
         return setup
 
     def write_env(project: str, setup: WorktreeSetup) -> list[str]:
-        return _refresh_env(project, projects_dir / project, setup)
+        return _refresh_env(project, projects_dir / project, setup, secrets)
 
     async def close_worktree(
         project: str, nato: str, path: str, *, hook: StepHook
@@ -353,6 +371,7 @@ def build_orchestrator(
         service: str | None,
         *,
         hook: StepHook,
+        install: bool | None = None,
     ) -> None:
         ran = await run_env(
             project,
@@ -361,6 +380,8 @@ def build_orchestrator(
             projects_dir / project,
             action,
             service=service,
+            install=install,
+            secrets=secrets,
             executor=worktree_executor,
             hook=hook,
         )
@@ -672,6 +693,7 @@ def run_server(
                     web_root=web_root,
                     voice=OpenAIVoice(),
                     perf_log=_perf_log(load_global_config()),
+                    vault=vault,
                 ),
                 binds,
                 port,
@@ -711,8 +733,13 @@ def run_server(
                 max_workers=WORKTREE_WORKERS, thread_name_prefix="worktree"
             ) as worktree_executor,
         ):
+            # One vault: an unlock through the app reaches each env start.
+            vault = SecretVault(FileSecretStore(secrets_dir()))
             orchestrator = build_orchestrator(
-                executor=executor, worktree_executor=worktree_executor, db=db
+                executor=executor,
+                worktree_executor=worktree_executor,
+                db=db,
+                vault=vault,
             )
             asyncio.run(serve())
     finally:
