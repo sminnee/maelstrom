@@ -33,6 +33,7 @@ from mael_domain.ports import get_app_url
 from mael_domain.worktree_config import apply_worktree_config
 from mael_domain.worktree_model import CopyBackResult, get_worktree_folder_name
 
+from .orchestrator_client import run_env_on_server
 from .table_cli import draw_table
 
 
@@ -171,6 +172,11 @@ def _get_app_display(project_path: Path, worktree: str) -> str:
     return ""
 
 
+def declares_secrets(worktree_path: Path) -> bool:
+    """Whether a Service of the worktree declares secrets, so the server starts it."""
+    return load_config_or_default(worktree_path).has_declared_secrets
+
+
 @click.group("env")
 def env():
     """Manage dev environments (start/stop/list services)."""
@@ -192,6 +198,12 @@ def refresh_worktree_env(
     open that launched before the rebuild existed must not be refused by it.
     """
     try:
+        # The server holds the vault, so it restarts a declaring environment.
+        restart = (
+            (lambda: _server_restart(project, wt_name))
+            if declares_secrets(worktree_path)
+            else None
+        )
         refresh = refresh_env(
             make_store(),
             project,
@@ -199,6 +211,7 @@ def refresh_worktree_env(
             project_path,
             worktree_path,
             force_restart=force_restart,
+            restart=restart,
         )
     # Broad on purpose: a bad `.maelstrom.yaml` or an unwritable `.env` must
     # not block a non-fatal open either.
@@ -220,6 +233,12 @@ def refresh_worktree_env(
     if refresh.new_state is not None:
         print_service_status(project, wt_name, project_path)
     return refresh
+
+
+def _server_restart(project: str, worktree: str) -> list[str]:
+    """Restart the environment on the server; its log is already echoed."""
+    run_env_on_server(project, worktree, "restart", install=False)
+    return []
 
 
 def _echo_install(project: str, worktree: str) -> None:
@@ -334,6 +353,17 @@ def env_start(service, skip_install, worktree_opt):
     if not worktree_path or not worktree_path.exists():
         raise click.ClickException(f"Worktree not found at {worktree_path}")
 
+    if declares_secrets(worktree_path):
+        run_env_on_server(
+            ctx.project,
+            ctx.worktree,
+            "start",
+            service=service_name,
+            install=False if skip_install else None,
+        )
+        print_service_status(ctx.project, ctx.worktree, ctx.project_path)
+        return
+
     try:
         start_env(
             make_store(),
@@ -446,6 +476,17 @@ def env_restart(service, install, changed, worktree_opt):
         raise click.ClickException(f"Worktree not found at {worktree_path}")
 
     store = make_store()
+    if declares_secrets(worktree_path):
+        if changed:
+            raise click.ClickException(
+                "--changed does not work for an environment that declares "
+                "secrets. Run `mael env restart`."
+            )
+        run_env_on_server(
+            ctx.project, ctx.worktree, "restart", service=service_name, install=install
+        )
+        print_service_status(ctx.project, ctx.worktree, ctx.project_path)
+        return
     if changed:
         try:
             changes = restart_changed(store, ctx.project, ctx.worktree, worktree_path)

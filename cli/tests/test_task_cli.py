@@ -241,6 +241,7 @@ class TestRun:
             launch.setup.call_args.args[0],
             launch.wt_path,
             force_restart=False,
+            restart=None,
         )
         assert "Regenerated .env for p/bravo." in result.output
 

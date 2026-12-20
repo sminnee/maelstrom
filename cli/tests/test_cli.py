@@ -676,6 +676,7 @@ class TestCmdAddRecycle:
                 project_path,
                 worktree_path,
                 force_restart=False,
+                restart=None,
             )
             assert "Regenerated .env for proj/bravo." in result.output
 
@@ -828,6 +829,7 @@ class TestCmdAddExistingBranch:
                 tmp_path / "proj",
                 existing_wt,
                 force_restart=False,
+                restart=None,
             )
             assert "Regenerated .env for proj/bravo." in result.output
 
