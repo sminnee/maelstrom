@@ -2792,7 +2792,6 @@ This works because the host records the `control_response` it writes onto the ch
 stream, so the wait resolves when that event arrives on the attach stream, like any other. A
 `say` is not recorded: the child replays a user turn itself.
 
-
 Two things follow. An answer made anywhere reaches the UI, `mael agent approve` included. And the
 server holds no opinion about how a wait is answered, so the reply shapes live in one place, the
 daemon.
@@ -2835,7 +2834,6 @@ The log is a bounded ring, so refusing would strand a wait nobody could answer.
 The host's own refusals map to the same codes: "no such agent" to `unknown_id`, "has exited" to
 `agent_exited`, "not waiting" to `not_waiting`, "not waiting on a question" to `wrong_wait_kind`,
 anything else to `invalid`.
-
 
 ## Remote hosts
 
@@ -2944,6 +2942,22 @@ log=$MAEL_NOTEBOOK_ROOT/audit.jsonl
 op=$(jq -r 'select(.agentId == "new1") | .operationId' "$log")
 jq -c --arg op "$op" 'select(.source == "http" and .operationId == $op)' "$log"
 ```
+
+### Perf log
+
+`cli.py` reads the config's `ui_perf` once at start. When it is `true`, `build_app` gets an `AuditLog` on
+`<notebook root>/ui-perf.jsonl`, and the **Perf log** is on. Otherwise it gets `None`.
+
+| Route | Off | On |
+| --- | --- | --- |
+| `GET /api/perf/config` | `{"enabled": false}` | `{"enabled": true}` |
+| `POST /api/perf` | `409` `perf_unavailable`, writes nothing | Appends each object of the JSON list as one line, with the server's `ts`, and answers `204` |
+
+A body that is not a list of objects answers `400`. A body over 256 KB answers `413`. Neither
+writes. A record that cannot be written answers `204` all the same. The file rolls over at 10 MB
+and keeps `ui-perf.jsonl.1` and `.2`. Its records do not go to the server log. Each batch also
+gets one **Audit record**, with a `records` count. The UI side and the record fields are in
+"Perf log" in `orchestrator-ui.md`.
 
 ### Loop stalls
 

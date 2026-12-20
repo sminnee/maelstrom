@@ -1039,6 +1039,11 @@ one when the entry script of the server's `index.html` is not the entry script o
 and shows a bar with a Reload button. See `docs/dev/orchestrator-ui.md`, "The new-build check".
 _Avoid_: Update, new release (a release can leave the UI as it was)
 
+**Perf log**:
+The orchestrator server's record of the UI's slow inputs and long frames, with where their time
+went. It is off by default. See `docs/dev/orchestrator-ui.md`, "Perf log".
+_Avoid_: Telemetry, metrics, perf trace
+
 **Push notification**:
 A notification on the user's device for a new **Attention item** that a surface shows. It
 reaches the device also when the app is closed. The orchestrator server pushes each item once,
