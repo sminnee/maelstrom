@@ -23,6 +23,7 @@ import { useLinkDrag } from './useLinkDrag';
 import { SHOW_AT, scrollFrame, useDeskView } from './useDeskView';
 import { waitingTool } from './useWaitingTool';
 import { WorktreeCard } from './WorktreeCard';
+import { PerfArea } from '../perf/PerfArea';
 import styles from './Canvas.module.css';
 
 /** What the canvas has grown into a card: a node, or a worktree. One at a time. */
@@ -276,24 +277,26 @@ export function Canvas() {
           link={link}
           byId={byId}
         >
-          {shownStop && (
-            <NodeCard
-              key={shownStop.node.id}
-              stop={shownStop}
-              keep={keep}
-              open={shownStop.node.id === expandedNodeId}
-              onClosed={onClosed}
-            />
-          )}
-          {shownWorktree && (
-            <WorktreeCard
-              key={shownWorktree.worktree.id}
-              worktree={shownWorktree.worktree}
-              position={shownWorktree.at}
-              open={shownWorktree.worktree.id === expandedWorktreeId}
-              onClosed={onClosed}
-            />
-          )}
+          <PerfArea id="card">
+            {shownStop && (
+              <NodeCard
+                key={shownStop.node.id}
+                stop={shownStop}
+                keep={keep}
+                open={shownStop.node.id === expandedNodeId}
+                onClosed={onClosed}
+              />
+            )}
+            {shownWorktree && (
+              <WorktreeCard
+                key={shownWorktree.worktree.id}
+                worktree={shownWorktree.worktree}
+                position={shownWorktree.at}
+                open={shownWorktree.worktree.id === expandedWorktreeId}
+                onClosed={onClosed}
+              />
+            )}
+          </PerfArea>
         </DeskWorld>
       </div>
     </div>

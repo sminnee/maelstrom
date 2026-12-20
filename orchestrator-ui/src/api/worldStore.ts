@@ -8,6 +8,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { useState, useSyncExternalStore } from 'react';
+import { timed } from '../perf/marks';
 import { byId, type WorldView } from '../selectors/world';
 import { agentsQuery } from './agents';
 import { useApi } from './ApiProvider';
@@ -91,12 +92,14 @@ function createWorldStore(queryClient: QueryClient): WorldStore {
     const data = KEYS.map((key) => queryClient.getQueryData(key));
     if (world && data.every((d, i) => d === lastData[i])) return world;
     lastData = data;
-    const next: Record<string, Record<string, unknown>> = {};
-    WORLD_LISTS.forEach(({ table, field }, i) => {
-      const body = data[i] as Record<string, readonly { id: string }[]> | undefined;
-      next[table] = sharedById(body?.[field]);
+    world = timed('world.build', () => {
+      const next: Record<string, Record<string, unknown>> = {};
+      WORLD_LISTS.forEach(({ table, field }, i) => {
+        const body = data[i] as Record<string, readonly { id: string }[]> | undefined;
+        next[table] = sharedById(body?.[field]);
+      });
+      return next as unknown as WorldView;
     });
-    world = next as unknown as WorldView;
     return world;
   };
 

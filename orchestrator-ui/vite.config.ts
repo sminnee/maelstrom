@@ -86,6 +86,9 @@ export default defineConfig(({ command }) => {
         ],
       },
     },
+    // `main.tsx` imports the profiling build only when perf reporting is on.
+    // Listed, so the dev server does not find it late and reload the page.
+    optimizeDeps: { include: ['react-dom/profiling'] },
     server: {
       // Every interface, so the tailnet reaches the dev server and localhost
       // still works. Vite takes one address and Node cannot listen on two, so

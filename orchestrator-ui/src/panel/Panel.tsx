@@ -12,6 +12,7 @@ import { rowId, usePanelGroups } from './usePanelGroups';
 import { usePanelNav } from './usePanelNav';
 import { TaskBar } from './TaskBar';
 import styles from './Panel.module.css';
+import { PerfArea } from '../perf/PerfArea';
 
 /**
  * The **Panel**: a sidebar of worktrees, and beside it the **Task bar**, the group's tab
@@ -66,7 +67,9 @@ export function Panel({
               tab &&
               tab.kind !== 'devenv' && (
                 <Half key={sideOf(tab)} side={sideOf(tab)}>
-                  <TabBody tab={tab} />
+                  <PerfArea id="tab">
+                    <TabBody tab={tab} />
+                  </PerfArea>
                 </Half>
               ),
           )}
