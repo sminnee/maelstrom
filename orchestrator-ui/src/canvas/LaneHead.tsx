@@ -1,4 +1,5 @@
 import { useGo, useLoc } from '../nav/useNav';
+import { onlyProject } from '../selectors/filters';
 import type { DeskLane } from './lanes';
 import styles from './LaneHead.module.css';
 
@@ -23,7 +24,7 @@ export function LaneHead({ lane }: { lane: LaneHeadLane }) {
 function LaneHeadButton({ lane, look }: { lane: LaneHeadLane; look: React.CSSProperties }) {
   const { filters } = useLoc();
   const go = useGo();
-  const pressed = filters.project === lane.id;
+  const pressed = onlyProject(filters) === lane.id;
   return (
     <button
       type="button"
@@ -33,8 +34,8 @@ function LaneHeadButton({ lane, look }: { lane: LaneHeadLane; look: React.CSSPro
       title={pressed ? 'Show every project' : `Show ${lane.label} only`}
       // The canvas plane leaves a click on a button alone, so the selection stays.
       onClick={() => {
-        // A branch names one project's work, so it cannot hold under another project.
-        go({ filters: { project: pressed ? null : lane.id, branch: null } });
+        // A click resets the view to one project, or to every project: it clears the Branch filter.
+        go({ filters: { projects: pressed ? [] : [lane.id], branch: null } });
       }}
     >
       {lane.label}

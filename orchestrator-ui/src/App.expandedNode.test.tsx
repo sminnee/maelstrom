@@ -14,6 +14,7 @@ import {
   openFilter,
   tabBody,
   tabStrip,
+  toggleProjects,
 } from './test/appHelpers';
 import { clickNode, pressKey, renderApp } from './test/renderApp';
 
@@ -118,7 +119,7 @@ describe('the expanded node', () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/desk/task/NORT-7' });
     const filter = await openFilter(user);
-    await user.selectOptions(filter.getByLabelText('Project'), 'maelstrom');
+    await toggleProjects(user, filter, 'maelstrom');
     await waitFor(() => expect(router.state.location.pathname).toBe('/desk/graph'));
     expect(router.state.historyAction).toBe('REPLACE');
     expect(screen.queryByRole('dialog', { name: 'Plan the order export' })).toBeNull();

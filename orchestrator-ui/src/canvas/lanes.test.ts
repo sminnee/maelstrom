@@ -469,7 +469,7 @@ describe('packLanes', () => {
   it('gives a project the lane colour of its place, which a filter does not change', () => {
     const tasks = [queued('a', 'p1'), queued('b', 'p2')];
     const all = packed({ tasks });
-    const filtered = packed({ tasks }, { filters: { ...noFilters(), project: 'p2' } });
+    const filtered = packed({ tasks }, { filters: { ...noFilters(), projects: ['p2'] } });
     expect(all.lanes[1]!.colour).toBe('var(--lane-2)');
     expect(filtered.lanes.map((l) => [l.id, l.colour])).toEqual([['p2', 'var(--lane-2)']]);
     const order = ['p0', 'pa', 'pb', 'pc', 'pd', 'p1'];

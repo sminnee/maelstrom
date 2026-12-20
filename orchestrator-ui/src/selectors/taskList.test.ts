@@ -75,8 +75,16 @@ describe('listTasks', () => {
     expect(anyStatus({}, { text: 'ORDER' })).toEqual(['northwind/NORT-7']);
   });
 
-  it('narrows by project and by branch', () => {
-    expect(anyStatus({}, { project: 'maelstrom' })).toEqual(['maelstrom/MAEL-1']);
+  it('narrows by the picked projects and by branch', () => {
+    const three = worldWith({
+      tasks: [...tasks, makeTask({ id: 'riverbend/R-1', project: 'riverbend' })],
+    });
+    const picked = listTasks(
+      three,
+      { ...noFilters(), projects: ['maelstrom', 'riverbend'] },
+      { ...noListFilters(), statuses: [] },
+    ).map((r) => r.task.id);
+    expect(picked).toEqual(['maelstrom/MAEL-1', 'riverbend/R-1']);
     expect(anyStatus({}, { branch: 'northwind/feat/db' })).toEqual(['northwind/NORT-9']);
   });
 

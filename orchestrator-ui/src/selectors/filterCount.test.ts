@@ -15,7 +15,7 @@ describe('activeFilterCount', () => {
   // One row per control: the views that draw it count it, the others do not.
   it.each<[string, Partial<Filters>, Partial<ListFilters>, View[]]>([
     // Needs you holds the Desk filters.
-    ['project', { project: 'northwind' }, {}, ['desk', 'needs', 'list', 'comms']],
+    ['project', { projects: ['northwind'] }, {}, ['desk', 'needs', 'list', 'comms']],
     ['branch', { branch: 'northwind/feat/db' }, {}, ['desk', 'needs', 'list']],
     ['agent status', { agentStatus: 'planned' }, {}, ['desk', 'needs']],
     ['search', { text: 'order' }, {}, ['desk', 'needs', 'list']],

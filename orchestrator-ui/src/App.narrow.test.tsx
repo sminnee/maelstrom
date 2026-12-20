@@ -13,6 +13,8 @@ import {
   screenHead,
   putAway,
   touchDrag,
+  projectField,
+  toggleProjects,
 } from './test/appHelpers';
 import { renderApp, resizeTo } from './test/renderApp';
 import { addPlan, clearWaits } from './fake/moves';
@@ -606,7 +608,8 @@ describe('the narrow layout', () => {
 
       await user.click(filtersButton());
       expect(filtersButton()).toHaveAttribute('aria-expanded', 'true');
-      for (const label of ['Project', 'Branch', 'Agent status', 'Search'])
+      expect(projectField(sheet())).toBeInTheDocument();
+      for (const label of ['Branch', 'Agent status', 'Search'])
         expect(sheet().getByLabelText(label)).toBeInTheDocument();
       expect(sheet().queryByRole('button', { name: /^Status/ })).toBeNull();
 
@@ -620,7 +623,7 @@ describe('the narrow layout', () => {
       await renderApp({ viewport: 'narrow' });
       expect(filtersButton()).toHaveAccessibleName('Filter');
       await user.click(filtersButton());
-      await user.selectOptions(sheet().getByLabelText('Project'), 'northwind');
+      await toggleProjects(user, sheet(), 'northwind');
       await user.selectOptions(sheet().getByLabelText('Agent status'), 'planned');
       expect(filtersButton()).toHaveAccessibleName('Filter · 2');
     });

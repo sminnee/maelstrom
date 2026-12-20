@@ -271,7 +271,8 @@ button with a popout, a chip for each chosen filter with a remove control, and a
 that opens the search field. A field with text stays open. While a filter or a search is set,
 "Clear filters" clears them all, and sets Tasks' status back to Open. `shell/DeskTools.tsx` adds the
 **Desk mode** switch, and the zoom tools in graph mode. Project and Branch apply to Desk and Tasks
-only. The Project and Branch options are what the views on
+only. The Project filter takes several projects: `ProjectField` in `shell/FilterBar.tsx` is a
+`MultiSelect`, in the popout and in the narrow side sheet. No picked project is every project. The Project and Branch options are what the views on
 screen draw. `filterOptions` in `selectors/filterOptions.ts` reads the Desk's options off
 `deriveGraph`, so no Desk option filters the canvas to nothing. A selected value stays offered
 across a view switch. A selected branch drops out once no view in the world names it. Desk has an
@@ -1779,9 +1780,9 @@ moves. The form is one step: everything the work needs is on one surface.
 - **Every kind** takes a project, a kind — task, free agent, investigation or Linear — and the
   prose that says what the work is. The prose is the only field a task needs.
 - **The filters in force** seed the form when "New" opens with no caller seed. `filterSeed` in
-  `selectors/filters.ts` builds a `filters` seed: a Project filter sets the project, a Branch
-  filter sets the branch (and the project, when no Project filter is set), and a Comm filter adds
-  its comm to the held links. A new project drops a held branch the seed does not name. The
+  `selectors/filters.ts` builds a `filters` seed. A Project filter of one project sets the project.
+  A Branch filter sets the branch, and also the project when the Project filter does not hold
+  exactly one project. A Comm filter adds its comm to the held links. A new project drops a held branch the seed does not name. The
   prose, title and kind stay as held. A caller seed — the Worktree card, a comm's New task, the
   Project dialog — wins over the filters, and only a caller seed closes the open card.
 - **A task** also shows its title, its branch, its planning level, and Advanced. "Save" writes the
@@ -2298,9 +2299,10 @@ project subheading above each lane's rows in the open tab.
 **The kanban** (`deck/DeskKanban.tsx`) draws the five zones as columns, with native HTML5 drag and
 no library. Each lane has its lane head and a 9 px lane bar in its lane colour, from `deskLanes`.
 `canvas/LaneHead.tsx` draws the lane head for the kanban and the graph: the project name in a block
-of its lane colour, in the lane's ink. It is a toggle of the Project filter, and a click clears the
-Branch filter, as the Project select does. A free agent's lane has no project, so its head is not a
-button.
+of its lane colour, in the lane's ink. It is a toggle of the Project filter. It is pressed while its
+project is the only picked project. A click picks its project alone, or clears the Project filter
+when the head is pressed. A click also clears the Branch filter. A free agent's lane has no
+project, so its head is not a button.
 `deck/KanbanCard.tsx` draws a node that works or waits as a card with its note, and each other
 node as one quiet row. A built quiet row shows its clean-up flag as an icon, then its PR. Done
 shows three rows, then "N more done" and "N can close". "N more done" is a toggle that unfolds
@@ -2405,7 +2407,7 @@ as its detail screen and the panel tab as a screen over it.
 | `/desk/<mode>/agent/<agent id>`, `/desk/<mode>/worktree/<worktree id>` | A free agent's card, a **Worktree card** |
 | `?panel=session/<agent>` | The active tab; also `document/<doc>`, `changes/<wt>`, `devenv/<wt>/<service>` |
 | `?panel=document/<doc>@v<n>#<fragment>` | A document tab at one earlier version and one **Fragment**, as a reference names them. Each part is optional; with no `@v<n>` the tab reads the latest version and follows new ones. The tab key is `document:<doc>` alone, so opening the document again replaces the version and fragment of its open tab |
-| `?project= &branch= &agents= &status= &q= &comm= &closed=1` | The filters. `status=all` is every status |
+| `?project= &branch= &agents= &status= &q= &comm= &closed=1` | The filters. `project` is a comma list of the picked projects, sorted. `status=all` is every status |
 | `?zone=done` | The deck list's zone tab. The old `notStarted` reads as `todo` |
 | `?edit=<task id>`, `?new=1` | The task editor, the new-work form |
 | `?detail=<project id>&dtab=worktrees` | The Project dialog, on its Worktrees tab. No `dtab` is Overview. `project` is the project filter |

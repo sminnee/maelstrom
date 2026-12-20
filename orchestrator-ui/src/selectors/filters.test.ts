@@ -18,10 +18,17 @@ describe('filterSeed', () => {
   });
 
   it('takes the project from the Project filter beside a Branch filter', () => {
-    expect(seed({ project: 'northwind', branch: 'northwind/fix/db' })).toMatchObject({
+    expect(seed({ projects: ['northwind'], branch: 'northwind/fix/db' })).toMatchObject({
       project: 'northwind',
       branch: 'fix/db',
     });
+  });
+
+  it('seeds no project from several picked projects, but a Branch filter still names one', () => {
+    expect(seed({ projects: ['maelstrom', 'northwind'] })).toBeNull();
+    expect(
+      seed({ projects: ['maelstrom', 'northwind'], branch: 'northwind/fix/db' }),
+    ).toMatchObject({ project: 'northwind', branch: 'fix/db' });
   });
 
   it('links the comm a Comm filter names, and names no project or branch', () => {

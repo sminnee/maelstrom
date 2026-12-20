@@ -1,6 +1,6 @@
 import type { View } from '../store/uiSlice';
 import type { Filters } from './filters';
-import { branchKey, noFilters } from './filters';
+import { branchKey, noFilters, onlyProject } from './filters';
 import { deriveGraph } from './graph';
 import type { WorldView } from './world';
 
@@ -56,7 +56,7 @@ function originsOf(world: WorldView, view: Exclude<View, 'needs'>): Origin[] {
  */
 export function filterOptions(
   world: WorldView,
-  filters: Pick<Filters, 'project' | 'branch'>,
+  filters: Pick<Filters, 'projects' | 'branch'>,
   views: readonly View[],
 ): { projects: string[]; branches: BranchOption[] } {
   const origins = new Map<View, Origin[]>();
@@ -69,7 +69,7 @@ export function filterOptions(
 
   const shown = views.flatMap(of);
   const projects = new Set(shown.map((o) => o.project).filter(Boolean));
-  if (filters.project) projects.add(filters.project);
+  for (const project of filters.projects) projects.add(project);
   const branches = new Set(shown.map(keyOf).filter(Boolean));
   const kept = filters.branch;
   // Only the Desk and Tasks name branches.
@@ -81,10 +81,12 @@ export function filterOptions(
     branches.add(kept);
   }
 
-  const prefix = filters.project ? `${filters.project}/` : null;
+  const prefixes = filters.projects.map((project) => `${project}/`);
+  const only = onlyProject(filters);
+  const prefix = only ? `${only}/` : null;
   const options = [...branches]
-    .filter((key) => !prefix || key.startsWith(prefix))
-    // The label carries the project only while several projects are listed.
+    .filter((key) => prefixes.length === 0 || prefixes.some((p) => key.startsWith(p)))
+    // The label drops the project while one project is picked.
     .map((key) => ({ key, label: prefix ? key.slice(prefix.length) : key }));
   return {
     projects: [...projects].sort(),

@@ -18,7 +18,8 @@ export const AGENT_STATUS_LABELS: Record<AgentStatusFilter, string> = {
 };
 
 export interface Filters {
-  project: string | null;
+  /** The picked projects. None picked is every project. */
+  projects: string[];
   /** A branch key, `<project>/<branch>`: two projects may share a branch name. */
   branch: string | null;
   agentStatus?: AgentStatusFilter;
@@ -31,30 +32,47 @@ export interface Filters {
 export const branchKey = (project: string, branch: string) => `${project}/${branch}`;
 
 /**
- * The new-work seed the filters in force give, or `null` when they name no project, branch or
- * comm. A branch key splits at its first `/`: a project name has none, a branch name can.
+ * A branch key split back into its project and branch. It splits at the first `/`: a project
+ * name has none, a branch name can.
+ */
+export function splitBranchKey(key: string): { project: string; branch: string } {
+  const [project = '', ...rest] = key.split('/');
+  return { project, branch: rest.join('/') };
+}
+
+/** Whether the Project filter keeps `project`. An empty pick keeps all. */
+export const allowsProject = (filters: Pick<Filters, 'projects'>, project: string) =>
+  filters.projects.length === 0 || filters.projects.includes(project);
+
+/** The picked project when the pick is exactly one, else `null`. */
+export const onlyProject = (filters: Pick<Filters, 'projects'>): string | null =>
+  filters.projects.length === 1 ? (filters.projects[0] ?? null) : null;
+
+/**
+ * The new-work seed the filters in force give, or `null` when they name no single project, no
+ * branch and no comm.
  */
 export function filterSeed(filters: Filters): Extract<NewWorkSeed, { kind: 'filters' }> | null {
-  if (!filters.project && !filters.branch && !filters.comm) return null;
-  const [branchProject = '', ...rest] = filters.branch?.split('/') ?? [];
-  const branch = rest.join('/');
+  const project = onlyProject(filters);
+  if (!project && !filters.branch && !filters.comm) return null;
+  const fromBranch = filters.branch ? splitBranchKey(filters.branch) : { project: '', branch: '' };
   return {
     kind: 'filters',
-    project: filters.project ?? branchProject,
-    branch,
+    project: project ?? fromBranch.project,
+    branch: fromBranch.branch,
     comms: filters.comm ? [filters.comm] : [],
   };
 }
 
 export function noFilters(): Filters {
-  return { project: null, branch: null, agentStatus: 'all', text: '', comm: null };
+  return { projects: [], branch: null, agentStatus: 'all', text: '', comm: null };
 }
 
 /**
  * Whether a deck row or card names its node's project. The deck has no lane
- * to name it, so it does while the project filter names none.
+ * to name it, so it does unless the project filter names exactly one.
  */
-export const showsProject = (filters: Filters) => !filters.project;
+export const showsProject = (filters: Filters) => onlyProject(filters) === null;
 
 /** The Search text as it matches: trimmed, lower case. Empty means no search. */
 const needleOf = (filters: Filters) => filters.text.trim().toLowerCase();

@@ -4,7 +4,7 @@ import type { Agent, TaskStatus, Worktree } from '../protocol/entities';
 import { cardPr, worktreePr, type PrReading } from './cardPr';
 import type { WorldView } from './world';
 import type { Filters } from './filters';
-import { branchKey, matchesText, searching } from './filters';
+import { allowsProject, branchKey, matchesText, searching } from './filters';
 import {
   agentsByTask,
   deriveGraph,
@@ -43,7 +43,7 @@ export const statusPicked = (list: ListFilters) =>
  */
 export function filtersSet(filters: Filters, list: ListFilters, view: string): boolean {
   return (
-    filters.project !== null ||
+    filters.projects.length > 0 ||
     filters.branch !== null ||
     filters.comm !== null ||
     searching(filters) ||
@@ -81,7 +81,7 @@ export function listTasks(world: WorldView, filters: Filters, listFilters: ListF
   // The desk's nodes, unfiltered, so a row draws the node the desk draws.
   const nodes = new Map(deriveGraph(world, { filters: noFilters() }).nodes.map((n) => [n.id, n]));
   return Object.values(world.tasks)
-    .filter((t) => !filters.project || t.project === filters.project)
+    .filter((t) => allowsProject(filters, t.project))
     .filter((t) => !filters.branch || branchKey(t.project, t.branch) === filters.branch)
     .filter((t) => !filters.comm || t.comms.includes(filters.comm))
     .filter((t) => listFilters.statuses.length === 0 || listFilters.statuses.includes(t.status))

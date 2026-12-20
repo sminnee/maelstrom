@@ -55,8 +55,23 @@ describe('filterOptions', () => {
 
   it('narrows the branches to the chosen project and drops the project from the label', () => {
     expect(
-      filterOptions(world, { ...noFilters(), project: 'maelstrom' }, ['list']).branches,
+      filterOptions(world, { ...noFilters(), projects: ['maelstrom'] }, ['list']).branches,
     ).toEqual([{ key: 'maelstrom/feat/ui', label: 'feat/ui' }]);
+    // A pick of several keeps each picked project's branches, named with their project.
+    const three = worldWith({
+      tasks: [
+        makeTask({ id: 'T1', project: 'northwind', branch: 'feat/orders' }),
+        makeTask({ id: 'T3', project: 'maelstrom', branch: 'feat/ui' }),
+        makeTask({ id: 'T4', project: 'riverbend', branch: 'feat/map' }),
+      ],
+    });
+    expect(
+      filterOptions(three, { ...noFilters(), projects: ['maelstrom', 'riverbend'] }, ['list'])
+        .branches,
+    ).toEqual([
+      { key: 'maelstrom/feat/ui', label: 'maelstrom/feat/ui' },
+      { key: 'riverbend/feat/map', label: 'riverbend/feat/map' },
+    ]);
   });
 
   it('offers only the desk work on the canvas', () => {
@@ -116,7 +131,7 @@ describe('filterOptions', () => {
 
   it('keeps offering a selected project and branch that the view does not hold', () => {
     // Picked on Tasks, then the user switches to the Desk: the filter stays.
-    const filters = { ...noFilters(), project: 'maelstrom', branch: 'maelstrom/feat/ui' };
+    const filters = { ...noFilters(), projects: ['maelstrom'], branch: 'maelstrom/feat/ui' };
     expect(filterOptions(desk, filters, ['desk'])).toEqual({
       projects: ['maelstrom', 'northwind'],
       branches: [{ key: 'maelstrom/feat/ui', label: 'feat/ui' }],

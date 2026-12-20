@@ -37,11 +37,11 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
   const go = useGo();
   const setFilters = (patch: Partial<Filters>) => go({ filters: patch });
   const views = showing;
-  const { project, branch } = filters;
+  const { projects, branch } = filters;
   // The canvas options run the graph over every task, so build them only on a change.
   const options = useMemo(
-    () => filterOptions(world, { project, branch }, views),
-    [world, project, branch, views],
+    () => filterOptions(world, { projects, branch }, views),
+    [world, projects, branch, views],
   );
   // Not while the world loads: a branch from a copied link names work that has not arrived.
   const stale =
@@ -61,22 +61,7 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
 
   return (
     <div className={layout === 'stack' ? styles.stack : styles.bar}>
-      {projectApplies && (
-        <label className={styles.field}>
-          <span>Project</span>
-          <select
-            value={filters.project ?? ''}
-            onChange={(e) => setFilters({ project: e.target.value || null, branch: null })}
-          >
-            <option value="">all</option>
-            {options.projects.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {projectApplies && <ProjectField projects={options.projects} />}
       {/* Only for the Desk and Tasks, which name branches through their work. */}
       {(showing.includes('desk') || showing.includes('list')) && (
         <label className={styles.field}>
@@ -132,6 +117,22 @@ export function FilterBar({ layout = 'bar' }: { layout?: 'bar' | 'stack' }) {
         </AppButton>
       )}
     </div>
+  );
+}
+
+/** The Project filter: a check item for each offered project. */
+export function ProjectField({ projects }: { projects: readonly string[] }) {
+  const { filters } = useLoc();
+  const go = useGo();
+  return (
+    <MultiSelect
+      className={styles.field}
+      label="Project"
+      options={projects.map((p) => ({ value: p, label: p }))}
+      value={filters.projects}
+      onChange={(picked) => go({ filters: { projects: picked, branch: null } })}
+      emptyLabel="all"
+    />
   );
 }
 

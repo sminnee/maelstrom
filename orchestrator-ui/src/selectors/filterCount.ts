@@ -14,7 +14,7 @@ export function activeFilterCount(shown: View, filters: Filters, listFilters: Li
   const view = filterView(shown);
   const work = view === 'desk' || view === 'list';
   return [
-    filters.project !== null,
+    filters.projects.length > 0,
     work && filters.branch !== null,
     view === 'desk' && (filters.agentStatus ?? 'all') !== 'all',
     work && searching(filters),

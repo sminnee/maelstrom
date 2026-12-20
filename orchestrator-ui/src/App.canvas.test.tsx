@@ -17,10 +17,10 @@ import {
   paneItem,
   putAway,
 } from './test/appHelpers';
-import { openFilter } from './test/appHelpers';
+import { offeredProjects, openFilter, projectPick, toggleProjects } from './test/appHelpers';
 import { clickNode, renderApp } from './test/renderApp';
 import { seedWorld } from './fake/seedWorld';
-import { makeAgent, makeWorktree } from './fake/fixtures';
+import { makeAgent, makeTask, makeWorktree } from './fake/fixtures';
 import type { FakeServer } from './fake/fakeServer';
 import { faultKey } from './fake/operations';
 
@@ -830,6 +830,8 @@ describe('change notices', () => {
 });
 
 describe('grouping and filters', () => {
+  /** The project of each Desk lane, in order. */
+  const laneIds = () => screen.getAllByTestId('lane').map((lane) => lane.getAttribute('data-lane'));
   /** The words of each filter chip, in order. */
   const chips = () => screen.queryAllByTestId('filter-chip').map((chip) => chip.textContent);
   const deskIds = () =>
@@ -839,12 +841,12 @@ describe('grouping and filters', () => {
     const user = userEvent.setup();
     const { router } = await renderApp();
     const filter = await openFilter(user);
-    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await toggleProjects(user, filter, 'northwind');
     await user.selectOptions(filter.getByLabelText('Agent state'), 'idle');
     expect(router.state.location.search).toBe('?project=northwind&agents=idle');
     await act(() => router.navigate(-1));
     expect(filter.getByLabelText('Agent state')).toHaveValue('all');
-    expect(filter.getByLabelText('Project')).toHaveValue('northwind');
+    expect(projectPick(filter)).toBe('northwind');
   });
 
   it('opens on the filters the URL names, each as a chip', async () => {
@@ -852,7 +854,7 @@ describe('grouping and filters', () => {
     await renderApp({ url: '/desk?project=maelstrom&branch=maelstrom/feat/orchestrator-ui' });
     expect(chips()).toEqual(['Project: maelstrom', 'Branch: feat/orchestrator-ui']);
     const filter = await openFilter(user);
-    expect(filter.getByLabelText('Project')).toHaveValue('maelstrom');
+    expect(projectPick(filter)).toBe('maelstrom');
     expect(filter.getByLabelText('Branch')).toHaveValue('maelstrom/feat/orchestrator-ui');
   });
 
@@ -861,7 +863,7 @@ describe('grouping and filters', () => {
     const { router } = await renderApp();
     expect(chips()).toEqual([]);
     const filter = await openFilter(user);
-    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await toggleProjects(user, filter, 'northwind');
     await user.selectOptions(filter.getByLabelText('Agent state'), 'idle');
     await user.keyboard('{Escape}');
     expect(chips()).toEqual(['Project: northwind', 'Agent state: Idle']);
@@ -906,6 +908,35 @@ describe('grouping and filters', () => {
     expect(chips()).toEqual([]);
   });
 
+  it('presses no lane head for a pick of several, and a click on one picks that project alone', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp({ url: '/desk?project=maelstrom,northwind' });
+    for (const name of ['maelstrom', 'northwind'])
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', { name: 'northwind', pressed: false }));
+    expect(router.state.location.search).toBe('?project=northwind');
+  });
+
+  it('ticks two projects in one open of the popout: both lanes, one chip, a comma list', async () => {
+    const user = userEvent.setup();
+    const { server, router } = await renderApp();
+    server.change({ kind: 'task', ids: ['RIVER-1'] }, (w) => {
+      w.tasks['RIVER-1'] = makeTask({ id: 'RIVER-1', project: 'riverbend' });
+    });
+    server.change({ kind: 'desk', ids: ['task:RIVER-1'] }, (w) => {
+      w.desk['task:RIVER-1'] = { id: 'task:RIVER-1', addedAt: '2026-01-01T00:00:00Z' };
+    });
+    await waitFor(() => expect(laneIds()).toContain('riverbend'));
+    const filter = await openFilter(user);
+    await toggleProjects(user, filter, 'northwind', 'maelstrom');
+    // The menu closed, and the popout around it stays open.
+    expect(screen.getByRole('dialog', { name: 'Filter' })).toBeVisible();
+    expect(projectPick(filter)).toBe('maelstrom, northwind');
+    expect(router.state.location.search).toBe('?project=maelstrom,northwind');
+    expect(chips()).toEqual(['Project: maelstrom, northwind']);
+    expect(laneIds()).toEqual(['maelstrom', 'northwind']);
+  });
+
   it('a click on a lane head clears the Branch filter', async () => {
     const user = userEvent.setup();
     const { router } = await renderApp({ url: '/desk?branch=maelstrom/feat/orchestrator-ui' });
@@ -927,12 +958,12 @@ describe('grouping and filters', () => {
     await renderApp();
 
     let filter = await openFilter(user);
-    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await toggleProjects(user, filter, 'northwind');
     await user.selectOptions(filter.getByLabelText('Branch'), 'northwind/feat/orders');
     await user.click(paneItem('Tasks'));
 
     filter = await openFilter(user);
-    expect(filter.getByLabelText('Project')).toHaveValue('northwind');
+    expect(projectPick(filter)).toBe('northwind');
     expect(filter.getByLabelText('Branch')).toHaveValue('northwind/feat/orders');
     expect(
       within(screen.getByTestId('task-list'))
@@ -943,7 +974,7 @@ describe('grouping and filters', () => {
 
     await user.click(paneItem('Desk'));
     filter = await openFilter(user);
-    expect(filter.getByLabelText('Project')).toHaveValue('northwind');
+    expect(projectPick(filter)).toBe('northwind');
     expect(filter.getByLabelText('Branch')).toHaveValue('northwind/feat/orders');
   });
 
@@ -961,11 +992,12 @@ describe('grouping and filters', () => {
     filter = await openFilter(user);
     expect(filter.getByLabelText('Branch')).toHaveValue('northwind/spike/graphql');
 
-    // Choosing a project, even "all", clears the branch, so nothing is kept.
-    await user.selectOptions(filter.getByLabelText('Project'), '');
+    // Changing the Project filter clears the branch, so nothing is kept.
+    await toggleProjects(user, filter, 'maelstrom');
     expect(filter.getByLabelText('Branch')).toHaveValue('');
+    await toggleProjects(user, filter, 'maelstrom');
     // riverbend has no work at all.
-    expect(values(filter, 'Project')).toEqual(['', 'maelstrom', 'northwind']);
+    expect(await offeredProjects(user, filter)).toEqual(['maelstrom', 'northwind']);
     expect(values(filter, 'Branch')).toEqual([
       '',
       'maelstrom/feat/orchestrator-ui',
@@ -1030,7 +1062,7 @@ describe('grouping and filters', () => {
     await user.type(search(), 'order');
     await waitFor(() => expect(router.state.location.search).toBe('?q=order'));
     const filter = await openFilter(user);
-    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await toggleProjects(user, filter, 'northwind');
     await user.clear(search());
     await waitFor(() => expect(router.state.location.search).toBe('?project=northwind'));
     await act(() => router.navigate(-1));
@@ -1045,7 +1077,7 @@ describe('grouping and filters', () => {
     await user.type(search(), 'order');
     await waitFor(() => expect(router.state.location.search).toBe('?q=order'));
     const filter = await openFilter(user);
-    await user.selectOptions(filter.getByLabelText('Project'), 'northwind');
+    await toggleProjects(user, filter, 'northwind');
     await user.clear(search());
     // One act: the clear commits, and Back runs, with no render between. A loaded
     // machine does this; the field must still not take the '' it never rendered.

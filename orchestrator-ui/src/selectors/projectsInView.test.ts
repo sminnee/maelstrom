@@ -34,7 +34,9 @@ describe('projectsInView', () => {
   });
 
   it('narrows to one project when the filter bar names one', () => {
-    expect(projectsInView(world, { ...noFilters(), project: 'maelstrom' })).toEqual(['maelstrom']);
+    expect(projectsInView(world, { ...noFilters(), projects: ['maelstrom'] })).toEqual([
+      'maelstrom',
+    ]);
   });
 
   it('counts a free agent, which is drawn in its own right', () => {
