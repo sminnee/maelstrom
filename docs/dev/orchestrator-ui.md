@@ -2756,6 +2756,59 @@ light by default, and each `light-dark()` pair follows it. `auto` follows the OS
 `pnpm dev` with no `FAKE_MODE` and no server behind it shows "Loading the world…" and a
 "Reconnecting…" banner until one appears.
 
+### Perf log
+
+The **Perf log** records each slow input on the real desk, and where its time went. It is off by
+default. `ui_perf: true` in the orchestrator server's config turns it on.
+
+**The page picks its React build at start.** `main.tsx` asks `GET /api/perf/config` before the
+first render. A failure, or no answer in 1 s, is off. Off, it uses `react-dom/client`, starts no
+reporter, and each `<PerfArea>` draws only its children. On, it loads `react-dom/profiling`, so
+`<Profiler>` reports in production, and starts `perf/reporter.ts`. In the fake mode, the reporter is on
+unless the URL has `?perf=off`. It posts nothing: its records stay in `window.__maelPerf`.
+
+**The reporter joins four feeds:**
+
+| Feed | Source | What it gives |
+| --- | --- | --- |
+| Slow inputs | Event Timing, `event` entries with an `interactionId` | Duration, input delay, processing, presentation delay, target |
+| Long frames | Long Animation Frame entries | The scripts of each frame: invoker, function, source, forced layout |
+| Commits | `<PerfArea id>`, a `<Profiler>` | `app`, `topbar`, `desk`, `card`, `panel`, `tab`, `console`, `console-strip`, `overlays` |
+| Measures | `perf/marks.ts`: `timed()` and `marked()` | `world.build`, `desk.layout`, `world.notice` |
+
+An input of 100 ms or more makes an `interaction` record. It holds the commits that overlap the
+input (top 10), the long-frame scripts (top 5), and the measures from 1 s before it to its end. A
+frame of 200 ms or more with no slow input in it makes a `frame` record. Each record also holds
+the build's entry script, the user agent, the screen's route, the view, the count of desk nodes,
+and the open panel tab's kind. A target is a tag, the nearest `data-testid` and a role, never text.
+
+Areas nest: `app` holds every other area. Subtract to find the cost of the shell itself.
+
+**Records post in batches.** The reporter posts at most every 30 s, and on page hide with
+`sendBeacon`. A failed post drops its batch. `window.__maelPerf` holds the last 200 records, also
+when the post fails. The server appends each record to `ui-perf.jsonl` with a `ts`: see
+"Perf log" in `orchestrator-server.md`.
+
+To read it:
+
+```bash
+log=$MAEL_NOTEBOOK_ROOT/ui-perf.jsonl
+# The 20 slowest inputs, and what they were.
+jq -c 'select(.kind == "interaction") | [.duration, .event.type, .event.target.testid, .screen]' "$log" \
+  | sort -rn -t, -k1.2 | head -20
+# Where the time of slow inputs went: input delay, processing, presentation delay.
+jq -s '[.[] | select(.kind == "interaction") | .event]
+  | {n: length, inputDelay: (map(.inputDelay) | add / length),
+     processing: (map(.processing) | add / length),
+     presentation: (map(.presentationDelay) | add / length)}' "$log"
+# Total commit time per Profiler area, over every slow input and long frame.
+jq -s '[.[] | .commits[]] | group_by(.id) | map({id: .[0].id, ms: (map(.duration) | add)})
+  | sort_by(-.ms)' "$log"
+```
+
+A high input delay means the main thread was busy before the input: look at the measures. A high
+presentation delay means the render after the handler: look at the commits.
+
 ## What the tests cover
 
 Tests sit at the layers the plan agreed, never against internals: the pure modules; the API
