@@ -259,6 +259,8 @@ class Harness:
         self.party = AuthParty(self.auth, user_name="maelstrom (test)")
         #: The speech provider the app serves; ``None`` has none.
         self.voice = None
+        #: The **Perf log** the app writes; ``None`` turns perf reporting off.
+        self.perf_log = None
 
     def add_task(self, task_id: str, *, project: str = PROJECT, **fields) -> None:
         """Seed one task, from outside a running loop.
@@ -286,7 +288,13 @@ class Harness:
         self.version += 1
 
     def app(self, web_root: Path | None = None):
-        return build_app(self.orch, self.party, web_root=web_root, voice=self.voice)
+        return build_app(
+            self.orch,
+            self.party,
+            web_root=web_root,
+            voice=self.voice,
+            perf_log=self.perf_log,
+        )
 
     def serving(self, web_root: Path | None = None):
         """Serve the orchestrator on a free port for the length of the block."""

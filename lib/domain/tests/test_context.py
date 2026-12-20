@@ -881,3 +881,15 @@ class TestScheduleZone:
 )
 def test_agent_idle_stop_hours(data, expected) -> None:
     assert GlobalConfig.from_dict(data).agent_idle_stop_hours == expected
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        pytest.param({}, False, id="missing"),
+        pytest.param({"ui_perf": True}, True, id="on"),
+        pytest.param({"ui_perf": "yes"}, False, id="not-a-boolean"),
+    ],
+)
+def test_ui_perf_is_on_only_when_true(data, expected) -> None:
+    assert GlobalConfig.from_dict(data).ui_perf is expected
