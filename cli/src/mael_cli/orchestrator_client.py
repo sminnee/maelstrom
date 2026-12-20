@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -30,6 +31,7 @@ from mael_domain.auth.keys import key_path, read_key
 from mael_domain.auth.model import HOST
 from mael_domain.context import load_global_config
 from mael_domain.notebook_root import NOTEBOOK_ROOT_ENV
+from mael_domain.worktree_model import get_worktree_folder_name
 
 log = logging.getLogger(__name__)
 
@@ -410,6 +412,79 @@ def wait_for_operation(
             return found
         time.sleep(0.5)
     return None
+
+
+#: How long ``mael env`` waits for the server's environment operation. The
+#: install can take minutes.
+ENV_WAIT_SECS = 15 * 60.0
+
+
+def run_env_on_server(
+    project: str,
+    nato: str,
+    action: str,
+    *,
+    service: str | None = None,
+    install: bool | None = None,
+    echo: Callable[[str], None] = click.echo,
+    client: OrchestratorClient | None = None,
+    timeout: float = ENV_WAIT_SECS,
+    poll: float = 0.5,
+) -> dict[str, Any]:
+    """Run ``action`` on a worktree's environment on this notebook's server.
+
+    Each new line of the operation's step log goes to ``echo`` as it comes.
+    Returns the operation as it ended.
+
+    Raises:
+        click.ClickException: The server refused, the operation did not end
+            ``done``, or it did not end in ``timeout``. The message is the
+            server's refusal.
+    """
+    client = client or OrchestratorClient.from_config()
+    body: dict[str, Any] = {"action": action}
+    if service is not None:
+        body["service"] = service
+    if install is not None:
+        body["install"] = install
+    worktree_id = quote(get_worktree_folder_name(project, nato), safe="")
+    operation_id = client.post(f"/api/worktrees/{worktree_id}/env", body)["operationId"]
+    printed: dict[str, int] = {}
+    deadline = time.monotonic() + timeout
+    while True:
+        operations = client.get("/api/operations")["operations"]
+        found = next((o for o in operations if o["id"] == operation_id), None)
+        _echo_new_lines(client, operation_id, printed, echo)
+        if found is None:
+            raise click.ClickException(
+                f"The server no longer lists the operation {operation_id}."
+            )
+        if found["state"] != "running":
+            break
+        if time.monotonic() >= deadline:
+            raise click.ClickException(
+                f"The environment operation {operation_id} did not end in "
+                f"{timeout:.0f}s. It still runs on the server."
+            )
+        time.sleep(poll)
+    if found["state"] != "done":
+        reasons = [s["words"] for s in found.get("steps") or [] if s.get("words")]
+        raise click.ClickException(reasons[0] if reasons else found["words"])
+    return found
+
+
+def _echo_new_lines(
+    client: OrchestratorClient,
+    operation_id: str,
+    printed: dict[str, int],
+    echo: Callable[[str], None],
+) -> None:
+    """Echo the log lines of each step that ``printed`` has not counted yet."""
+    for step in client.get(f"/api/operations/{operation_id}/log")["steps"]:
+        lines = step["lines"]
+        for line in lines[printed.get(step["name"], 0) :]:
+            echo(line)
+        printed[step["name"]] = len(lines)
 
 
 def read_merge_request(project: str, task_id: str) -> dict[str, Any]:

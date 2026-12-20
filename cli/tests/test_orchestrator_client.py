@@ -26,6 +26,7 @@ from mael_cli.orchestrator_client import (
     OrchestratorUnconfigured,
     OrchestratorUnreachable,
     refuse_with_parent,
+    run_env_on_server,
     tell_orchestrator,
     tls_for,
 )
@@ -348,3 +349,78 @@ def test_a_reply_that_is_not_json_is_refused(home):
 
     assert caught.value.code == "invalid"
     assert url in caught.value.message
+
+
+class ScriptedOperation:
+    """An env operation that runs for ``polls`` polls, its log one line longer each."""
+
+    def __init__(self, polls: int, state: str = "done", steps=None) -> None:
+        self.polls = polls
+        self.state = state
+        self.steps = steps or []
+        self.seen = 0
+
+    def post(self, path, body):
+        return {"operationId": "op-1"}
+
+    def get(self, path):
+        if path == "/api/operations":
+            self.seen += 1
+            running = self.seen <= self.polls
+            state = "running" if running else self.state
+            return {
+                "operations": [
+                    {"id": "op-1", "state": state, "words": "env", "steps": self.steps}
+                ]
+            }
+        return {
+            "steps": [
+                {"name": "start", "lines": [f"line {n}" for n in range(self.seen)]}
+            ]
+        }
+
+
+def test_each_log_line_of_the_env_operation_is_echoed_once():
+    lines: list[str] = []
+    run_env_on_server(
+        "proj",
+        "alpha",
+        "start",
+        echo=lines.append,
+        client=ScriptedOperation(polls=2),
+        poll=0,
+    )
+    assert lines == ["line 0", "line 1", "line 2"]
+
+
+def test_an_env_operation_that_runs_too_long_is_refused():
+    with pytest.raises(click.ClickException, match="did not end in 0s"):
+        run_env_on_server(
+            "proj",
+            "alpha",
+            "start",
+            echo=lambda _: None,
+            client=ScriptedOperation(polls=99),
+            timeout=0,
+            poll=0,
+        )
+
+
+@pytest.mark.parametrize(
+    ("steps", "words"),
+    [
+        ([{"name": "start", "words": "Missing secrets: TOKEN."}], "Missing secrets"),
+        ([], "env"),
+    ],
+    ids=["step", "operation"],
+)
+def test_a_failed_env_operation_names_its_step_or_itself(steps, words):
+    with pytest.raises(click.ClickException, match=words):
+        run_env_on_server(
+            "proj",
+            "alpha",
+            "start",
+            echo=lambda _: None,
+            client=ScriptedOperation(polls=0, state="failed", steps=steps),
+            poll=0,
+        )

@@ -725,6 +725,7 @@ class TestEnvReset:
             ctx.project_path,
             ctx.worktree_path,
             force_restart=True,
+            restart=None,
         )
 
     @patch(
@@ -779,6 +780,7 @@ class TestEnvReset:
             ctx.project_path,
             ctx.worktree_path,
             force_restart=True,
+            restart=None,
         )
 
     @patch(
@@ -1256,3 +1258,95 @@ class TestEnvWorktreeTarget:
         assert result.exit_code != 0
         assert "Give the target once" in result.output
         assert not mock_ctx.called
+
+
+class FakeOrchestrator:
+    """An orchestrator server that runs one env operation to ``state``."""
+
+    def __init__(self, state="done", words="", lines=("a: started",)):
+        self.posted: list[tuple[str, dict]] = []
+        self.state = state
+        self.words = words
+        self.lines = list(lines)
+
+    def post(self, path, body=None):
+        self.posted.append((path, body))
+        return {"operationId": "op-1"}
+
+    def get(self, path):
+        if path == "/api/operations":
+            step = {"name": "start_env", "state": self.state, "words": self.words}
+            return {
+                "operations": [
+                    {"id": "op-1", "state": self.state, "words": "", "steps": [step]}
+                ]
+            }
+        return {"steps": [{"name": "start_env", "lines": self.lines}]}
+
+
+class TestEnvOnTheServer:
+    """An environment that declares secrets runs on the notebook's server."""
+
+    @pytest.fixture
+    def ctx(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        ctx = _mock_ctx_with_path(tmp_path)
+        (ctx.worktree_path / ".maelstrom.yaml").write_text(
+            "services:\n  a:\n    command: run-a\n    secrets: [TOKEN]\n"
+        )
+        with patch("mael_cli.env_cli.resolve_context", return_value=ctx):
+            yield ctx
+
+    @pytest.fixture
+    def server(self):
+        server = FakeOrchestrator()
+        with patch(
+            "mael_cli.orchestrator_client.OrchestratorClient.from_config",
+            return_value=server,
+        ):
+            yield server
+
+    @patch("mael_cli.env_cli.start_env")
+    def test_a_start_posts_to_the_server_and_prints_its_log(
+        self, mock_start, ctx, server
+    ):
+        result = CliRunner().invoke(cli, ["env", "start", "--skip-install"])
+        assert result.exit_code == 0, result.output
+        assert server.posted == [
+            ("/api/worktrees/proj-bravo/env", {"action": "start", "install": False})
+        ]
+        assert "a: started" in result.output
+        mock_start.assert_not_called()
+
+    def test_a_refusal_exits_1_with_its_message(self, ctx, server):
+        server.state, server.words = "refused", "Missing secrets: TOKEN."
+        result = CliRunner().invoke(cli, ["env", "start"])
+        assert result.exit_code == 1
+        assert "Missing secrets: TOKEN." in result.output
+
+    def test_a_restart_posts_to_the_server(self, ctx, server):
+        result = CliRunner().invoke(cli, ["env", "restart", "a"])
+        assert result.exit_code == 0, result.output
+        assert server.posted == [
+            (
+                "/api/worktrees/proj-bravo/env",
+                {"action": "restart", "service": "a", "install": False},
+            )
+        ]
+
+    def test_restart_changed_refuses(self, ctx, server):
+        result = CliRunner().invoke(cli, ["env", "restart", "--changed"])
+        assert result.exit_code == 1
+        assert "declares secrets" in result.output
+        assert server.posted == []
+
+    def test_a_reset_restarts_on_the_server(self, ctx, server):
+        def refresh(*_args, restart, **_kw):
+            return EnvRefresh(CopyBackResult(), True, restart())
+
+        with patch("mael_cli.env_cli.refresh_env", side_effect=refresh):
+            result = CliRunner().invoke(cli, ["env", "reset"])
+        assert result.exit_code == 0, result.output
+        assert server.posted == [
+            ("/api/worktrees/proj-bravo/env", {"action": "restart", "install": False})
+        ]
