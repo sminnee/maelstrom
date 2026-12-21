@@ -237,6 +237,7 @@ def test_a_worktree_row_carries_its_env_from_its_own_config(
         "    ports: [FRONTEND, FRONTEND_HMR]\n"
         "  worker:\n"
         "    command: run worker\n"
+        "    secrets: [API_KEY]\n"
         "  ladle:\n"
         "    optional: true\n"
         "    command: run ladle\n"
@@ -273,6 +274,7 @@ def test_a_worktree_row_carries_its_env_from_its_own_config(
                 "url": "http://localhost:3212",
             },
         ],
+        "secrets": [{"name": "API_KEY", "services": ["worker"], "optional": False}],
     }
 
 

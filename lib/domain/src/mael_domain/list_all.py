@@ -404,7 +404,7 @@ async def _worktree_row(wt: WorktreeInfo, ctx: _ProjectContext) -> dict[str, Any
             "pushed_commits": None,
             "app_url": None,
             "app_running": False,
-            "env": {"state": "stopped", "services": []},
+            "env": {"state": "stopped", "services": [], "secrets": []},
             "session_count": 0,
         }
 
@@ -457,6 +457,7 @@ async def _worktree_row(wt: WorktreeInfo, ctx: _ProjectContext) -> dict[str, Any
         "env": {
             "state": env.state,
             "services": [asdict(service) for service in env.services],
+            "secrets": [asdict(secret) for secret in env.secrets],
         },
         "session_count": session_count,
     }

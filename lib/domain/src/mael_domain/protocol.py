@@ -59,8 +59,16 @@ class WorktreeServiceRow(TypedDict):
     url: str
 
 
+class DeclaredSecretRow(TypedDict):
+    """One **Declared secret** of a worktree: see ``DeclaredSecret`` in ``env.py``."""
+
+    name: str
+    services: list[str]
+    optional: bool
+
+
 class WorktreeEnv(TypedDict):
-    """The worktree's env state, and its per-worktree services.
+    """The worktree's env state, its per-worktree services, and its Declared secrets.
 
     ``services`` is the declared ones in config order, or for a Procfile project
     its tracked services and a synthetic ``app``.
@@ -68,6 +76,8 @@ class WorktreeEnv(TypedDict):
 
     state: EnvStateName
     services: list[WorktreeServiceRow]
+    #: Absent from a Remote host on an older release.
+    secrets: NotRequired[list[DeclaredSecretRow]]
 
 
 class LiveFeedbackParam(TypedDict):

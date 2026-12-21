@@ -149,11 +149,23 @@ class WorktreeService:
 
 
 @dataclass(frozen=True)
+class DeclaredSecret:
+    """One **Declared secret** of a worktree, and the services that need it."""
+
+    name: str
+    #: Each service that lists it, shared ones too, in config order.
+    services: list[str]
+    #: Only optional services need it, so a default start does not.
+    optional: bool
+
+
+@dataclass(frozen=True)
 class EnvSummary:
-    """The env state of a worktree and its per-worktree services."""
+    """The env state of a worktree, its per-worktree services, and its Declared secrets."""
 
     state: EnvStateName
     services: list[WorktreeService]
+    secrets: list[DeclaredSecret] = field(default_factory=list)
 
 
 # --- Helpers ---
@@ -1701,7 +1713,21 @@ def summarise_env(
     if not declared and "app" in urls:
         services.append(WorktreeService("app", False, state != "stopped", urls["app"]))
 
-    return EnvSummary(state, services)
+    return EnvSummary(state, services, declared_secrets(declared))
+
+
+def declared_secrets(declared: list[ServiceDef]) -> list[DeclaredSecret]:
+    """Each Secret name the services list, in first-seen order. Shared services count."""
+    needed: dict[str, list[ServiceDef]] = {}
+    for svc in declared:
+        for name in svc.secrets:
+            needed.setdefault(name, []).append(svc)
+    return [
+        DeclaredSecret(
+            name, [svc.name for svc in svcs], all(svc.optional for svc in svcs)
+        )
+        for name, svcs in needed.items()
+    ]
 
 
 def cleanup_stale_shared(store: EnvStore, project: str) -> bool:
