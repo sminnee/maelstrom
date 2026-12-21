@@ -238,6 +238,9 @@ logs, and stops them again. Containers are supported through Docker or Apple `co
 A project can also pin a base for `_main` and run one always-there instance there — see
 [the fixed environment](worktrees.md#the-fixed-environment).
 
+An environment also stops when its worktree loses its last live card on the desk: see
+[When an environment stops](dev-environments.md#when-an-environment-stops).
+
 Some services should not be duplicated — a database is the usual case. Mark them
 `shared: true` and the project starts one copy that every worktree subscribes to.
 

@@ -138,7 +138,7 @@ from mael_domain.operation_store import (
     OperationRecord,
     OperationStore,
 )
-from mael_domain.operations import DONE
+from mael_domain.operations import DONE, RUNNING
 from mael_domain.orchestrator_data import (
     InMemoryOrchestratorDataStore,
     OrchestratorDataStore,
@@ -208,7 +208,11 @@ from mael_domain.task_metadata_generator import lead_with_number
 from mael_domain.task_purge import Purged
 from mael_domain.worktree import WorktreeSetup
 from mael_domain.worktree_changes import format_change_comments
-from mael_domain.worktree_model import extract_project_name, get_worktree_folder_name
+from mael_domain.worktree_model import (
+    extract_project_name,
+    get_worktree_folder_name,
+    is_worktree_closable,
+)
 from mael_domain.worktree_ops import SyncReport
 from mael_domain.worktree_steps import Step, StepHook, StepOutcome, run_sequence
 
@@ -350,6 +354,10 @@ CHILD_DETACH_SECS = 5.0
 COMPACT_BACKSTOP_SECS = 300.0
 #: The notice kinds that can change which attention items are shown.
 _PUSH_NOTICES = frozenset(("attention", "agent", "task"))
+#: The notice kinds that can move a **Live card** to or from a worktree.
+_LIVE_CARD_NOTICES = frozenset(("desk", "task", "agent", "worktree"))
+#: The operations that open a worktree and start an agent there.
+_LAUNCH_KINDS = frozenset(("launch", "start", "create", "plan"))
 
 
 def _kilo(tokens: int) -> str:
@@ -947,6 +955,11 @@ class Orchestrator:
         self.start_update = start_update or _start_update_job
         #: The stops of a closed worktree's servers, kept so a stop can await them.
         self._server_stops: set[asyncio.Task[None]] = set()
+        #: The **Live cards** of each worktree, as the last change left them.
+        #: ``None`` until the first read of every source: a start stops nothing.
+        self._live_cards: dict[str, frozenset[str]] | None = None
+        #: The **Desk stop** that waits or starts, by worktree id.
+        self._desk_stops: dict[str, asyncio.Task[None]] = {}
         #: The operations — see ``CONTEXT.md``, "Operation". Loaded at start;
         #: each one is a background task this runner owns.
         self.operations = OperationRunner(
@@ -1107,6 +1120,7 @@ class Orchestrator:
         await self._drop_stale_conditional_ends()
         await self._sweep_delegate_keys()
         await self.build_queue.start()
+        self._live_cards = self._read_live_cards()
         self._started.set()
         self._pollers = [
             asyncio.create_task(self.loop_watch.run()),
@@ -1177,6 +1191,7 @@ class Orchestrator:
             *self._exit_syncs,
             *self._gate_tells,
             *self._task_tells,
+            *self._desk_stops.values(),
         ]:
             task.cancel()
         for queue in list(self._queues.values()):
@@ -1190,6 +1205,7 @@ class Orchestrator:
             *self._exit_syncs,
             *self._gate_tells,
             *self._task_tells,
+            *self._desk_stops.values(),
             return_exceptions=True,
         )
         self._pollers = []
@@ -1388,6 +1404,8 @@ class Orchestrator:
         notices = notices_for(events)
         if "task" in notices or "agent" in notices:
             self._watch_new_prs()
+        if _LIVE_CARD_NOTICES.intersection(notices):
+            self._schedule_desk_stops()
         if "task" in notices:
             self.task_revision += 1
         if "comm" in notices:
@@ -1461,6 +1479,85 @@ class Orchestrator:
             )
             self._server_stops.add(task)
             task.add_done_callback(self._server_stops.discard)
+
+    # -- the Desk stop --
+
+    def _read_live_cards(self) -> dict[str, frozenset[str]]:
+        world = self.world
+        return desk_model.live_cards(
+            world["desk"],
+            agents=world["agents"],
+            worktrees=world["worktrees"],
+            tasks=world["tasks"],
+            last=self._live_cards,
+        )
+
+    def _schedule_desk_stops(self) -> None:
+        """Start a **Desk stop** for each worktree that lost its last live card.
+
+        See ``docs/dev/orchestrator-server.md``, "The desk stop".
+        """
+        if self._live_cards is None:
+            return
+        before, self._live_cards = self._live_cards, self._read_live_cards()
+        for worktree_id in before.keys() - self._live_cards.keys():
+            if worktree_id in self._desk_stops or not self.ids.is_own(worktree_id):
+                continue
+            stop = asyncio.create_task(self._desk_stop(worktree_id))
+            self._desk_stops[worktree_id] = stop
+            stop.add_done_callback(
+                lambda _, worktree_id=worktree_id: self._desk_stops.pop(
+                    worktree_id, None
+                )
+            )
+
+    async def _desk_stop(self, worktree_id: str) -> None:
+        """Stop the worktree's environment, once no operation holds the worktree."""
+        try:
+            await self.operations.free(worktree_key(worktree_id))
+            # The world can miss an environment started from a shell.
+            await self.refresh_worktrees(force=True)
+            await self.operations.free(worktree_key(worktree_id))
+            if not self._desk_stop_applies(worktree_id):
+                return
+            command = {
+                "type": "worktree.env",
+                "worktreeId": worktree_id,
+                "action": "stop",
+                "reason": "desk",
+            }
+            reply = await self._operate(command)
+            if not reply["ok"]:
+                log.info(
+                    "no desk stop of %s: %s", worktree_id, reply["error"]["message"]
+                )
+        except Exception:  # noqa: BLE001 — nothing awaits this task
+            log.exception("the desk stop failed for %s", worktree_id)
+
+    def _desk_stop_applies(self, worktree_id: str) -> bool:
+        """Whether the worktree still has no live card, and an environment to stop."""
+        row = self.world["worktrees"].get(worktree_id)
+        return (
+            row is not None
+            and not row["isClosed"]
+            and is_worktree_closable(row["nato"])
+            # Not the **Env state**: that leaves out the optional services, and
+            # counts a shared one that another worktree keeps up.
+            and any(service["running"] for service in row["env"]["services"])
+            and worktree_id not in (self._live_cards or {})
+            # Its card is on its parent's desk, which this server cannot see.
+            and not any(
+                self._delegated(agent)
+                for agent in agents_in_worktree(self.world, worktree_id)
+            )
+            # A launch adds its card at its end, and holds no worktree key.
+            and not any(
+                op["worktreeId"] == worktree_id
+                and op["state"] == RUNNING
+                and op["kind"] in _LAUNCH_KINDS
+                for op in self.world["operations"].values()
+            )
+        )
 
     def _comms_touched(self, events: list[ServerEvent]) -> set[str]:
         """The comms whose task links ``events`` change: old and new values both.
@@ -6398,6 +6495,8 @@ class Orchestrator:
                 f"{service} in {nato}" if service else f"the environment of {nato}"
             )
             doing, done = _ENV_WORDS[command["action"]]
+            if command.get("reason") == "desk":
+                doing, done = (f"Desk stop: {w.lower()}" for w in (doing, done))
             run = work(command["action"], service, install=command.get("install"))
         return OperationPlan(
             op_kind,

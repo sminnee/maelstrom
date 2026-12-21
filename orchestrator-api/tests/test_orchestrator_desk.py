@@ -12,6 +12,7 @@ from mael_orchestrator.desk import (
     desk_id_for_agent,
     desk_id_for_task,
     drop_unknown_agents,
+    live_cards,
     prune,
     remove,
     split_desk_id,
@@ -295,3 +296,157 @@ class TestActiveBranches:
 def test_task_ids_names_each_task_on_the_desk_and_no_agent():
     table = add(add(add({}, TASK_1, NOW), "agent:a1", NOW), TASK_2, NOW)
     assert task_ids(table) == ["a/1", "a/2"]
+
+
+def _place(wt_id, branch, *, closed=False, project="a"):
+    return {
+        "id": wt_id,
+        "project": project,
+        "path": f"/p/{wt_id}",
+        "branch": branch,
+        "isClosed": closed,
+    }
+
+
+def _runs(agent_id, worktree_id, *, task_id="", state="idle", cwd=""):
+    return {
+        "id": agent_id,
+        "worktreeId": worktree_id,
+        "cwd": cwd,
+        "taskId": task_id,
+        "parent": "",
+        "state": state,
+    }
+
+
+def _task(status="in-progress", *, done=False, branch="feat/one"):
+    return {"project": "a", "branch": branch, "status": status, "done": done}
+
+
+ALPHA_ONE = _place("alpha", "feat/one")
+BRAVO_TWO = _place("bravo", "feat/two")
+
+
+@pytest.mark.parametrize(
+    ("card", "agents", "worktrees", "task", "expected"),
+    [
+        pytest.param(
+            TASK_1,
+            [_runs("x", "bravo", task_id="a/1")],
+            [ALPHA_ONE, BRAVO_TWO],
+            _task(),
+            "bravo",
+            id="a task by its agent",
+        ),
+        pytest.param(
+            TASK_1,
+            [
+                _runs("old", "alpha", task_id="a/1", state="exited"),
+                _runs("new", "bravo", task_id="a/1"),
+            ],
+            [ALPHA_ONE, BRAVO_TWO],
+            _task(),
+            "bravo",
+            id="a live agent over an exited one",
+        ),
+        pytest.param(
+            TASK_1,
+            [],
+            [ALPHA_ONE, BRAVO_TWO],
+            _task(),
+            "alpha",
+            id="a task by its branch",
+        ),
+        pytest.param(
+            TASK_1,
+            [],
+            [_place("other", "feat/one", project="b"), ALPHA_ONE],
+            _task(),
+            "alpha",
+            id="another project has the same branch",
+        ),
+        pytest.param(
+            TASK_1,
+            [_runs("x", "bravo", task_id="a/1", state="exited")],
+            [ALPHA_ONE, _place("bravo", "", closed=True)],
+            _task(),
+            "alpha",
+            id="the agent's worktree is closed",
+        ),
+        pytest.param(
+            TASK_1,
+            [],
+            [ALPHA_ONE],
+            _task(branch=""),
+            None,
+            id="a task with no branch",
+        ),
+        pytest.param(
+            "agent:x",
+            [_runs("x", "alpha")],
+            [ALPHA_ONE],
+            None,
+            "alpha",
+            id="a free agent",
+        ),
+        pytest.param(
+            "agent:x",
+            [_runs("x", "", cwd="/p/alpha")],
+            [ALPHA_ONE],
+            None,
+            "alpha",
+            id="an agent not yet linked, by its cwd",
+        ),
+        pytest.param(
+            TASK_1,
+            [_runs("x", "alpha", task_id="a/1")],
+            [ALPHA_ONE],
+            _task("merged", done=True),
+            None,
+            id="a done task",
+        ),
+        pytest.param(
+            TASK_1,
+            [_runs("x", "alpha", task_id="a/1")],
+            [ALPHA_ONE],
+            _task("cancelled"),
+            None,
+            id="a cancelled task",
+        ),
+    ],
+)
+def test_a_live_card_is_placed_on_a_worktree(card, agents, worktrees, task, expected):
+    placed = live_cards(
+        add({}, card, NOW),
+        agents={a["id"]: a for a in agents},
+        worktrees={w["id"]: w for w in worktrees},
+        tasks={"a/1": task} if task else {},
+    )
+    assert placed == ({expected: frozenset({card})} if expected else {})
+
+
+@pytest.mark.parametrize(
+    ("worktree", "tasks", "kept"),
+    [
+        pytest.param(_place("alpha", ""), {"a/1": _task()}, True, id="mid-rebase"),
+        pytest.param(ALPHA_ONE, {}, True, id="the task is not in the world"),
+        pytest.param(
+            _place("alpha", "feat/other"), {"a/1": _task()}, False, id="a new branch"
+        ),
+        pytest.param(
+            _place("alpha", "", closed=True), {"a/1": _task()}, False, id="closed"
+        ),
+    ],
+)
+def test_a_card_that_nothing_places_for_a_moment_keeps_its_worktree(
+    worktree, tasks, kept
+):
+    last = {"alpha": frozenset({TASK_1})}
+    placed = live_cards(
+        add({}, TASK_1, NOW),
+        agents={},
+        worktrees={"alpha": worktree},
+        tasks=tasks,
+        last=last,
+    )
+    assert placed == (last if kept else {})

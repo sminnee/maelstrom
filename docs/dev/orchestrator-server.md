@@ -974,6 +974,43 @@ The stop is not gated, because an idle agent has no turn end to come. It goes th
 `agent.stop` with `reason: "idle"`, so the Terminate operation reads "Idle stop after 2 h:", with the default limit. A
 user message cancels it as it cancels a merge's stop.
 
+#### The desk stop
+
+A forgotten environment holds memory until something stops it. The **Desk stop** ends an
+environment when its worktree loses its last **Live card**. `desk.live_cards` places each live card
+on a worktree, by the rule `worktreeHolders` uses in the UI. `_apply` reads the live cards again
+after each change to the desk, the tasks, the agents or the worktrees. A worktree that had a live
+card and now has none gets a `_desk_stop` task.
+
+The stop fires on a change, not on a state. `start` records the live cards after the first read of
+every source, so a start stops nothing, and an environment in a worktree with no live card runs on.
+
+`_desk_stop` waits until no operation holds the worktree, then reads the worktrees, then checks
+these rules:
+
+| Rule | Why |
+| --- | --- |
+| The worktree still has no live card | A card can come back during the wait |
+| It is open, and is not `_main` or a build worktree | A close stops the services itself; the other two belong to no card |
+| One of its own services runs | The **Env state** leaves out the optional services, and counts a shared one that another worktree uses |
+| No live **Delegated agent** is in it | The agent's card is on its parent's desk, which this server cannot see |
+| No launch into it runs | A launch puts its card on the desk only at its end |
+
+A worktree of a remote host gets no task at all: that host owns its services.
+
+Two facts make the wait and the read necessary. A merge from the UI holds the worktree while its
+task moves to done, so a stop that gave up on a busy worktree would miss the usual end of a task. No
+worktree read runs while no client watches, so the world can miss an environment started in a shell.
+
+A card can lose its place for a moment with its work still open. A rebase that waits on a conflict
+detaches the branch, and a project that cannot be read takes its tasks out of the world. Such a card
+keeps its last worktree.
+
+A stop that a rule skips is not tried again: the next one needs another card to go.
+
+The stop goes through `worktree.env` with `reason: "desk"`, so the operation reads "Desk stop:
+stopped the environment of alpha".
+
 ### Approving a task set
 
 A draft's inertness is the approval gate — see `docs/specs/tasks/CONTEXT.md`, "Task draft". A session in a terminal gates on

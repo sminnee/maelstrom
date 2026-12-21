@@ -110,6 +110,7 @@ from mael_orchestrator.gate_source import GateSourceError
 from mael_orchestrator.language_servers import LanguageServers
 from mael_orchestrator.live_feedback import LiveFeedbackHub
 from mael_orchestrator.machine_metrics import MachineReading
+from mael_orchestrator.operations import worktree_key
 from mael_orchestrator.remote_hosts import MERGED_KINDS, HostUnreachable, RemoteHost
 from mael_orchestrator.routes import SOCKETS, build_app, serving
 from mael_orchestrator.server import Orchestrator
@@ -17875,3 +17876,359 @@ def test_the_server_clears_a_login_item_at_its_expiry(harness):
         return harness.orch.world["attention"][item_id]["clearedAt"]
 
     assert run(_with_login_agent(harness, scenario)) == NOW
+
+
+# --- the Desk stop -----------------------------------------------------------
+
+DESK_TASK = "/api/desk/task%3Anorthwind%2FNORT-7"
+
+
+def env_row(state: str, *, running: bool, optional: bool = False) -> dict:
+    """An environment in ``state`` with one service."""
+    service = {"name": "web", "optional": optional, "running": running, "url": ""}
+    return {"state": state, "services": [service]}
+
+
+def running_env(harness) -> list[tuple[str, str]]:
+    """Run a service in alpha; returns each change the server asks for."""
+    rows = harness.worktrees.worktrees
+    rows[0] = {**rows[0], "env": env_row("running", running=True)}
+    acted: list[tuple[str, str]] = []
+
+    def env(project, nato, path, action, service, **_) -> None:
+        acted.append((nato, action))
+        rows[0] = {**rows[0], "env": env_row("stopped", running=False)}
+
+    harness.worktrees.env = env
+    return acted
+
+
+def put_task_on_desk(
+    harness, task_id: str = "NORT-7", status: str = "in-progress"
+) -> None:
+    """A task on alpha's branch, on the desk before the server starts."""
+    harness.add_task(task_id, branch="feat/orders", status=status)
+    key = f"task:northwind/{task_id}"
+    run(
+        harness.orch.desk.save(
+            {
+                **run(harness.orch.desk.load()),
+                key: {
+                    "id": key,
+                    "addedAt": NOW,
+                },
+            }
+        )
+    )
+
+
+async def desk_stop_settled(harness) -> None:
+    """Wait for each Desk stop, and for the operation it started."""
+    while harness.orch._desk_stops:
+        await asyncio.wait(set(harness.orch._desk_stops.values()))
+        await asyncio.sleep(0)
+    await harness.orch.operations.free(worktree_key("northwind-alpha"))
+
+
+async def env_operations(api: Api) -> list[str]:
+    body = await api.get_json("/api/operations")
+    return [o["words"] for o in body["operations"] if o["kind"] == "env"]
+
+
+def test_off_desk_of_the_last_live_card_stops_the_environment(harness):
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            assert (await api.delete(DESK_TASK)).status == 200
+            await desk_stop_settled(harness)
+            return await env_operations(api)
+
+    assert run(scenario()) == ["Desk stop: stopped the environment of alpha"]
+    assert acted == [("alpha", "stop")]
+
+
+def test_a_terminate_dismiss_stops_the_environment_of_its_worktree(harness):
+    acted = running_env(harness)
+    harness.daemon.rows["ag1"] = agent_row()
+
+    async def scenario():
+        async with harness.client() as api:
+            await until(api, "/api/desk", lambda b: b["desk"])
+            await operated(api, "/api/desk/agent%3Aag1/dismiss", {"chain": "terminate"})
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == [("alpha", "stop")]
+
+
+@pytest.mark.parametrize("status", ["done", "cancelled"])
+def test_a_task_that_ends_stops_the_environment_and_stays_on_the_desk(harness, status):
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            reply = await api.post(
+                "/api/tasks/northwind/NORT-7/status", {"status": status}
+            )
+            assert reply.status == 200, reply.body
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == [("alpha", "stop")]
+    assert desk_ids(harness) == ["task:northwind/NORT-7"]
+
+
+def test_a_second_live_card_keeps_the_environment(harness):
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+    put_task_on_desk(harness, "NORT-8")
+
+    async def scenario():
+        async with harness.client() as api:
+            await api.delete(DESK_TASK)
+            await desk_stop_settled(harness)
+            first = list(acted)
+            await api.delete("/api/desk/task%3Anorthwind%2FNORT-8")
+            await desk_stop_settled(harness)
+            return first
+
+    assert run(scenario()) == []
+    assert acted == [("alpha", "stop")]
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        pytest.param({"nato": "_main"}, id="main"),
+        pytest.param({"isClosed": True}, id="closed"),
+        pytest.param({"env": env_row("stopped", running=False)}, id="stopped"),
+        pytest.param(
+            {"env": env_row("partial", running=False)},
+            id="only another worktree's shared service runs",
+        ),
+    ],
+)
+def test_a_worktree_with_nothing_to_stop_gets_no_desk_stop(harness, row):
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            rows = harness.worktrees.worktrees
+            rows[0] = {**rows[0], **row}
+            await api.delete(DESK_TASK)
+            await desk_stop_settled(harness)
+            return await env_operations(api)
+
+    assert run(scenario()) == []
+    assert acted == []
+
+
+def test_a_desk_stop_ends_an_environment_of_optional_services(harness):
+    """The **Env state** of such an environment is ``stopped``."""
+    acted = running_env(harness)
+    rows = harness.worktrees.worktrees
+    rows[0] = {**rows[0], "env": env_row("stopped", running=True, optional=True)}
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            await api.delete(DESK_TASK)
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == [("alpha", "stop")]
+
+
+def test_a_live_delegated_agent_keeps_the_environment(harness):
+    """Its card is on the desk of its parent server."""
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+    harness.daemon.rows["ag1"] = agent_row(parentUrl="http://parent.test")
+
+    async def scenario():
+        async with harness.client() as api:
+            await harness.orch.refresh_agents()
+            assert harness.orch._live_cards == {
+                "northwind-alpha": {"task:northwind/NORT-7"}
+            }
+            await api.delete(DESK_TASK)
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == []
+
+
+def test_a_launch_into_the_worktree_keeps_the_environment(harness):
+    """The launch puts its own card on the desk only at its end."""
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            launch = {
+                **operations_model.new_operation(
+                    "op99", "launch", "northwind-alpha", "Launching", NOW
+                ),
+                "project": "northwind",
+            }
+            harness.orch._apply(
+                [{"type": "upsert", "kind": "operation", "entity": launch}]
+            )
+            await api.delete(DESK_TASK)
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == []
+
+
+def test_a_rebase_that_detaches_the_branch_keeps_the_environment(harness):
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client():
+            rows = harness.worktrees.worktrees
+            rows[0] = {**rows[0], "branch": ""}
+            await harness.orch.refresh_worktrees(force=True)
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == []
+
+
+def test_a_live_card_that_moves_to_another_branch_stops_the_environment(harness):
+    """No desk edit: the worktree read alone takes the card away."""
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client():
+            rows = harness.worktrees.worktrees
+            rows[0] = {**rows[0], "branch": "feat/other"}
+            await harness.orch.refresh_worktrees(force=True)
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == [("alpha", "stop")]
+
+
+def test_an_agent_places_a_card_that_a_later_desk_stop_counts(harness):
+    """The agent read alone gives alpha its live card."""
+    acted = running_env(harness)
+    harness.add_task(
+        "NORT-7",
+        branch="feat/elsewhere",
+        status="in-progress",
+        session=session_of("NORT-7"),
+    )
+
+    async def scenario():
+        async with harness.client() as api:
+            await harness.orch._add_to_desk("task:northwind/NORT-7")
+            harness.daemon.rows["ag1"] = agent_row(session=session_of("NORT-7"))
+            await harness.orch.refresh_agents()
+            assert harness.orch._live_cards == {
+                "northwind-alpha": {"task:northwind/NORT-7"}
+            }
+            await api.delete(DESK_TASK)
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == [("alpha", "stop")]
+
+
+def test_a_remote_worktree_gets_no_desk_stop(harness):
+    """The parent stops nothing on another host."""
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            orch = harness.orch
+            row = orch.world["worktrees"]["northwind-alpha"]
+            remote = {
+                **row,
+                "id": "laptop:northwind-bravo",
+                "branch": "feat/remote",
+                "env": env_row("running", running=True),
+            }
+            await harness.add_task_async(
+                "NORT-9", branch="feat/remote", status="in-progress"
+            )
+            await orch.refresh_tasks(force=True)
+            orch._apply([{"type": "upsert", "kind": "worktree", "entity": remote}])
+            await orch._add_to_desk("task:northwind/NORT-9")
+            assert "laptop:northwind-bravo" in orch._live_cards
+            await api.delete("/api/desk/task%3Anorthwind%2FNORT-9")
+            await desk_stop_settled(harness)
+            return await env_operations(api)
+
+    assert run(scenario()) == []
+    assert acted == []
+
+
+def test_an_environment_with_no_live_card_runs_on(harness):
+    """A server start, and each read after it, stops nothing."""
+    acted = running_env(harness)
+    put_task_on_desk(harness, status="cancelled")
+
+    async def scenario():
+        async with harness.client():
+            await harness.orch.refresh_worktrees(force=True)
+            await harness.orch.refresh_agents()
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == []
+
+
+def test_a_desk_stop_waits_for_the_operation_that_holds_the_worktree(harness):
+    """A merge from the UI holds the worktree while its task moves to done."""
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        release = asyncio.Event()
+        stop = harness.worktrees.env
+
+        async def env(project, nato, path, action, service, **_):
+            if action == "restart":
+                await release.wait()
+                return
+            stop(project, nato, path, action, service)
+
+        harness.worktrees.env = env
+        async with harness.client() as api:
+            reply = await api.post(
+                "/api/worktrees/northwind-alpha/env", {"action": "restart"}
+            )
+            assert reply.status == 202
+            await api.delete(DESK_TASK)
+            await asyncio.sleep(0.05)
+            before = list(acted)
+            release.set()
+            await desk_stop_settled(harness)
+            return before
+
+    assert run(scenario()) == []
+    assert acted == [("alpha", "stop")]
+
+
+def test_a_card_that_returns_before_the_desk_stop_keeps_the_environment(harness):
+    acted = running_env(harness)
+    put_task_on_desk(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            orch = harness.orch
+            async with orch._worktree_read:
+                await api.delete(DESK_TASK)
+                await orch._add_to_desk("task:northwind/NORT-7")
+            await desk_stop_settled(harness)
+
+    run(scenario())
+    assert acted == []

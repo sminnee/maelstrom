@@ -137,33 +137,12 @@ def active_branches(
     drawing a branch nobody looked up, and its pull request never appears.
     """
     branches: set[str] = set()
-    by_path = {wt.get("path"): wt for wt in worktrees.values()}
-    # Agents are keyed by agent id, so a task reaches its own through
-    # ``taskId``. A subagent is skipped because it carries its parent's task
-    # and would otherwise displace the parent here; it runs in the parent's
-    # worktree, so the branch it gives is never news anyway.
-    #
-    # A live agent wins over one that exited, as `agentsByTask` decides it in
-    # the UI. An exited agent stays in the world and a second launch mints a
-    # new id, so a relaunched task carries two — and answering with the older
-    # one would ask about the worktree it ran in and miss the branch being
-    # worked on now, which is the very failure this rule exists to stop.
-    by_task: dict[str, Any] = {}
-    for agent in agents.values():
-        task_id = agent.get("taskId")
-        if not task_id or agent.get("parent"):
-            continue
-        seen = by_task.get(task_id)
-        if seen is None or (
-            seen.get("state") == "exited" and agent.get("state") != "exited"
-        ):
-            by_task[task_id] = agent
+    by_task = _agents_by_task(agents)
+    by_path = _by_path(worktrees)
 
     def _branch_of(agent: Mapping[str, Any] | None) -> str:
         """The branch the worktree ``agent`` runs in is on, if any."""
-        worktree = worktrees.get((agent or {}).get("worktreeId") or "") or by_path.get(
-            (agent or {}).get("cwd") or ""
-        )
+        worktree = _worktree_of(agent, worktrees, by_path)
         return (worktree or {}).get("branch") or ""
 
     for desk_id in table:
@@ -182,9 +161,102 @@ def active_branches(
     return branches
 
 
+def live_cards(
+    table: DeskTable,
+    *,
+    agents: Mapping[str, Any],
+    worktrees: Mapping[str, Any],
+    tasks: Mapping[str, Any],
+    last: Mapping[str, frozenset[str]] | None = None,
+) -> dict[str, frozenset[str]]:
+    """The desk ids of the **Live cards** of each worktree that has one.
+
+    A task is placed as ``worktreeHolders`` places it in the UI: in the open
+    worktree its agent runs in, else in the open worktree on its branch.
+
+    ``last`` is the previous answer. A card that nothing places for a moment
+    keeps its last worktree: see ``docs/dev/orchestrator-server.md``, "The
+    desk stop".
+    """
+    by_task = _agents_by_task(agents)
+    by_path = _by_path(worktrees)
+    by_branch: dict[tuple[str, str], Mapping[str, Any]] = {}
+    for worktree in worktrees.values():
+        if worktree["branch"] and not worktree["isClosed"]:
+            by_branch.setdefault((worktree["project"], worktree["branch"]), worktree)
+
+    def _kept(desk_id: str, task: Mapping[str, Any] | None) -> str | None:
+        """The last worktree of a card that nothing places now, if it keeps it."""
+        for worktree_id, cards in (last or {}).items():
+            worktree = worktrees.get(worktree_id)
+            if desk_id not in cards or worktree is None or worktree["isClosed"]:
+                continue
+            if task is None or not worktree["branch"]:
+                return worktree_id
+        return None
+
+    cards: dict[str, set[str]] = {}
+    for desk_id in table:
+        if task_id := _task_of(desk_id):
+            task = tasks.get(task_id)
+            if task is not None and (task["done"] or task["status"] == "cancelled"):
+                continue
+            worktree = _worktree_of(by_task.get(task_id), worktrees, by_path)
+            if worktree is None or worktree["isClosed"]:
+                key = (task["project"], task["branch"]) if task else ("", "")
+                worktree = by_branch.get(key)
+            worktree_id = worktree["id"] if worktree else _kept(desk_id, task)
+        else:
+            agent = agents.get(_agent_of(desk_id) or "")
+            worktree = _worktree_of(agent, worktrees, by_path)
+            worktree_id = (
+                worktree["id"] if worktree and not worktree["isClosed"] else None
+            )
+        if worktree_id is not None:
+            cards.setdefault(worktree_id, set()).add(desk_id)
+    return {worktree_id: frozenset(ids) for worktree_id, ids in cards.items()}
+
+
 def task_ids(table: DeskTable) -> list[str]:
     """The task ids the desk names, in desk order."""
     return [task_id for desk_id in table if (task_id := _task_of(desk_id))]
+
+
+def _agents_by_task(agents: Mapping[str, Any]) -> dict[str, Any]:
+    """The one agent that speaks for each task.
+
+    A subagent is skipped: it carries its parent's task and would displace the
+    parent. A live agent wins over one that exited, as ``agentsByTask`` decides
+    it in the UI: a relaunched task carries both.
+    """
+    by_task: dict[str, Any] = {}
+    for agent in agents.values():
+        task_id = agent.get("taskId")
+        if not task_id or agent.get("parent"):
+            continue
+        seen = by_task.get(task_id)
+        if seen is None or (
+            seen.get("state") == "exited" and agent.get("state") != "exited"
+        ):
+            by_task[task_id] = agent
+    return by_task
+
+
+def _by_path(worktrees: Mapping[str, Any]) -> dict[str, Any]:
+    return {wt.get("path") or "": wt for wt in worktrees.values()}
+
+
+def _worktree_of(
+    agent: Mapping[str, Any] | None,
+    worktrees: Mapping[str, Any],
+    by_path: Mapping[str, Any],
+) -> Mapping[str, Any] | None:
+    """The worktree ``agent`` runs in: by its ``worktreeId``, else by its ``cwd``."""
+    if agent is None:
+        return None
+    return worktrees.get(agent.get("worktreeId") or "") or by_path.get(
+        agent.get("cwd") or ""
+    )
 
 
 def _keeps_agent(desk_id: str, agent_ids: Container[str]) -> bool:
