@@ -46,6 +46,9 @@ release while that section is empty, and retitles it to the version it is releas
   and the global Secrets. **Reveal** shows one value after a passkey prompt for that Secret.
 - **A worktree names its Missing secrets**, with a link to the Secrets tab.
 - **Push settings offer "Secret store unlocks".**
+- **`ui_perf: true` turns on the Perf log.** The UI posts its slow inputs and long frames to the
+  orchestrator, which appends them to `<notebook root>/ui-perf.jsonl`. It is off by default. See
+  [configuration](docs/reference/configuration.md).
 - **The site serves the guide, the reference and the changelog.** Each doc in `docs/guide/` and
   `docs/reference/` renders at `/guide/<name>/` or `/reference/<name>/`, and `CHANGELOG.md` at
   `/changelog/`. Each page has a side list, an outline, and previous and next links.

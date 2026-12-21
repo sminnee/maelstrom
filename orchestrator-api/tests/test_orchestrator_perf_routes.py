@@ -1,4 +1,4 @@
-"""The perf routes: the UI asks whether to report, then posts its slow inputs to the **Perf log**."""
+"""The perf routes: the host reply says whether to report, and the UI posts to the **Perf log**."""
 
 import json
 
@@ -23,15 +23,15 @@ def post_perf(harness, body=None, *, raw: bytes | None = None):
 
 
 @pytest.mark.parametrize("on", [True, False])
-def test_the_config_route_says_whether_perf_reporting_is_on(harness, tmp_path, on):
+def test_the_host_route_says_whether_the_server_keeps_a_perf_log(harness, tmp_path, on):
     if on:
         harness.perf_log = AuditLog(tmp_path / "ui-perf.jsonl")
 
     async def scenario():
         async with harness.client() as api:
-            return await api.get_json("/api/perf/config")
+            return await api.get_json("/api/host")
 
-    assert run(scenario()) == {"enabled": on}
+    assert run(scenario())["perfLog"] is on
 
 
 def test_with_reporting_off_a_batch_is_refused(harness):
