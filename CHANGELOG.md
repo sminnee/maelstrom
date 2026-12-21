@@ -166,7 +166,7 @@ release while that section is empty, and retitles it to the version it is releas
   `mael env start` to use the services again. See
   [When an environment stops](docs/guide/dev-environments.md#when-an-environment-stops).
 - **A node card shows its dev env and its gate job in a footer.** "dev env" has a count when more
-  than one service runs, and a click on the graph opens the first web-facing one. A gate job is
+  than one web-facing service runs, and a click on the graph opens the first one. A gate job is
   gold and a dev env is blue, wherever the app shows one.
 - **A launch onto a branch that conflicts with `main` starts its agent.** Before, the open ran a
   headless repair session, and when it failed the launch was refused and the task stayed

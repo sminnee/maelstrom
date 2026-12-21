@@ -218,9 +218,9 @@ The orchestrator server makes the stop. A card that goes while the server is dow
 
 ## The environment in the orchestrator
 
-A node card shows a blue "dev env" pill while services run in its worktree, with their count when
-more than one runs. On the graph, a click on it opens the first web-facing service. A gold pill
-beside it shows a gate job.
+A node card shows a blue "dev env" pill while services run in its worktree. The pill has the count
+of running web-facing services when more than one runs. On the graph, a click on it opens the first
+web-facing service. A gold pill beside it shows a gate job.
 
 
 The worktree table in the Project dialog and the Worktree card show the same environment control.
