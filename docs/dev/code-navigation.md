@@ -150,8 +150,8 @@ to find from the clicked file's folder up to the worktree. For TypeScript, that 
 the version, and the server keeps it until it stops.
 
 **Each server is a host tool.** The orchestrator runs it against any project, so a project need
-not supply it. `mael self check-host` derives one optional tool from each entry's install
-command. A new server is one entry.
+not supply it. `mael self check-host` offers each one as an optional tool. A new server is one
+entry in `LANGUAGE_SERVERS` and one in `shared/host-checks.yaml`.
 
 The server decides what a card can navigate. `FileDiff` and `FileExcerpt` carry `navigable`, set
 from `server_for`. The client needs no glob matcher and no language names.

@@ -1,6 +1,7 @@
 """The **Language servers** maelstrom knows, and which one reads a file.
 
 The list is hardcoded: ``docs/dev/code-navigation.md``, "The language server".
+The install of each one is in ``shared/host-checks.yaml``.
 """
 
 import os
@@ -14,16 +15,6 @@ from .diff_groups import glob_matches
 
 #: The LSP symbol kinds that make a **Fragment**: Class, Method, Constructor, Function.
 DEFAULT_FRAGMENT_KINDS = frozenset({5, 6, 9, 12})
-
-
-@dataclass(frozen=True)
-class ServerInstall:
-    """How ``mael self check-host`` installs a server on each platform."""
-
-    darwin: str
-    linux: str
-    #: Another host tool the install command runs, such as ``node`` for npm.
-    needs: str | None = None
 
 
 @dataclass(frozen=True)
@@ -55,7 +46,6 @@ class LanguageServer:
     #: ``didOpen``, and reports it as work-done progress: wait for it to end.
     waits_for_load: bool = False
     local_runtime: LocalRuntime | None = None
-    install: ServerInstall | None = None
 
 
 LANGUAGE_SERVERS: tuple[LanguageServer, ...] = (
@@ -63,7 +53,6 @@ LANGUAGE_SERVERS: tuple[LanguageServer, ...] = (
         "pyright",
         ("pyright-langserver", "--stdio"),
         globs=("**/*.py",),
-        install=ServerInstall("uv tool install pyright", "uv tool install pyright"),
     ),
     LanguageServer(
         "typescript",
@@ -75,11 +64,6 @@ LANGUAGE_SERVERS: tuple[LanguageServer, ...] = (
         # The project's pinned TypeScript, as VS Code's ``typescript.tsdk``.
         local_runtime=LocalRuntime(
             "node_modules/typescript/lib/tsserver.js", ("tsserver", "path")
-        ),
-        install=ServerInstall(
-            "npm install -g typescript-language-server typescript",
-            "sudo npm install -g typescript-language-server typescript",
-            needs="node",
         ),
     ),
 )

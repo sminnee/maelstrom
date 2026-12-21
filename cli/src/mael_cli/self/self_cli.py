@@ -30,7 +30,7 @@ from mael_domain.release_bundle.update_job import read_record, update_lock
 from mael_domain.state_db.types import StateDbError
 
 from . import schedule_launchd
-from .host_check import HOST_ITEMS, HostCheck, project_items, stamp_projects
+from .host_check import HostCheck, host_items, project_items, stamp_projects
 from .host_service import (
     AGENT_DAEMON,
     ORCHESTRATOR,
@@ -156,7 +156,7 @@ def cmd_check_host(dev: bool, quiet: bool) -> None:
         quiet=quiet,
         caller_path=caller_path,
         # Last: a project's check can call the tools above.
-        items=(*HOST_ITEMS, *projects),
+        items=(*host_items(), *projects),
     )()
     stamp_projects(projects, platform)
     if unmet:

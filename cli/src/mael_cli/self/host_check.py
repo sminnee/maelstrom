@@ -1,6 +1,6 @@
 """``mael self check-host``: take a fresh host to one maelstrom can run on.
 
-The check works through :data:`HOST_ITEMS`. See ``docs/dev/host-services.md``.
+The check works through :func:`host_items`. See ``docs/dev/host-services.md``.
 """
 
 import getpass
@@ -8,6 +8,7 @@ import json
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from typing import ClassVar
 
@@ -18,7 +19,6 @@ from mael_common.util import harden_path
 from mael_domain.config import load_config_or_default
 from mael_domain.context import read_config_key, remove_config_key, set_config_key
 from mael_domain.dev_cert import DevCertError, ensure_dev_cert
-from mael_domain.language_servers import LANGUAGE_SERVERS
 from mael_domain.ports import ALLOCATIONS_FILENAME
 from mael_domain.project_host_check import (
     HostCheckEntry,
@@ -28,6 +28,7 @@ from mael_domain.project_host_check import (
     config_hash,
     install_command,
     install_needs,
+    parse_host_checks,
     run_bounded,
 )
 from mael_domain.secret_store import secrets_dir
@@ -45,29 +46,12 @@ HOMEBREW_INSTALL = (
     'https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
 )
 
-_GH_APT = (
-    "sudo mkdir -p -m 755 /etc/apt/keyrings"
-    " && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg"
-    " | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null"
-    " && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg"
-    ' && echo "deb [arch=$(dpkg --print-architecture)'
-    " signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg]"
-    ' https://cli.github.com/packages stable main"'
-    " | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null"
-    " && sudo apt-get update && sudo apt-get install -y gh"
-)
-
 #: The URL git's credential helper is looked up for.
 GITHUB_URL = "https://github.com"
 #: Makes gh git's credential helper for GitHub.
 SETUP_GIT = "gh auth setup-git"
 #: What the helper ``SETUP_GIT`` writes holds.
 GH_HELPER = "gh auth git-credential"
-
-_NODESOURCE = (
-    "curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -"
-    " && sudo apt-get install -y nodejs"
-)
 
 
 @dataclass(frozen=True)
@@ -143,36 +127,91 @@ class PackageManager(HostCheckItem):
 
 @dataclass(frozen=True)
 class Tool(HostCheckItem):
-    """A command the agents or the install use, and how each platform installs it."""
+    """A tool maelstrom needs on every host: one entry of ``shared/host-checks.yaml``."""
 
     section: ClassVar[str] = "Tools"
 
-    name: str
-    darwin: str | None
-    linux: str
+    entry: HostCheckEntry
     required: bool = False
-    #: Another tool the install command runs, such as ``node`` for npm.
+    #: The tool to install first, when the entry's own keys do not imply it.
     needs: str | None = None
-    #: On the list only for a source install (``--dev``).
-    dev: bool = False
 
-    def command(self, platform: str) -> str | None:
-        return self.darwin if platform == "darwin" else self.linux
+    @property
+    def name(self) -> str:  # type: ignore[override]
+        return self.entry.label
 
     def applies(self, host: "HostCheck") -> bool:
-        return host.dev or not self.dev
+        return applies_on(self.entry, host.platform)
 
     def check(self, host: "HostCheck") -> Finding:
-        if host.which(self.name):
-            return Finding(True, self.name)
+        finding = check_entry(
+            self.entry, host.prod.home, host.which, run_bounded, host.platform
+        )
+        if finding.met:
+            return Finding(True, finding.text)
         kind = "required" if self.required else "optional"
-        return Finding(False, f"{self.name} ({kind}) is missing")
+        return Finding(False, f"{finding.text} ({kind})")
 
     def remedy(self, host: "HostCheck") -> Remedy | None:
-        command = self.command(host.platform)
-        if command is None:
-            return Remedy("It ships with macOS.")
-        return install_remedy(host, self.name, command, self.needs)
+        return entry_remedy(host, self.entry, self.needs)
+
+
+@dataclass(frozen=True)
+class ShippedTools:
+    """What ``shared/host-checks.yaml`` holds."""
+
+    #: In the order the check offers them.
+    tools: tuple[Tool, ...]
+    #: Installed only when the install of another entry needs one.
+    prerequisites: tuple[Tool, ...]
+
+    def __post_init__(self) -> None:
+        # Else a misspelled `needs:` shows only on a host that lacks the tool.
+        for tool in (*self.prerequisites, *self.tools):
+            if tool.needs:
+                self.named(tool.needs)
+
+    def named(self, tool: str) -> Tool:
+        """The entry of the command ``tool``."""
+        for t in (*self.prerequisites, *self.tools):
+            if t.entry.tool == tool:
+                return t
+        raise ValueError(f"shared/host-checks.yaml has no entry for {tool!r}")
+
+
+@cache
+def shipped_tools() -> ShippedTools:
+    """Read ``shared/host-checks.yaml``. An invalid file is a bug, so it raises."""
+    data = yaml.safe_load((get_shared_dir() / "host-checks.yaml").read_text())
+    return ShippedTools(_tools(data["host_checks"]), _tools(data["prerequisites"]))
+
+
+def _tools(rows: list[dict]) -> tuple[Tool, ...]:
+    own_keys = ("required", "needs")
+    entries = parse_host_checks(
+        [{k: v for k, v in row.items() if k not in own_keys} for row in rows]
+    )
+    return tuple(
+        Tool(entry, row.get("required", False), row.get("needs"))
+        for entry, row in zip(entries, rows, strict=True)
+    )
+
+
+def entry_remedy(
+    host: "HostCheck", entry: HostCheckEntry, needs: str | None = None
+) -> Remedy | None:
+    """The entry's hint, then its install command, run after a yes.
+
+    ``needs`` wins over the tool that the entry's own keys imply.
+    """
+    command = install_command(entry, host.platform)
+    if command is None:
+        return Remedy(entry.hint) if entry.hint else None
+    needs = needs or install_needs(entry, host.platform)
+    remedy = install_remedy(host, entry.label, command, needs)
+    if entry.hint:
+        return Remedy(f"{entry.hint}\n    {remedy.hint}", remedy.fix, remedy.question)
+    return remedy
 
 
 def install_remedy(
@@ -182,20 +221,20 @@ def install_remedy(
     hint = f"Install it with:\n      {command}"
     if host.lacks_brew(command):
         return Remedy(f"{hint}\n    That needs Homebrew, above.")
-    needed = _TOOLS[needs] if needs else None
-    if needed is None or host.which(needed.name):
+    needed = shipped_tools().named(needs) if needs else None
+    if needs is None or needed is None or host.which(needs):
         return Remedy(
             hint,
             fix=lambda: host.run_interactive(["sh", "-c", command]),
             question=f"Install {name}?",
         )
-    needed_command = needed.command(host.platform)
+    needed_command = install_command(needed.entry, host.platform)
     if needed_command is None or host.lacks_brew(needed_command):
         return Remedy(f"{hint}\n    That needs {needed.name}, which is missing too.")
 
     def fix() -> None:
         host.run_interactive(["sh", "-c", needed_command])
-        if host.which(needed.name):
+        if host.which(needs):
             host.run_interactive(["sh", "-c", command])
 
     return Remedy(
@@ -791,8 +830,8 @@ class ProjectHostCheck(HostCheckItem):
 
     @property
     def declined_name(self) -> str:
-        # Apart from the built-in tools: a "no" to a project's node is not a
-        # "no" to maelstrom's own node.
+        # Apart from the shipped tools: a "no" to a project's agent-browser is
+        # not a "no" to maelstrom's own.
         return f"project:{self.name}"
 
     @property
@@ -811,18 +850,7 @@ class ProjectHostCheck(HostCheckItem):
         return Finding(finding.met, f"{finding.text} ({self.projects})")
 
     def remedy(self, host: "HostCheck") -> Remedy | None:
-        entry = self.needs[0].entry
-        command = install_command(entry, host.platform)
-        if command is None:
-            return Remedy(entry.hint) if entry.hint else None
-        remedy = install_remedy(
-            host, self.name, command, install_needs(entry, host.platform)
-        )
-        if entry.hint:
-            return Remedy(
-                f"{entry.hint}\n    {remedy.hint}", remedy.fix, remedy.question
-            )
-        return remedy
+        return entry_remedy(host, self.needs[0].entry)
 
 
 @dataclass(frozen=True)
@@ -884,63 +912,6 @@ def stamp_projects(items: Sequence[HostCheckItem], platform: str) -> None:
             add_stamp(config_hash(project_entries, platform))
 
 
-#: In install order: a tool comes after the tool its command needs.
-HOST_TOOLS = (
-    Tool("git", "xcode-select --install", "sudo apt-get install -y git", required=True),
-    Tool("gh", "brew install gh", _GH_APT, required=True),
-    Tool(
-        "uv",
-        "curl -LsSf https://astral.sh/uv/install.sh | sh",
-        "curl -LsSf https://astral.sh/uv/install.sh | sh",
-        required=True,
-    ),
-    Tool(
-        "claude",
-        "curl -fsSL https://claude.ai/install.sh | bash",
-        "curl -fsSL https://claude.ai/install.sh | bash",
-        required=True,
-    ),
-    Tool("lsof", None, "sudo apt-get install -y lsof", required=True),
-    Tool("node", "brew install node", _NODESOURCE, dev=True),
-    Tool(
-        "docker",
-        "brew install --cask docker",
-        "curl -fsSL https://get.docker.com | sudo sh",
-    ),
-    Tool(
-        "agent-browser",
-        "npm install -g agent-browser && agent-browser install",
-        "sudo npm install -g agent-browser && agent-browser install --with-deps",
-        needs="node",
-    ),
-    Tool(
-        "pnpm", "brew install pnpm", "sudo npm install -g pnpm", needs="node", dev=True
-    ),
-    Tool(
-        "codex",
-        "npm install -g @openai/codex",
-        "sudo npm install -g @openai/codex",
-        needs="node",
-    ),
-    Tool(
-        "tailscale",
-        "brew install --cask tailscale-app",
-        "curl -fsSL https://tailscale.com/install.sh | sh",
-    ),
-    Tool("tangier", "uv tool install tangier", "uv tool install tangier"),
-    Tool(
-        "rsvg-convert", "brew install librsvg", "sudo apt-get install -y librsvg2-bin"
-    ),
-    # The orchestrator runs these against any project: a project need not supply one.
-    *(
-        Tool(s.command[0], s.install.darwin, s.install.linux, needs=s.install.needs)
-        for s in LANGUAGE_SERVERS
-        if s.install is not None
-    ),
-)
-
-_TOOLS = {t.name: t for t in HOST_TOOLS}
-
 #: The config key that lists the optional items the user said no to.
 DECLINED_KEY = "host_check_declined"
 
@@ -959,10 +930,8 @@ def _write_declined(config: Path, names: set[str]) -> None:
         remove_config_key(config, DECLINED_KEY)
 
 
-#: Everything a host needs, in the order the check works through it.
-HOST_ITEMS: tuple[HostCheckItem, ...] = (
-    PackageManager(),
-    *HOST_TOOLS,
+#: The items after the tools, in the order the check works through them.
+_STATE_ITEMS: tuple[HostCheckItem, ...] = (
     SecretFiles(),
     SignIn(
         "gh", ("gh", "auth", "status"), "gh auth login", "gh auth login", required=True
@@ -995,6 +964,11 @@ HOST_ITEMS: tuple[HostCheckItem, ...] = (
 )
 
 
+def host_items() -> tuple[HostCheckItem, ...]:
+    """Everything a host needs, in the order the check works through it."""
+    return (PackageManager(), *shipped_tools().tools, *_STATE_ITEMS)
+
+
 @dataclass
 class HostCheck:
     """One host check: the effects the items use, and the loop over them."""
@@ -1022,7 +996,7 @@ class HostCheck:
     #: Whether the check runs as root, which needs no sudo.
     root: bool = field(default_factory=lambda: os.geteuid() == 0)
     issue_cert: Callable[[str], object] = ensure_dev_cert
-    items: Sequence[HostCheckItem] = HOST_ITEMS
+    items: Sequence[HostCheckItem] = field(default_factory=host_items)
     #: maelstrom's ``shared/``, which holds the plugin marketplace.
     shared: Path = field(default_factory=get_shared_dir)
     codex_home: Path | None = field(default_factory=codex_home_from_env)
