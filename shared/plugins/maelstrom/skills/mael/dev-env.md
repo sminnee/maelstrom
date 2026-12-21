@@ -18,6 +18,25 @@ services:
 - Never hardcode a port. Several worktrees serve at once, so a port you pick collides with the next worktree.
 - When the worktree's `.env` has no port for a service, run `mael env reset`, then `mael env restart`. A `.env` older than the service does not have the port.
 
+## Scripts and secrets
+
+- When a one-shot command needs a secret, such as an API key, declare it under `scripts:` with the Secret's name. Run it with `mael run <name> [args...]`. Do not put the secret in `.env`.
+
+```yaml
+scripts:
+  eval:tutor:
+    type: pnpm                   # runs the package.json script named eval:tutor
+    package: "@northwind/api"
+    secrets: [ANTHROPIC_API_KEY]
+```
+
+- `type: uv` runs the package's console script of the same name. `type: shell`, the default, runs `cmd:`.
+- A relative path in an argument is relative to the package's folder for `pnpm`, and to the worktree root for `uv` and `shell`.
+- A script with secrets does not get your shell's variables or stdin. Put a value in `.env`, or pass an argument.
+- When the refusal says that the store is locked or a secret is missing, ask the user to run `mael secret unlock` or `mael secret set <NAME>`. Do not ask for the value.
+- Do not print a secret from a script.
+- When a script declares a name, the next `mael env reset` removes it from the worktree's `.env`. A service that reads the name must declare it under its own `secrets:`.
+
 ## `.env` variables
 
 Read the worktree's `.env` for the values. These rules are not in the file:

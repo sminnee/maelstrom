@@ -22,7 +22,7 @@ from .table_cli import draw_table
 
 @click.group("secret")
 def secret() -> None:
-    """Manage the secrets that dev environments use."""
+    """Manage the secrets that services and scripts use."""
 
 
 def _read_hidden(label: str, *, confirm: bool = False) -> str:

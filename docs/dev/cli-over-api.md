@@ -45,7 +45,8 @@ a read, it answers from a different copy than the next write goes to.
 
 `mael secret` has no local path. Only the server may hold the unlocked key of the
 **Secret store**, because an agent runs the CLI. See
-[ADR 0007](../adr/0007-dev-env-secrets-in-a-brokered-store.md).
+[ADR 0007](../adr/0007-dev-env-secrets-in-a-brokered-store.md). `mael run` has a local path only for
+a **Script** with no Declared secret.
 
 `tell_orchestrator` is the one best-effort call. `mael gh create-pr` uses it after the push, so it
 raises nothing.
@@ -68,7 +69,7 @@ The client chooses the server by the state a command touches:
 | State | Constructor | Server |
 |---|---|---|
 | Tasks, Task documents | `OrchestratorClient.for_tasks()` | The parent when `task_parent()` names one, else `orchestrator_url:` |
-| Worktrees, env, agents | `OrchestratorClient.from_config()` | `orchestrator_url:`: the own server, always |
+| Worktrees, env, scripts, agents | `OrchestratorClient.from_config()` | `orchestrator_url:`: the own server, always |
 
 `for_tasks()` serves `task add/show/read/list/status/update/rm/run/promote/load-many`, `doc *`, the
 launch, and the `gh` PR commands.
@@ -91,9 +92,9 @@ command works as a local one. See [remote-hosts.md](remote-hosts.md).
 |---|---|---|
 | **A. Thin over REST: the routes exist** | `list`, `list-all`, `comms new/list/close/edit`, `close`, `rm`, `close --trash`, `agent cost`, `attention` (`GET /api/waiting`), `task list --search` (`GET /api/tasks/search`), `doc approve/request-changes` | The state is the server's. Both sides already call the same domain function. |
 | **B. Thin after API work** | `task next/log/reconcile`, `comms link/landings`, `sync`, `env start/stop/restart/reset/status`, `gh create-pr` (the push), `wiki list/read/update` | Each needs a new route or field. `sync`, `create-pr` and `env start` also need a streamed long command. |
-| **C. Stays local** | `self *`, `project check`, `session info/list`, `task edit`, `comms edit` with no options, `task add --run --cli`, `task add --edit`, `task run --cli`, `agent attach/tail` | Bootstrap must work with the server down: `self setup` installs it, and `self restart orchestrator` restarts it. The rest use the TTY or `$EDITOR`, or exec into the caller's shell. |
+| **C. Stays local** | `self *`, `project check`, `session info/list`, `task edit`, `comms edit` with no options, `task add --run --cli`, `task add --edit`, `task run --cli`, `agent attach/tail`, `run` for a **Script** with no Declared secret | Bootstrap must work with the server down: `self setup` installs it, and `self restart orchestrator` restarts it. The rest use the TTY or `$EDITOR`, or exec into the caller's shell. |
 | **D. Not state: no reason to move** | `gh read-pr/check-log/download-artifact/show-code/has-pr/wait-for-pr`, `git status/squash-branch/uncommit-branch/merge`, `linear *` but `plan`, `sentry *`, `uptimerobot *`, `slack *` | They call git or a third-party API. The server holds none of that state, so a hop gains nothing. |
-| **E. Already a thin client** | `agent show/say/run/approve/…`, `auth *`, `secret *` | They speak the agent daemon's wire contract, or call routes that have no local path. |
+| **E. Already a thin client** | `agent show/say/run/approve/…`, `auth *`, `secret *`, `run` for a **Script** with a Declared secret | They speak the agent daemon's wire contract, or call routes that have no local path. |
 
 ## Done
 
@@ -126,13 +127,18 @@ that declares a secret. `run_env_on_server` polls `GET /api/operations`, and pri
 of `GET /api/operations/{id}/log`, for up to 15 minutes. An environment with no Declared secret
 still starts in the CLI.
 
+`mael run` posts to `POST /api/worktrees/{id}/script` for a **Script** that declares a secret.
+`OrchestratorClient.stream` yields the reply's lines as they come. See
+[orchestrator-server.md](orchestrator-server.md#the-script-route). A Script with no Declared secret
+replaces the `mael` process.
+
 ## API gaps
 
 | Gap | Commands it blocks |
 |---|---|
 | No route for a task log append | `task log` |
 | No actionable or next filter on `GET /api/tasks` | `task next`. It could filter the full list, as `task list` does. |
-| No streamed long command | `sync` and `create-pr` with a `pre_push_cmd`. They run for minutes, and the agent reads their output. This needs a job id and a log stream, on the WebSocket pattern the transcripts use. `env start` polls an Operation's log instead: see Done. |
+| No streamed long command | `sync` and `create-pr` with a `pre_push_cmd`. They run for minutes, and the agent reads their output. This needs a job id and a log stream, on the WebSocket pattern the transcripts use. `env start` polls an Operation's log instead, and `mael run` streams its reply: see Done. The stream of `mael run` does not fit here: it ends the command when the caller goes away. |
 
 The wire task is a projection of the Task tracker row: `branch` is the default branch when the row
 has none, and `log` is a list of entries. So `task read` prints the server's own rendering,
