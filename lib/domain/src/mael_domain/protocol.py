@@ -526,6 +526,78 @@ class StatusMoved(TypedDict, total=False):
     follower: TaskFollower
 
 
+class CostStage(TypedDict):
+    """One milestone: what the agent had spent, and what the stage cost."""
+
+    name: str
+    at: str
+    #: Whether the name is one the flow declares. A name outside it is reported
+    #: as the agent wrote it, so a typo is visible rather than silently lost.
+    recognised: bool
+    #: Own and subagent tokens by this stage, summed.
+    total_tokens: int
+    #: What this stage alone consumed, own and subagent.
+    delta_tokens: int
+    own_delta: int
+    subagent_delta: int
+    cost_delta: float
+
+
+class AgentCost(TypedDict):
+    """One agent's spend, and the stages it passed through."""
+
+    agent_id: str
+    own_tokens: int
+    subagent_tokens: int
+    #: The tree's total: the two figures above, summed. They are disjoint.
+    total_tokens: int
+    cost_usd: float
+    #: Always ``True``: the dollar figure covers the agent's own requests and
+    #: not its subagents'. A ``--json`` reader reads it rather than assuming.
+    cost_is_parent_only: bool
+    stages: list[CostStage]
+
+
+class TaskMarkdown(TypedDict):
+    """A task as the Task tracker renders it: ``GET /api/tasks/{project}/{id}/markdown``.
+
+    ``updated`` is the task's updated time. ``mael task edit`` sends it back
+    with the edited text, so the server can refuse a save over a later change.
+    """
+
+    markdown: str
+    updated: str
+
+
+class MarkdownSaved(TypedDict):
+    """The reply to a whole-text save. ``changed`` is false when the text was the same."""
+
+    changed: bool
+
+
+class NextTask(TypedDict):
+    """The reply to ``GET /api/tasks/next``: the wire id, or ``None`` when no task can start."""
+
+    taskId: str | None
+
+
+class WikiPageRow(TypedDict):
+    """One page of the Wiki in ``GET /api/wiki``."""
+
+    path: str
+    description: str
+
+
+class TextTable(TypedDict):
+    """A table the server made for a terminal: ``GET /api/comms/landings``.
+
+    Each row maps a column to its cell.
+    """
+
+    columns: list[str]
+    rows: list[dict[str, str]]
+
+
 class TaskDetail(Task):
     """A task as ``GET /api/tasks/{project}/{id}`` carries it.
 

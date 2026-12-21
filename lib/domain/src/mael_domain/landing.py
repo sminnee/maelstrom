@@ -26,7 +26,7 @@ from .landing_store import (
 )
 from .merge_request import task_key
 from .merge_request_store import MergeRequestStore
-from .protocol import EnvLandingState, TaskLanding
+from .protocol import EnvLandingState, TaskLanding, TextTable
 from .task import (
     BUILD_ENDED_STATUSES,
     STATUS_BUILT,
@@ -607,6 +607,53 @@ class Landings:
                 LandingRow(task, prs, status_of(task, prs, configs[task.project]))
             )
         return rows
+
+
+async def landing_table(landings: Landings, since: str | None = None) -> TextTable:
+    """What ``mael comms landings`` prints: each followed task, or the steps after ``since``.
+
+    ``since`` is a UTC ISO time, as the step store records one.
+    """
+    if since is not None:
+        return {
+            "columns": ["RECORDED", "PROJECT", "TASK", "PR", "STEP", "AT"],
+            "rows": [
+                {
+                    "RECORDED": e.recorded_at,
+                    "PROJECT": e.project,
+                    "TASK": e.task_id,
+                    "PR": f"#{e.pr_number}" if e.pr_number else "-",
+                    "STEP": e.step,
+                    "AT": e.at,
+                }
+                for e in await landings.steps.list(since)
+            ],
+        }
+    rows: list[dict[str, str]] = []
+    for row in await landings.report():
+        known = bool(row.prs and row.status)
+        rows.append(
+            {
+                "PROJECT": row.task.project,
+                "TASK": row.task.task_id,
+                "PR": " ".join(f"#{n}" for n in row.task.pr_numbers) or "-",
+                "STATUS": row.status or "-",
+                **{
+                    step.upper(): env_state(row.prs, step) if known else "-"
+                    for step in DEPLOY_STEPS
+                },
+            }
+        )
+    return {
+        "columns": [
+            "PROJECT",
+            "TASK",
+            "PR",
+            "STATUS",
+            *(s.upper() for s in DEPLOY_STEPS),
+        ],
+        "rows": rows,
+    }
 
 
 def env_state(prs: list[PullRequest | None], step: str) -> EnvLandingState:
