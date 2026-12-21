@@ -40,6 +40,7 @@ const KIND_LABEL: Record<AttentionKind, string> = {
   agent_exited: 'Agents that exited',
   ci_failed: 'CI failures',
   login: 'Login prompts',
+  secret_unlock: 'Secret store unlocks',
 };
 
 /**

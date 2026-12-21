@@ -27,6 +27,7 @@ const WAIT_WORDS: Record<AttentionKind, string> = {
   agent_exited: 'Agent exited',
   ci_failed: 'CI failed',
   login: 'Login',
+  secret_unlock: 'Unlock',
 };
 
 /** An attention item's kind in words: `document_review` becomes "Document review". */

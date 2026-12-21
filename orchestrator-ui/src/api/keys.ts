@@ -23,6 +23,15 @@ export const keys = {
     device: (id: string) => ['push', 'device', id] as const,
   },
   attention: () => ['attention'] as const,
+  /**
+   * The **Secret store**: its state, and each Secret's name, scope and date. No key holds a
+   * value. Not part of the world: no notice names them.
+   */
+  secrets: {
+    all: () => ['secrets'] as const,
+    store: () => ['secrets', 'store'] as const,
+    list: () => ['secrets', 'list'] as const,
+  },
   /** A file an agent read, by its `/api/files/{id}` URL and the hash it saw. Not part of the world. */
   readImage: (url: string, sha256: string | null) => ['file', url, sha256] as const,
   tasks: {

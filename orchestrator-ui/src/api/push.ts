@@ -13,6 +13,7 @@ export const PUSH_KINDS: readonly AttentionKind[] = [
   'agent_exited',
   'ci_failed',
   'login',
+  'secret_unlock',
 ];
 
 /** A **Device form**: whether a **Push device** is a desktop or a mobile (a phone or a tablet). */

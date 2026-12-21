@@ -215,6 +215,8 @@ export function resolveLinkTarget(
     }
     case 'pr':
       return prLink(world, target.project, target.number);
+    // A prompt is no Link card: `useOpenLink` opens it in the prompt dialog.
+    case 'prompt':
     case 'missing':
       return MISSING;
   }

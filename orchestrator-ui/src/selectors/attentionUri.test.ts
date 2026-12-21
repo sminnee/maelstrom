@@ -28,6 +28,17 @@ describe('attentionUri', () => {
       { kind: 'session', agentId: 'ag 1' },
     ],
     [
+      'a Server prompt with no owner agent opens itself',
+      {
+        id: 'secret-unlock-1',
+        kind: 'secret_unlock',
+        taskId: null,
+        agentId: null,
+        prompt: { kind: 'secret_unlock', starts: [] },
+      },
+      { kind: 'prompt', promptId: 'secret-unlock-1' },
+    ],
+    [
       'a free agent opens its session',
       { kind: 'question', taskId: null, agentId: 'ag 1' },
       { kind: 'session', agentId: 'ag 1' },

@@ -78,6 +78,8 @@ export const ERROR_CODES = [
   'auth_required',
   'forbidden',
   'passkey_pending',
+  'secret_store_locked',
+  'wrong_passphrase',
   'voice_unavailable',
   'push_unavailable',
   'too_large',

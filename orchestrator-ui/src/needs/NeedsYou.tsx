@@ -24,22 +24,32 @@ import { projectLaneColour, projectOrder } from '../selectors/laneColour';
 import { TaskId } from '../ui/meta/TaskId';
 import { WorktreeChip } from '../ui/meta/WorktreeChip';
 import { useNow } from '../ui/useNow';
-import { PromptCards } from '../prompts/PromptCard';
+import { PromptCard, PromptCards } from '../prompts/PromptCard';
 import styles from './NeedsYou.module.css';
 
 /** **Needs you**, under the Desk filters. A group with no row does not show. */
 export function NeedsYou() {
-  const { nodes, attention, unanswered } = useWaits();
+  const { nodes, attention, unanswered, prompts } = useWaits();
   const cleanUp = nodes.filter((n) => {
     const look = nodeLook(n);
     return look.built && look.cleanUp && !isLive(n.agent);
   });
-  const empty = attention.length + unanswered.length + cleanUp.length === 0;
+  const empty = prompts.length + attention.length + unanswered.length + cleanUp.length === 0;
   // A view has one primary button: the first Review.
   const lead = attention.find((n) => reviewTab(n))?.id;
   return (
     <section className={styles.needs} aria-label="Needs you" data-testid="needs-you">
       {empty && <p className={styles.empty}>Nothing needs you.</p>}
+      {prompts.length > 0 && (
+        <section className={styles.group} aria-label="Server prompts">
+          <h2 className={`eyebrow ${styles.eyebrow}`}>Server prompts</h2>
+          {prompts.map((item) => (
+            <article key={item.id} className={styles.card} data-testid="need-prompt">
+              <PromptCard item={item} />
+            </article>
+          ))}
+        </section>
+      )}
       <Group name="Attention items" rows={attention}>
         {(node) => <NeedCard key={node.id} node={node} primary={node.id === lead} />}
       </Group>

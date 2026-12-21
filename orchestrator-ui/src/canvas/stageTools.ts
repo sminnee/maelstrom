@@ -156,7 +156,12 @@ export function nodeToolFacts(
 }
 
 /** The attention kinds that ask the user for no answer: they name no stage. */
-const NO_ANSWER: ReadonlySet<AttentionKind> = new Set(['agent_exited', 'ci_failed', 'login']);
+const NO_ANSWER: ReadonlySet<AttentionKind> = new Set([
+  'agent_exited',
+  'ci_failed',
+  'login',
+  'secret_unlock',
+]);
 
 /** The stage of a node, from its look, its kind and its PR. */
 export function stageOf(node: GraphNode, look: NodeLook, facts: Pick<ToolFacts, 'prReady'>): Stage {
