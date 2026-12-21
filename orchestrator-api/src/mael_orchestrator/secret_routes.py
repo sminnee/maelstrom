@@ -6,6 +6,7 @@ docs/dev/orchestrator-server.md, and
 """
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from aiohttp import hdrs, web
@@ -40,8 +41,17 @@ _CODES: dict[type[Exception], str] = {
 }
 
 
-def add_secret_routes(app: web.Application, vault: SecretVault) -> None:
+#: Called after each unlock or create: it clears the **Unlock prompt**.
+_ON_UNLOCK: web.AppKey[Callable[[], None]] = web.AppKey("on_unlock")
+
+
+def add_secret_routes(
+    app: web.Application,
+    vault: SecretVault,
+    on_unlock: Callable[[], None] = lambda: None,
+) -> None:
     app[VAULT] = vault
+    app[_ON_UNLOCK] = on_unlock
     app[_UNLOCKING] = asyncio.Lock()
     app.router.add_get("/api/secret-store", _state)
     app.router.add_post("/api/secret-store/unlock", _unlock)
@@ -94,6 +104,7 @@ async def _unlock(request: web.Request) -> web.Response:
             await asyncio.to_thread(vault.unlock, passphrase, create=create)
     except (SecretError, BadBody) as exc:
         return _refusal(exc)
+    request.app[_ON_UNLOCK]()
     return web.json_response(_state_body(vault))
 
 

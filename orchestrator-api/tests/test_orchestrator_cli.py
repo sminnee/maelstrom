@@ -702,11 +702,13 @@ def test_the_vault_reaches_each_env_start_as_the_resolver(tmp_path, monkeypatch)
     from unittest.mock import AsyncMock, MagicMock
 
     from mael_domain.secret_store import FileSecretStore
-    from mael_domain.secrets import SecretVault
+    from mael_domain.secrets import Kdf, SecretVault
     from mael_domain.worktree_steps import SequenceResult
 
     monkeypatch.setenv("MAEL_AGENT_ROOT", str(tmp_path / "root"))
-    vault = SecretVault(FileSecretStore(tmp_path / "secrets"))
+    vault = SecretVault(FileSecretStore(tmp_path / "secrets"), kdf=Kdf(n=2, r=1, p=1))
+    vault.unlock("correct horse battery", create=True)
+    vault.set("API_KEY", "value")
     run_env = AsyncMock(return_value=SequenceResult(messages=[]))
     with (
         patch(
@@ -731,7 +733,8 @@ def test_the_vault_reaches_each_env_start_as_the_resolver(tmp_path, monkeypatch)
                 install=True,
             )
         )
-    assert run_env.call_args.kwargs["secrets"] == vault.resolve
+    resolve = run_env.call_args.kwargs["secrets"]
+    assert resolve(["API_KEY"], None) == {"API_KEY": "value"}
     assert run_env.call_args.kwargs["install"] is True
 
 

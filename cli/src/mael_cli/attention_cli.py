@@ -30,6 +30,7 @@ _KIND_WORDS = {
     "agent_exited": "exited",
     "ci_failed": "CI failed",
     "login": "login",
+    "secret_unlock": "unlock",
 }
 
 
@@ -109,6 +110,8 @@ def _answer(item: WaitingAttention) -> str:
     prompt = item.get("prompt")
     if prompt and prompt["kind"] == "login":
         return f"enter code {prompt['code']} at {prompt['url']}"
+    if prompt and prompt["kind"] == "secret_unlock":
+        return "mael secret unlock"
     return f"mael agent show {agent}"
 
 

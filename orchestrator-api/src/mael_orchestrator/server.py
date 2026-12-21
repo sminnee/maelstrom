@@ -159,6 +159,7 @@ from mael_domain.protocol import (
     ServerEvent,
     Task,
     TranscriptItem,
+    UnlockStart,
     Worktree,
     WorktreeMergeRequest,
     World,
@@ -254,15 +255,19 @@ from .operations import (
 )
 from .prompts import (
     LOGIN_MAX_LIFE,
+    SECRET_UNLOCK,
     ServerPrompts,
     find_caller,
+    joined,
     login_item,
     seconds_between,
+    unlock_item,
 )
 from .push import PushNotifier
 from .remote_hosts import MERGED_KINDS, HostUnreachable, RemoteHost, owns
 from .sources import (
     CloseBlocked,
+    EnvNeedsUnlock,
     LaunchClaim,
     StoredDocument,
     TaskHome,
@@ -819,8 +824,12 @@ class Orchestrator:
         live_session_ids: Callable[
             [], Awaitable[set[str]]
         ] = session_discovery.live_session_ids,
+        store_locked: Callable[[], bool] = lambda: True,
     ) -> None:
         self.tasks = tasks
+        #: Whether the **Secret store** is locked now. An environment start that
+        #: the lock refused raises the **Unlock prompt** only while it holds.
+        self._store_locked = store_locked
         #: The archive of Task session logs. ``None`` archives nothing. See
         #: ``docs/specs/tasks/CONTEXT.md``, "Task session log".
         self.session_logs = session_logs
@@ -3412,6 +3421,23 @@ class Orchestrator:
         """Clear a **Login prompt**. Any other id changes nothing."""
         self.prompts.clear(str(command.get("id") or ""))
         return {"ok": True, "result": {}}
+
+    def _raise_unlock(self, start: UnlockStart) -> None:
+        """Raise the one **Unlock prompt**, or add ``start`` to the open one.
+
+        Runs on the loop. A store unlocked since the refusal raises nothing.
+        """
+        if not self._store_locked():
+            return
+        found = self.prompts.find(SECRET_UNLOCK)
+        if found is None:
+            self.prompts.raise_(unlock_item([start], now=self.clock()))
+        elif (item := joined(found, start)) is not None:
+            self.prompts.update(item)
+
+    def secret_store_unlocked(self) -> None:
+        """Clear the **Unlock prompt**. An unlock starts no environment."""
+        self.prompts.clear_kind(SECRET_UNLOCK)
 
     def _retire_review(self, document_id: str) -> None:
         """Clear the open review items of a document the store holds as settled."""
@@ -6482,7 +6508,23 @@ class Orchestrator:
             doing, done = _ENV_WORDS[command["action"]]
             if command.get("reason") == "desk":
                 doing, done = (f"Desk stop: {w.lower()}" for w in (doing, done))
-            run = work(command["action"], service, install=command.get("install"))
+            env_run = work(command["action"], service, install=command.get("install"))
+            start: UnlockStart = {
+                "worktreeId": worktree_id,
+                "project": project,
+                "nato": nato,
+                "action": command["action"],
+                "service": service,
+            }
+
+            async def unlocking_run(hook: StepHook) -> None:
+                try:
+                    await env_run(hook)
+                except EnvNeedsUnlock:
+                    self._raise_unlock(start)
+                    raise
+
+            run = unlocking_run
         return OperationPlan(
             op_kind,
             frozenset({worktree_key(worktree_id)}),

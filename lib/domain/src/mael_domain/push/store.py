@@ -24,6 +24,7 @@ PUSH_KINDS = (
     "agent_exited",
     "ci_failed",
     "login",
+    "secret_unlock",
 )
 
 #: The kinds a device stored before ``offered`` existed was offered.
