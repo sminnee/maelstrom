@@ -7,6 +7,7 @@ network, no real cmux.
 import asyncio
 import threading
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from domain_fixtures import (  # noqa: F401  (pytest fixtures, found by name)
@@ -57,7 +58,8 @@ def start_server(table, home) -> Iterator:
     The server is started lazily by :func:`start`, so a test seeds the table
     first and the server's first read holds what it seeded. ``agents`` are the
     agent host's rows, as ``mael agent list --json`` prints them. ``vault``
-    is the Secret store the app's routes hold.
+    is the Secret store the app's routes hold. ``stores`` are the orchestrator's
+    own stores, by its keyword: ``comms``, ``landings``, ``wiki``, ``milestones``.
     """
     holder: dict = {}
 
@@ -65,6 +67,7 @@ def start_server(table, home) -> Iterator:
         worktrees: InMemoryWorktreeSource | None = None,
         agents: list[dict] | None = None,
         vault: SecretVault | None = None,
+        **stores: Any,
     ) -> Served:
         orch = Orchestrator(
             NotebookTaskSource(table, lambda: [PROJECT, OTHER_PROJECT]),
@@ -73,6 +76,7 @@ def start_server(table, home) -> Iterator:
             clock=lambda: NOW,
             live_session_ids=_no_live_sessions,
             store_locked=(lambda: vault.locked) if vault else lambda: True,
+            **stores,
         )
         store = InMemoryAuthStore()
         loop = asyncio.new_event_loop()
