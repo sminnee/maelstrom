@@ -121,14 +121,11 @@ def _run_interactive(argv) -> int:
 
 @self_group.command("check-host")
 @click.option(
-    "--dev", is_flag=True, help="Also check node and pnpm, for a source install."
-)
-@click.option(
     "--quiet",
     is_flag=True,
     help="Print only the unmet items, and skip the optional ones you declined.",
 )
-def cmd_check_host(dev: bool, quiet: bool) -> None:
+def cmd_check_host(quiet: bool) -> None:
     """Check this host's tools, sign-ins and Tailscale, and offer to fix each.
 
     Each install or sign-in runs only after a yes. Without a terminal, it only
@@ -152,7 +149,6 @@ def cmd_check_host(dev: bool, quiet: bool) -> None:
         confirm=lambda text: click.confirm(text, default=False),
         echo=click.echo,
         prompt=lambda text, default: click.prompt(text, default=default),
-        dev=dev,
         quiet=quiet,
         caller_path=caller_path,
         # Last: a project's check can call the tools above.

@@ -1596,11 +1596,13 @@ With no monitors configured, these commands fall back to every monitor on the ac
 
 `install.sh` installs or upgrades the release bundle in `~/.maelstrom/install/`, then runs the new
 release's `mael self setup`. It installs uv first when uv is missing. Before it downloads or
-builds, it asks where the projects live when `projects_dir:` is unset, and writes the key. On
-each install, it runs `mael self check-host --quiet` before setup. With `--source`, it runs
-`check-host --dev --quiet` from the checkout before the build, because the build needs Node and
-pnpm. It installs tangier with `uv tool install tangier` when it is missing, and stops when
-`node` or `pnpm` is still not on PATH. See [host services](../dev/host-services.md#the-installer).
+builds, it asks where the projects live when `projects_dir:` is unset, and writes the key. On each
+install, it runs `mael self check-host --quiet` before setup. With `--source`, it runs the check
+from the checkout before the build, because the build needs Node and pnpm. The check offers them
+when maelstrom is a project on this host, as `install-main.sh` makes it. The script installs
+tangier with `uv tool install tangier` when it is missing, and stops when `node` or `pnpm` is still
+not on PATH.
+See [host services](../dev/host-services.md#the-installer).
 
 ```bash
 curl -LsSf https://github.com/sminnee/maelstrom/releases/latest/download/install.sh | sh
@@ -1710,7 +1712,6 @@ Setup installs `maelstrom` into Codex disabled. To use its skills in plain `code
 
 | Option | Description |
 |---|---|
-| `--dev` | Also check `node` and `pnpm`, which only a source install (`install.sh --source`) uses. |
 | `--quiet` | Print only the unmet items. Skip an optional item you said no to before. A no is recorded in `host_check_declined:`. |
 
 The check runs these steps in order:

@@ -185,9 +185,7 @@ class FakeHost:
     def config(self) -> Path:
         return self.home / ".maelstrom" / "config.yaml"
 
-    def check(
-        self, dev: bool = False, quiet: bool = False, projects: Path | None = None
-    ) -> list[str]:
+    def check(self, quiet: bool = False, projects: Path | None = None) -> list[str]:
         if self.practices:
             self.install_practices("claude")
             self.install_practices("codex")
@@ -204,7 +202,6 @@ class FakeHost:
             confirm=self.confirm,
             echo=self.output.append,
             prompt=self.prompt,
-            dev=dev,
             quiet=quiet,
             caller_path=self.caller_path or str(self.home / ".local" / "bin"),
             user="sam",
@@ -365,19 +362,6 @@ def test_codex_without_node_or_homebrew_asks_nothing(home):
     host.check()
 
     assert not any("node" in q for q in host.asked)
-
-
-def test_dev_adds_node_and_pnpm(home):
-    host = FakeHost(home, interactive=False)
-
-    host.check()
-    assert "pnpm (optional) is missing" not in host.text
-    assert "node (optional) is missing" not in host.text
-    host.output.clear()
-    host.check(dev=True)
-
-    assert "pnpm (optional) is missing" in host.text
-    assert "node (optional) is missing" in host.text
 
 
 def test_a_brew_command_without_brew_names_homebrew(home):

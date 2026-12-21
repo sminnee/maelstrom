@@ -331,7 +331,7 @@ def test_install_source_offers_the_host_tools_before_the_build(
     _run(INSTALL, *args, tmp=tmp_path)
     # Only setup migrates the production state database.
     assert _stub_calls(tmp_path) == [
-        f"uv run --project {tmp_path / 'source'} mael self check-host --dev --quiet",
+        f"uv run --project {tmp_path / 'source'} mael self check-host --quiet",
         "bin/install --no-migrate",
     ]
 
@@ -352,6 +352,7 @@ def test_install_source_stops_before_the_build_without_node_or_pnpm(
 
     assert result.returncode != 0
     assert f"{missing} is not on PATH" in result.stderr
+    assert "`host_checks:`" in result.stderr
     assert not any(c.startswith("bin/install") for c in _stub_calls(tmp_path))
 
 

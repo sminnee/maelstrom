@@ -27,7 +27,7 @@ sh install.sh --source DIR ─┘                                               
 2. It asks for the projects directory when `projects_dir:` is unset, and writes the key.
 3. It places the release under `~/.maelstrom/install/` and moves `current`.
 4. It runs `current/venv/bin/mael self check-host --quiet`. With `--source`, it runs
-   `check-host --dev --quiet` from the checkout before the build instead.
+   the same check from the checkout before the build instead.
 5. It runs `current/venv/bin/mael self setup --changed <components>`.
 6. Setup brings the host to the state the release wants.
 
@@ -54,9 +54,9 @@ script has arrived.
 | The projects directory is resolved before the download or the build, also with `--no-setup` | The question comes first, and setup then finds the key set |
 | The directory is asked for only when `--projects-dir` is not given and `projects_dir:` is unset | `mael self update` cannot pass the flag, because an older release's `install.sh` refuses unknown arguments |
 | `check-host --quiet` runs on each install | A run that failed after the switch made the rerun look like an update, and the check never ran. `--quiet` keeps an update on a met host silent |
-| With `--source`, `check-host --dev` runs before the build, through `uv run --project DIR`, and not again after the switch | `bin/install` and `bin/build-bundle` need `node` and `pnpm`, and the checkout's `mael` needs only uv |
+| With `--source`, `check-host --quiet` runs before the build, through `uv run --project DIR`, and not again after the switch | `bin/install` and `bin/build-bundle` need `node` and `pnpm`, and the checkout's `mael` needs only uv |
 | With `--source`, the script installs tangier with `uv tool install` when it is missing | The build hashes each component with `tangier changemap sha`, and uv is on PATH already |
-| With `--source`, the script stops before `bin/install` when `node` or `pnpm` is missing | The build needs both, and `check-host`'s exit code is ignored |
+| With `--source`, the script stops before `bin/install` when `node` or `pnpm` is missing | The build needs both. `check-host` offers them only when maelstrom is a project on this host, and its exit code is ignored |
 | `check-host`'s exit code is ignored | The host services start without `gh` or `codex` |
 | `check-host` and setup read `/dev/tty` when it opens | Under `curl \| sh`, stdin is the script |
 
