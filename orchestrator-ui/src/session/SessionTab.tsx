@@ -54,8 +54,8 @@ import { awaitCompact } from './awaitCompact';
 import { decisionCall } from './cards/decision';
 import { DECLINE_REASON } from './cards/QuestionPrompt';
 import { MessageInput } from './MessageInput';
-import { agentLogins } from '../selectors/logins';
-import { LoginPrompts } from './cards/LoginPrompt';
+import { agentPrompts } from '../selectors/prompts';
+import { PromptCards } from '../prompts/PromptCard';
 import { useCompactFirst } from './compactFirst';
 import { useSendMessage } from './useSendMessage';
 import { useVoice } from '../voice/useVoice';
@@ -481,7 +481,7 @@ export function SessionTab({ agentId, controls }: { agentId: string; controls?: 
         <div ref={bottom} />
       </div>
       {!chrome && strips}
-      {!isChild && agent && <LoginPrompts items={agentLogins(world, agent.id)} />}
+      {!isChild && agent && <PromptCards items={agentPrompts(world, agent.id)} />}
       {!isChild &&
         (asks ? (
           <DecisionCard agent={agent} variant="session" said={chrome ? 1 : 3} />

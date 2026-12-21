@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeAttention, makeTask, worldWith } from '../fake/fixtures';
+import { makeAttention, makeLoginDetail, makeTask, worldWith } from '../fake/fixtures';
 import type { Attention } from '../protocol/attention';
 import { parseLinkUri, type LinkUri } from '../protocol/linkUri';
 import { attentionUri } from './attentionUri';
@@ -23,8 +23,8 @@ describe('attentionUri', () => {
       { kind: 'task', project: 'north wind', taskId: 'NORT-7' },
     ],
     [
-      "a login opens its agent's session, though it has a task",
-      { kind: 'login', taskId: TASK_ID, agentId: 'ag 1' },
+      'a Server prompt with an owner agent opens its session, though it has a task',
+      { kind: 'login', taskId: TASK_ID, agentId: 'ag 1', prompt: makeLoginDetail() },
       { kind: 'session', agentId: 'ag 1' },
     ],
     [

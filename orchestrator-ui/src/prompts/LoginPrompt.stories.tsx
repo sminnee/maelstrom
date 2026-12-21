@@ -1,10 +1,10 @@
 import type { Story } from '@ladle/react';
-import { makeLoginAttention } from '../../fake/fixtures';
+import { makeLoginDetail } from '../fake/fixtures';
 import { LoginPrompt } from './LoginPrompt';
 
-export default { title: 'Session / Login prompt' };
+export default { title: 'Prompts / Login prompt' };
 
-const login = makeLoginAttention().login!;
+const login = makeLoginDetail();
 
 /** Beside the composer, at a session panel's width: the code reads across a desk. */
 export const Wide: Story = () => (

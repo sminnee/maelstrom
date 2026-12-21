@@ -147,7 +147,6 @@ from mael_domain.pr_ledger_store import InMemoryPrLedgerStore, PrLedgerStore
 from mael_domain.protocol import (
     HOST_ID,
     Agent,
-    Attention,
     Comm,
     Document,
     GateJob,
@@ -242,13 +241,6 @@ from .hubs import (
 )
 from .language_servers import LanguageServers
 from .live_feedback import LiveFeedbackHub
-from .logins import (
-    LOGIN,
-    LOGIN_MAX_LIFE,
-    find_caller,
-    login_item,
-    seconds_between,
-)
 from .loop_watch import LoopWatch
 from .machine_metrics import METRICS_PERIOD_SECS, MachineReading
 from .notices import notices_for
@@ -259,6 +251,13 @@ from .operations import (
     OperationPlan,
     OperationRunner,
     worktree_key,
+)
+from .prompts import (
+    LOGIN_MAX_LIFE,
+    ServerPrompts,
+    find_caller,
+    login_item,
+    seconds_between,
 )
 from .push import PushNotifier
 from .remote_hosts import MERGED_KINDS, HostUnreachable, RemoteHost, owns
@@ -1056,8 +1055,8 @@ class Orchestrator:
         #: is not told its own edit. The poll can publish the write first, so
         #: it stays set until the write's forced refresh ends.
         self._task_edit_senders: dict[str, str] = {}
-        #: The expiry timer of each open **Login prompt**, by item id.
-        self._login_timers: dict[str, asyncio.TimerHandle] = {}
+        #: The open **Server prompts**, and their expiry timers.
+        self.prompts = ServerPrompts(self._apply, lambda: self.clock())
         #: Loop time the last read that asked GitHub about every branch
         #: finished, or ``None`` before the first. ``GET /api/worktrees?max_age=``
         #: reads against it: a poll asks about the desk's branches only.
@@ -1170,9 +1169,7 @@ class Orchestrator:
             self.push.start()
 
     async def stop(self) -> None:
-        for timer in self._login_timers.values():
-            timer.cancel()
-        self._login_timers.clear()
+        self.prompts.stop()
         # First: a shielded PR read outlives its cancelled caller, and must not
         # start a watch after the gather below.
         if self.worktrees.prs is not None:
@@ -3407,26 +3404,14 @@ class Orchestrator:
             task_id=str(command.get("taskId") or ""),
         )
         assert agent is not None  # validate_command refused a caller with none
-        item = login_item(command, agent, item_id=f"login-{uuid.uuid4().hex}", now=now)
-        self._apply([{"type": "upsert", "kind": "attention", "entity": item}])
-        self._login_timers[item["id"]] = asyncio.get_running_loop().call_later(
-            expires_in, self._end_login, item["id"]
-        )
+        item = login_item(command, agent, now=now)
+        self.prompts.raise_(item, expires_in=expires_in)
         return {"ok": True, "result": {"id": item["id"]}}
 
     async def _clear_login(self, command: dict[str, Any]) -> dict[str, Any]:
         """Clear a **Login prompt**. Any other id changes nothing."""
-        self._end_login(str(command.get("id") or ""))
+        self.prompts.clear(str(command.get("id") or ""))
         return {"ok": True, "result": {}}
-
-    def _end_login(self, item_id: str) -> None:
-        """Clear the **Login prompt** ``item_id``, at a clear or at its expiry."""
-        if timer := self._login_timers.pop(item_id, None):
-            timer.cancel()
-        item = self.world["attention"].get(item_id)
-        if item is not None and item["kind"] == LOGIN and item["clearedAt"] is None:
-            cleared: Attention = {**item, "clearedAt": self.clock()}
-            self._apply([{"type": "upsert", "kind": "attention", "entity": cleared}])
 
     def _retire_review(self, document_id: str) -> None:
         """Clear the open review items of a document the store holds as settled."""

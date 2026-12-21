@@ -18,6 +18,7 @@ export interface LoginFact {
 
 /** What a `login` item shows: see **Login prompt** in `CONTEXT.md`. */
 export interface LoginDetail {
+  kind: 'login';
   title: string;
   /** Who to log in as; `''` when the project config gives no text. */
   loginAs: string;
@@ -29,6 +30,9 @@ export interface LoginDetail {
   expiresAt: string;
 }
 
+/** The detail of a **Server prompt**, tagged by its kind. */
+export type PromptDetail = LoginDetail;
+
 export interface Attention {
   id: AttentionId;
   kind: AttentionKind;
@@ -39,8 +43,8 @@ export interface Attention {
   summary: string;
   raisedAt: string;
   clearedAt: string | null;
-  /** A `login` item's prompt. Only a `login` item has it. */
-  login?: LoginDetail;
+  /** A **Server prompt**'s detail, tagged by its kind. Only a Server prompt has it. */
+  prompt?: PromptDetail;
 }
 
 export function isOpen(item: Attention): boolean {

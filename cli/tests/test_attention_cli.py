@@ -57,7 +57,8 @@ REPORT: WaitingReport = {
         item(
             "login",
             requestId=None,
-            login={
+            prompt={
+                "kind": "login",
                 "title": "AWS SSO: example",
                 "loginAs": "",
                 "facts": [],

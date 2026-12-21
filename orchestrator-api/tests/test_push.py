@@ -304,7 +304,7 @@ async def test_a_test_push_reaches_its_device_while_an_app_is_focused():
             "mael:doc/doc:1",
         ),
         ({"taskId": None}, "mael:session/ag1"),
-        ({"kind": "login"}, "mael:session/ag1"),
+        ({"kind": "login", "prompt": {"kind": "login"}}, "mael:session/ag1"),
     ],
 )
 def test_the_link_uri_of_each_item_shape(over, uri):
