@@ -86,21 +86,28 @@ class AuthParty:
     store: AuthStore
     user_name: str
     ui_origins: frozenset[str] = frozenset()
-    #: Challenges issued and not yet used, with the monotonic time each ends.
-    _challenges: dict[str, float] = field(default_factory=dict)
+    #: Challenges issued and not yet used: the monotonic time each ends, and
+    #: its purpose.
+    _challenges: dict[str, tuple[float, str]] = field(default_factory=dict)
 
-    def issue(self, challenge: bytes) -> None:
-        """Remember ``challenge`` for :data:`CHALLENGE_SECS`."""
+    def issue(self, challenge: bytes, purpose: str = "") -> None:
+        """Remember ``challenge`` for :data:`CHALLENGE_SECS`, for ``purpose``.
+
+        ``""`` is a sign-in or a sign-up. A **Reveal** names its Secret.
+        """
         now = time.monotonic()
-        for old, ends in list(self._challenges.items()):
+        for old, (ends, _) in list(self._challenges.items()):
             if ends < now:
                 del self._challenges[old]
         while len(self._challenges) >= MAX_CHALLENGES:
             del self._challenges[next(iter(self._challenges))]
-        self._challenges[bytes_to_base64url(challenge)] = now + CHALLENGE_SECS
+        self._challenges[bytes_to_base64url(challenge)] = (
+            now + CHALLENGE_SECS,
+            purpose,
+        )
 
-    def redeem(self, credential: dict[str, Any]) -> bytes | None:
-        """The challenge ``credential`` answers, once, if this party issued it."""
+    def redeem(self, credential: dict[str, Any], purpose: str = "") -> bytes | None:
+        """The challenge ``credential`` answers, once, if this party issued it for ``purpose``."""
         try:
             client_data = json.loads(
                 base64url_to_bytes(credential["response"]["clientDataJSON"])
@@ -108,8 +115,8 @@ class AuthParty:
             challenge = str(client_data["challenge"])
         except (KeyError, TypeError, ValueError):
             return None
-        ends = self._challenges.pop(challenge, None)
-        if ends is None or ends < time.monotonic():
+        issued = self._challenges.pop(challenge, None)
+        if issued is None or issued[0] < time.monotonic() or issued[1] != purpose:
             return None
         return base64url_to_bytes(challenge)
 
@@ -254,7 +261,9 @@ async def _status(request: web.Request) -> web.Response:
     return web.json_response(_status_body(found[1] if found else None))
 
 
-async def _credential(request: web.Request) -> tuple[dict[str, Any], dict[str, Any]]:
+async def credential_body(
+    request: web.Request,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """The body, and the WebAuthn credential it carries. Raises :class:`BadBody`."""
     body = await read_body(request)
     credential = body.get("credential")
@@ -297,7 +306,7 @@ async def _register_options(request: web.Request) -> web.Response:
 async def _register(request: web.Request) -> web.Response:
     party = request.app[AUTH]
     try:
-        body, credential = await _credential(request)
+        body, credential = await credential_body(request)
     except BadBody as exc:
         return error_response("invalid", str(exc))
     challenge = party.redeem(credential)
@@ -330,29 +339,51 @@ async def _register(request: web.Request) -> web.Response:
     return response
 
 
-async def _login_options(request: web.Request) -> web.Response:
-    party = request.app[AUTH]
+def assertion_options(
+    request: web.Request, *, purpose: str = "", require_user_verification: bool = False
+) -> web.Response:
+    """The options of a passkey assertion, with a challenge issued for ``purpose``."""
     options = generate_authentication_options(
-        rp_id=rp_id(request), user_verification=UserVerificationRequirement.PREFERRED
+        rp_id=rp_id(request),
+        user_verification=UserVerificationRequirement.REQUIRED
+        if require_user_verification
+        else UserVerificationRequirement.PREFERRED,
     )
-    party.issue(options.challenge)
+    request.app[AUTH].issue(options.challenge, purpose)
     return web.json_response(json.loads(options_to_json(options)))
 
 
-async def _login(request: web.Request) -> web.Response:
+class AssertionRefused(Exception):
+    """A passkey assertion that the server does not accept."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+    def response(self) -> web.Response:
+        return error_response(self.code, str(self))
+
+
+async def check_assertion(
+    request: web.Request,
+    credential: dict[str, Any],
+    *,
+    purpose: str = "",
+    require_user_verification: bool = False,
+) -> Passkey:
+    """The passkey that signed ``credential``, on a challenge issued for ``purpose``.
+
+    Stores the passkey's new sign count. Raises :class:`AssertionRefused`.
+    """
     party = request.app[AUTH]
-    try:
-        _, credential = await _credential(request)
-    except BadBody as exc:
-        return error_response("invalid", str(exc))
     passkey = await party.store.read_passkey(str(credential.get("id", "")))
     if passkey is None:
-        return error_response(
+        raise AssertionRefused(
             "auth_required", "This passkey is not known to this server"
         )
-    challenge = party.redeem(credential)
+    challenge = party.redeem(credential, purpose)
     if challenge is None:
-        return error_response("invalid", "The challenge is unknown or has expired")
+        raise AssertionRefused("invalid", "The challenge is unknown or has expired")
     try:
         verified = verify_authentication_response(
             credential=credential,
@@ -361,11 +392,29 @@ async def _login(request: web.Request) -> web.Response:
             expected_origin=allowed_origins(request),
             credential_public_key=base64url_to_bytes(passkey.public_key),
             credential_current_sign_count=passkey.sign_count,
+            require_user_verification=require_user_verification,
         )
     except (WebAuthnException, KeyError, TypeError, ValueError) as exc:
-        return error_response("auth_required", f"The passkey was not accepted: {exc}")
+        raise AssertionRefused(
+            "auth_required", f"The passkey was not accepted: {exc}"
+        ) from None
     passkey.sign_count = verified.new_sign_count
     await party.store.save_passkey(passkey)
+    return passkey
+
+
+async def _login_options(request: web.Request) -> web.Response:
+    return assertion_options(request)
+
+
+async def _login(request: web.Request) -> web.Response:
+    try:
+        _, credential = await credential_body(request)
+        passkey = await check_assertion(request, credential)
+    except BadBody as exc:
+        return error_response("invalid", str(exc))
+    except AssertionRefused as exc:
+        return exc.response()
     response = web.json_response(_status_body(passkey))
     await _sign_in(request, response, passkey)
     return response
