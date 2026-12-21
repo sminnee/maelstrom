@@ -28,7 +28,6 @@ from mael_domain import task as model
 from mael_domain.context import GlobalConfig
 from mael_domain.env import EnvRefresh
 from mael_domain.session_logs import SessionLog
-from mael_domain.task_launch import open_conflict_event
 from mael_domain.task_table import InMemoryTaskTable
 from mael_domain.worktree import OpenConflict, SyncResult, WorktreeSetup
 from mael_domain.worktree_model import CopyBackResult
@@ -169,26 +168,6 @@ def _patch_live_sessions(monkeypatch, sessions):
 # --- next: selection ---
 
 
-class TestNext:
-    async def test_prints_first_actionable(self, runner, store):
-        a = await model.create(
-            store, project="p", title="a", now="2026-06-08T12:00:00+00:00"
-        )
-        await model.create(
-            store, project="p", title="b", now="2026-06-09T12:00:00+00:00"
-        )
-        result = runner.invoke(task_cli.task, ["next"])
-        assert result.exit_code == 0, result.output
-        assert result.output.strip() == a.id
-
-    async def test_branch_flag_no_match_no_fallback(self, runner, store):
-        # Only a task on 'other' exists; -b restricts strictly with no fallback.
-        await model.create(store, project="p", title="a", branch="other")
-        result = runner.invoke(task_cli.task, ["next", "-b", "feat/x"])
-        assert result.exit_code != 0
-        assert "No actionable task" in result.output
-
-
 # --- list: actionable-by-default filtering ---
 
 
@@ -196,37 +175,6 @@ class TestNext:
 
 
 class TestRun:
-    async def test_next_run_ensures_worktree_moves_and_launches(
-        self, runner, store, launch
-    ):
-        t = await model.create(
-            store,
-            project="p",
-            title="Plan it",
-            command="plan-task",
-            mode="plan",
-            content="do the thing",
-        )
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-
-        # Core fn called with the task's stored (generated) branch. The model
-        # call is blocked in tests, so this is the deterministic fallback slug.
-        assert launch.setup.call_args.args[2] == t.branch == "feat/plan"
-
-        # Task is now in-progress.
-        assert (await model.load(store, "p", t.id)).status == model.STATUS_IN_PROGRESS
-
-        # Session launched with the right task id / mode / worktree / project.
-        # The prompt is produced lazily by `mael task prompt` inside the pipeline,
-        # so the launcher gets the id, not the built prompt.
-        assert launch.session.call_args.args[0] == launch.wt_path
-        kwargs = launch.session.call_args.kwargs
-        assert kwargs["permission_mode"] == "plan"
-        assert kwargs["env"]["MAEL_TASK_ID"] == t.id
-        assert f"Running {t.id} on {t.branch}" in result.output
-        assert "→ p/bravo (created)" in result.output
-
     async def test_run_refreshes_a_reused_worktrees_env(self, runner, store, launch):
         launch.setup.return_value = WorktreeSetup(
             path=launch.wt_path, name="bravo", action="reused"
@@ -253,36 +201,6 @@ class TestRun:
         assert runner.invoke(task_cli.task, ["run", t.id]).exit_code == 0
         launch.refresh.assert_not_called()
 
-    async def test_next_run_launches_when_the_refresh_fails(
-        self, runner, store, launch
-    ):
-        launch.setup.return_value = WorktreeSetup(
-            path=launch.wt_path, name="bravo", action="reused"
-        )
-        launch.refresh.side_effect = OSError("boom")
-        await model.create(store, project="p", title="Plan it")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        assert ".env not refreshed: boom" in result.output
-        launch.session.assert_called_once()
-
-    async def test_next_run_passes_the_tasks_model_to_the_launcher(
-        self, runner, store, launch
-    ):
-        await model.create(store, project="p", title="Plan it", model="opus")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        assert launch.session.call_args.kwargs["model"] == "opus"
-
-    async def test_next_run_without_a_model_passes_the_default(
-        self, runner, store, launch
-    ):
-        # A task that names no model launches on the default, never on "".
-        await model.create(store, project="p", title="Plan it")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        assert launch.session.call_args.kwargs["model"] == model.DEFAULT_MODEL
-
     async def test_run_cli_passes_the_model_too(
         self, runner, store, launch, monkeypatch
     ):
@@ -296,20 +214,6 @@ class TestRun:
         result = runner.invoke(task_cli.task, ["run", t.id, "--cli"])
         assert result.exit_code == 0, result.output
         assert "--model opus" in calls[0]
-
-    async def test_next_run_rolls_back_to_todo_when_the_start_fails(
-        self, runner, store, launch
-    ):
-        # The daemon did not start the agent. A task that never
-        # launched must not be left in-progress: roll it back to TODO so the
-        # next run retries, and log the reason.
-        launch.session.return_value = False
-        t = await model.create(store, project="p", title="Plan it")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        assert (await model.load(store, "p", t.id)).status == model.STATUS_TODO
-        assert f"Left {t.id} TODO" in result.output
-        assert t.id in result.output
 
     async def test_run_blocks_and_leaves_the_task_todo_when_the_fetch_fails(
         self, runner, store, launch
@@ -337,33 +241,6 @@ class TestRun:
         assert "Sync" in result.output
         assert t.id in result.output
 
-    @pytest.mark.parametrize(
-        ("mode", "launched_mode"), [("auto", "auto"), ("plan", "auto")]
-    )
-    async def test_run_with_a_conflict_launches_with_the_event_first(
-        self, runner, store, launch, monkeypatch, mode, launched_mode
-    ):
-        combined = MagicMock(return_value="the combined turn")
-        monkeypatch.setattr(task_cli, "conflict_first_prompt", combined)
-        setup = _conflicted_setup(launch.wt_path)
-        launch.setup.return_value = setup
-        t = await model.create(
-            store, project="p", title="Plan it", mode=mode, content="Do it."
-        )
-
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-
-        assert result.exit_code == 0, result.output
-        assert "/resolve-rebase-conflicts" in result.output
-        stored = await model.load(store, "p", t.id)
-        assert stored.status == model.STATUS_IN_PROGRESS
-        kwargs = launch.session.call_args.kwargs
-        assert kwargs["permission_mode"] == launched_mode
-        assert kwargs["prompt"] == "the combined turn"
-        combined.assert_called_once_with(
-            open_conflict_event(setup), ANY, mode == "plan"
-        )
-
     async def test_run_cli_with_a_conflict_puts_the_event_in_the_first_turn(
         self, runner, store, launch, monkeypatch
     ):
@@ -381,46 +258,6 @@ class TestRun:
         assert "mael task prompt" not in line
         assert "sync.failed" in line
         assert "--permission-mode auto" in line
-
-    async def test_next_run_reports_a_failed_push_but_still_launches(
-        self, runner, store, launch
-    ):
-        # sync_worktree reports a rejected push as success=True plus
-        # push_failed. The rebase landed, so the session may start — but an
-        # unattended run must still say the branch and its remote have diverged.
-        launch.setup.return_value = WorktreeSetup(
-            path=launch.wt_path,
-            name="bravo",
-            action="created",
-            sync=SyncResult(
-                success=True,
-                branch="feat/x",
-                message="Successfully rebased feat/x onto origin/main",
-                push_message="Push failed: rejected (stale info)",
-                push_failed=True,
-            ),
-        )
-        await model.create(store, project="p", title="Plan it")
-
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-
-        assert result.exit_code == 0, result.output
-        assert "Push failed" in result.stderr
-        launch.session.assert_called_once()
-
-    async def test_next_run_existing_task_resumes_stale_transcript(
-        self, runner, store, launch, monkeypatch
-    ):
-        # The relaunch path (`task next --run`) keeps resume-on-restart: an
-        # already-existing task with an on-disk transcript for its session-id
-        # launches with `--resume`. Confirms the `fresh` fix is scoped to the
-        # create-then-run callers only.
-        await model.create(store, project="p", title="Existing")
-        monkeypatch.setattr(task_cli, "has_claude_transcript", lambda *a: True)
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        assert launch.session.call_args.kwargs["resume"] is True
-        assert "(resuming)" in result.output
 
     def test_run_unknown_task_errors(self, runner, store, launch):
         result = runner.invoke(task_cli.task, ["run", "nope"])
@@ -754,21 +591,6 @@ class TestBlockTaskOptionsParity:
         assert "parent" not in names
 
 
-class TestNextRun:
-    async def test_next_run_runs_the_actionable(self, runner, store, launch):
-        a = await model.create(store, project="p", title="a")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        assert (await model.load(store, "p", a.id)).status == model.STATUS_IN_PROGRESS
-        launch.session.assert_called_once()
-
-    def test_next_run_no_actionable_errors(self, runner, store, launch):
-        result = runner.invoke(task_cli.task, ["next", "--run"])
-        assert result.exit_code != 0
-        assert "No actionable task" in result.output
-        launch.session.assert_not_called()
-
-
 class TestRunCli:
     """``--cli`` prepares the worktree, then runs the harness in this shell."""
 
@@ -840,8 +662,22 @@ class TestRunCli:
         assert result.exit_code == 0, result.output
         assert "Ignoring the execute model 'sonnet'" in result.output
 
-    async def test_next_run_cli_execs_in_the_worktree(self, runner, store, launch):
+    @pytest.fixture
+    def server_chooses(self, monkeypatch):
+        """Make the server's answer to ``task next`` the task a test names."""
+        client = MagicMock()
+        monkeypatch.setattr(task_cli.OrchestratorClient, "for_tasks", lambda: client)
+
+        def choose(task_id: str) -> None:
+            client.get.return_value = {"taskId": f"p/{task_id}"}
+
+        return choose
+
+    async def test_next_run_cli_execs_in_the_worktree(
+        self, runner, store, launch, server_chooses
+    ):
         a = await model.create(store, project="p", title="a")
+        server_chooses(a.id)
         result = runner.invoke(task_cli.task, ["next", "--run", "--cli"])
         assert result.exit_code == 0, result.output
         launch.session.assert_not_called()
@@ -851,11 +687,12 @@ class TestRunCli:
 
     @pytest.mark.parametrize("command", ["run", "next"])
     async def test_a_driven_agent_refuses_cli(
-        self, runner, store, launch, monkeypatch, command
+        self, runner, store, launch, monkeypatch, command, server_chooses
     ):
         # A driven agent has no terminal for the harness to run in.
         monkeypatch.setenv("MAEL_HARNESS_TYPE", "daemon")
         t = await model.create(store, project="p", title="Go")
+        server_chooses(t.id)
         args = ["run", t.id] if command == "run" else ["next", "--run"]
         result = runner.invoke(task_cli.task, [*args, "--cli"])
         assert result.exit_code != 0
@@ -1058,28 +895,6 @@ class TestListAcrossProjects:
         assert "q is blank" in result.output
 
 
-class TestPrompt:
-    """``mael task prompt <id>`` prints exactly build_prompt(task)."""
-
-    async def test_prints_command_title_and_content(self, runner, store):
-        t = await model.create(
-            store,
-            project="p",
-            title="Plan it",
-            command="plan-task",
-            content="do the thing",
-        )
-        result = runner.invoke(task_cli.task, ["prompt", t.id])
-        assert result.exit_code == 0, result.output
-        assert result.output == model.build_prompt(t)
-        assert result.output == "/plan-task Plan it\n\ndo the thing"
-
-    def test_unknown_task_errors(self, runner, store):
-        result = runner.invoke(task_cli.task, ["prompt", "nope"])
-        assert result.exit_code != 0
-        assert "Task not found" in result.output
-
-
 class TestDraft:
     def test_draft_writes_roundtrippable_file(self, runner, tmp_path):
         f = tmp_path / "draft-iter1.md"
@@ -1182,22 +997,6 @@ class TestStatus:
 
 
 class TestGetStatus:
-    async def test_prints_bare_status(self, runner, store):
-        # The status line embeds the output verbatim, so it must be the status
-        # word alone — no label, no id.
-        t = await model.create(store, project="p", title="t")
-        await model.move(store, "p", t.id, model.STATUS_IN_PROGRESS)
-        result = runner.invoke(task_cli.task, ["get-status", t.id])
-        assert result.exit_code == 0, result.output
-        assert result.output == f"{model.STATUS_IN_PROGRESS}\n"
-
-    async def test_env_fallback(self, runner, store, monkeypatch):
-        t = await model.create(store, project="p", title="t")
-        monkeypatch.setenv("MAEL_TASK_ID", t.id)
-        result = runner.invoke(task_cli.task, ["get-status"])
-        assert result.exit_code == 0, result.output
-        assert result.output == f"{model.STATUS_TODO}\n"
-
     async def test_no_id_and_no_env_errors(self, runner, store, monkeypatch):
         await model.create(store, project="p", title="t")
         monkeypatch.delenv("MAEL_TASK_ID", raising=False)
@@ -1205,22 +1004,8 @@ class TestGetStatus:
         assert result.exit_code != 0
         assert "No task id" in result.output
 
-    def test_unknown_id_errors(self, runner, store, monkeypatch):
-        monkeypatch.delenv("MAEL_TASK_ID", raising=False)
-        result = runner.invoke(task_cli.task, ["get-status", "nope"])
-        assert result.exit_code != 0
-        assert "Task not found" in result.output
-
 
 class TestCurrent:
-    async def test_prints_id_and_status(self, runner, store, monkeypatch):
-        t = await model.create(store, project="p", title="t")
-        await model.move(store, "p", t.id, model.STATUS_IN_PROGRESS)
-        monkeypatch.setenv("MAEL_TASK_ID", t.id)
-        result = runner.invoke(task_cli.task, ["current"])
-        assert result.exit_code == 0, result.output
-        assert result.output == f"{t.id}:{model.STATUS_IN_PROGRESS}\n"
-
     async def test_outside_a_task_session_prints_nothing(
         self, runner, store, monkeypatch
     ):
@@ -1244,36 +1029,6 @@ class TestCurrent:
         result = runner.invoke(task_cli.task, ["current"])
         assert result.exit_code == 0, result.output
         assert result.output == "\n"
-
-    async def test_vanished_task_prints_nothing(self, runner, store, monkeypatch):
-        # The id outlives the task if it is deleted mid-session. The prompt must
-        # still render, so degrade to empty rather than failing.
-        await model.create(store, project="p", title="t")
-        monkeypatch.setenv("MAEL_TASK_ID", "nope")
-        result = runner.invoke(task_cli.task, ["current"])
-        assert result.exit_code == 0, result.output
-        assert result.output == "\n"
-
-
-class TestEnvThreading:
-    async def test_next_run_threads_task_id_and_parent_env(self, runner, store, launch):
-        # A child task carries a parent; both ids should reach the session env.
-        t = await model.create(store, project="p", title="Child", parent="linear.ME-1")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        env = launch.session.call_args.kwargs["env"]
-        assert env["MAEL_TASK_ID"] == t.id
-        assert env["MAEL_TASK_PARENT"] == "linear.ME-1"
-
-    async def test_next_run_self_parents_when_orphan(self, runner, store, launch):
-        # A parentless task self-parents so the chain it emits nests under it
-        # and shares its branch, rather than each child becoming a fresh orphan.
-        t = await model.create(store, project="p", title="Orphan")
-        result = runner.invoke(task_cli.task, ["next", "--run", "--daemon"])
-        assert result.exit_code == 0, result.output
-        env = launch.session.call_args.kwargs["env"]
-        assert env["MAEL_TASK_ID"] == t.id
-        assert env["MAEL_TASK_PARENT"] == t.id  # self-parent, not omitted
 
 
 # --- list: BRANCH column ---
@@ -1299,15 +1054,6 @@ class TestSensitive:
         monkeypatch.setattr(task_cli.OrchestratorClient, "for_tasks", lambda: client)
         runner.invoke(task_cli.task, ["add", "T", "-p", "p", *args])
         assert client.post.call_args.args[1].get("sensitive") is sent
-
-
-class TestTemplates:
-    async def test_template_invisible_to_next(self, runner, store):
-        await model.create(
-            store, project="p", title="Tmpl", status=model.STATUS_TEMPLATE
-        )
-        result = runner.invoke(task_cli.task, ["next"])
-        assert result.exit_code != 0  # no actionable task
 
 
 # --- add-scheduled ---
@@ -1423,6 +1169,43 @@ class TestAddScheduled:
         assert launched == ["maint-a.2026-06-18", "maint-b.2026-06-18"]
         launch.exec.assert_not_called()
 
+    async def test_run_rolls_back_to_todo_when_the_start_fails(
+        self, runner, store, launch, frozen_now
+    ):
+        # The daemon did not start the agent. A run that never launched must
+        # not stay in-progress: it goes back to TODO, and the log has the reason.
+        launch.session.return_value = False
+        await _make_template(store)
+        result = runner.invoke(task_cli.task, ["add-scheduled", "-p", "p", "--run"])
+        assert result.exit_code == 0, result.output
+        run = await model.load(store, "p", "maintenance.2026-06-18")
+        assert run.status == model.STATUS_TODO
+        assert "Left maintenance.2026-06-18 TODO" in result.output
+
+    async def test_run_reports_a_failed_push_but_still_launches(
+        self, runner, store, launch, frozen_now
+    ):
+        # A rejected push is success=True plus push_failed. The rebase landed,
+        # so the session starts, but an unattended run must say that the branch
+        # and its remote differ.
+        launch.setup.return_value = WorktreeSetup(
+            path=launch.wt_path,
+            name="bravo",
+            action="created",
+            sync=SyncResult(
+                success=True,
+                branch="feat/x",
+                message="Successfully rebased feat/x onto origin/main",
+                push_message="Push failed: rejected (stale info)",
+                push_failed=True,
+            ),
+        )
+        await _make_template(store)
+        result = runner.invoke(task_cli.task, ["add-scheduled", "-p", "p", "--run"])
+        assert result.exit_code == 0, result.output
+        assert "Push failed" in result.stderr
+        launch.session.assert_called_once()
+
     async def test_a_refused_run_does_not_abandon_the_next(
         self, runner, store, launch, frozen_now
     ):
@@ -1505,9 +1288,7 @@ class TestAddScheduled:
 @pytest.mark.parametrize(
     "args",
     [
-        pytest.param(["task", "log", "T-1", "a line"], id="task log"),
-        pytest.param(["task", "next"], id="task next"),
-        pytest.param(["task", "edit", "T-1"], id="task edit"),
+        pytest.param(["task", "next", "--run", "--cli"], id="task next --run --cli"),
         pytest.param(["task", "reconcile"], id="task reconcile"),
         # These three resolve the project first. `-p` names it, so the test
         # does not need a project folder as its working directory.
@@ -1515,22 +1296,8 @@ class TestAddScheduled:
             ["task", "run", "T-1", "--cli", "--project", "p"], id="task run --cli"
         ),
         pytest.param(
-            ["task", "add", "a title", "--edit", "-p", "p"], id="task add --edit"
-        ),
-        pytest.param(
             ["task", "add", "a title", "--run", "--cli", "-p", "p"],
             id="task add --run --cli",
-        ),
-        pytest.param(["comms", "new", "a title"], id="comms new"),
-        pytest.param(["comms", "list"], id="comms list"),
-        pytest.param(["comms", "close", "C-1"], id="comms close"),
-        pytest.param(["comms", "edit", "C-1", "--title", "t"], id="comms edit"),
-        pytest.param(["comms", "link", "C-1", "T-1"], id="comms link"),
-        pytest.param(["comms", "landings"], id="comms landings"),
-        pytest.param(["wiki", "list"], id="wiki list"),
-        pytest.param(["wiki", "read", "a-page"], id="wiki read"),
-        pytest.param(
-            ["wiki", "update", "a-page", "--content-file", "-"], id="wiki update"
         ),
         pytest.param(["session", "list"], id="session list"),
         pytest.param(["session", "info"], id="session info"),

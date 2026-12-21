@@ -13,6 +13,7 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 from domain_fixtures import make_passkey
+from git_helpers import create_commit, run_git
 from served_orchestrator import (
     NOW,
     OTHER_PROJECT,
@@ -23,10 +24,11 @@ from served_orchestrator import (
     seed,
 )
 
-from mael_cli import github_cli, task_cli
+from mael_cli import agent_cli, github_cli, task_cli
 from mael_cli.cli import cli
 from mael_cli.orchestrator_client import OrchestratorClient
 from mael_domain import task as model
+from mael_domain.agent_store import InMemoryMilestoneStore
 from mael_domain.github_model import PushedPr
 from mael_domain.task_table import InMemoryTaskTable
 from mael_orchestrator.sources import InMemoryWorktreeSource
@@ -1088,3 +1090,344 @@ def test_auth_admits_lists_and_revokes_a_passkey(start_server):
     assert "No pending passkey has code K7QF-2M9D" in again.output
     assert revoked.output == "Revoked cred1.\n"
     assert asyncio.run(served.auth.list_passkeys()) == []
+
+
+# --- mael task log, next, get-status, current and prompt ----------------------
+
+
+def test_log_appends_a_line_on_the_server(table, start_server):
+    seed(table, title="Go", id="NORT-1", branch="b")
+    start_server()
+
+    result = mael_task("log", "NORT-1", "Found the cause", "--project", PROJECT)
+
+    assert result.output == "Logged to NORT-1.\n"
+    assert asyncio.run(model.load(table, PROJECT, "NORT-1")).log.endswith(
+        " Found the cause"
+    )
+
+
+def test_log_with_a_parent_writes_on_the_parent(table, start_server):
+    """``task log`` was refused with a parent while it opened the local database."""
+    seed(table, title="Go", id="NORT-1", branch="b")
+    served = start_server()
+    point_parent_at(served.url)
+
+    result = mael_task("log", "NORT-1", "From the remote host", "--project", PROJECT)
+
+    assert result.output == "Logged to NORT-1.\n"
+    assert (
+        "From the remote host" in asyncio.run(model.load(table, PROJECT, "NORT-1")).log
+    )
+
+
+@pytest.fixture
+def outside_git(tmp_path, monkeypatch):
+    """A working directory with no branch, so ``task next`` prefers none."""
+    monkeypatch.chdir(tmp_path)
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_next_prints_the_task_the_server_chooses(table, start_server):
+    seed(table, title="First", id="NORT-1", branch="a", now="2026-06-08T12:00:00+00:00")
+    seed(
+        table, title="Second", id="NORT-2", branch="b", now="2026-06-09T12:00:00+00:00"
+    )
+    start_server()
+
+    result = mael_task("next", "--project", PROJECT)
+
+    assert result.output == "NORT-1\n"
+
+
+def test_next_prefers_a_task_on_the_branch_of_the_working_directory(
+    table, start_server, tmp_path, monkeypatch
+):
+    seed(table, title="First", id="NORT-1", branch="a", now="2026-06-08T12:00:00+00:00")
+    seed(
+        table,
+        title="Mine",
+        id="NORT-2",
+        branch="feat/mine",
+        now="2026-06-09T12:00:00+00:00",
+    )
+    start_server()
+    run_git(tmp_path, "init", "-b", "feat/mine")
+    run_git(tmp_path, "config", "user.email", "test@test.com")
+    run_git(tmp_path, "config", "user.name", "Test")
+    # A branch with no commit has no name that git can read.
+    create_commit(tmp_path, "a.txt", "a", "first")
+    monkeypatch.chdir(tmp_path)
+
+    result = mael_task("next", "--project", PROJECT)
+
+    assert result.output == "NORT-2\n"
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_next_parent_takes_a_child_of_that_parent(table, start_server):
+    seed(table, title="Other", id="NORT-1", branch="a", now="2026-06-08T12:00:00+00:00")
+    seed(table, title="Parent", id="NORT-2", branch="b", status="in-progress")
+    seed(table, title="Child", id="NORT-2.1", branch="b", parent="NORT-2")
+    start_server()
+
+    result = mael_task("next", "--project", PROJECT, "--parent", "NORT-2")
+
+    assert result.output == "NORT-2.1\n"
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_next_branch_takes_no_task_of_another_branch(table, start_server):
+    seed(table, title="First", id="NORT-1", branch="a")
+    start_server()
+
+    result = mael_task("next", "--project", PROJECT, "--branch", "other")
+
+    assert result.exit_code == 1
+    assert result.output == "Error: No actionable task.\n"
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_next_run_starts_the_chosen_task_on_the_server(table, start_server):
+    seed(table, title="Go", id="NORT-1", branch="feat/go")
+    served = serve_project(start_server)
+
+    result = mael_task("next", "--run", "--daemon", "--project", PROJECT)
+
+    assert result.exit_code == 0, result.output
+    [operation] = operations(served.url)
+    assert (operation["kind"], operation["taskId"]) == ("launch", f"{PROJECT}/NORT-1")
+    assert result.output.startswith("NORT-1 started in a separate claude session")
+
+
+def test_get_status_prints_the_bare_status(table, start_server, monkeypatch):
+    seed(table, title="Go", id="NORT-1", branch="b", status=model.STATUS_IN_PROGRESS)
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "NORT-1")
+
+    named = mael_task("get-status", "NORT-1", "--project", PROJECT)
+    from_env = mael_task("get-status", "--project", PROJECT)
+
+    assert named.output == from_env.output == "in-progress\n"
+
+
+def test_current_prints_the_session_s_task_and_status(table, start_server, monkeypatch):
+    seed(table, title="Go", id="NORT-1", branch="b", status=model.STATUS_IN_PROGRESS)
+    start_server()
+    monkeypatch.setenv("MAEL_TASK_ID", "NORT-1")
+
+    result = mael_task("current", "--project", PROJECT)
+
+    assert result.output == "NORT-1:in-progress\n"
+
+
+def test_current_with_no_server_prints_nothing_and_succeeds(home, monkeypatch):
+    """A prompt line runs it, so a server that is down must not show an error."""
+    point_config_at("http://127.0.0.1:9")
+    monkeypatch.setenv("MAEL_TASK_ID", "NORT-1")
+
+    result = mael_task("current", "--project", PROJECT)
+
+    assert (result.exit_code, result.output) == (0, "\n")
+
+
+def test_prompt_prints_the_first_prompt_the_server_builds(table, start_server):
+    seed(
+        table,
+        title="Plan it",
+        id="NORT-1",
+        branch="b",
+        command="plan-task",
+        content="do the thing",
+    )
+    start_server()
+
+    result = mael_task("prompt", "NORT-1", "--project", PROJECT)
+
+    assert result.output == "/plan-task Plan it\n\ndo the thing"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["log", "NORT-404", "a line"],
+        ["get-status", "NORT-404"],
+        ["prompt", "NORT-404"],
+        ["edit", "NORT-404"],
+    ],
+)
+def test_a_moved_command_refuses_an_unknown_task(start_server, command):
+    start_server()
+
+    result = mael_task(*command, "--project", PROJECT)
+
+    assert result.exit_code == 1
+    assert result.output == "Error: Task not found: NORT-404\n"
+
+
+# --- mael task edit -----------------------------------------------------------
+
+
+@pytest.fixture
+def editor(monkeypatch):
+    """Stand in for ``$EDITOR``: ``edits(change)`` makes it apply ``change`` to the text."""
+
+    def edits(change) -> None:
+        monkeypatch.setattr(task_cli, "edit_text", change)
+
+    return edits
+
+
+def test_edit_saves_the_edited_text_on_the_server(table, start_server, editor):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+    editor(lambda text: text.replace("title: Old", "title: New"))
+
+    result = mael_task("edit", "NORT-1", "--project", PROJECT)
+
+    assert result.output == "Updated NORT-1.\n"
+    assert asyncio.run(model.load(table, PROJECT, "NORT-1")).title == "New"
+
+
+def test_edit_with_no_change_writes_nothing(table, start_server, editor):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    start_server()
+    editor(lambda text: text)
+
+    result = mael_task("edit", "NORT-1", "--project", PROJECT)
+
+    assert result.output == "No changes to NORT-1.\n"
+    assert asyncio.run(model.load(table, PROJECT, "NORT-1")).updated == NOW
+
+
+def test_edit_over_a_later_change_is_refused_and_keeps_the_text(
+    table, start_server, editor
+):
+    seed(table, title="Old", id="NORT-1", branch="b")
+    served = start_server()
+
+    def edit_while_another_writes(text: str) -> str:
+        OrchestratorClient(served.url).patch(
+            f"/api/tasks/{PROJECT}/NORT-1", {"title": "Theirs"}
+        )
+        return text.replace("title: Old", "title: Mine")
+
+    editor(edit_while_another_writes)
+
+    result = mael_task("edit", "NORT-1", "--project", PROJECT)
+
+    assert result.exit_code == 1
+    assert "Task NORT-1 changed after the edit began" in result.output
+    kept = result.output.strip().rpartition("Your text is in ")[2].removesuffix(".")
+    assert "title: Mine" in open(kept).read()
+    assert asyncio.run(model.load(table, PROJECT, "NORT-1")).title == "Theirs"
+
+
+def test_add_edit_opens_the_new_task_in_the_editor(table, start_server, editor):
+    serve_project(start_server)
+    editor(lambda text: text.replace("## Content\n", "## Content\nFrom the editor\n"))
+
+    result = mael_task("add", "A title", "--edit", "--project", PROJECT)
+
+    assert result.exit_code == 0, result.output
+    task_id = result.output.strip()
+    assert "From the editor" in asyncio.run(model.load(table, PROJECT, task_id)).content
+
+
+# --- mael agent cost ----------------------------------------------------------
+
+
+def snapshot(
+    name: str,
+    own: int,
+    sub: int,
+    cost: float,
+    agent_id: str = "a1",
+    recognised: bool = True,
+) -> dict:
+    """One milestone, as the server writes it.
+
+    ``recognised`` is stated rather than looked up in the flow's stage names:
+    a test that recomputes the answer from the constant is asserting the
+    configuration back at itself.
+    """
+    return {
+        "agent_id": agent_id,
+        "name": name,
+        "at": "2026-09-21T10:00:00Z",
+        "recognised": recognised,
+        "own_tokens": own,
+        "subagent_tokens": sub,
+        "cost_usd": cost,
+    }
+
+
+@pytest.fixture
+def ledger(start_server):
+    """Serve an orchestrator whose milestone ledger holds the given snapshots."""
+
+    def serve(*snapshots: dict) -> None:
+        store = InMemoryMilestoneStore()
+        for one in snapshots:
+            asyncio.run(store.record(one))
+        start_server(milestones=store)
+
+    return serve
+
+
+def test_cost_reports_each_stage_and_names_the_dollars_parent_only(ledger):
+    """The whole point: which stage was expensive, and what the $ covers."""
+    ledger(snapshot("planned", 10_000, 0, 0.5), snapshot("built", 75_000, 30_000, 2.6))
+
+    result = mael("agent", "cost")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert "105,000 tokens (75,000 own + 30,000 subagent)" in lines[0]
+    # Named every time the figure is printed: it is not the tree's.
+    assert "own requests only" in lines[0]
+    assert lines[1].split() == agent_cli.COST_COLUMNS
+    # Each stage's own spend, beside the total by then.
+    assert [line.split()[0] for line in lines[3:5]] == ["planned", "built"]
+    assert lines[3].split()[1:] == ["10,000", "10,000", "0", "10,000", "0.5000"]
+    assert lines[4].split()[1:] == ["95,000", "65,000", "30,000", "105,000", "2.1000"]
+
+
+def test_cost_of_one_agent_leaves_out_the_others(ledger):
+    ledger(
+        snapshot("built", 40_000, 0, 1.0),
+        snapshot("built", 7_000, 0, 0.2, agent_id="a2"),
+    )
+
+    result = mael("agent", "cost", "a2")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith("a2: 7,000 tokens")
+    assert "a1" not in result.output
+
+
+def test_cost_flags_a_stage_name_the_flow_does_not_declare(ledger):
+    ledger(snapshot("deployed", 5_000, 0, 0.1, recognised=False))
+
+    result = mael("agent", "cost")
+
+    assert result.exit_code == 0, result.output
+    assert "deployed (?)" in result.output
+
+
+def test_cost_says_so_when_nothing_is_recorded(ledger):
+    ledger()
+
+    result = mael("agent", "cost")
+
+    assert result.exit_code == 0, result.output
+    assert "No milestones recorded." in result.output
+
+
+def test_cost_json_is_the_server_s_reply(ledger):
+    ledger(snapshot("planned", 10_000, 0, 0.5), snapshot("built", 75_000, 30_000, 2.6))
+
+    result = mael("agent", "cost", "--json")
+
+    [agent] = json.loads(result.output)
+    assert [s["name"] for s in agent["stages"]] == ["planned", "built"]
