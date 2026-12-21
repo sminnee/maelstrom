@@ -95,6 +95,7 @@ const ATTENTION_KINDS = all<AttentionKind>({
   agent_exited: true,
   ci_failed: true,
   login: true,
+  secret_unlock: true,
 });
 const ITEM_TYPES = all<TranscriptItem['type']>({
   message: true,

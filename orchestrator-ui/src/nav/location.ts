@@ -49,11 +49,13 @@ export interface Loc {
   about: boolean;
   /** Whether the Add project dialog is open. */
   addProject: boolean;
+  /** The **Server prompt** the prompt dialog is open on, over any view. */
+  prompt: string | null;
 }
 
 /** A tab of the Project dialog. */
-export type ProjectTab = 'overview' | 'worktrees';
-const PROJECT_TABS: readonly ProjectTab[] = ['overview', 'worktrees'];
+export type ProjectTab = 'overview' | 'worktrees' | 'secrets';
+const PROJECT_TABS: readonly ProjectTab[] = ['overview', 'worktrees', 'secrets'];
 const DEFAULT_PROJECT_TAB: ProjectTab = 'overview';
 
 /** A change to a location. Filters merge into the current ones. */
@@ -134,6 +136,7 @@ export function defaultLoc(): Loc {
     newWork: false,
     about: false,
     addProject: false,
+    prompt: null,
   };
 }
 
@@ -298,6 +301,7 @@ export function locAt(screen: Screen, params: Params, search: string): Loc {
     newWork: q.get('new') === '1',
     about: q.get('about') === '1',
     addProject: q.get('add') === '1',
+    prompt: q.get('prompt') || null,
   };
 }
 
@@ -341,6 +345,7 @@ export function toHref(loc: Loc): string {
     ['new', loc.newWork ? '1' : null],
     ['about', loc.about ? '1' : null],
     ['add', loc.addProject ? '1' : null],
+    ['prompt', loc.prompt],
   ];
   const search = params
     .filter((p): p is [string, string] => p[1] !== null)

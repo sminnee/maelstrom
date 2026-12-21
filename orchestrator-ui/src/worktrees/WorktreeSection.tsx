@@ -3,6 +3,7 @@ import { worktreePr, type PrReading } from '../selectors/cardPr';
 import { useOwnHost } from '../api/host';
 import { useWorld } from '../api/useWorld';
 import { branchLabel, usedByParent, worktreeHost } from '../selectors/worktrees';
+import { MissingSecrets } from '../secrets/MissingSecrets';
 import { WorktreeName } from '../ui/meta/WorktreeChip';
 import { WorktreeCommands, WorktreeLinks } from './WorktreeControls';
 import styles from './WorktreeSection.module.css';
@@ -42,6 +43,7 @@ export function WorktreeSection({
       <div className={styles.links}>
         <WorktreeLinks worktree={worktree} pr={pr} />
       </div>
+      <MissingSecrets worktree={worktree} />
       <div className={styles.commands}>
         <WorktreeCommands worktree={worktree} busyClose="hide" />
       </div>

@@ -1,5 +1,5 @@
 import type { Agent } from './entities';
-import type { AgentId, AttentionId, DocumentId, RequestId, TaskId } from './ids';
+import type { AgentId, AttentionId, DocumentId, RequestId, TaskId, WorktreeId } from './ids';
 
 export type AttentionKind =
   | 'question'
@@ -8,7 +8,8 @@ export type AttentionKind =
   | 'document_review'
   | 'agent_exited'
   | 'ci_failed'
-  | 'login';
+  | 'login'
+  | 'secret_unlock';
 
 /** One row of a **Login prompt**: what the approval covers. */
 export interface LoginFact {
@@ -30,8 +31,25 @@ export interface LoginDetail {
   expiresAt: string;
 }
 
+/** One environment start that waits on an **Unlock prompt**. */
+export interface UnlockStart {
+  worktreeId: WorktreeId;
+  project: string;
+  nato: string;
+  action: 'start' | 'restart';
+  /** `null` for the whole environment. */
+  service: string | null;
+}
+
+/** What a `secret_unlock` item shows: see **Unlock prompt** in `CONTEXT.md`. */
+export interface UnlockDetail {
+  kind: 'secret_unlock';
+  /** Each start the locked store refused, oldest first. */
+  starts: UnlockStart[];
+}
+
 /** The detail of a **Server prompt**, tagged by its kind. */
-export type PromptDetail = LoginDetail;
+export type PromptDetail = LoginDetail | UnlockDetail;
 
 export interface Attention {
   id: AttentionId;
@@ -58,5 +76,7 @@ export function isOpen(item: Attention): boolean {
  */
 export function isShown(item: Attention, agent: Pick<Agent, 'state'> | undefined): boolean {
   if (!isOpen(item)) return false;
+  // A **Server prompt** with no owner agent is never dormant.
+  if (item.prompt && !item.agentId) return true;
   return item.kind === 'agent_exited' || (agent !== undefined && agent.state !== 'exited');
 }

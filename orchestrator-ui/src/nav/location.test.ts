@@ -81,6 +81,11 @@ describe('the URL of a location', () => {
     ['/desk/graph?new=1', { newWork: true }],
     ['/desk/graph?about=1', { about: true }],
     ['/projects?add=1', { view: 'projects', addProject: true }],
+    [
+      '/projects?detail=northwind&dtab=secrets',
+      { view: 'projects', projectDetail: 'northwind', projectTab: 'secrets' },
+    ],
+    ['/desk/graph?prompt=secret-unlock-1', { prompt: 'secret-unlock-1' }],
   ])('%s', (href, patch) => {
     const loc = withLoc(defaultLoc(), patch);
     expect(toHref(loc)).toBe(href);

@@ -153,6 +153,29 @@ export interface FakeWorld {
    * git exiting non-zero.
    */
   operationFaults: Record<string, FakeFault>;
+  /** The **Secret store**. Absent is an open store with no Secret: see `secretStoreOf`. */
+  secretStore?: FakeSecretStore;
+}
+
+/** The fake's **Secret store**, values and passphrase in the clear: a test reads them. */
+export interface FakeSecretStore {
+  exists: boolean;
+  locked: boolean;
+  passphrase: string;
+  secrets: { name: string; project: string | null; setAt: string; value: string }[];
+}
+
+/** The passphrase of the store the fake starts with. */
+export const FAKE_PASSPHRASE = 'correct horse battery';
+
+/** The world's store, made on first use as an open store with no Secret. */
+export function secretStoreOf(world: FakeWorld): FakeSecretStore {
+  return (world.secretStore ??= {
+    exists: true,
+    locked: false,
+    passphrase: FAKE_PASSPHRASE,
+    secrets: [],
+  });
 }
 
 /** The install the fake reports. The seed's worktrees live under its `projectsDir`. */
@@ -895,6 +918,17 @@ function read(path: string, server: FakeServer): Reply {
   }
   if (pathname === '/api/client') return ok(world.client);
   if (pathname === '/api/auth/status') return ok(world.auth);
+  if (pathname === '/api/secret-store') {
+    const store = secretStoreOf(world);
+    return ok({ exists: store.exists, locked: store.locked });
+  }
+  if (pathname === '/api/secrets') {
+    const store = secretStoreOf(world);
+    return ok({
+      locked: store.locked,
+      secrets: store.secrets.map(({ name, project, setAt }) => ({ name, project, setAt })),
+    });
+  }
   if (pathname === '/api/gate-jobs') return ok({ gateJobs: Object.values(world.gateJobs) });
   return error(404, 'unknown_id', `No route GET ${pathname}`);
 }
@@ -992,6 +1026,79 @@ function summaryOf(item: TranscriptItem): string {
 }
 
 /**
+ * The **Secret store** routes, as `secret_routes.py` answers them. An unlock clears the
+ * **Unlock prompt**, and starts nothing. A reveal takes any assertion: a test stubs the browser.
+ */
+function secretCommand(
+  method: string,
+  pathname: string,
+  path: string,
+  b: Record<string, unknown>,
+  server: FakeServer,
+): Reply | null {
+  const store = secretStoreOf(server.world);
+  const project = (raw: unknown) => (typeof raw === 'string' && raw ? raw : null);
+  const locked = () =>
+    error(
+      409,
+      'secret_store_locked',
+      'The Secret store is locked. Unlock it with `mael secret unlock`.',
+    );
+  if (method === 'POST' && pathname === '/api/secret-store/unlock') {
+    const passphrase = typeof b.passphrase === 'string' ? b.passphrase : '';
+    if (!passphrase) return error(400, 'invalid', 'A passphrase must not be empty.');
+    if (b.create === true) {
+      if (store.exists) return error(400, 'invalid', 'The Secret store exists already.');
+      store.exists = true;
+      store.passphrase = passphrase;
+    } else if (!store.exists) {
+      return error(400, 'invalid', 'There is no Secret store yet.');
+    } else if (passphrase !== store.passphrase) {
+      return error(403, 'wrong_passphrase', 'That passphrase does not open the Secret store.');
+    }
+    store.locked = false;
+    const open = Object.values(server.world.attention).filter(
+      (a) => a.kind === 'secret_unlock' && a.clearedAt === null,
+    );
+    if (open.length) {
+      server.change({ kind: 'attention', ids: open.map((a) => a.id) }, (w) => {
+        for (const a of open) w.attention[a.id] = { ...a, clearedAt: new Date().toISOString() };
+      });
+    }
+    return ok({ exists: true, locked: false });
+  }
+  const m = pathname.match(/^\/api\/secrets\/([^/]+)(\/reveal(\/options)?)?$/);
+  if (!m) return null;
+  const name = decodeURIComponent(m[1]!);
+  const [, , reveal, options] = m;
+  if (method === 'POST' && options) return ok({ challenge: 'fake-reveal', rpId: 'localhost' });
+  if (store.locked) return locked();
+  if (method === 'POST' && reveal) {
+    const scope = project(b.project);
+    const found = store.secrets.find((s) => s.name === name && s.project === scope);
+    return found ? ok({ name, project: scope, value: found.value }) : notFound(`Secret ${name}`);
+  }
+  if (method === 'PUT') {
+    const scope = project(b.project);
+    const value = typeof b.value === 'string' ? b.value : '';
+    if (!value) return error(400, 'invalid', "A Secret's value must not be empty.");
+    const row = { name, project: scope, setAt: new Date().toISOString(), value };
+    store.secrets = [
+      ...store.secrets.filter((s) => !(s.name === name && s.project === scope)),
+      row,
+    ];
+    return ok({ name, project: scope, setAt: row.setAt });
+  }
+  if (method === 'DELETE') {
+    const scope = project(new URLSearchParams(path.split('?')[1] ?? '').get('project'));
+    const before = store.secrets.length;
+    store.secrets = store.secrets.filter((s) => !(s.name === name && s.project === scope));
+    return store.secrets.length < before ? ok({}) : notFound(`Secret ${name}`);
+  }
+  return null;
+}
+
+/**
  * A command route, with the consequences the real server's world would
  * show: the notices it raises, the agent it moves, the item it patches.
  */
@@ -1030,6 +1137,9 @@ function command(
     world.auth = { state: 'anonymous' };
     return ok(world.auth);
   }
+
+  const secret = secretCommand(method, pathname, path, b, server);
+  if (secret) return secret;
 
   // The slow worktree changes run as operations: the route answers at once with
   // the id, and the steps move on `server.stepMs`. A refusal the real step

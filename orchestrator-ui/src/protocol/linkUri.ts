@@ -12,6 +12,8 @@ export type LinkUri =
   | { kind: 'comm'; comm: string }
   | { kind: 'worktree'; project: string; nato: string }
   | { kind: 'pr'; project: string; number: number }
+  /** A **Server prompt** with no owner agent. No agent writes it: an Attention item links it. */
+  | { kind: 'prompt'; promptId: string }
   | { kind: 'missing' };
 
 export const LINK_SCHEME = 'mael:';
@@ -54,6 +56,8 @@ export function parseLinkUri(uri: string): LinkUri {
       return parts.length === 1 ? { kind, agentId: a! } : MISSING;
     case 'comm':
       return parts.length === 1 ? { kind, comm: a! } : MISSING;
+    case 'prompt':
+      return parts.length === 1 ? { kind, promptId: a! } : MISSING;
     case 'worktree':
       return parts.length === 2 ? { kind, project: a!, nato: b! } : MISSING;
     case 'pr':

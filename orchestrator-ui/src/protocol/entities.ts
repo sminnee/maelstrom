@@ -97,6 +97,17 @@ export interface WorktreeEnv {
    * A Procfile project lists its tracked services and a synthetic `app`.
    */
   services: WorktreeService[];
+  /** Each **Declared secret**. Absent from a Remote host on an older release. */
+  secrets?: DeclaredSecret[];
+}
+
+/** One **Declared secret** of a worktree, and the services that need it. */
+export interface DeclaredSecret {
+  name: string;
+  /** Each service that lists it, shared ones too. */
+  services: string[];
+  /** Only optional services need it, so a default start does not. */
+  optional: boolean;
 }
 
 /** Mirrors one row of `mael --json list-all`. */

@@ -8,6 +8,7 @@ import { hasUserTasks, listProjects, projectPaths } from '../selectors/projects'
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { Dialog, DialogFooter, DialogHeader } from '../ui/Dialog';
+import { SecretsTab } from '../secrets/SecretsTab';
 import { WorktreeTable } from '../worktrees/WorktreeTable';
 import { useSetUpProject } from './useSetUpProject';
 import styles from './ProjectDetail.module.css';
@@ -15,12 +16,13 @@ import styles from './ProjectDetail.module.css';
 const TABS: { id: ProjectTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'worktrees', label: 'Worktrees' },
+  { id: 'secrets', label: 'Secrets' },
 ];
 const PANEL_ID = 'project-dialog-panel';
 
 /**
- * The **Project dialog**: one project's facts and paths on Overview, and its worktree table on
- * Worktrees. The location's `detail` opens it, and `dtab` picks the tab.
+ * The **Project dialog**: one project's facts and paths on Overview, its worktree table on
+ * Worktrees, and its Secrets and the global ones on Secrets. The location's `detail` opens it, and `dtab` picks the tab.
  */
 export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
   const { world, status } = useWorld();
@@ -75,6 +77,8 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
       <div className={styles.body} role="tabpanel" id={PANEL_ID}>
         {tab === 'worktrees' ? (
           <WorktreeTable project={row.id} />
+        ) : tab === 'secrets' ? (
+          <SecretsTab project={row.id} />
         ) : (
           <dl className={styles.facts}>
             <dt className={styles.term}>main</dt>

@@ -26,6 +26,7 @@ import {
   worldWith,
 } from './fixtures';
 import { askReason } from '../session/cards/decision';
+import { secretStoreOf } from './fakeServer';
 import { faultKey } from './operations';
 import { mockupWorld } from './mockupWorld';
 import { busyDesk } from './busyDesk';
@@ -747,10 +748,36 @@ function asks(): Seed {
       summary: makeLoginAttention().summary,
       prompt: makeLoginDetail({ expiresAt: T(13) }),
     }),
+    // A start the locked Secret store refused: the server's prompt, on no agent.
+    raise('secret_unlock', {
+      agentId: null,
+      taskId: null,
+      summary: 'Unlock the secret store to start northwind/delta',
+      prompt: {
+        kind: 'secret_unlock',
+        starts: [
+          {
+            worktreeId: 'northwind-delta',
+            project: 'northwind',
+            nato: 'delta',
+            action: 'start',
+            service: null,
+          },
+        ],
+      },
+    }),
   ];
+  world.secretStore = { ...secretStoreOf(world), locked: true };
   for (const a of raised) world.attention[a.id] = a;
   world.agents['e5b1d8c3'] = { ...world.agents['e5b1d8c3']!, state: 'exited', exitCode: 1 };
-  world.worktrees['northwind-delta']!.prState = 'ci-failed';
+  const delta = world.worktrees['northwind-delta']!;
+  delta.prState = 'ci-failed';
+  // The start waits on the store, and on a Secret no one has set.
+  delta.env = {
+    state: delta.env?.state ?? 'stopped',
+    services: delta.env?.services ?? [],
+    secrets: [{ name: 'STRIPE_KEY', services: ['web'], optional: false }],
+  };
   return seed;
 }
 
@@ -1541,7 +1568,7 @@ export const SCENARIOS = {
     screen: at({ card: { kind: 'task', id: 'NORT-12' }, panel: changesTab('northwind-delta') }),
   },
   asks: {
-    about: 'Each ask: permission, question, plan review, and the four server items.',
+    about: 'Each ask: permission, question, plan review, and the five server items.',
     build: asks,
     screen: at({ panel: sessionTab(ASK_AGENT) }),
   },

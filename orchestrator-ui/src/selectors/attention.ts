@@ -3,14 +3,16 @@ import type { GraphNode } from './graph';
 
 // `_RANK` in the server's `waiting.py` matches.
 const RANK: Partial<Record<AttentionKind, number>> = {
-  login: 0,
-  plan_review: 1,
-  document_review: 2,
-  question: 3,
-  permission: 4,
+  secret_unlock: 0,
+  login: 1,
+  plan_review: 2,
+  document_review: 3,
+  question: 4,
+  permission: 5,
 };
-const rank = (kind: AttentionKind) => RANK[kind] ?? 5;
-const byRank = (a: Attention, b: Attention) =>
+const rank = (kind: AttentionKind) => RANK[kind] ?? 6;
+/** `a` before `b`: by kind, then oldest first. */
+export const byRank = (a: Attention, b: Attention) =>
   rank(a.kind) - rank(b.kind) || a.raisedAt.localeCompare(b.raisedAt);
 
 /**

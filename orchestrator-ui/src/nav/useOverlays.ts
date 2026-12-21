@@ -110,6 +110,17 @@ export function useAbout() {
   };
 }
 
+/** The prompt dialog, which the location's `prompt` opens over any view. A close goes back. */
+export function usePromptDialog() {
+  const { prompt } = useLoc();
+  const go = useGo();
+  return {
+    promptId: prompt,
+    open: (promptId: string) => go({ prompt: promptId }),
+    close: () => go({ prompt: null }, { close: true }),
+  };
+}
+
 /** The Add project dialog, which the location's `add` opens. A close goes back. */
 export function useAddProjectDialog() {
   const { addProject } = useLoc();

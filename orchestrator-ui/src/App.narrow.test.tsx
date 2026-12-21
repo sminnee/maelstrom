@@ -137,7 +137,8 @@ describe('the narrow layout', () => {
     it('makes the first Review the one primary button, and opens the document the wait is on', async () => {
       const user = userEvent.setup();
       const { router } = await renderApp({ viewport: 'narrow', scenario: 'asks', url: '/needs' });
-      expect(groups()).toEqual(['Attention items']);
+      // The scenario's Unlock prompt has no owner agent: it draws in its own group.
+      expect(groups()).toEqual(['Server prompts', 'Attention items']);
       // NORT-9 holds a login, which ranks first.
       expect(ids('Attention items')).toEqual(['NORT-9', 'NORT-7', 'MAEL-52']);
       const lead = (id: string) =>

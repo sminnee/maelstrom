@@ -7,13 +7,15 @@ import { useAppStore } from '../store/store';
 import { cardOf, useCard } from '../nav/useCard';
 import { useLoc } from '../nav/useNav';
 import { useOpenCard } from '../nav/useOpenCard';
+import { usePromptDialog } from '../nav/useOverlays';
 import { useWaits } from './useWaits';
 import { Tag } from '../ui/Tag';
 import styles from './AttentionChip.module.css';
 
 /**
  * The attention tag of the top bar: "N needs you", for the attention items and the
- * unanswered agents on the desk. Hidden at 0. A click opens the next node that needs the
+ * unanswered agents on the desk, and the **Server prompts** with no owner agent. Hidden at 0. A
+ * click opens the first such prompt in the prompt dialog, then the next node that needs the
  * user: the asks first, then the unanswered. The desk moves its view to the node it opens.
  * `bounce` is the id of the item an attention toast shows now: each new id bounces the tag.
  */
@@ -24,10 +26,15 @@ export function AttentionChip({ bounce }: { bounce?: string | undefined }) {
   const { expandedNodeId } = useCard();
   const narrow = useLayoutMode() === 'narrow';
   const openCard = useOpenCard();
-  const { nodes, count } = useWaits();
+  const { nodes, prompts, count } = useWaits();
+  const promptDialog = usePromptDialog();
   if (count === 0) return null;
 
   const onClick = () => {
+    if (prompts[0] && !promptDialog.promptId) {
+      promptDialog.open(prompts[0].id);
+      return;
+    }
     const current = narrow
       ? expandedNodeId
       : (expandedNodeId ?? focusedTaskId(world, tabs, panel?.key ?? null));
