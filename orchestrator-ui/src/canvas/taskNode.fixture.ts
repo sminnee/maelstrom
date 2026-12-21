@@ -267,3 +267,38 @@ export const withComms: { label: string; node: GraphNode }[] = [
   label,
   node: node({ id: `MAEL-40-${comms.length}`, task: task({ comms }) }),
 }));
+
+/** A service row of a worktree's environment. */
+const service = (name: string, url = '') => ({ name, optional: false, running: true, url });
+
+/** Node cards with both lozenges in the footer, and one with no footer. */
+export const withFooter: { label: string; node: GraphNode }[] = [
+  {
+    label: 'two services, a running gate',
+    node: node({
+      id: 'MAEL-50-1',
+      worktree: worktree({
+        env: {
+          state: 'running',
+          services: [
+            service('web', 'http://localhost:3320'),
+            service('api'),
+            { ...service('ladle'), running: false },
+          ],
+        },
+        gate: { jobId: '41', state: 'running', gate: 'web', queuePosition: null },
+      }),
+    }),
+  },
+  {
+    label: 'one service, a queued gate',
+    node: node({
+      id: 'MAEL-50-2',
+      worktree: worktree({
+        env: { state: 'partial', services: [service('web', 'http://localhost:3330')] },
+        gate: { jobId: '43', state: 'queued', gate: null, queuePosition: 2 },
+      }),
+    }),
+  },
+  { label: 'nothing runs', node: node({ id: 'MAEL-50-3' }) },
+];

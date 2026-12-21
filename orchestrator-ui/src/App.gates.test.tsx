@@ -93,8 +93,16 @@ describe('the gate lozenge', () => {
     await renderApp();
     // The chain on `feat/orders` shares the worktree, so each of its nodes shows the job.
     for (const chip of await screen.findAllByRole('button', { name })) {
-      expect(chip).toHaveTextContent('test');
+      expect(chip).toHaveTextContent('gate');
+      expect(chip.closest('[data-testid="node-footer"]')).not.toBeNull();
     }
+  });
+
+  it('reads "queued" on a node card while the job waits', async () => {
+    await renderApp({ scenario: 'every-state' });
+    const title = await screen.findByText('Subagents working');
+    const card = title.closest<HTMLElement>('[data-task-id]')!;
+    expect(within(card).getByTestId('node-footer')).toHaveTextContent(/queued$/);
   });
 
   it('opens the gate jobs on its job', async () => {

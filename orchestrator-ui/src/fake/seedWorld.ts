@@ -347,6 +347,14 @@ export function seedWorld(): Seed {
       // Each worktree gate matches a seeded gate job below. Both sit on agents
       // with an open ask, which outranks the gate.
       gate: { jobId: '41', state: 'running', gate: 'web', queuePosition: null },
+      // Running beside its gate, so the node card footer shows both lozenges.
+      env: {
+        state: 'running',
+        services: [
+          { name: 'web', optional: false, running: true, url: 'http://localhost:4110' },
+          { name: 'api', optional: false, running: true, url: '' },
+        ],
+      },
     }),
     worktree('maelstrom', 'bravo', {
       branch: 'feat/task-index',

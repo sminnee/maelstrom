@@ -724,6 +724,12 @@ most one per worktree, and none once every process is dead. This is the only mea
 as a noun; a set of shell variables is a *service environment*.
 _Avoid_: Env (as a standalone noun for the running services)
 
+**Dev env lozenge**:
+The pill that says the **Environment** of a node's worktree runs: "dev env", with the count of
+running services when more than one runs. It is in the footer of a node card, at the left. On the
+graph, a click opens the dev env tab of the first web-facing service.
+_Avoid_: Service lozenge, env badge
+
 **Service**:
 One process maelstrom spawns for a worktree, declared in `.maelstrom.yaml`. A service that
 declares an `engine` is a container service; every other service is a command service.
@@ -849,7 +855,8 @@ _Avoid_: gate run (for the job)
 
 **Gate lozenge**:
 The pill on a node whose worktree has a **Gate job**. It names the gate that runs now, or the
-job's place in the queue: `queued 2`. A click opens the Gate jobs dialog on that job.
+job's place in the queue: `queued 2`. In the footer of a node card it says only "gate" or
+"queued", at the right. A click opens the Gate jobs dialog on that job.
 _Avoid_: gate badge, gate chip
 
 **Gate watch**:
