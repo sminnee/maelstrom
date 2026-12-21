@@ -50,6 +50,11 @@ class TestModel:
             (DELEGATE, "GET", "/api/task-documents", True),  # doc show
             (DELEGATE, "POST", "/api/task-documents/archive", True),  # doc archive
             (DELEGATE, "GET", "/api/operations", True),  # git merge waits
+            (DELEGATE, "POST", "/api/comms", True),  # comms new
+            (DELEGATE, "PUT", "/api/wiki/dev-patterns/linting", True),  # wiki update
+            # A comm's updates are not a `mael` command:
+            (DELEGATE, "POST", "/api/comms/updates", False),
+            (DELEGATE, "PATCH", "/api/comms/c1/updates/u1", False),
             # and nothing else:
             (DELEGATE, "POST", "/api/operations/op1", False),
             (DELEGATE, "GET", "/api/agents", False),

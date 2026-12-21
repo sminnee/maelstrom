@@ -350,8 +350,8 @@ calls `POST /api/terminals` on the client's host, or opens the terminal itself. 
 
 ## The CLI's two targets
 
-A delegated agent's `mael` sends task commands to its parent, through `MAEL_PARENT_URL`, and
-everything else to its own server. On a host with `parent:` in its config, a shell and a direct
+A delegated agent's `mael` sends task, comm and wiki commands to its parent, through
+`MAEL_PARENT_URL`, and everything else to its own server. On a host with `parent:` in its config, a shell and a direct
 agent do the same, with the parent's Host key. A launch from such a host names the host, so its
 agent runs there. A command that still uses the local state database refuses.
 See [cli-over-api.md](cli-over-api.md#the-two-targets).
@@ -404,8 +404,9 @@ the parent merges. The agent gets the key as `MAEL_PARENT_KEY`, and its `mael` s
 `MAEL_PARENT_URL`. A dev service that the agent starts does not get it. The remote host holds no
 key for the parent beyond the keys of its launches.
 
-**A delegate key opens only the task routes:** each `/api/tasks` and `/api/task-documents`
-route, and `GET` of `/api/operations`.
+**A delegate key opens only the routes of the agent's own `mael` commands:** each `/api/tasks`,
+`/api/task-documents`, `/api/comms` and `/api/wiki` route, and `GET` of `/api/operations`. The
+routes of a comm's updates are shut: no `mael` command writes an update.
 
 **The parent revokes a key when its work ends.** Each key names the agent its launch started.
 

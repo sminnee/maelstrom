@@ -112,8 +112,8 @@ def sign_in_expiry(now: datetime) -> str:
 
 
 #: The route families a **Delegated agent**'s ``mael`` calls on its parent:
-#: its task commands, and ``mael doc``.
-_DELEGATE_PREFIXES = ("/api/tasks", "/api/task-documents")
+#: its task commands, ``mael doc``, ``mael comms`` and ``mael wiki``.
+_DELEGATE_PREFIXES = ("/api/tasks", "/api/task-documents", "/api/comms", "/api/wiki")
 
 
 def scope_permits(scope: Scope, method: str, path: str) -> bool:
@@ -123,7 +123,8 @@ def scope_permits(scope: Scope, method: str, path: str) -> bool:
     # A delegated agent works on its task on the parent, and waits on the
     # operations its task commands start. See remote-hosts.md, "Auth".
     if any(path == p or path.startswith(f"{p}/") for p in _DELEGATE_PREFIXES):
-        return True
+        # A comm's updates go to its recipients. No `mael` command writes them.
+        return not (path.startswith("/api/comms/") and "updates" in path.split("/"))
     return method == "GET" and (
         path == "/api/operations" or path.startswith("/api/operations/")
     )
