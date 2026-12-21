@@ -29,6 +29,7 @@ from mael_domain.context import (
 from mael_domain.dev_cert import DevCertError, cert_paths, ensure_dev_cert
 from mael_domain.env import load_env_state, stop_env
 from mael_domain.env_store import JsonEnvStore
+from mael_domain.secret_store import secrets_dir
 from mael_domain.shared_dir import get_shared_dir
 from mael_domain.state_db.migrate import migrate_state_db
 from mael_domain.worktree_model import MAIN_WORKTREE_FOLDER
@@ -201,7 +202,8 @@ class Setup:
     #: The PATH the units carry, from the caller.
     inherited_path: str = field(default_factory=lambda: os.environ.get("PATH", ""))
     stop_main_services: Callable[[Echo], None] = _stop_main_services
-    integrate: Callable[[], list[str]] = install_claude_integration
+    #: Takes the production **Secret store**'s folder.
+    integrate: Callable[[Path], list[str]] = install_claude_integration
     #: ``None`` runs :meth:`plugins`' setup.
     install_plugins: Callable[[], list[str]] | None = None
     harden: Callable[[], list[str]] = harden_global_config
@@ -221,7 +223,7 @@ class Setup:
         self.migrate()
         self.echo("Updating Claude Code integration...")
         for msg in [
-            *self.integrate(),
+            *self.integrate(secrets_dir(self.prod.state)),
             *(self.install_plugins or self.plugins().setup)(),
             *self.harden(),
         ]:
