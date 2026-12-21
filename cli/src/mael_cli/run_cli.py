@@ -6,12 +6,12 @@ replaces this process, so it keeps the caller's terminal, signals and input.
 """
 
 import base64
-import os
 import sys
 from urllib.parse import quote
 
 import click
 
+from mael_common.shell import exec_cmd
 from mael_domain.context import resolve_context
 from mael_domain.scripts import ScriptError, find_script, prepare_script
 from mael_domain.worktree_model import get_worktree_folder_name
@@ -48,8 +48,7 @@ def run(name: str, args: tuple[str, ...], **target: str | None) -> None:
     if prepared is None:
         sys.exit(_run_on_server(ctx.project, ctx.worktree, name, args))
     try:
-        os.chdir(prepared.cwd)
-        os.execvpe(prepared.argv[0], prepared.argv, prepared.env)
+        exec_cmd(prepared, quiet=True)
     except OSError as exc:
         raise click.ClickException(f"Cannot run {name}: {exc}") from exc
 

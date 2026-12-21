@@ -1,11 +1,11 @@
 """``prepare_script``: a Script's name and arguments, as the process to start."""
 
 import os
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from mael_common.shell import Command, Exact, run_cmd
 from mael_domain.scripts import (
     ScriptError,
     UnknownScript,
@@ -59,20 +59,24 @@ def prepare(worktree, name, args=(), *, found=(Path("/pkg/api"),), **kw):
     return prepare_script(worktree, "northwind", name, args, **kw)
 
 
+def env_of(command: Command) -> dict[str, str]:
+    """A script's whole environment."""
+    assert isinstance(command.env, Exact)
+    return command.env.vars
+
+
 def test_a_shell_script_gets_each_argument_unchanged(worktree):
     prepared = prepare(worktree, "show", AWKWARD)
 
-    ran = subprocess.run(
-        prepared.argv, cwd=prepared.cwd, env=prepared.env, capture_output=True
-    )
+    ran = run_cmd(prepared, quiet=True)
 
-    assert ran.stdout.decode().split("\n") == ["fixed", *AWKWARD, ""]
+    assert ran.stdout.split("\n") == ["fixed", *AWKWARD, ""]
 
 
 def test_a_shell_script_can_end_in_a_compound_command(worktree):
-    argv = prepare(worktree, "loop").argv
+    ran = run_cmd(prepare(worktree, "loop"), quiet=True)
 
-    assert subprocess.run(argv, capture_output=True).stdout == b"a\nb\n"
+    assert ran.stdout == "a\nb\n"
 
 
 @pytest.mark.parametrize(
@@ -87,8 +91,7 @@ def test_a_shell_script_can_end_in_a_compound_command(worktree):
 def test_a_package_script_runs_by_its_tool(worktree, name, command, folder):
     prepared = prepare(worktree, name, AWKWARD)
 
-    assert prepared.argv == [*command, *AWKWARD]
-    assert prepared.cwd == (folder or worktree)
+    assert (prepared.argv, prepared.cwd) == ([*command, *AWKWARD], folder or worktree)
 
 
 def test_a_script_gets_the_env_values_and_its_own_secrets_only(worktree, monkeypatch):
@@ -99,12 +102,12 @@ def test_a_script_gets_the_env_values_and_its_own_secrets_only(worktree, monkeyp
         asked.append((list(names), project))
         return {"API_KEY": "from-the-store"}
 
-    env = prepare(worktree, "keyed", secrets=resolve).env
+    env = env_of(prepare(worktree, "keyed", secrets=resolve))
 
     assert asked == [(["API_KEY"], "northwind")]
     assert (env["REGION"], env["API_KEY"]) == ("eu", "from-the-store")
     assert "DB_PASSWORD" not in env
-    assert "API_KEY" not in prepare(worktree, "show").env
+    assert "API_KEY" not in env_of(prepare(worktree, "show"))
 
 
 def test_a_package_lookup_gets_no_secret(worktree):

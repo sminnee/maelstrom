@@ -22,7 +22,8 @@ from typing import Any
 
 from aiohttp import web
 
-from mael_domain.scripts import PreparedScript, ScriptError, prepare_script
+from mael_common.shell import Command, process_of
+from mael_domain.scripts import ScriptError, prepare_script
 from mael_domain.secrets import SecretError, SecretVault, StoreLocked
 
 from .audit import audit_note
@@ -74,7 +75,7 @@ def add_script_routes(
                     f"The orchestrator server's {worktree_id} is a worktree of "
                     f"{worktree['project']}, not of {project}."
                 )
-            prepared = await asyncio.to_thread(
+            command = await asyncio.to_thread(
                 prepare_script,
                 Path(worktree["path"]),
                 project,
@@ -83,7 +84,7 @@ def add_script_routes(
                 secrets=vault.resolve,
                 server=True,
             )
-            async with _running(prepared, timing, stops) as lines:
+            async with _running(command, timing, stops) as lines:
                 return await _reply(request, lines, timing.ping_secs)
         except StoreLocked as exc:
             return error_response("secret_store_locked", str(exc))
@@ -137,7 +138,7 @@ async def _reply(
 
 @asynccontextmanager
 async def _running(
-    prepared: PreparedScript, timing: ScriptTiming, stops: set[asyncio.Task[None]]
+    command: Command, timing: ScriptTiming, stops: set[asyncio.Task[None]]
 ) -> AsyncIterator[_Lines]:
     """The script, running for the length of the block, as the lines it makes.
 
@@ -147,12 +148,13 @@ async def _running(
         ScriptError: The process does not start.
     """
     lines: _Lines = asyncio.Queue(_WAITING_LINES)
+    argv, cwd, env = process_of(command)
     with _pipe() as (out, out_end), _pipe() as (err, err_end):
         try:
             process = await subprocess.create_subprocess_exec(
-                *prepared.argv,
-                cwd=prepared.cwd,
-                env=prepared.env,
+                *argv,
+                cwd=cwd,
+                env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=out_end,
                 stderr=err_end,
@@ -160,11 +162,11 @@ async def _running(
                 start_new_session=True,
             )
         except OSError as exc:
-            raise ScriptError(f"Cannot start {prepared.argv[0]}: {exc}") from exc
+            raise ScriptError(f"Cannot start {argv[0]}: {exc}") from exc
         except ValueError as exc:
             # Not its text: the bad character can be in a secret.
             raise ScriptError(
-                f"Cannot start {prepared.argv[0]}: an argument, a .env value or a "
+                f"Cannot start {argv[0]}: an argument, a .env value or a "
                 "secret has a character that a process cannot take, such as NUL."
             ) from exc
         finally:

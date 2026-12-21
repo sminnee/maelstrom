@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
@@ -172,8 +173,10 @@ def _parse_service(name: str, data: dict) -> ServiceDef:
     return svc
 
 
-ScriptType = Literal["shell", "pnpm", "uv"]
-SCRIPT_TYPES: tuple[ScriptType, ...] = ("shell", "pnpm", "uv")
+class ScriptType(StrEnum):
+    SHELL = "shell"
+    PNPM = "pnpm"
+    UV = "uv"
 
 
 @dataclass(frozen=True)
@@ -185,7 +188,7 @@ class ScriptDef:
     """
 
     name: str
-    type: ScriptType = "shell"
+    type: ScriptType = ScriptType.SHELL
     cmd: str = ""
     package: str | None = None
     # The Secret names this script gets. See "Declared secret".
@@ -205,14 +208,16 @@ def _parse_script(name: object, data: object) -> ScriptDef:
     if not isinstance(data, dict):
         raise ValueError(f"{owner}: definition must be a mapping")
 
-    script_type = data.get("type", "shell")
-    if script_type not in SCRIPT_TYPES:
+    raw_type = data.get("type", ScriptType.SHELL)
+    try:
+        script_type = ScriptType(raw_type)
+    except ValueError:
         raise ValueError(
-            f"{owner}: unknown type {script_type!r} "
-            f"(expected one of {', '.join(SCRIPT_TYPES)})"
-        )
+            f"{owner}: unknown type {raw_type!r} "
+            f"(expected one of {', '.join(ScriptType)})"
+        ) from None
     cmd, package = data.get("cmd"), data.get("package")
-    if script_type == "shell":
+    if script_type == ScriptType.SHELL:
         if not isinstance(cmd, str) or not cmd.strip():
             raise ValueError(f"{owner}: a shell script requires 'cmd'")
         if package is not None:
