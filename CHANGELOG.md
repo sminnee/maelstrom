@@ -12,6 +12,10 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Security
 
+- **`mael self setup` denies Claude Code's file tools the Secret store's folder.** It adds
+  `Read` and `Edit` deny rules for `~/.maelstrom/state/secrets/` to `~/.claude/settings.json`.
+  Run `mael self update` to write them.
+
 - **The `web` and `ladle` services of a maelstrom checkout use a Vite that fixes
   CVE-2026-140097.** Before, anyone who could reach a running dev server could run code on its
   host. `web` uses Vite 7.3.8, and `ladle` uses 6.4.6. After the upgrade, run
@@ -35,6 +39,13 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Added
 
+- **The UI unlocks the Secret store.** A start on a locked store raises an **Unlock prompt** in
+  Needs you, in the attention tag and as a push. **Unlock and start** unlocks the store and
+  runs each waiting start. The prompt creates the store when there is none.
+- **A Secrets tab in the Project dialog.** It lists, sets, replaces and removes the project's
+  and the global Secrets. **Reveal** shows one value after a passkey prompt for that Secret.
+- **A worktree names its Missing secrets**, with a link to the Secrets tab.
+- **Push settings offer "Secret store unlocks".**
 - **The site serves the guide, the reference and the changelog.** Each doc in `docs/guide/` and
   `docs/reference/` renders at `/guide/<name>/` or `/reference/<name>/`, and `CHANGELOG.md` at
   `/changelog/`. Each page has a side list, an outline, and previous and next links.

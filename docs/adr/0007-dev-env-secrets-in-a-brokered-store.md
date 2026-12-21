@@ -1,7 +1,7 @@
 # Dev-env secrets live in a brokered Secret store
 
 Status: accepted, 2026-11-28
-Rollout: partial, 2 of 5
+Rollout: partial, 3 of 5
 
 A project's secrets leave the `.env` files. Each **Secret** has one encrypted copy, in the
 **Secret store** under the notebook root. A Service or a **Script** names the secrets it needs in
@@ -60,6 +60,29 @@ A Script makes this one step shorter: an agent can declare a Script that prints 
 An agent also holds the Host key. With it, the agent can replace or remove a Secret while the
 store is unlocked. It cannot read one.
 
+An agent can also **Reveal** a value. It holds the Host key, so it can register a software
+passkey and admit it with `mael auth verify`. This is no worse than a change to a Service that
+prints the value. Each reveal is in the audit log, and `mael auth list` shows each passkey.
+
+`mael self setup` writes two deny rules, Read and Edit below the store's folder, to Claude Code's
+user settings. What they stop depends on Claude Code's sandbox:
+
+- **Sandbox off**, its default: the rules stop the Read and Edit tools, and the commands that
+  Claude Code recognises, such as `cat`. A script still reads the encrypted files. It gets no
+  value, but it can guess the passphrase offline: a long passphrase is the defence.
+- **Sandbox on**: Claude Code merges the rules into the sandbox, so a script cannot read the
+  files. On Linux, bubblewrap's `--unshare-pid` hides the other processes, so
+  `/proc/<pid>/environ` of a Service is out of reach. On macOS the sandbox profile probably
+  allows that read.
+- **Not covered**: a command that runs outside the sandbox, such as `mael task`; a Codex agent,
+  which does not read Claude Code's settings; and `docker inspect`, which shows a container
+  Service's environment to anyone who can reach Docker.
+
+There is no redaction of values in logs or transcripts. A Service writes its own log file, so an
+agent reads the file, and a mask in a viewer hides the leak from the user alone. By the time a
+value is in a transcript, the model has it. After a restart, the locked server does not know the
+values to mask.
+
 This design stops the common paths: `cat .env`, `env`, a transcript that quotes a file, and a
 prompt injection that sends `.env` out. It does not stop a deliberate attack through a Service.
 Only a credential proxy does. Grants limit the damage for the secrets that matter most.
@@ -70,7 +93,8 @@ Only a credential proxy does. Grants limit the damage for the secrets that matte
   the store before an environment or a Script that declares secrets can start. The restart also
   ends each Script that the server runs.
 - A lost passphrase loses the store. The user sets each Secret again.
-- Each host has its own store. A Remote host does not get a copy.
+- Each host has its own store. A Remote host does not get a copy. Its Unlock prompt has no agent,
+  so the parent server does not show it: the user unlocks that store on its own host.
 - The store of a dev orchestrator is under its own notebook root, so it never opens the production
   store.
 
@@ -82,8 +106,8 @@ orchestrator server.
 - [x] The Secret store in the orchestrator server, and `mael secret unlock`, `set`, `list`, `rm`
 - [x] Services declare their secrets, and each gets its values at start from the server. `mael secret import` moves
       values out of the project `.env`.
-- [ ] The UI unlocks the store, shows missing secrets, and reveals a value after a Passkey
-      sign-in. Sandbox deny rules cover the store's files.
+- [x] The UI unlocks the store, shows missing secrets, and reveals a value after a Passkey
+      prompt. Sandbox deny rules cover the store's files.
 - [ ] Maelstrom's own credentials move into the store: the integration keys, the Orchestrator
       token, the Host keys and the Agent token.
 - [ ] Grants: a Secret whose value comes from a handshake script, with an approval that ends

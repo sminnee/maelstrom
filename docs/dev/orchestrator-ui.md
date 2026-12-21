@@ -1088,12 +1088,42 @@ under a document, where the context becomes a control and the prompt loses its o
 in `ui.later`, and the session foot then shows the composer under one waits row with Review. The
 `block` card ignores `ui.later`, because an expanded node is where the user goes to answer.
 
-A **Login prompt** is not a Decision. `session/cards/LoginPrompt.tsx` draws one for each open
-`login` item, from the item's `login` field: `selectors/logins.ts` selects them. The expanded
-node and the Needs you card draw the node's items. The session foot draws the agent's items above
-the composer, which stays. The code is in the mono face at `--text-title`, with a `CopyButton`
-and an `ExternalLink`. The prompt leaves when the server clears the item. The stage tools treat a `login` item as they treat `ci_failed`: it names no
-stage.
+A **Server prompt** is not a Decision. `prompts/PromptCard.tsx` draws one from the item's
+`prompt` field, by its kind, and `PromptCards` draws each open prompt of a list:
+`selectors/prompts.ts` selects them. The expanded node and the Needs you card draw the node's
+prompts. The session foot draws the agent's prompts above the composer, which stays. A prompt
+leaves when the server clears the item. The stage tools treat a prompt as they treat
+`ci_failed`: it names no stage.
+
+- **A Login prompt** (`prompts/LoginPrompt.tsx`) shows the code in the mono face at
+  `--text-title`, with a `CopyButton` and an `ExternalLink`.
+- **An Unlock prompt** (`secrets/UnlockPrompt.tsx`) lists each waiting start and draws
+  `UnlockForm`. "Unlock and start" unlocks, then sends each start again through
+  `useEnvWorktree`. With no store, the form asks for the passphrase twice and creates the store.
+
+A prompt with no owner agent has no node. `freePrompts` selects them, and `useWaits` adds them to
+`count`, so the attention tag and the foot bar count them. Needs you draws them in their own
+"Server prompts" group, above the attention items. The tag's first click opens the first one in
+the prompt dialog (`prompts/PromptDialog.tsx`), which the location's `prompt=<id>` opens over any
+view. `useOpenLink` opens `mael:prompt/<id>` there, so its toast and its push tap reach it too.
+When the prompt clears while the dialog shows it, the dialog closes. A link to a prompt that
+cleared before says "This prompt is closed."
+
+**The Secret store.** The Project dialog's Secrets tab (`secrets/SecretsTab.tsx`, `dtab=secrets`)
+lists the project's and the global Secrets, and the **Missing secrets** of the project's
+worktrees. It sets, replaces, removes after a `ConfirmButton`, and reveals with `RevealButton`.
+A locked store shows `UnlockForm` first. On the narrow layout each row puts its actions on a
+line below the name. `WorktreeSection` draws `MissingSecrets`, which links to
+the tab. `selectors/secrets.ts` works the missing names out from the worktree row's
+`env.secrets` and `GET /api/secrets`, which works on a locked store. The secrets queries
+(`api/secrets.ts`) refetch on mount, on focus, after each change made here, and when an Unlock
+prompt opens or clears. No change notice names a Secret.
+
+A passphrase, a typed value and a revealed value stay in component state. `useSecretActions`
+gives plain calls, not mutations, because a mutation keeps its variables and its result in the
+query client. No value goes to the URL, local storage, the held-text store or a perf record.
+Each field has `autocomplete="off"`, and a value field is masked. A revealed value hides after
+30 seconds.
 
 A prompt reads one of three ways: open, answered, or stale — see `CONTEXT.md`, "Stale prompt". A
 question has a fourth, declined, which reads as answered: it takes the same wash, and the
