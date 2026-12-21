@@ -259,6 +259,11 @@ class OperationRunner:
         )
         return id
 
+    async def free(self, key: str) -> None:
+        """Wait until no operation holds ``key``."""
+        while (running := self._busy.get(key)) is not None:
+            await asyncio.wait({self._tasks[running]})
+
     async def _run(self, id: str, plan: OperationPlan, hook: OperationHook) -> None:
         try:
             try:

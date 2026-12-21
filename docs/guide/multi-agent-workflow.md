@@ -344,6 +344,10 @@ Close syncs, checks the worktree is clean, and resets to main. It keeps the fold
 name and the ports, so the next `mael add` recycles the slot. See
 [worktrees.md](worktrees.md).
 
+The services usually stop before that: when the worktree's last live card is done, cancelled or
+taken off the desk. See
+[When an environment stops](dev-environments.md#when-an-environment-stops).
+
 ## A full day
 
 ```bash

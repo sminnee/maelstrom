@@ -720,9 +720,17 @@ _Avoid_: Link tag, deep link, mention
 
 **Environment**:
 The running services for one worktree. An environment exists only while its services run — at
-most one per worktree, and none once every process is dead. This is the only meaning of "env"
+most one per worktree, and none once every process is dead. It ends at `mael env stop`, at a
+worktree close, or at a **Desk stop**. This is the only meaning of "env"
 as a noun; a set of shell variables is a *service environment*.
 _Avoid_: Env (as a standalone noun for the running services)
+
+**Desk stop**:
+The stop the orchestrator makes on a worktree's **Environment** when the worktree loses its last
+**Live card**. It is an ordinary environment **Operation**, and its words start "Desk stop:".
+`_main`, a build worktree and a remote host's worktree get none. An environment the user starts
+in a worktree with no live card runs on.
+_Avoid_: Auto-stop, reap, garbage collection
 
 **Dev env lozenge**:
 The pill that says the **Environment** of a node's worktree runs: "dev env", with the count of
@@ -1333,6 +1341,14 @@ task stays on the desk whatever its status. A task joins the desk by **On desk**
 one desk today, and one per user later.
 _Avoid_: Workspace, board, pinned
 
+**Live card**:
+A desk entry whose work still needs its worktree's **Environment**: a free agent's entry, or the
+entry of a task that is not done or cancelled. It counts for the worktree its agent runs in, else
+for the open worktree of its branch. The entry of an ended task stays on the desk, and is not live.
+An agent that is **Off desk** has no live card. A **Holder** is a different thing: it keeps the
+worktree open.
+_Avoid_: Active card, pinned card
+
 **On desk**:
 Putting a task on the desk. A button says "On desk"; a label that joins it to another act uses
 the verb form, "put on desk". The task list row, its bulk bar and the node card's follows rows
@@ -1343,7 +1359,8 @@ or `load-many` asked for it.
 _Avoid_: Add to desk, pin
 
 **Off desk**:
-Taking a node off the desk. Off desk never stops an agent; **stop** does, and the node card
+Taking a node off the desk. Off desk never stops an agent; **stop** does. It can stop the
+worktree's services: see **Desk stop**. The node card
 offers both in one control, behind its **Dismiss** button — see `docs/dev/orchestrator-ui.md`. A
 menu item or a list button says "Off desk"; a label that joins it to another act uses the verb
 form, "take off desk", as in "…and take off desk" after Terminate.
@@ -1353,7 +1370,7 @@ _Avoid_: Remove from desk, Hide, archive
 The usual end of work on a node: **stop** its agent, take it **off desk**, and close its
 worktree when it can close and the node is its last **Holder**. It is the button of the
 node card's end-of-work control. The server runs it as one `dismiss` **Operation**. Its chain is
-`terminate` (stop the agent, then off desk) or a worktree end — `close`, `shelve`, `trash` or
+`terminate` (stop the agent, then off desk, which can cause a **Desk stop**) or a worktree end — `close`, `shelve`, `trash` or
 `delete` — then off desk. A close refuses a dirty tree or unmerged commits, so Dismiss is
 **Refused** on a branch whose PR is not merged yet, and the node stays on the desk. A Dismiss
 from the UI closes the node's session and document tabs, and on a worktree end every tab of the

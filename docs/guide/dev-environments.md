@@ -190,6 +190,32 @@ position instead.
 
 `mael env status` tags a stopped service `(optional)` or `(shared)` to match its declaration.
 
+## When an environment stops
+
+An environment runs until one of these:
+
+- You run `mael env stop`, or stop it in the orchestrator.
+- The worktree closes.
+- The worktree loses its last live card. This is the **Desk stop**.
+
+A live card is the card of a free agent, or of a task that is not done or cancelled. So three
+things can cause a Desk stop: you take the card Off desk, you Dismiss it, or its task moves to done
+or cancelled. When two live cards share a worktree, the environment runs until the second one goes.
+Off desk does not stop the agent, so an agent that works on off the desk loses its services.
+A task with post-merge work is not done at the merge, so its services run until that work ends.
+
+The console shows the stop as "Desk stop: stopped the environment of alpha". It stops the optional
+services too. A shared service runs on while another worktree uses it.
+
+A Desk stop follows a change on the desk, so it never stops these:
+
+- **An environment you start by hand in a worktree with no live card.** It runs until you stop it. To
+  use the services after a task ends, run `mael env start` again.
+- **The environment of `_main`**, or of a build worktree.
+- **An environment on a remote host.**
+
+The orchestrator server makes the stop. A card that goes while the server is down causes none.
+
 ## The environment in the orchestrator
 
 A node card shows a blue "dev env" pill while services run in its worktree, with their count when
