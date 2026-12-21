@@ -1,7 +1,6 @@
-import type { Attention, LoginDetail } from '../../protocol/attention';
-import { loginItems } from '../../selectors/logins';
-import { ExternalLink } from '../../shell/ExternalLink';
-import { CopyButton } from '../../ui/CopyButton';
+import type { LoginDetail } from '../protocol/attention';
+import { ExternalLink } from '../shell/ExternalLink';
+import { CopyButton } from '../ui/CopyButton';
 import styles from './LoginPrompt.module.css';
 
 /** The time of day `iso` names, as hours and minutes. */
@@ -48,18 +47,5 @@ export function LoginPrompt({ login }: { login: LoginDetail }) {
       )}
       <p className={styles.expires}>The code expires at {timeOfDay(login.expiresAt)}.</p>
     </div>
-  );
-}
-
-/** Each open Login prompt of `items`, or nothing. */
-export function LoginPrompts({ items }: { items: readonly Attention[] }) {
-  const logins = loginItems(items);
-  if (logins.length === 0) return null;
-  return (
-    <>
-      {logins.map((item) => (
-        <LoginPrompt key={item.id} login={item.login} />
-      ))}
-    </>
   );
 }

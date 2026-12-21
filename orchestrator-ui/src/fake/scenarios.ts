@@ -18,6 +18,7 @@ import {
   makeAttention,
   makeDocument,
   makeLoginAttention,
+  makeLoginDetail,
   makeProject,
   makeTask,
   makeWorktree,
@@ -744,7 +745,7 @@ function asks(): Seed {
     raise('ci_failed', { agentId: null, taskId: 'NORT-12', summary: 'CI failed on PR #118' }),
     raise('login', {
       summary: makeLoginAttention().summary,
-      login: { ...makeLoginAttention().login!, expiresAt: T(13) },
+      prompt: makeLoginDetail({ expiresAt: T(13) }),
     }),
   ];
   for (const a of raised) world.attention[a.id] = a;

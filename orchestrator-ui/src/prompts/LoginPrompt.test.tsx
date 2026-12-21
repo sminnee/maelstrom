@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { makeAttention, makeLoginAttention } from '../../fake/fixtures';
-import { LoginPrompt, LoginPrompts } from './LoginPrompt';
+import { makeAttention, makeLoginAttention, makeLoginDetail } from '../fake/fixtures';
+import { LoginPrompt } from './LoginPrompt';
+import { PromptCards } from './PromptCard';
 
-const item = makeLoginAttention();
+const login = makeLoginDetail();
 
 describe('LoginPrompt', () => {
   it('shows the title, who to log in as, the code, the link and the facts', () => {
-    render(<LoginPrompt login={item.login!} />);
+    render(<LoginPrompt login={login} />);
     const prompt = screen.getByRole('group', { name: 'AWS SSO: example' });
     expect(prompt).toHaveTextContent('Log in as the agent user, in a private browser window');
     expect(screen.getByTestId('login-code')).toHaveTextContent('ABCD-EFGH');
@@ -25,19 +26,19 @@ describe('LoginPrompt', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    render(<LoginPrompt login={item.login!} />);
+    render(<LoginPrompt login={login} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy']);
     await user.click(screen.getByRole('button', { name: 'Copy' }));
     expect(writeText).toHaveBeenCalledWith('ABCD-EFGH');
   });
 });
 
-describe('LoginPrompts', () => {
-  it('draws each open login item, and no cleared one or other kind', () => {
+describe('PromptCards', () => {
+  it('draws each open Server prompt, and no cleared one or other kind', () => {
     render(
-      <LoginPrompts
+      <PromptCards
         items={[
-          item,
+          makeLoginAttention(),
           makeLoginAttention({ id: 'login-2', clearedAt: '2026-09-01T00:05:00Z' }),
           makeAttention({ kind: 'question' }),
         ]}

@@ -708,6 +708,7 @@ class LoginFact(TypedDict):
 class LoginDetail(TypedDict):
     """What a ``login`` **Attention item** shows: see "Login prompt" in CONTEXT.md."""
 
+    kind: Literal["login"]
     title: str
     #: Who to log in as; ``""`` when the project config gives no text.
     loginAs: str
@@ -729,8 +730,8 @@ class Attention(TypedDict):
     summary: str
     raisedAt: str
     clearedAt: str | None
-    #: A ``login`` item's prompt. Only a ``login`` item has it.
-    login: NotRequired[LoginDetail]
+    #: A **Server prompt**'s detail, tagged by its kind. Only a Server prompt has it.
+    prompt: NotRequired[LoginDetail]
 
 
 class WaitingAttention(Attention):

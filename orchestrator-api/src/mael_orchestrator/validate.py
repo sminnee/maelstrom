@@ -29,7 +29,7 @@ from mael_domain.task import (
 from mael_domain.worktree_model import extract_project_name, is_worktree_closable
 
 from .desk import split_desk_id
-from .logins import find_caller, login_refusal
+from .prompts import find_caller, login_refusal
 from .world_build import split_task_key
 
 #: The statuses a move names: each stored status, and the ``done`` verb that

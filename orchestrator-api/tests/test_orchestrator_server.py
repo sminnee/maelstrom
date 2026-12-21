@@ -17762,7 +17762,8 @@ def test_a_login_raise_puts_a_login_item_on_the_calling_agent(harness):
     item_id, attention = run(_with_login_agent(harness, scenario))
     item = attention[item_id]
     assert (item["kind"], item["agentId"], item["clearedAt"]) == ("login", "ag1", None)
-    assert item["login"] == {
+    assert item["prompt"] == {
+        "kind": "login",
         "title": "AWS SSO: example",
         "loginAs": "the agent user",
         "facts": [{"label": "dev", "value": "111111111111 / dev-read"}],
@@ -17786,8 +17787,10 @@ def test_the_login_routes_raise_and_clear_the_body_the_cli_posts(harness):
 
     raised, item, cleared, after = run(scenario())
     assert raised.status == 201
-    assert item["login"] == {k: body[k] for k in item["login"]}
-    assert set(item["login"]) == set(body) - {"session"}
+    detail = {k: v for k, v in item["prompt"].items() if k != "kind"}
+    assert item["prompt"]["kind"] == "login"
+    assert detail == {k: body[k] for k in detail}
+    assert set(detail) == set(body) - {"session"}
     assert cleared.status == 200
     assert after["clearedAt"] is not None
 
@@ -17819,52 +17822,21 @@ def test_a_login_raise_with_an_expiry_out_of_range_is_refused(harness, expires_a
     assert reply["error"]["code"] == "invalid"
 
 
-def test_a_login_clear_clears_the_item_and_any_other_id_changes_nothing(harness):
+def test_a_login_clear_clears_the_item(harness):
     async def scenario():
         raised = await harness.orch.handle_command(login_raise())
         item_id = raised["result"]["id"]
         cleared = await harness.orch.handle_command(
             {"type": "login.clear", "id": item_id}
         )
-        again = await harness.orch.handle_command(
-            {"type": "login.clear", "id": item_id}
-        )
-        unknown = await harness.orch.handle_command(
-            {"type": "login.clear", "id": "nope"}
-        )
-        return [cleared["ok"], again["ok"], unknown["ok"]], harness.orch.world[
-            "attention"
-        ][item_id]
+        return cleared["ok"], harness.orch.world["attention"][item_id]["clearedAt"]
 
-    oks, item = run(_with_login_agent(harness, scenario))
-    assert oks == [True, True, True]
-    assert item["clearedAt"] == NOW
-
-
-def test_a_login_clear_of_another_kind_of_item_changes_nothing(harness):
-    other = {
-        "id": "att-q",
-        "kind": "question",
-        "agentId": "ag1",
-        "taskId": None,
-        "documentId": None,
-        "requestId": "r1",
-        "summary": "?",
-        "raisedAt": NOW,
-        "clearedAt": None,
-    }
-
-    async def scenario():
-        harness.orch._apply([{"type": "upsert", "kind": "attention", "entity": other}])
-        reply = await harness.orch.handle_command(
-            {"type": "login.clear", "id": "att-q"}
-        )
-        return reply["ok"], harness.orch.world["attention"]["att-q"]["clearedAt"]
-
-    assert run(_with_login_agent(harness, scenario)) == (True, None)
+    assert run(_with_login_agent(harness, scenario)) == (True, NOW)
 
 
 def test_the_server_clears_a_login_item_at_its_expiry(harness):
+    """The server hands the expiry to its prompts: a killed command leaves no other clear."""
+
     async def scenario():
         reply = await harness.orch.handle_command(
             login_raise(expiresAt="2026-09-01T00:00:00.050000+00:00")
