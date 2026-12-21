@@ -203,20 +203,20 @@ summary::-webkit-details-marker {
 }
 
 /* A running gate, in the Gate jobs dialog and on a gate lozenge. It throbs in lightness, not
-   hue: amber is kept for attention and blue for affordance. 1.6s is StepMeter's rhythm. The global
+   hue, from the gate tone. 1.6s is StepMeter's rhythm. The global
    reduced-motion rule stops it. */
 [data-throb] {
-  color: var(--ink);
+  color: var(--tone-gate);
   animation: throb 1.6s ease-in-out infinite;
 }
 /* Both ends named: a module's own colour on the element would otherwise be the throb's base. */
 @keyframes throb {
   0%,
   100% {
-    color: var(--ink);
+    color: var(--tone-gate);
   }
   50% {
-    color: var(--slate);
+    color: color-mix(in srgb, var(--tone-gate) 60%, var(--ink));
   }
 }
 

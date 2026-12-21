@@ -104,6 +104,8 @@ both on the same day, so each rule holds in both.
 | `--seal-text`    | `#C2331F`                | `#FF8A75`                | Red text                        |
 | `--lamp-text`    | `#81600F`                | Lamp `#EDB84A`           | Gold text: a PR whose CI works  |
 | `--heather-text` | `#6E4A9E`                | `#C4A8EB`                | Purple text: a merged PR        |
+| `--tone-gate`    | `--lamp-text`            | `--lamp-text`            | A Gate job                      |
+| `--tone-env`     | `--code-keyword`         | `--code-keyword`         | A running dev env               |
 | `--comm`         | `--code-string`          | `--code-string`          | A Comm codename                 |
 | `--highlight`    | Lamp at 45% on the panel | Lamp at 30% on the panel | The line that a comment is on   |
 
@@ -373,8 +375,12 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
 - An expanded node is 400 px wide. The status line is 6 px below the title. The place lines and
   the note are each 14 px below the block above them, and the tools are 18 px below.
 - **No colour stands for a phase.** A node, a card, a tab and a document head are in Ink and
-  Slate. The only colour on the desk is the lane colour of the project. The one exception is the
-  state of a PR: each PR number has the colour of its state.
+  Slate. The colour on the desk is the lane colour of the project, with two exceptions. Each PR
+  number has the colour of its state. A Gate job and a running dev env each have one tone.
+- **A Gate job is `--tone-gate`, and a running dev env is `--tone-env`, wherever the app shows one.**
+  Each lozenge is a pill with a fill in its tone, ground-colour text at UI 500 and no outline. A
+  link that opens a dev env, and a running gate in the Gate jobs dialog, have their text in the
+  tone. A running gate throbs towards Ink.
 - **A built task whose PR is ready to merge, and not a draft, is a card.** Its state words are
   "Ready to merge".
 - The wheel zooms the canvas about the pointer, as does a pinch. A drag pans it. The desk tools

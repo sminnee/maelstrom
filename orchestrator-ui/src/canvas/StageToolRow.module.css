@@ -81,3 +81,7 @@
 .tools[data-one-line] .named {
   flex-wrap: nowrap;
 }
+/* The Dev env tool, in the env tone. */
+.beside.devEnv {
+  color: var(--tone-env);
+}
