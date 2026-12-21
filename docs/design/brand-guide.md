@@ -381,6 +381,9 @@ The Ladle stories show each of these in both schemes. The terms are those of `CO
   Each lozenge is a pill with a fill in its tone, ground-colour text at UI 500 and no outline. A
   link that opens a dev env, and a running gate in the Gate jobs dialog, have their text in the
   tone. A running gate throbs towards Ink.
+- **The footer of a node card says only that they run.** "dev env" is at the left, with an inset
+  count when more than one service runs. "gate" or "queued" is at the right. Other places name the
+  gate.
 - **A built task whose PR is ready to merge, and not a draft, is a card.** Its state words are
   "Ready to merge".
 - The wheel zooms the canvas about the pointer, as does a pinch. A drag pans it. The desk tools

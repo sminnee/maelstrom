@@ -1,0 +1,41 @@
+/* The Gate lozenge's pill, filled in the env tone (`--tone-env`). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-half);
+  flex: none;
+  box-sizing: border-box;
+  height: var(--chip);
+  min-height: 0;
+  padding: 0 var(--u);
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--tone-env);
+  color: var(--ground);
+  font-family: var(--font-ui);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-meta);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+}
+/* The count of running services, inset at the right end. */
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 14px;
+  height: 12px;
+  margin-right: calc(var(--u-half) * -1);
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--ground);
+  color: var(--tone-env);
+  font-size: var(--text-label);
+}
+.link {
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--tone-env) 85%, var(--ink));
+}

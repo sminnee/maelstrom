@@ -401,8 +401,8 @@ describe('packLanes', () => {
   it('makes each worktree box hold its node cards, and starts the next row below it', () => {
     // Three unanswered agents in Running, each in its own worktree: two in the first row, one
     // in the next. Each card has a two-line title and a note, and no action row: the reply
-    // field is in the Expanded node. The worktree of c runs a gate, so its facts line holds a
-    // Gate lozenge.
+    // field is in the Expanded node. The worktree of c runs a gate, so its card has a
+    // footer.
     const ids = ['a', 'b', 'c'];
     const title = 'A task title long enough to take the two lines of its card';
     const tasks = ids.map((id) =>
@@ -424,8 +424,8 @@ describe('packLanes', () => {
     const p = packed({ tasks, agents, worktrees });
     const boxOf = (id: string) => p.boxes.find((b) => b.worktree.branch === `b-${id}`)!;
     const bottomOf = (id: string) => boxOf(id).y + boxOf(id).height;
-    // How far below the node each card ends: 115 px, and 129 px with a Gate lozenge.
-    const card = { a: 115, b: 115, c: 129 } as const;
+    // How far below the node each card ends: 115 px, and 135 px with a footer.
+    const card = { a: 115, b: 115, c: 135 } as const;
     for (const id of ids) {
       expect(bottomOf(id)).toBeGreaterThan(stopOf(p, id).y + card[id as keyof typeof card]);
     }
@@ -433,6 +433,32 @@ describe('packLanes', () => {
     const lower = ids.find((id) => stopOf(p, id).y === second)!;
     const upper = ids.filter((id) => stopOf(p, id).y === first);
     for (const id of upper) expect(boxOf(lower).y).toBeGreaterThan(bottomOf(id));
+  });
+
+  it('makes room for the footer of a quiet node, above the next Loose row', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const boxesWith = (running: boolean) => {
+      const p = packed({
+        tasks: ids.map((id) => queued(id)),
+        worktrees: ids.map((id) =>
+          makeWorktree({
+            id: `p1-${id}`,
+            project: 'p1',
+            nato: id,
+            branch: `b-${id}`,
+            env: {
+              state: 'partial',
+              services: [{ name: 'web', optional: false, running, url: '' }],
+            },
+          }),
+        ),
+      });
+      return [...p.boxes].sort((x, y) => x.y - y.y);
+    };
+    const [plain, footed] = [boxesWith(false), boxesWith(true)];
+    expect(footed[0]!.height).toBeGreaterThan(plain[0]!.height);
+    const lower = footed.find((box) => box.y > footed[0]!.y)!;
+    expect(lower.y).toBeGreaterThan(footed[0]!.y + footed[0]!.height);
   });
 
   it('lists each worktree with no node, or only done nodes, in the Can close row', () => {

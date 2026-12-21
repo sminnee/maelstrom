@@ -12,7 +12,7 @@ import { useWaitingTool } from './useWaitingTool';
 import type { GraphNode } from '../selectors/graph';
 import { comm } from '../fake/seedWorld';
 import { nodeLook } from './nodeLook';
-import { byState, idle, stopped, withComms } from './taskNode.fixture';
+import { byState, idle, stopped, withComms, withFooter } from './taskNode.fixture';
 
 export default { title: 'Canvas / TaskNode' };
 
@@ -231,5 +231,19 @@ export const LinkHandles: Story = () => (
           ))}
       </div>
     </LinkHandleContext>
+  </Board>
+);
+
+/**
+ * The footer of a node card: the **Dev env lozenge**, then the **Gate lozenge**. Check that the
+ * two sit on one row, and that the last card has no footer.
+ */
+export const Footer: Story = () => (
+  <Board>
+    <div style={{ display: 'flex', gap: 'var(--u-3)', alignItems: 'flex-start' }}>
+      {withFooter.map(({ label, node }) => (
+        <Cell key={label} label={label} node={node} />
+      ))}
+    </div>
   </Board>
 );

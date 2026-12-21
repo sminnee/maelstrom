@@ -192,6 +192,11 @@ position instead.
 
 ## The environment in the orchestrator
 
+A node card shows a blue "dev env" pill while services run in its worktree, with their count when
+more than one runs. On the graph, a click on it opens the first web-facing service. A gold pill
+beside it shows a gate job.
+
+
 The worktree table in the Project dialog and the Worktree card show the same environment control.
 The expanded node has the same commands in the Env group of its menu, and its Dev env tool reads
 "Start the env" when the env is stopped.

@@ -16,7 +16,7 @@ import { CommRef } from '../ui/meta/CommRef';
 import { PrRef } from '../ui/meta/PrRef';
 import { useNow } from '../ui/useNow';
 import { nodeNote, type NodeLook } from './nodeLook';
-import { GateLozenge } from '../shell/GateLozenge';
+import { NodeFooter } from './NodeFooter';
 import styles from './NodeText.module.css';
 
 /**
@@ -96,8 +96,9 @@ export function DriftFlag({ node }: { node: GraphNode }) {
 /**
  * The text of a node. A node that works or waits is a card: the title, a row
  * of facts and the note. Each other node is one quiet title, with the
- * clean-up flag before it, and its operation, its gate lozenge and its comms below. `boxed` leaves the PR out of
- * a card in a worktree box, whose label shows it.
+ * clean-up flag before it, and its operation and its comms below. Each node ends with the
+ * footer of its worktree's lozenges. `boxed` leaves the PR out of a card in a worktree box,
+ * whose label shows it.
  */
 export function NodeText({
   node,
@@ -109,7 +110,7 @@ export function NodeText({
   node: GraphNode;
   look: NodeLook;
   boxed?: boolean;
-  /** False inside a link: the comms and the gate lozenge are then text, not buttons. */
+  /** False inside a link: the comms and the lozenges are then text, not controls. */
   interactive?: boolean;
   /** Named before the title: see `TaskNode`'s `foreign`. */
   project?: string | null;
@@ -119,8 +120,6 @@ export function NodeText({
   const now = useNow();
   const op = useUnitOperation(nodeUnit(node));
   const comms = node.task?.comms ?? [];
-  // The **Gate lozenge** of the node's worktree: the node of each task there names its gate.
-  const gate = node.worktree?.gate;
   if (look.prominence !== 'card') {
     return (
       <>
@@ -132,12 +131,12 @@ export function NodeText({
         </div>
         {/* An operation on a quiet node says what it does, or why it was refused. */}
         {op && <div className={styles.quietOp}>{unitWords(op)}</div>}
-        {(comms.length > 0 || gate) && (
+        {comms.length > 0 && (
           <div className={styles.comms}>
-            {gate && <GateLozenge gate={gate} interactive={interactive} />}
             <CommRefs ids={comms} interactive={interactive} />
           </div>
         )}
+        <NodeFooter worktree={node.worktree} interactive={interactive} />
       </>
     );
   }
@@ -156,10 +155,10 @@ export function NodeText({
         {pr && <PrRef pr={pr} />}
         {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
         <DriftFlag node={node} />
-        {gate && <GateLozenge gate={gate} interactive={interactive} />}
         <CommRefs ids={comms} interactive={interactive} />
       </div>
       {note && <div className={styles.cardNote}>{note}</div>}
+      <NodeFooter worktree={node.worktree} interactive={interactive} />
     </>
   );
 }

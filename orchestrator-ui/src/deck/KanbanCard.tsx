@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useOwnHost } from '../api/host';
 import { useUnitOperation } from '../console/useConsole';
 import { NodeAction } from '../canvas/NodeAction';
+import { NodeFooter } from '../canvas/NodeFooter';
 import type { NodeLook } from '../canvas/nodeLook';
 import { useWaitingTool } from '../canvas/useWaitingTool';
 import { CommRefs, NodeText } from '../canvas/NodeText';
@@ -98,6 +99,7 @@ export function KanbanCard({
               {title}
             </div>
             <CommRefs ids={node.task?.comms ?? []} />
+            <NodeFooter worktree={node.worktree} interactive={false} />
           </>
         )}
         {waiting && (

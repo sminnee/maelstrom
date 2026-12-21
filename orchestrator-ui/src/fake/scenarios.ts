@@ -118,7 +118,8 @@ const NODES: NodeSpec[] = [
     title: 'Stopped, and finished',
     task: { status: 'in-progress' },
     agent: { state: 'exited', exitCode: 0 },
-    worktree: { prState: 'ready', env: { state: 'running', services: [] } },
+    // A quiet node whose dev env still runs: the footer under its title.
+    worktree: { prState: 'ready', env: runningEnv() },
   },
   {
     title: 'Finalising after the PR push',
@@ -153,6 +154,8 @@ const NODES: NodeSpec[] = [
     title: 'Subagents working',
     task: { status: 'in-progress' },
     agent: { state: 'delegating' },
+    // A gate with no dev env: the gate lozenge alone, at the right.
+    worktree: { gate: { jobId: '52', state: 'queued', gate: null, queuePosition: 1 } },
   },
   {
     title: 'Background shell running',
@@ -160,6 +163,11 @@ const NODES: NodeSpec[] = [
     agent: {
       state: 'background',
       backgroundShells: [{ id: 'sh-1', description: 'Watch the test run' }],
+    },
+    // A dev env and a gate at once: the node card footer has both lozenges.
+    worktree: {
+      env: runningEnv(),
+      gate: { jobId: '51', state: 'running', gate: 'test', queuePosition: null },
     },
   },
   { title: 'In progress, and never ran', task: { status: 'in-progress' } },
@@ -210,6 +218,17 @@ function partialEnv(): Worktree['env'] {
       { name: 'web', optional: false, running: true, url: 'http://localhost:4210' },
       { name: 'orchestrator', optional: false, running: false, url: '' },
       { name: 'ladle', optional: true, running: false, url: 'http://localhost:4212' },
+    ],
+  };
+}
+
+/** Two running services, so the dev env lozenge shows its count. */
+function runningEnv(): Worktree['env'] {
+  return {
+    state: 'running',
+    services: [
+      { name: 'web', optional: false, running: true, url: 'http://localhost:4220' },
+      { name: 'orchestrator', optional: false, running: true, url: '' },
     ],
   };
 }

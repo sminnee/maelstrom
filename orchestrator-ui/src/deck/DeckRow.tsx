@@ -7,6 +7,7 @@ import { worktreeHost } from '../selectors/worktrees';
 import type { GraphNode } from '../selectors/graph';
 import { nodeTitle } from '../selectors/graph';
 import { cardPr } from '../selectors/cardPr';
+import { DevEnvLozenge } from '../shell/DevEnvLozenge';
 import { GateLozenge } from '../shell/GateLozenge';
 import { MergeRequestChip } from '../shell/MergeRequestChip';
 import { useSwipeAction } from '../gesture/useSwipeAction';
@@ -27,8 +28,8 @@ import { useRowAction } from './useRowAction';
  *
  * It reads as the kanban does: a node that works or waits is live, with its node at 20 px, its
  * title at 700 and its state words. Each other node is quiet: a 14 px node and a plain title.
- * Then the facts: the worktree as plain text, the PR, the clean-up flag, the gate and the Merge
- * request, and no comm. An attention item has a Seal rule on its left. The row is a link: a tap
+ * Then the facts: the worktree as plain text, the PR, the clean-up flag, the dev env, the gate and the
+ * Merge request, and no comm. An attention item has a Seal rule on its left. The row is a link: a tap
  * opens the node.
  *
  * A row whose work can start or has ended swipes left to Launch or Dismiss
@@ -146,6 +147,7 @@ export function DeckRow({
             {pr && <PrRef pr={{ ...pr, url: '' }} />}
             {look.cleanUp && <CleanUpFlag kind={look.cleanUp} />}
             <DriftFlag node={node} />
+            {node.worktree && <DevEnvLozenge worktree={node.worktree} interactive={false} />}
             {node.worktree?.gate && <GateLozenge gate={node.worktree.gate} interactive={false} />}
             <MergeRequestChip mr={node.worktree?.mergeRequest} interactive={false} />
           </FactsRow>

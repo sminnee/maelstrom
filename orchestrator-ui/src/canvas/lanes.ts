@@ -1,3 +1,4 @@
+import { hasNodeFooter } from '../selectors/lozenges';
 import { ZONES, zoneRecord, type Zone } from '../protocol/progress';
 import { buildEnded, type Worktree } from '../protocol/entities';
 import { closingWorktrees, type Graph, type GraphNode } from '../selectors/graph';
@@ -56,10 +57,10 @@ const CARD = {
   frame: 6 + 7 + 2,
   title: 2 * 16,
   facts: 18,
-  /** The facts line with a **Gate lozenge** in it: the lozenge is taller than the words. */
-  factsWithGate: 32,
   note: 2 * 15,
   action: 3 + 16,
+  /** The footer of the **Dev env lozenge** and the **Gate lozenge**: `NodeFooter.module.css`. */
+  footer: 4 + 16,
 } as const;
 
 /** How far below the node its card ends, from the parts in `CARD`. A quiet node has no card. */
@@ -68,8 +69,9 @@ function nodeCardBottom(node: GraphNode, look: NodeLook, acts: boolean): number 
     CARD.top +
     CARD.frame +
     CARD.title +
-    (node.worktree?.gate ? CARD.factsWithGate : CARD.facts) +
+    CARD.facts +
     (nodeNote(node) ? CARD.note : 0) +
+    (hasNodeFooter(node.worktree) ? CARD.footer : 0) +
     (acts && look.prominence === 'card' ? CARD.action : 0)
   );
 }
@@ -394,16 +396,16 @@ export function packLanes(
       ? nodeCardBottom(node, look, actsOnce(node, look)) + G.boxFoot
       : free
         ? G.freeDepth
-        : G.quietDepth;
+        : G.quietDepth + (hasNodeFooter(node.worktree) ? CARD.footer : 0);
   /**
    * The pitch from a row to the next. A row of cards grows so the next box starts below its
-   * lowest card. A row of quiet titles keeps `least`.
+   * lowest card or footer. A row of plain quiet titles keeps `least`.
    */
   const pitch = (row: readonly Item[], least: number, lift: number) =>
     Math.max(
       least,
       ...row
-        .filter((item) => item.look.prominence === 'card')
+        .filter(({ node, look }) => look.prominence === 'card' || hasNodeFooter(node.worktree))
         .map((item) => depth(item) + G.boxGap + G.boxTop + lift),
     );
   const desk = deskLanes(graph, projectOrder);
