@@ -643,7 +643,7 @@ _Avoid_: Admin key, root key
 
 **Delegate key**:
 An **API key** of scope `delegate`, minted by a parent for one delegated launch. It opens only
-`/api/tasks`, `/api/task-documents` and the operation reads. The **Delegated agent** carries it as `MAEL_PARENT_KEY`.
+`/api/tasks`, `/api/task-documents`, `/api/comms`, `/api/wiki` and the operation reads. The **Delegated agent** carries it as `MAEL_PARENT_KEY`.
 Ending the agent's worktree revokes it.
 _Avoid_: Parent token, launch token
 
