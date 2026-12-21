@@ -94,7 +94,7 @@ the scheme.
 
 **Scopes.** `scope_permits` in `mael_domain.auth.model` decides what each key opens. The
 **Host key** opens each route, and only it opens the passkey admin routes, `/api/auth/passkeys`
-and `/api/auth/verify`. A **Delegate key** opens only the task routes: see "Auth" in
+and `/api/auth/verify`. A **Delegate key** opens only the routes of a delegated agent's `mael` commands: see "Auth" in
 [remote-hosts.md](remote-hosts.md#auth). A key
 in the query is not a credential: a key in a URL reaches logs.
 
@@ -2279,12 +2279,18 @@ without waiting for the poll.
 | `GET /api/tasks` | `{tasks: [TaskRow], version}`. A row is a task without `content` and `log`. The `ETag` changes with every task change; `If-None-Match` answers 304. Compressed |
 | `GET /api/tasks/search?q=` | `{tasks: [TaskRow]}`: the tasks, in every project, whose title or content holds `q`, ignoring case. A blank `q` is `invalid`. The rows carry no content, so the search runs on the server |
 | `GET /api/tasks/{project}/{id}` | `TaskDetail`: the whole `Task`, prose included, plus `displayContent`. See "Attachments" |
-| `GET /api/tasks/{project}/{id}/markdown` | `{markdown}`: the task as the Task tracker renders it, read from the Task tracker. `mael task read` prints it |
+| `GET /api/tasks/next?project=` | `{taskId}`: the wire id of the next task to work on in the project, or `null`. `branch` names the branch whose task comes first, and `strict=1` takes no task of another branch. `parent` keeps to the children of one task. `mael task next` prints it |
+| `GET /api/tasks/{project}/{id}/markdown` | `{markdown, updated}`: the task as the Task tracker renders it, read from the Task tracker, and its updated time. `mael task read` prints it, and `mael task edit` opens it |
+| `GET /api/tasks/{project}/{id}/prompt` | `{prompt}`: the first prompt of the task's session. `mael task prompt` prints it |
 | `GET /api/tasks/{project}/{id}/session-logs` | `{sessionLogs}`: one entry per session on the task, oldest first. Each is `{sessionId, harness, archived}`, and an archived one adds `path`, `size` and `archivedAt`. `mael task sessions` prints it |
 | `GET /api/tasks/{project}/{id}/documents` | `{owned, linked}`: the **Task documents** the task owns and links. Each is `{id, uri, taskId, name, kind, archived, title, version, updatedAt}`, from its latest version |
 | `GET /api/task-documents?ref=` | `{document, versions, version, links, findings}` for one full reference, `<project>:<task-id>:<name>[@v<n>]`. `versions` has no bodies. `version` is the selected one, with `body`. `links` maps each fragment to the linking task ids; `""` is the whole document. `findings` lists a SARIF document's findings, each with the `key` a link names. The ref is a query parameter because a name can hold `/` |
 | `GET /api/comms` | `{comms: [Comm]}`, open and closed. A comm is `{id, title, content, recipients, createdAt, closedAt, category, project, codename, taskIds, queued, updates}`. A queued item is `{taskId, step}`; an update is `{id, commId, createdAt, items, content, state, sentAt}`. The `ETag` changes with every comm change; `If-None-Match` answers 304 |
 | `GET /api/comms/{id}` | The `Comm` |
+| `GET /api/comms/landings` | `{columns, rows}`: the table `mael comms landings` prints, one row for each task with a **Landing**. With `?since=<ISO time>`, one row for each step recorded after it |
+| `GET /api/wiki` | `{pages: [{path, description}]}`: each page of the Wiki, sorted by path |
+| `GET /api/wiki/{page}` | `{content}`: the raw text of one page. An unknown page is `unknown_id` |
+| `GET /api/agents/cost` | `{agents: [AgentCost]}`: the report `mael agent cost` prints, for each agent in the ledger. `?agent=<id>` keeps one agent |
 | `GET /api/agents` | `{agents: [Agent]}` |
 | `GET /api/agents/{id}` | The `Agent`, plus `pendingRequests`: the question, permission request and plan review items it waits on, oldest first, empty when it waits on none. A decision renders from this alone |
 | `GET /api/agents/{id}/milestones` | The agent's `AgentCost`: its totals, and a `stages` list saying what each stage cost. Served through `agent_cost.build_cost_report`, the report `mael agent cost` prints. An agent that reached no stage gets that report with `stages: []`, not a 404 |
@@ -2569,6 +2575,8 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/hosts/{name}/self/update` | | | The same, on the named **Remote host**. See [dispatch by name](remote-hosts.md#by-name) |
 | `POST /api/tasks/{project}/{id}/status` | `{status}` | `task.setStatus` | `StatusMoved`: `status`, the status the task moved to (the `done` verb resolves to one); `actionLines`, the lines the status actions reported; and, when the move makes the task **Done**, the `follower`, with its `state`: `running`, `resume`, `waiting` or `next` (see `FollowerState` in `protocol.py`). The source reports an in-progress follower as `running`; the server makes it `resume` or `waiting` when no agent is live on it. `actionLines` and `follower` are absent when empty |
 | `PATCH /api/tasks/{project}/{id}` | the fields to write, `preAction`, `postAction`, `schedule` and `trigger` among them | `task.update` | `{}` |
+| `PUT /api/tasks/{project}/{id}/markdown` | `{markdown, updated?}`: the whole task as text, and the updated time it was read at | `task.writeMarkdown` | `{changed}`. A task that changed after `updated` is `stale_version` |
+| `POST /api/tasks/{project}/{id}/log` | `{message}` | `task.log` | `{}` |
 | `POST /api/tasks/{project}/{id}/rename` | `{id}`, the new bare id | `task.rename` | `{taskId}`, the new wire id. Refused for an in-progress task and a task with a live session: an agent the world holds, or a `claude` process with one of its sessions. The desk entry moves to the new id |
 | `DELETE /api/tasks/{project}/{id}` | | `task.delete` | `{}` |
 | `POST /api/tasks/{project}/{id}/documents` | `{name, kind?, title?, body}` | `taskDocument.add` | `{uri, version}` |
@@ -2581,8 +2589,10 @@ check being missing, both answer 400 `invalid`.
 | `DELETE /api/tasks/{project}/{id}/pr` | `{number}`, optional: the newest PR without it | `task.withdrawPr` | `{}` |
 | `POST /api/tasks/{project}/{id}/sessions` | `{sessionId}` | `task.addSession` | `{}`. A delegated agent's session after a `/clear`, from its remote host |
 | `PUT /api/tasks/{project}/{id}/session-logs/{session}` | a tar of `<session>.jsonl` and `<session>/` | — | `{stored: true}`. A **Remote host**'s `store_session_log`. A key that is not the task's **Delegate key** is `forbidden`. A **Sensitive task**'s log is accepted and not stored. A session not on the task, or not the key's agent's session, is `unknown_id`. A tar with other files, or a body over 256 MiB, is `invalid`. A server that keeps no session logs is `not_implemented` |
-| `POST /api/comms` | `{title, content?, recipients?}` | `comm.create` | `{id, codename}` |
-| `PATCH /api/comms/{id}` | any of `{title, content, recipients, category, project, codename, closed}` | `comm.update` | `{}` |
+| `POST /api/comms` | `{title, content?, recipients?, category?, project?, defaultProject?}`. With no `project`, the comm gets the category's **Default project**, else the project that `defaultProject` names | `comm.create` | `{id, codename}` |
+| `PATCH /api/comms/{id}` | any of `{title, content, recipients, category, project, codename, closed}`, and `base?`: the content an edit began from | `comm.update` | `{}`. With `base`, a comm whose content is not `base` is `stale_version` |
+| `POST /api/comms/{id}/links` | `{project, tasks, unlink?}`: the tasks to link to the comm, or to unlink | `comm.link` | `{}`. An unknown comm or task is `unknown_id`, and no task changes |
+| `PUT /api/wiki/{page}` | `{content}`: the whole page, as text | — | `{path}`. A `content` that is not text is `invalid` |
 | `POST /api/comms/updates` | `{}` | `comm.draftUpdates` | `{ids}`, the updates written |
 | `PATCH /api/comms/{id}/updates/{uid}` | any of `{content, sent: true}` | `comm.updateUpdate` | `{}` |
 | `POST /api/logins` | `{session?, taskId?, title, loginAs?, facts?, url, code, expiresAt}` | `login.raise` | `201 {id}`. See "Login prompts" |
@@ -2996,7 +3006,7 @@ The world is validated before the host is asked.
 | `not_waiting` | The agent has no pending request |
 | `stale_request` | The request id is not the pending one |
 | `wrong_wait_kind` | An answer to a permission, or an approve of a question. A deny suits every kind |
-| `stale_version` | The document version is not current |
+| `stale_version` | The document version is not current, or a task or a comm changed after an edit of its text began |
 | `voice_unavailable` | No OpenAI key resolves for **Voice mode**. 409. See "Voice" |
 | `push_unavailable` | The server has no **Push notification** sender. 409. See "Push notifications" |
 | `too_large` | A voice clip over 25 MB. 413. An attachment over its cap is still `invalid` |

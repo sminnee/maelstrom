@@ -158,6 +158,7 @@ from mael_domain.protocol import (
     RemoteHostState,
     ServerEvent,
     Task,
+    TaskMarkdown,
     TranscriptItem,
     UnlockStart,
     Worktree,
@@ -178,6 +179,7 @@ from mael_domain.system_info import SystemPaths, can_update
 from mael_domain.task import (
     CODEX_PLAN_FILE,
     STATUS_CANCELLED,
+    TaskChanged,
     default_branch,
     ends_build,
     expand_task_dir,
@@ -206,6 +208,7 @@ from mael_domain.task_launch import (
 )
 from mael_domain.task_metadata_generator import lead_with_number
 from mael_domain.task_purge import Purged
+from mael_domain.wiki import InMemoryWikiTable, WikiTable
 from mael_domain.worktree import WorktreeSetup
 from mael_domain.worktree_changes import format_change_comments
 from mael_domain.worktree_model import (
@@ -779,6 +782,7 @@ class Orchestrator:
         landings: Landings | None = None,
         comms: CommStore | None = None,
         comm_updates: CommUpdateStore | None = None,
+        wiki: WikiTable | None = None,
         operations: OperationStore | None = None,
         pr_ledger: PrLedgerStore | None = None,
         orchestrator_data: OrchestratorDataStore | None = None,
@@ -901,6 +905,8 @@ class Orchestrator:
         self.landings = landings if landings is not None else Landings()
         #: The comms — see ``docs/specs/tasks/CONTEXT.md``, "Comm". Polled on the task tick.
         self.comms = comms if comms is not None else InMemoryCommStore()
+        #: The pages of the Wiki. ``mael wiki`` reads and writes them here.
+        self.wiki: WikiTable = wiki if wiki is not None else InMemoryWikiTable()
         #: Each comm's updates — see ``docs/specs/tasks/CONTEXT.md``, "Comm update". The server
         #: is their one writer.
         self.comm_updates = (
@@ -1670,9 +1676,24 @@ class Orchestrator:
         ]
         return [item for item in found if item is not None]
 
-    async def task_markdown(self, task_id: str) -> str | None:
+    async def task_markdown(self, task_id: str) -> TaskMarkdown | None:
         """The task as the notebook renders it, read from the notebook itself."""
         return await self._run(self.tasks.markdown, task_id)
+
+    async def task_prompt(self, task_id: str) -> str | None:
+        """The first prompt of the task's session, for ``mael task prompt``."""
+        return await self._run(self.tasks.prompt, task_id)
+
+    async def next_task(
+        self, project: str, *, parent: str | None, branch: str | None, fallback: bool
+    ) -> str | None:
+        """The wire id of the task ``mael task next`` names, or ``None``."""
+        return await self._run(
+            functools.partial(
+                self.tasks.next, parent=parent, branch=branch, fallback=fallback
+            ),
+            project,
+        )
 
     async def refresh_tasks(self, *, force: bool = False) -> None:
         """Re-read the notebook when its version moved, and publish the difference.
@@ -3942,6 +3963,8 @@ class Orchestrator:
             "desk.dismiss": self._operate,
             "task.setStatus": self._set_status,
             "task.update": self._update_task,
+            "task.log": self._log_task,
+            "task.writeMarkdown": self._write_task_markdown,
             "task.rename": self._rename_task,
             "task.delete": self._delete_task,
             "task.registerPr": self._register_task_pr,
@@ -3962,6 +3985,7 @@ class Orchestrator:
             "taskDocument.archive": self._archive_task_document,
             "comm.create": self._create_comm,
             "comm.update": self._update_comm,
+            "comm.link": self._link_comm,
             "comm.draftUpdates": self._draft_comm_updates,
             "comm.updateUpdate": self._update_comm_update,
             "linear.plan": self._operate,
@@ -6878,6 +6902,22 @@ class Orchestrator:
             sender=command.get("session"),
         )
 
+    async def _log_task(self, command: dict[str, Any]) -> dict[str, Any]:
+        """Append a line to a task's log: ``mael task log``."""
+        return await self._write_task(
+            self.tasks.append_log, command["taskId"], command["message"]
+        )
+
+    async def _write_task_markdown(self, command: dict[str, Any]) -> dict[str, Any]:
+        """Save a task from its whole text: ``mael task edit``."""
+        return await self._write_task(
+            self.tasks.write_markdown,
+            command["taskId"],
+            command["markdown"],
+            command.get("updated"),
+            sender=command.get("session"),
+        )
+
     async def _rename_task(self, command: dict[str, Any]) -> dict[str, Any]:
         """Give a task a new id, and move its desk entry to it (``rename-task`` R2, E8)."""
         task_id = command["taskId"]
@@ -7199,14 +7239,21 @@ class Orchestrator:
         return {"ok": True, "result": {"archived": row.archived}}
 
     async def _create_comm(self, command: dict[str, Any]) -> dict[str, Any]:
+        category = (command.get("category") or "").strip()
+        project = command.get("project")
+        if project is None and "defaultProject" in command:
+            # `mael comms new` with no --project: the category's Default
+            # project, else the project of the caller's directory.
+            usual = comms_model.default_project(await self.comms.list(), category)
+            project = usual or command["defaultProject"]
         comm = await comms_model.new(
             self.comms,
             str(command["title"]).strip(),
             command.get("content") or "",
             list(command.get("recipients") or []),
             now=self.clock(),
-            category=command.get("category") or "",
-            project=command.get("project") or "",
+            category=category,
+            project=project or "",
         )
         await self.refresh_comms()
         return {"ok": True, "result": {"id": comm.id, "codename": comm.codename}}
@@ -7215,6 +7262,14 @@ class Orchestrator:
         """Edit a comm's fields; ``closed`` closes or reopens it."""
         comm_id = command["commId"]
         fields = command["fields"]
+        base = fields.get("base")
+        if base is not None:
+            # The content an editor opened. A later change is not undone.
+            comm = await self.comms.read(comm_id)
+            if comm is not None and comm.content != base:
+                return _refused(
+                    "stale_version", f"Comm {comm_id} changed after the edit began"
+                )
         title = fields.get("title")
         await comms_model.edit(
             self.comms,
@@ -7233,6 +7288,16 @@ class Orchestrator:
             await comms_model.reopen(self.comms, comm_id)
         await self.refresh_comms()
         return {"ok": True, "result": {}}
+
+    async def _link_comm(self, command: dict[str, Any]) -> dict[str, Any]:
+        """Link tasks to a comm, or unlink them: ``mael comms link``. All or nothing."""
+        task_ids = list(command["taskIds"])
+        return await self._write_task(
+            lambda _first: self.tasks.link_comm(
+                command["commId"], task_ids, add=not command.get("unlink")
+            ),
+            task_ids[0],
+        )
 
     async def _draft_comm_updates(self, command: dict[str, Any]) -> dict[str, Any]:
         """**Draft updates**: a new update for each open comm with a queue."""
@@ -7294,6 +7359,8 @@ class Orchestrator:
                 result = await self._run(write, task_id, *args)
             except KeyError:
                 return _refused("unknown_id", f"No task {task_id}")
+            except TaskChanged as exc:
+                return _refused("stale_version", str(exc))
             except ValueError as exc:
                 return _refused("invalid", str(exc))
             except TaskSourceRemote as exc:

@@ -869,6 +869,81 @@ def test_task_I2_comm_link_a_create_accepts_a_known_comm():
     assert validate_command(world, _create(comms=["c1"])) is None
 
 
+@pytest.mark.parametrize(
+    ("cmd", "refusal"),
+    [
+        pytest.param(
+            {"type": "task.log", "taskId": "northwind/NOPE", "message": "m"},
+            "unknown_id",
+            id="log-unknown-task",
+        ),
+        pytest.param(
+            {"type": "task.log", "taskId": "northwind/NORT-7", "message": " "},
+            "invalid",
+            id="log-blank-message",
+        ),
+        pytest.param(
+            {"type": "task.log", "taskId": "northwind/NORT-7", "message": "m"},
+            None,
+            id="log",
+        ),
+        pytest.param(
+            {"type": "task.writeMarkdown", "taskId": "northwind/NORT-7"},
+            "invalid",
+            id="markdown-no-text",
+        ),
+        pytest.param(
+            {
+                "type": "task.writeMarkdown",
+                "taskId": "northwind/NORT-7",
+                "markdown": "x",
+                "updated": 5,
+            },
+            "invalid",
+            id="markdown-updated-not-text",
+        ),
+        pytest.param(
+            {"type": "comm.create", "title": "T", "defaultProject": 5},
+            "invalid",
+            id="create-default-project-not-text",
+        ),
+        pytest.param(
+            {
+                "type": "comm.update",
+                "commId": "c1",
+                "fields": {"content": "x", "base": 5},
+            },
+            "invalid",
+            id="update-base-not-text",
+        ),
+        pytest.param(
+            {"type": "comm.link", "commId": "c9", "taskIds": ["northwind/NORT-7"]},
+            "unknown_id",
+            id="link-unknown-comm",
+        ),
+        pytest.param(
+            {"type": "comm.link", "commId": "c1", "taskIds": ["northwind/NOPE"]},
+            "unknown_id",
+            id="link-unknown-task",
+        ),
+        pytest.param(
+            {"type": "comm.link", "commId": "c1", "taskIds": []},
+            "invalid",
+            id="link-no-task",
+        ),
+        pytest.param(
+            {"type": "comm.link", "commId": "c1", "taskIds": ["northwind/NORT-7"]},
+            None,
+            id="link",
+        ),
+    ],
+)
+def test_the_commands_of_the_moved_cli_refuse_a_bad_value(cmd, refusal):
+    world = world_with(tasks=[make_task()], projects=[PROJECT])
+    world["comms"]["c1"] = {"id": "c1"}
+    assert code(validate_command(world, cmd)) == refusal
+
+
 def _update_comms(held: list[str], comms: list[str]) -> str | None:
     """The refusal of an update of the comms of a task that holds ``held``."""
     world = world_with(tasks=[make_task(comms=held)])

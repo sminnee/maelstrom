@@ -1078,6 +1078,41 @@ def validate_command(
             return _check_follows(world, task_id, follows)
         return None
 
+    if kind == "task.log":
+        task_id = cmd.get("taskId", "")
+        if task_id not in world["tasks"]:
+            return _err("unknown_id", f"No task {task_id}")
+        message = cmd.get("message")
+        if not isinstance(message, str) or not message.strip():
+            return _err("invalid", "message is the line to log")
+        return None
+
+    if kind == "task.writeMarkdown":
+        task_id = cmd.get("taskId", "")
+        if task_id not in world["tasks"]:
+            return _err("unknown_id", f"No task {task_id}")
+        if not isinstance(cmd.get("markdown"), str):
+            return _err("invalid", "markdown is the whole task, as text")
+        updated = cmd.get("updated")
+        if updated is not None and not isinstance(updated, str):
+            return _err("invalid", "updated is the task's updated time when read")
+        return _sender_error(cmd)
+
+    if kind == "comm.link":
+        comm_id = cmd.get("commId", "")
+        if comm_id not in world["comms"]:
+            return _err("unknown_id", f"No comm {comm_id}")
+        task_ids = cmd.get("taskIds")
+        if not _is_str_list(task_ids) or not task_ids:
+            return _err("invalid", "tasks is the list of task ids to link")
+        for task_id in task_ids:
+            if task_id not in world["tasks"]:
+                return _err("unknown_id", f"No task {task_id}")
+        unlink = cmd.get("unlink")
+        if unlink is not None and not isinstance(unlink, bool):
+            return _err("invalid", "unlink is true or false")
+        return None
+
     if kind == "task.rename":
         # R2, the Live session, is checked by the handler: it reads the
         # process table, which the world does not hold.
@@ -1100,6 +1135,8 @@ def validate_command(
     if kind == "comm.create":
         if not str(cmd.get("title", "")).strip():
             return _err("invalid", "A title is required")
+        if not isinstance(cmd.get("defaultProject", ""), str):
+            return _err("invalid", "defaultProject is text")
         return _check_comm_fields(world, cmd)
 
     if kind == "comm.update":
@@ -1115,6 +1152,9 @@ def validate_command(
         closed = fields.get("closed")
         if closed is not None and not isinstance(closed, bool):
             return _err("invalid", "closed is true or false")
+        base = fields.get("base")
+        if base is not None and not isinstance(base, str):
+            return _err("invalid", "base is the content the edit began from")
         return _check_codename(world, comm_id, fields.get("codename")) or (
             _check_comm_fields(world, fields)
         )

@@ -16,6 +16,7 @@ import ssl
 import subprocess
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,13 +25,21 @@ from yarl import URL
 
 from mael_agent.host_ids import owner_of
 from mael_common.audit_log import AuditLog
-from mael_domain import task_documents
+from mael_domain import task_documents, wiki
 from mael_domain.agent_cost import build_cost_report, empty_cost_report
 from mael_domain.auth.model import DELEGATE, hash_secret
 from mael_domain.diff_groups import group_files, read_diff_groups
+from mael_domain.landing import landing_table
 from mael_domain.live_feedback_key import verify
 from mael_domain.operation_store import operation_number
-from mael_domain.protocol import HOST_ID, TaskDetail, document_row, task_row
+from mael_domain.protocol import (
+    HOST_ID,
+    NextTask,
+    TaskDetail,
+    WikiPageRow,
+    document_row,
+    task_row,
+)
 from mael_domain.push.store import PUSH_FORMS, PUSH_KINDS, PushDevice
 from mael_domain.secret_store import FileSecretStore, secrets_dir
 from mael_domain.secrets import SecretVault
@@ -62,6 +71,7 @@ from .secret_routes import add_secret_routes
 from .server import Orchestrator, task_document_refusal
 from .voice import Voice, VoiceRefused, VoiceUnavailable
 from .waiting import waiting_on_user
+from .world_build import task_key
 
 log = logging.getLogger(__name__)
 #: How often an idle notice stream sends a comment, so a proxy keeps it open.
@@ -175,8 +185,12 @@ def build_app(
     app.router.add_get("/api/worktrees/{id}/raw", _worktree_raw)
     app.router.add_get("/api/tasks", _tasks)
     app.router.add_get("/api/tasks/search", _search_tasks)
+    app.router.add_get("/api/tasks/next", _next_task)
     app.router.add_get("/api/tasks/{project}/{id}", _task)
     app.router.add_get("/api/tasks/{project}/{id}/markdown", _task_markdown)
+    app.router.add_put("/api/tasks/{project}/{id}/markdown", _write_task_markdown)
+    app.router.add_get("/api/tasks/{project}/{id}/prompt", _task_prompt)
+    app.router.add_post("/api/tasks/{project}/{id}/log", _log_task)
     app.router.add_get("/api/tasks/{project}/{id}/documents", _task_documents)
     app.router.add_post("/api/tasks/{project}/{id}/documents", _add_task_document)
     app.router.add_post(
@@ -188,12 +202,20 @@ def build_app(
     app.router.add_post("/api/task-documents/archive", _archive_task_document)
     app.router.add_post("/api/task-documents/unarchive", _unarchive_task_document)
     app.router.add_get("/api/comms", _comms)
+    # Before `/api/comms/{id}`, which would take `landings` as an id.
+    app.router.add_get("/api/comms/landings", _comm_landings)
     app.router.add_get("/api/comms/{id}", _comm)
+    app.router.add_get("/api/wiki", _wiki_pages)
+    app.router.add_get("/api/wiki/{page:.+}", _wiki_page)
+    app.router.add_put("/api/wiki/{page:.+}", _write_wiki_page)
     app.router.add_post("/api/comms", _create_comm)
     app.router.add_patch("/api/comms/{id}", _update_comm)
+    app.router.add_post("/api/comms/{id}/links", _link_comm)
     app.router.add_post("/api/comms/updates", _draft_comm_updates)
     app.router.add_patch("/api/comms/{id}/updates/{uid}", _update_comm_update)
     app.router.add_get("/api/agents", _agents)
+    # Before `/api/agents/{id}`, which would take `cost` as an id.
+    app.router.add_get("/api/agents/cost", _agent_costs)
     app.router.add_get("/api/agents/{id}", _agent)
     app.router.add_get("/api/agents/{id}/transcript", _transcript)
     app.router.add_get("/api/agents/{id}/milestones", _milestones)
@@ -906,13 +928,80 @@ async def _unarchive_task_document(request: web.Request) -> web.StreamResponse:
 
 
 async def _task_markdown(request: web.Request) -> web.Response:
-    """``{markdown}``: the task as the notebook renders it, for ``mael task read``."""
+    """``{markdown, updated}``: the task as the Task tracker renders it.
+
+    For ``mael task read``, and for ``mael task edit``, which sends ``updated`` back.
+    """
     orch = await _ready(request)
     task_id = _task_id(request)
     markdown = await orch.task_markdown(task_id)
     if markdown is None:
         return error_response("unknown_id", f"No task {task_id}")
-    return web.json_response({"markdown": markdown})
+    return web.json_response(markdown)
+
+
+async def _write_task_markdown(request: web.Request) -> web.StreamResponse:
+    """Save a task from its whole text: ``{markdown, updated}``. The reply is ``{changed}``.
+
+    ``updated`` is the time the text was read at. A task that changed since
+    then answers ``stale_version``.
+    """
+    task_id = _task_id(request)
+    await _ready_with_tasks(request)
+    return await _command(
+        request,
+        lambda body: {
+            "type": "task.writeMarkdown",
+            "taskId": task_id,
+            "markdown": body.get("markdown"),
+            "updated": body.get("updated"),
+            **_sender(body),
+        },
+    )
+
+
+async def _task_prompt(request: web.Request) -> web.Response:
+    """``{prompt}``: the first prompt of the task's session, for ``mael task prompt``."""
+    orch = await _ready(request)
+    task_id = _task_id(request)
+    prompt = await orch.task_prompt(task_id)
+    if prompt is None:
+        return error_response("unknown_id", f"No task {task_id}")
+    return web.json_response({"prompt": prompt})
+
+
+async def _log_task(request: web.Request) -> web.StreamResponse:
+    """Append ``{message}`` to the task's log."""
+    task_id = _task_id(request)
+    await _ready_with_tasks(request)
+    return await _command(
+        request,
+        lambda body: {
+            "type": "task.log",
+            "taskId": task_id,
+            "message": body.get("message"),
+        },
+    )
+
+
+async def _next_task(request: web.Request) -> web.Response:
+    """``{taskId}``: the next task to work on in ``?project=``, or ``null``.
+
+    ``branch`` names the branch whose task comes first. With ``strict``, only
+    a task on that branch is taken. ``parent`` keeps to the children of one task.
+    """
+    orch = await _ready(request)
+    project = request.query.get("project", "")
+    if not project:
+        return error_response("invalid", "project is the project to choose in")
+    task_id = await orch.next_task(
+        project,
+        parent=request.query.get("parent") or None,
+        branch=request.query.get("branch") or None,
+        fallback=request.query.get("strict") != "1",
+    )
+    reply: NextTask = {"taskId": task_id}
+    return web.json_response(reply)
 
 
 async def _comms(request: web.Request) -> web.Response:
@@ -933,6 +1022,61 @@ async def _comm(request: web.Request) -> web.Response:
     if comm is None:
         return error_response("unknown_id", f"No comm {comm_id}")
     return web.json_response(comm)
+
+
+async def _comm_landings(request: web.Request) -> web.Response:
+    """The table ``mael comms landings`` prints: ``{columns, rows}``.
+
+    Each followed task and its deploy states. With ``?since=``, a UTC ISO
+    time, the steps recorded after it.
+    """
+    orch = await _ready(request)
+    since = request.query.get("since") or None
+    if since is not None:
+        try:
+            datetime.fromisoformat(since)
+        except ValueError:
+            return error_response("invalid", "since is an ISO time")
+    return web.json_response(await landing_table(orch.landings, since))
+
+
+async def _wiki_pages(request: web.Request) -> web.Response:
+    """``{pages}``: each page of the Wiki and its description, sorted by path."""
+    orch = await _ready(request)
+    pages: list[WikiPageRow] = [
+        {"path": page.path, "description": page.description}
+        for page in await wiki.list_pages(orch.wiki)
+    ]
+    return web.json_response({"pages": pages})
+
+
+async def _wiki_page(request: web.Request) -> web.Response:
+    """``{content}``: the raw text of one page of the Wiki."""
+    orch = await _ready(request)
+    page = request.match_info["page"]
+    try:
+        return web.json_response({"content": await wiki.read_page(orch.wiki, page)})
+    except KeyError:
+        return error_response("unknown_id", f"No wiki page {page}")
+    except ValueError as exc:
+        return error_response("invalid", str(exc))
+
+
+async def _write_wiki_page(request: web.Request) -> web.Response:
+    """Write ``{content}`` as the whole of one page. The reply is ``{path}``."""
+    orch = await _ready(request)
+    try:
+        body = await read_body(request)
+    except BadBody as exc:
+        return error_response("invalid", str(exc))
+    content = body.get("content")
+    if not isinstance(content, str):
+        return error_response("invalid", "content is the whole page, as text")
+    try:
+        path = await wiki.write_page(orch.wiki, request.match_info["page"], content)
+    except ValueError as exc:
+        return error_response("invalid", str(exc))
+    return web.json_response({"path": path})
 
 
 async def _agents(request: web.Request) -> web.Response:
@@ -968,6 +1112,17 @@ async def _milestones(request: web.Request) -> web.Response:
     agent_id = request.match_info["id"]
     reports = build_cost_report(await orch.milestones.list(agent_id))
     return web.json_response(reports[0] if reports else empty_cost_report(agent_id))
+
+
+async def _agent_costs(request: web.Request) -> web.Response:
+    """``{agents}``: the cost report ``mael agent cost`` prints.
+
+    Each agent in the ledger, or the one that ``?agent=`` names. An agent with
+    no stage is not in the report.
+    """
+    orch = await _ready(request)
+    rows = await orch.milestones.list(request.query.get("agent", ""))
+    return web.json_response({"agents": build_cost_report(rows)})
 
 
 async def _attention(request: web.Request) -> web.Response:
@@ -1866,12 +2021,33 @@ async def _update_comm_update(request: web.Request) -> web.StreamResponse:
 
 
 async def _update_comm(request: web.Request) -> web.StreamResponse:
-    """Edit a comm. A task link is a task edit: ``PATCH /api/tasks/…`` with ``comms``."""
+    """Edit a comm. With ``base``, a content that is no longer ``base`` is ``stale_version``."""
     comm_id = request.match_info["id"]
+    orch = request.app[ORCH]
+    # A change that another writer made is in the world before the validator reads it.
+    await orch.refresh_comms()
     return await _command(
         request,
         lambda body: {"type": "comm.update", "commId": comm_id, "fields": body},
     )
+
+
+async def _link_comm(request: web.Request) -> web.StreamResponse:
+    """Link ``{project, tasks}`` to a comm, or unlink them with ``unlink``. All or nothing."""
+    comm_id = request.match_info["id"]
+
+    def build(body: dict[str, Any]) -> dict[str, Any]:
+        project, tasks = body.get("project"), body.get("tasks")
+        if not isinstance(project, str) or not isinstance(tasks, list):
+            return {"type": "comm.link", "commId": comm_id, "taskIds": None}
+        return {
+            "type": "comm.link",
+            "commId": comm_id,
+            "taskIds": [task_key(project, str(t)) for t in tasks],
+            "unlink": body.get("unlink"),
+        }
+
+    return await _command(request, build)
 
 
 async def _approve_document(request: web.Request) -> web.StreamResponse:
