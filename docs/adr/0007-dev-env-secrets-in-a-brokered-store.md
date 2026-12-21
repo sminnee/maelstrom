@@ -4,10 +4,10 @@ Status: accepted, 2026-11-28
 Rollout: partial, 2 of 5
 
 A project's secrets leave the `.env` files. Each **Secret** has one encrypted copy, in the
-**Secret store** under the notebook root. A Service names the secrets it needs in
-`.maelstrom.yaml`. The orchestrator server puts those values into that Service's process at start,
-and into nothing else. You unlock the store once per server start, and the server holds the key in
-its memory only.
+**Secret store** under the notebook root. A Service or a **Script** names the secrets it needs in
+`.maelstrom.yaml`. The orchestrator server puts those values into that process at start, and into
+nothing else. You unlock the store once per server start, and the server holds the key in its
+memory only.
 
 ## Why
 
@@ -24,9 +24,10 @@ one place to rotate. It must not make dev work slower.
 |---|---|
 | Source of truth | Maelstrom's own store, one for each host. Not an outside password manager. |
 | Reference, not value | `.maelstrom.yaml` holds the names. The server injects the values at spawn, as `op run`, `doppler run` and `aws-vault exec` do. |
-| Least privilege | A Service gets only the secrets that it declares. |
+| Least privilege | A Service or a Script gets only the secrets that it declares. |
 | Who opens the store | The orchestrator server alone. `mael secret` is a client of its routes and has no local path. |
-| Who spawns | The server starts each environment that declares secrets. A value then never passes through a process that an agent started. An environment with no declared secrets still starts from the CLI. |
+| Who spawns | The server starts each environment that declares secrets. A value then never passes through a process that an agent started. An environment with no declared secrets still starts from the CLI. A Script follows the same rule. |
+| What a Script request carries | The Script's name and its arguments, never a command or a variable. A caller that sets `PATH` could capture the secret. |
 | Values are write-only | No CLI command and no API route returns a value. An agent holds the CLI's Host key, so such a route gives each value to each agent. The UI reveals a value only after a Passkey sign-in. |
 | Unlock | A passphrase, once per server start. The server writes the unlocked key to no file. A restart locks the store again. Running Services keep their values: a locked store stops only a new start. |
 | Server memory | The server marks its process not dumpable. A process of the same user then cannot read `/proc/<pid>/mem` or attach a debugger. Linux only. |
@@ -53,6 +54,8 @@ one place to rotate. It must not make dev work slower.
 
 An agent writes the code that a Service runs. An agent that changes that code to print a secret
 gets the secret. So does a process of the same user that reads `/proc/<pid>/environ` of a Service.
+A Script makes this one step shorter: an agent can declare a Script that prints its secrets, and
+`mael run` shows it the output.
 
 An agent also holds the Host key. With it, the agent can replace or remove a Secret while the
 store is unlocked. It cannot read one.
@@ -64,7 +67,8 @@ Only a credential proxy does. Grants limit the damage for the secrets that matte
 ## Consequences
 
 - After each restart of the orchestrator server, such as `mael self update`, the user must unlock
-  the store before an environment that declares secrets can start.
+  the store before an environment or a Script that declares secrets can start. The restart also
+  ends each Script that the server runs.
 - A lost passphrase loses the store. The user sets each Secret again.
 - Each host has its own store. A Remote host does not get a copy.
 - The store of a dev orchestrator is under its own notebook root, so it never opens the production

@@ -1548,6 +1548,13 @@ class TestEnv:
         assert error == {"code": "unknown_id", "message": "No worktree northwind-zulu"}
 
 
+def test_a_script_in_a_closed_worktree_is_refused():
+    world = world_with(worktrees=[make_worktree(isClosed=True, branch="")])
+    error = validate_command(world, worktree_cmd("worktree.script", "northwind-alpha"))
+    assert code(error) == "invalid"
+    assert "closed" in error["message"]
+
+
 class TestCreateTerminal:
     def test_a_terminal_for_a_known_worktree_is_allowed(self):
         world = world_with(worktrees=[make_worktree()])

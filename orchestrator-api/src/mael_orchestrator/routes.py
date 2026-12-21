@@ -57,6 +57,7 @@ from .hubs import Lagging
 from .lsp_client import LspError
 from .push import PRESENCE_MAX_IDLE_SECS, PushNotifier
 from .remote_hosts import HostUnreachable
+from .script_routes import ScriptTiming, add_script_routes
 from .secret_routes import add_secret_routes
 from .server import Orchestrator, task_document_refusal
 from .voice import Voice, VoiceRefused, VoiceUnavailable
@@ -110,6 +111,7 @@ def build_app(
     perf_log: AuditLog | None = None,
     *,
     vault: SecretVault | None = None,
+    script_timing: ScriptTiming = ScriptTiming(),
 ) -> web.Application:
     """The app that serves ``orch``: its routes, and its start and stop.
 
@@ -158,9 +160,10 @@ def build_app(
     app.on_shutdown.append(on_shutdown)
     app.on_cleanup.append(on_cleanup)
     add_auth_routes(app)
-    add_secret_routes(
-        app, vault if vault is not None else SecretVault(FileSecretStore(secrets_dir()))
-    )
+    if vault is None:
+        vault = SecretVault(FileSecretStore(secrets_dir()))
+    add_secret_routes(app, vault)
+    add_script_routes(app, orch, vault, script_timing)
     app.router.add_get("/api/projects", _projects)
     app.router.add_get("/api/worktrees", _worktrees)
     app.router.add_get("/api/worktrees/{id}/changes", _worktree_changes)

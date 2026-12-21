@@ -37,8 +37,10 @@ carries and nothing maps between a dataclass and the wire.
 | `mael_domain/desk_store.py` | storage | `DeskStore`: the desk, as a canonical table in the state database or in memory. Each backend subclasses it. The server runs the first; see [data-architecture.md](data-architecture.md) |
 | `server.py` | service | `Orchestrator`: the world, the pollers, one watch per agent, the transcript logs, the commands, and the hubs it tells |
 | `auth.py` | adapter | `AuthParty`, the auth middleware, and the passkey routes. See "Authentication" |
-| `errors.py` | adapter | `error_response`, the one error shape, and `read_body`. `routes.py`, `auth.py` and `secret_routes.py` use them |
+| `errors.py` | adapter | `error_response`, the one error shape, and `read_body`. `routes.py`, `auth.py`, `secret_routes.py` and `script_routes.py` use them |
+| `audit.py` | adapter | `audit_note`: a handler adds a field to its request's **Audit record** |
 | `secret_routes.py` | adapter | The **Secret store** routes. See "The Secret store" |
+| `script_routes.py` | adapter | The route that runs a **Script** and streams its output. See "The script route" |
 | `mael_domain/secrets.py`, `mael_domain/secret_store.py` | pure, storage | `SecretVault`: the Secrets, the lock and the cipher. `SecretStore` and its two backends keep the sealed documents |
 | `mael_domain/auth/` | pure, storage | The **Passkey**, **API key** and **Sign-in** records, `AuthStore` and its two backends, and the key files |
 | `routes.py` | adapter | `build_app`: the aiohttp app that puts an `Orchestrator` on the network — every route, the error mapping — and `serving` / `serve_app` to run it |
@@ -181,6 +183,44 @@ it does nothing, and the server logs that.
 
 **The audit log holds no value.** An **Audit record** has the path and the route parameters,
 never the body. A Secret's name is in the path, and names are not secret.
+
+## The script route
+
+`POST /api/worktrees/{id}/script`, with `{project, name, args}`, runs a **Script** of the worktree
+for `mael run`. `prepare_script` in `mael_domain/scripts.py` reads the command from the worktree's
+`.maelstrom.yaml`, and gets the values from the vault. The body never carries a command or an
+environment variable. The route runs any declared Script: `mael run` chooses to send only one with
+secrets.
+
+`project` guards `_main`. Each project's `_main` has the same id, and the world keeps one of them.
+The route refuses a `project` that is not the worktree's, so a script never runs in another project.
+
+A refusal is an ordinary error reply, before the script starts: `unknown_id` for the worktree,
+`secret_store_locked`, else `invalid`. For a `pnpm` script with a `package:`, the server first runs
+`pnpm list` to find the folder, for at most 20 s. Else the reply is `application/x-ndjson`, one
+object on each line:
+
+| Line | Meaning |
+|---|---|
+| `{"out": <base64>}`, `{"err": <base64>}` | A piece of stdout or stderr. Base64 keeps bytes that are not UTF-8 |
+| `{"ping": true}` | 10 s passed with no other line. The client's timeout is 30 s, and a forward's is 60 s |
+| `{"exit": <code>}` | The last line. 128 plus the signal number when a signal ended the script |
+
+A reply with no `exit` line was cut, so the result is unknown.
+
+**The script lives as long as the request.** It runs in its own process group, with no stdin. A
+caller that goes away, or a server stop, cancels the handler. The group then gets SIGTERM, and
+SIGKILL after 5 s. The app's cleanup waits for that. A script that ends normally leaves no process
+behind either: the rest of its group gets the same stop before the `exit` line. A process that moved
+to its own session escapes the stop. It does not hold the reply open: the reply ends with the bytes
+that the pipes hold when the script ends.
+
+**A slow caller slows the script**, as a full pipe does. The server holds a few pieces of output and
+never the whole.
+
+It is not an **Operation**: the world has no record of it, and its output must not be stored. It
+takes no worktree lock, so a sync can run at the same time. The **Audit record** gets the script's
+name, not its arguments.
 
 ## The normaliser and its goldens
 
@@ -2532,6 +2572,7 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/worktrees/{id}/merge-pr` | | `worktree.mergePr` | `202 {operationId}` |
 | `POST /api/worktrees/{id}/auto-merge` | `on` | `worktree.autoMerge` | `{on}` |
 | `POST /api/worktrees/{id}/env` | `action`, `service`, `install` | `worktree.env` | `202 {operationId}` |
+| `POST /api/worktrees/{id}/script` | `name`, `args` | checked as `worktree.script` | A stream of the output. See [The script route](#the-script-route) |
 | `POST /api/worktrees/{id}/terminal` | | `worktree.createTerminal` | `{shellUrl}`. Not forwarded for a host-owned id. The route adds `clientHost`, from the peer IP, and `worktreeHost`; see [Remote clients](cmux.md#remote-clients) |
 | `POST /api/terminals` | `worktreeId`, or `name` and `sshTarget` | `worktree.createTerminal` for a `worktreeId` | `{shellUrl}`: a terminal in this machine's cmux, in its own worktree or an SSH shell on `sshTarget`. See [Remote clients](cmux.md#remote-clients) |
 | `POST /api/worktrees/{id}/comments` | `comments`, a list of change comments | `worktree.comment` | `{agentIds, refused}` |
@@ -2910,7 +2951,7 @@ The world is validated before the host is asked.
 | `forbidden` | A state-changing `/api` request whose `Origin` is not this server's, a key whose scope does not permit the route, or a cookie from an origin that is not a **UI origin**. 403 |
 | `auth_required` | No credential, an unknown key, or no live **Sign-in**. 401. See "Authentication" |
 | `passkey_pending` | The sign-in names a **Pending passkey**. 403 |
-| `secret_store_locked` | A write to the locked **Secret store**. 409. See "The Secret store" |
+| `secret_store_locked` | A write to the locked **Secret store**, or a **Script** that needs a value from it. 409. See "The Secret store" |
 | `wrong_passphrase` | An unlock that does not open the **Secret store**. 403 |
 | `invalid` | Anything else: an empty reason, a task that is not actionable, an out-of-scope command, or a driving command on a subagent (`X.1 is a subagent of X; drive X`) |
 
@@ -3008,8 +3049,9 @@ a **Remote host** are recorded too.
 | `status` | The HTTP status of the reply. `null` when the client hung up before the reply |
 | `forwardedTo` | The **Remote host** the request went to, when it was forwarded |
 | `operationId` | The **Operation** the request began, when it began one |
+| `script` | The name of the **Script** the request ran |
 
-A handler adds a field with `routes.audit_note(request, **fields)`. No request body is recorded:
+A handler adds a field with `audit.audit_note(request, **fields)`. No request body is recorded:
 a message or a prompt can be large and private, and the transcript holds it.
 
 A launch or a free agent start answers `202` before its agent exists. So the request's record
