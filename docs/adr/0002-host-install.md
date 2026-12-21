@@ -90,8 +90,11 @@ daemon, so a crash or a reboot left them down.
 - **It asks before each change.** For a missing tool, it prints the `brew` or `apt-get` command,
   and runs it after a yes. Without a tty, it asks nothing and only reports.
 - **A release install needs no Node and no pnpm.** The bundle carries the built web UI, and Claude
-  Code has a native installer. `--dev` adds them for a source install. Codex installs through
-  npm, so a yes to Codex installs Node first.
+  Code has a native installer. Codex installs through npm, so a yes to Codex installs Node first.
+- **The tools are in `shared/host-checks.yaml`, in the format of a project's `host_checks:`.** The
+  file ships in each release, because a release host has no maelstrom project to read. Node and
+  pnpm are in maelstrom's own `.maelstrom.yaml`, because only work on its source needs them. A
+  project may not set `required`, so a project cannot fail the check.
 - **Node on Ubuntu comes from the NodeSource 22 repository.** apt's own `nodejs` is v18. nvm sets
   PATH in `.bashrc`, which a systemd unit and a non-interactive shell do not read.
 - `mael project check` holds the project checks. The checks of `~/.maelstrom` are in

@@ -13,7 +13,7 @@ Maelstrom runs on macOS and on Ubuntu Server 24.04. The installer needs only `cu
 | [GitHub CLI](https://cli.github.com/) (`gh`) | Pull requests and CI. | Yes |
 | [uv](https://docs.astral.sh/uv/) | Installs and runs maelstrom. | Yes |
 | [Claude Code](https://claude.com/claude-code) (`claude`) | The agent maelstrom launches. | Yes |
-| `lsof` | Finds the worktree each process runs in. | Yes |
+| `lsof` | Finds the worktree each process runs in. macOS ships it. | Yes |
 | [Codex](https://github.com/openai/codex) (`codex`) | A second agent. It installs through npm, so it needs Node. | No |
 | [Docker](https://www.docker.com/) (`docker`) | Runs a project's container services. | No |
 | [agent-browser](https://github.com/vercel-labs/agent-browser) | Lets agents drive a browser. It installs through npm, so it needs Node. | No |

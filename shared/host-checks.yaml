@@ -1,0 +1,59 @@
+# The tools maelstrom needs on every host. `mael self check-host` reads this file.
+#
+# A tool that one project needs goes in `host_checks:` in that project's own
+# `.maelstrom.yaml`, and not here.
+#
+# Each entry takes the keys of `host_checks:` (docs/reference/configuration.md),
+# and two more that a project may not set:
+#   required: true   an unmet entry makes the check fail
+#   needs: <tool>    install this tool first; for a free-form install command,
+#                    because `npm:` and `uv_tool:` imply node and uv
+
+# Installed only when the install of another entry needs it.
+prerequisites:
+  # apt's own nodejs is too old: see docs/adr/0002-host-install.md. Keep the version
+  # in step with the `node` entry of maelstrom's own .maelstrom.yaml.
+  - tool: node
+    brew: node
+    linux: curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
+
+# In the order the check offers them.
+host_checks:
+  - {tool: git, required: true, darwin: xcode-select --install, apt: git}
+  - tool: gh
+    required: true
+    brew: gh
+    linux: >-
+      sudo mkdir -p -m 755 /etc/apt/keyrings
+      && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg
+      | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
+      && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+      && echo "deb [arch=$(dpkg --print-architecture)
+      signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg]
+      https://cli.github.com/packages stable main"
+      | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
+      && sudo apt-get update && sudo apt-get install -y gh
+  - tool: uv
+    required: true
+    install: curl -LsSf https://astral.sh/uv/install.sh | sh
+  - tool: claude
+    required: true
+    install: curl -fsSL https://claude.ai/install.sh | bash
+  # macOS ships lsof.
+  - {tool: lsof, required: true, os: linux, apt: lsof}
+  - tool: docker
+    cask: docker
+    linux: curl -fsSL https://get.docker.com | sudo sh
+  - tool: agent-browser
+    needs: node
+    darwin: npm install -g agent-browser && agent-browser install
+    linux: sudo npm install -g agent-browser && agent-browser install --with-deps
+  - {tool: codex, npm: "@openai/codex"}
+  - tool: tailscale
+    cask: tailscale-app
+    linux: curl -fsSL https://tailscale.com/install.sh | sh
+  - {tool: tangier, uv_tool: tangier}
+  - {tool: rsvg-convert, brew: librsvg, apt: librsvg2-bin}
+  # The language servers: one entry for each LANGUAGE_SERVERS command.
+  - {tool: pyright-langserver, uv_tool: pyright}
+  - {tool: typescript-language-server, npm: [typescript-language-server, typescript]}

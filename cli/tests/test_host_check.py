@@ -14,13 +14,13 @@ from pathlib import Path
 import pytest
 
 from mael_cli.self.host_check import (
-    HOST_ITEMS,
-    HOST_TOOLS,
     HostCheck,
     chrome_glob,
     chrome_profile_text,
     declined_items,
+    host_items,
     project_items,
+    shipped_tools,
     stamp_projects,
 )
 from mael_cli.self.production import Production
@@ -29,6 +29,7 @@ from mael_domain.language_servers import LANGUAGE_SERVERS
 from mael_domain.project_host_check import (
     STAMP_FILENAME,
     config_hash,
+    install_command,
     parse_host_checks,
 )
 
@@ -211,7 +212,7 @@ class FakeHost:
             issue_cert=self.issue_cert,
             codex_home=None,
             etc=self.home / "etc",
-            items=(*HOST_ITEMS, *self.project_checks),
+            items=(*host_items(), *self.project_checks),
         )()
 
     @property
@@ -240,7 +241,7 @@ GH_COMMAND = {
 def test_a_missing_tool_installs_after_a_yes(home, platform):
     host = FakeHost(home, platform=platform)
     host.tools.discard("gh")
-    host.installs = {cmd: "gh" for cmd in host_commands(platform, "gh")}
+    host.installs = {host_command(platform, "gh"): "gh"}
 
     unmet = host.check()
 
@@ -249,8 +250,10 @@ def test_a_missing_tool_installs_after_a_yes(home, platform):
     assert unmet == []
 
 
-def host_commands(platform: str, tool: str) -> list[str]:
-    return [c for t in HOST_TOOLS if t.name == tool and (c := t.command(platform))]
+def host_command(platform: str, tool: str) -> str:
+    command = install_command(shipped_tools().named(tool).entry, platform)
+    assert command
+    return command
 
 
 def test_a_no_runs_nothing(home):
@@ -289,21 +292,32 @@ def test_an_optional_tool_is_not_unmet(home):
 @pytest.mark.parametrize("platform", PLATFORMS)
 def test_each_language_server_is_an_optional_tool(home, platform):
     host = FakeHost(home, platform=platform, answer=False)
-    host.tools -= {"pyright-langserver", "typescript-language-server", "node"}
+    servers = {s.command[0] for s in LANGUAGE_SERVERS}
+    host.tools -= {*servers, "node"}
 
     assert host.check() == []
-    assert "pyright-langserver (optional) is missing" in host.text
+    for server in servers:
+        assert f"{server} is missing (optional)" in host.text
     assert "uv tool install pyright" in host.text
-    assert "typescript-language-server (optional) is missing" in host.text
     assert "npm install -g typescript-language-server typescript" in host.text
     assert "That needs node, which is missing too" in host.text
+
+
+def test_a_uv_tool_without_uv_offers_uv_first(home):
+    host = FakeHost(home, platform="linux")
+    host.tools -= {"uv", "tangier"}
+    uv = host_command("linux", "uv")
+    # A yes to uv itself installs nothing, so tangier finds it still missing.
+    host.check()
+    assert host.asked == ["Install uv?", "Install uv, then tangier?"]
+    assert host.ran == [uv, uv]
 
 
 def test_codex_without_node_offers_node_first(home):
     host = FakeHost(home, platform="linux")
     host.tools.discard("codex")
-    node = host_commands("linux", "node")[0]
-    codex = host_commands("linux", "codex")[0]
+    node = host_command("linux", "node")
+    codex = host_command("linux", "codex")
     host.installs = {node: "node", codex: "codex"}
 
     host.check()
@@ -312,10 +326,31 @@ def test_codex_without_node_offers_node_first(home):
     assert host.ran == [node, codex]
 
 
+def test_a_tool_that_names_its_need_offers_that_first(home):
+    host = FakeHost(home, platform="linux")
+    host.tools.discard("agent-browser")
+    node = host_command("linux", "node")
+    browser = host_command("linux", "agent-browser")
+    host.installs = {node: "node", browser: "agent-browser"}
+
+    host.check()
+
+    assert host.asked == ["Install node, then agent-browser?"]
+    assert host.ran == [node, browser]
+
+
+@pytest.mark.parametrize(("platform", "unmet"), [("darwin", []), ("linux", ["lsof"])])
+def test_lsof_is_checked_on_linux_only(home, platform, unmet):
+    host = FakeHost(home, platform=platform, answer=False)
+    host.tools.discard("lsof")
+
+    assert host.check() == unmet
+
+
 def test_codex_waits_when_node_does_not_install(home):
     host = FakeHost(home, platform="linux")
     host.tools.discard("codex")
-    node = host_commands("linux", "node")[0]
+    node = host_command("linux", "node")
 
     host.check()
 
@@ -646,7 +681,7 @@ def test_docker_not_installed_is_optional(home):
     host.tools.discard("docker")
 
     assert host.check() == []
-    assert "docker (optional) is missing" in host.text
+    assert "docker is missing (optional)" in host.text
     assert "Docker:" not in host.text
 
 

@@ -100,7 +100,7 @@ def test_check_host_without_a_tty_probes_the_agents_path(host, monkeypatch):
     result = mael("check-host")
 
     assert result.exit_code == 1
-    assert "gh (required) is missing" in result.output
+    assert "gh is missing (required)" in result.output
     assert probed == {agent_path(Production(home), caller_path)}
     projects = result.output.split("Projects:\n", 1)[1]
     assert projects.startswith(

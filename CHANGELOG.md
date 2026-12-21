@@ -189,6 +189,10 @@ release while that section is empty, and retitles it to the version it is releas
   passed is not checked again at setup. `check_host_cmd:` is no longer run:
   `mael project check` warns a project that still sets it. See
   [`host_checks:`](docs/reference/configuration.md#host_checks).
+- **`mael self check-host` offers uv before a tool that uv installs**, such as tangier. Before,
+  the install of the tool failed.
+- **A missing tool reads `gh is missing (required)`**, in the form of a project's line. `lsof` is
+  not checked on macOS, which ships it.
 - **Planners size each chain task at about 2,000–3,000 lines of new code.** Work that fits one
   task is planned as one task.
 - **The UI Sync no longer aborts on a conflict.** The rebase stays in progress, and the

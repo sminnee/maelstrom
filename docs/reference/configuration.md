@@ -149,7 +149,8 @@ no `tool`, no `check` and no shorthand. It refuses an unquoted decimal `min_vers
 YAML reads `3.10` as `3.1`. It refuses a free-form install (`install`, `linux` or
 `darwin`) without `tool` or `check`, because it cannot derive a check from a command. An entry
 may not set `apt` with `snap`, `brew` with `cask`, or more than one of `uv_tool`, `npm` and
-`install`.
+`install`. It also refuses `required` and `needs`: only maelstrom's own `shared/host-checks.yaml`
+sets them, so a project cannot make `mael self check-host` fail.
 
 #### How an entry is checked
 

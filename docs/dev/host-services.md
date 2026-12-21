@@ -151,7 +151,7 @@ PATH, and sets a root only when none is set.
 ## Host check
 
 `mael self check-host` is in `cli/src/mael_cli/self/host_check.py`. The check is one list,
-`HOST_ITEMS`. Each entry is a `HostCheckItem`: `applies()` says whether it counts on this host,
+`host_items()`. Each entry is a `HostCheckItem`: `applies()` says whether it counts on this host,
 `check()` returns a `Finding` (met, and the line that says so), and `remedy()` returns a `Remedy`
 (the hint, and a fix to run after a yes). `HostCheck` holds every outside effect as a field, as
 `Setup` does, and works through the list. A met item prints one `✓` line and asks nothing. After
@@ -161,7 +161,7 @@ in the list.
 | Items | What they do |
 |---|---|
 | `PackageManager` | `brew` on macOS, offering the Homebrew installer. `apt-get` on Linux |
-| `Tool` × `HOST_TOOLS` | In install order. For a missing tool, prints the platform command, and runs it after a yes. A `brew` command waits for Homebrew. The last rows come from `LANGUAGE_SERVERS`: one per **Language server** with an install command |
+| `Tool` × `shipped_tools()` | One per entry of `shared/host-checks.yaml`, in file order. For a missing tool, prints the platform command, and runs it after a yes. A `brew` command waits for Homebrew. A command that needs Node or uv installs it first |
 | `SecretFiles` | Tightens `~/.maelstrom`, `config.yaml`, the port allocations and the spawn records of both daemon roots |
 | `SignIn` × 3 | `gh auth status`, `claude auth status`, `codex login status`. Offers each login |
 | `GitIdentity` | Required. A global `user.name` and `user.email`. The fix asks for each, with the `gh api user` values as defaults |
@@ -172,7 +172,7 @@ in the list.
 | `ChromeUserns` | On Linux with `agent-browser`, when `kernel.apparmor_restrict_unprivileged_userns` is `1`: an AppArmor profile that lets Chrome make its sandbox |
 | `TailscaleUp`, `TailscaleOperator`, `DevHost`, `DevHttps` | `tailscale up`, the operator (Linux), `dev_host:`, and `dev_https:` once the certificate issues |
 | `ShimOnPath` | Warns when `~/.local/bin` is not on the caller's PATH |
-| `ProjectHostCheck` × `project_items()` | One per `host_checks:` entry across the projects' `_main` configs. An equal entry that two projects list is one item. Its "no" is remembered as `project:<label>`, apart from the built-in tools. Not required. The remedy is the entry's hint, then its install command (with `Tool`'s `needs` logic, through `install_remedy`). `cmd_check_host` adds these items after `HOST_ITEMS`, so a `check:` can use the tools above, then calls `stamp_projects` |
+| `ProjectHostCheck` × `project_items()` | One per `host_checks:` entry across the projects' `_main` configs. An equal entry that two projects list is one item. Its "no" is remembered as `project:<label>`, apart from the built-in tools. Not required. The remedy is the entry's hint, then its install command (through `entry_remedy`, as for `Tool`). `cmd_check_host` adds these items after `host_items()`, so a `check:` can use the tools above, then calls `stamp_projects` |
 | `ProjectConfigInvalid` | A project whose `_main` `.maelstrom.yaml` does not parse. Not required. No remedy |
 
 **The check runs before setup.** Setup renders the orchestrator unit from `dev_host:` and
@@ -183,8 +183,13 @@ takes effect at the next `mael self setup`.
 agents find a tool. `cmd_check_host` also puts that PATH in its own environment, so a step finds
 a tool an earlier step installed, such as uv in `~/.local/bin`.
 
-`--dev` adds `node` and `pnpm`. `install.sh --source` passes it. [ADR 0002](../adr/0002-host-install.md#mael-self-check-host)
-gives the Node rationale.
+**A new tool is one YAML entry.** When maelstrom needs the tool on every host, add it to
+`shared/host-checks.yaml`, which ships in each release. When one project needs it, add it to
+`host_checks:` in that project's `.maelstrom.yaml`. maelstrom's own list holds `node` and `pnpm`.
+Both files use the [`host_checks:` keys](../reference/configuration.md#host_checks). The header of
+the shipped file gives the keys that only it can set. Node is under its `prerequisites:`, so it
+installs only when another entry needs it:
+[ADR 0002](../adr/0002-host-install.md#mael-self-check-host) gives the rationale.
 
 **`--quiet` remembers a no.** It prints only the unmet items, and their section headings. A no
 to an optional item adds its `name` to `host_check_declined:` in `config.yaml`, and `--quiet`
