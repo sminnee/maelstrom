@@ -7,12 +7,14 @@ script that declares no secret, and the orchestrator server starts the others.
 import json
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
+from typing import assert_never
 
 import yaml
 
-from .config import MaelstromConfig, ScriptDef, load_config_or_default
+from mael_common.shell import Command, Exact
+
+from .config import MaelstromConfig, ScriptDef, ScriptType, load_config_or_default
 from .env import build_service_env
 from .secrets import SecretResolver
 
@@ -37,15 +39,6 @@ class UnknownScript(ScriptError):
             else "This worktree's .maelstrom.yaml declares no scripts."
         )
         super().__init__(f"No script {name}. {known}")
-
-
-@dataclass(frozen=True)
-class PreparedScript:
-    """What to start. ``env`` is the whole environment, and can hold secrets."""
-
-    argv: list[str]
-    cwd: Path
-    env: dict[str, str] = field(repr=False)
 
 
 def find_script(worktree_path: Path, name: str) -> tuple[MaelstromConfig, ScriptDef]:
@@ -98,8 +91,11 @@ def prepare_script(
     secrets: SecretResolver | None = None,
     server: bool = False,
     package_folders: PackageFolders = pnpm_package_folders,
-) -> PreparedScript:
+) -> Command:
     """The process that runs the worktree's script ``name`` with ``args``.
+
+    Its env is :class:`~mael_common.shell.Exact`: the whole environment, which
+    can hold secrets.
 
     ``secrets`` gives the values of the script's Declared secrets. ``server``
     is as in :func:`~mael_domain.env.build_service_env`. It blocks: it reads
@@ -120,7 +116,7 @@ def prepare_script(
                 f"Script {name} declares secrets, so the orchestrator server starts it."
             )
         env.update(secrets(script.secrets, project))
-    return PreparedScript(argv, cwd, env)
+    return Command(argv, Exact(env), cwd)
 
 
 def _command(
@@ -135,23 +131,27 @@ def _command(
     ``env`` is the environment without the script's secrets: a package lookup
     needs none.
     """
-    if script.type == "shell":
-        # The arguments follow the last word of ``cmd:``, as npm puts them.
-        # The shell reads them as "$@", so it never parses their text. Without
-        # arguments nothing follows: a word after ``done`` or ``fi`` is an error.
-        command = script.cmd.rstrip() + (' "$@"' if args else "")
-        return ["sh", "-c", command, script.name, *args], worktree_path
-    if script.type == "uv":
-        package = ["--package", script.package] if script.package else []
-        return ["uv", "run", *package, script.name, *args], worktree_path
-    folder = worktree_path
-    if script.package:
-        folders = package_folders(worktree_path, script.package, env)
-        if len(folders) != 1:
-            raise ScriptError(
-                f"Script {script.name}: package {script.package} matches "
-                f"{len(folders)} workspace packages. It must match one."
-            )
-        # Not ``pnpm --filter``: that turns each failure into exit code 1.
-        folder = folders[0]
-    return ["pnpm", "run", script.name, *args], folder
+    match script.type:
+        case ScriptType.SHELL:
+            # The arguments follow the last word of ``cmd:``, as npm puts them.
+            # The shell reads them as "$@", so it never parses their text. Without
+            # arguments nothing follows: a word after ``done`` or ``fi`` is an error.
+            command = script.cmd.rstrip() + (' "$@"' if args else "")
+            return ["sh", "-c", command, script.name, *args], worktree_path
+        case ScriptType.UV:
+            package = ["--package", script.package] if script.package else []
+            return ["uv", "run", *package, script.name, *args], worktree_path
+        case ScriptType.PNPM:
+            folder = worktree_path
+            if script.package:
+                folders = package_folders(worktree_path, script.package, env)
+                if len(folders) != 1:
+                    raise ScriptError(
+                        f"Script {script.name}: package {script.package} matches "
+                        f"{len(folders)} workspace packages. It must match one."
+                    )
+                # Not ``pnpm --filter``: that turns each failure into exit code 1.
+                folder = folders[0]
+            return ["pnpm", "run", script.name, *args], folder
+        case _:
+            assert_never(script.type)
