@@ -444,9 +444,20 @@ lookup, so the whole rule is in the domain module:
 | Edit | Event |
 |---|---|
 | `follows` gains a task that is not **Done**, or that the world does not hold | `task.queued`: commit, write `<end-session>`, and end the turn |
-| Another change to `title`, `content`, `status`, `follows` or `branch` | `task.updated`: the `fields` attribute names the changed fields |
+| Another change to `title`, `content`, `status`, `follows`, `branch` or `postMerge` | `task.updated`: the `fields` attribute names the changed fields, and the body reports the edit |
 | A move to a **Done** status or `cancelled` | None. The move ends the work, and `pr.merged` covers a merge |
-| A change to any other field | None. Fields such as `sessions` and `actionable` move without an edit |
+| A change to other fields only | None. Fields such as `sessions` and `actionable` move without an edit. An edit of the priority or the model does not change the work in progress |
+
+**The edit report.** The body shows the change, so the agent does not compare two versions of the
+task:
+
+- The content and the post-merge work are each a unified diff in a code block.
+- Each other field is one `- <field>: <before> → <after>` line. An empty value reads `none`.
+- The changed fields in `REPORTED_TASK_FIELDS`, such as `priority` and `model`, are in the report
+  too. They send no event by themselves.
+- A diff over `TASK_DIFF_LIMIT`, 20,000 characters, becomes a count of lines added and removed. A
+  rewrite of a long task would fill the agent's context with both versions.
+- `task.queued` ends with the same report when the edit changed a field other than `follows`.
 
 The new follow makes the task a **Parked task**, and `task.queued` tells its agent to stop.
 "Unfinished" is what `is_actionable` counts: any task that is not **Done**, so a follow on a `cancelled`
