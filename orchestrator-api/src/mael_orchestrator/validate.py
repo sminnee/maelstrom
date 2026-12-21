@@ -116,6 +116,7 @@ WORKTREE_COMMANDS = (
     "worktree.comment",
     "worktree.feedback",
     "worktree.setFeedbackParams",
+    "worktree.script",
 )
 
 #: The commands that take a worktree away, which ``_main`` refuses. A sync or
@@ -141,6 +142,7 @@ NEEDS_OPEN_COMMANDS = (
     "worktree.comment",
     "worktree.feedback",
     "worktree.setFeedbackParams",
+    "worktree.script",
 )
 
 #: The commands that relay a message to the agents in a worktree. Each needs
