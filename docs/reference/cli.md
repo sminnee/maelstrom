@@ -358,7 +358,7 @@ The Task tracker. See [tasks.md](../guide/tasks.md).
 | `mael task list` | List actionable tasks. `--all-projects` lists the tasks of every project, with a `PROJECT` column; it is refused together with `--project`. `--search TEXT` keeps only the tasks whose title or content holds `TEXT`, ignoring case. Both keep the `--status`, `--parent`, `--all-todo` and `--all` filters. |
 | `mael task show ID` | Show a summary of a task. For a template, the `schedule:` line ends with the **Schedule zone**, as the orchestrator read it at start. |
 | `mael task get-status [ID]` | Print a task's status alone. Defaults to `$MAEL_TASK_ID`. |
-| `mael task current` | Print the session's task as `ID:STATUS`, for a shell prompt. Prints an empty line outside a task session. |
+| `mael task current` | Print the session's task as `ID:STATUS`, for a shell prompt. Prints an empty line outside a task session, and when no server answers in 0.5 s. |
 | `mael task read ID` | Print the task as markdown, rendered from its row. |
 | `mael task sessions [ID] [--json]` | List a task's **Task session logs**, oldest first: session id, harness, size, archive time and path. A session with no log shows `no`. Defaults to `$MAEL_TASK_ID`. |
 | `mael task edit ID` | Open the task in `$EDITOR` (default `vi`). Writes it back if it changed. |
@@ -394,21 +394,22 @@ An edit of only another field, such as the priority or the model, sends nothing.
 
 `status`, `follow` and `unfollow` send the caller's `CLAUDE_CODE_SESSION_ID`, so the agent that
 made the edit is not told of it, unless the edit makes the task follow unfinished work.
-`mael task update` sends it too. `mael task edit` sends no session, so the caller's agent hears its
-own edit.
+`mael task update` and `mael task edit` send it too.
+
+`mael task edit` reads the task from the server, opens it in `$EDITOR`, and sends the text back.
+The server refuses the save when the task changed after the editor opened. The command then
+keeps your text in a file, and its error names the file.
 
 A host can keep its tasks on a parent server. In a delegated agent, `MAEL_PARENT_URL` names the
 parent. On a host with `parent:` in its config, that key names it for every command. Then these
-task commands and every `mael doc` command but the verdicts call the parent in place of
-`orchestrator_url:`. `mael merge` submits there, and the `mael gh` PR commands register and
-unlink their PRs there. The commands below still use the local state
+task commands, `mael comms`, `mael wiki` and every `mael doc` command but the verdicts call the
+parent in place of `orchestrator_url:`. `mael merge` submits there, and the `mael gh` PR commands
+register and unlink their PRs there. The commands below still use the local state
 database, so they refuse with "`mael <cmd>` uses the local state database, and this agent's task
 is on `<url>`." With `parent:`, the message ends "this host's tasks are on `<url>`."
 
-- `task log`, `next`, `edit` and `reconcile`
-- `task run --cli`, `task add --edit` and `task add --run --cli`
-- `comms new`, `list`, `close`, `edit`, `link` and `landings`
-- `wiki` and each of its commands
+- `task reconcile`
+- `task run --cli`, `task next --run --cli` and `task add --run --cli`
 - `session list` and `info`
 - `linear plan`
 
@@ -679,9 +680,8 @@ A **Parked task** gets no row: it waits on other work, so no session is expected
 
 ## Wiki
 
-The cross-project development-pattern wiki. Each page is one row in the state database,
-`~/.maelstrom/state/state.db`. See
-[concepts.md](../guide/concepts.md).
+The cross-project development-pattern wiki. The orchestrator server holds the pages, and each
+command calls it. See [concepts.md](../guide/concepts.md).
 
 | Command | Description |
 |---|---|
@@ -786,7 +786,7 @@ directly. See [agent-daemon.md](../dev/agent-daemon.md) for the protocol.
 | `mael agent recover ID` | Clear a poisoned context and send the agent its work again, for an agent that answers but does no work. Keeps the child and its session. |
 | `mael agent stop ID` | Stop an agent. No daemon start brings a stopped agent back, but its spawn record is kept, so `mael agent resume ID` still works. |
 | `mael agent resume ID` | Start an exited agent again, keeping its id and its conversation. `--text TEXT` replaces the default first turn. |
-| `mael agent cost [ID]` | Show what each agent spent and which stage of its work spent it, from the milestone ledger. Reads the state database, not the daemon, so a stopped agent still reports. An exited agent carries a **closing row** named `<final>` for what it spent after its last marker. Per stage: the tokens it consumed, split own and subagent, and the running total. `$` covers the agent's own requests alone — a subagent's spend is reported in tokens, because there is no price table. With no ID, every agent. `--json` emits the report as JSON. |
+| `mael agent cost [ID]` | Show what each agent spent and which stage of its work spent it, from the milestone ledger. The orchestrator server reads the ledger, not the daemon, so a stopped agent still reports. An exited agent carries a **closing row** named `<final>` for what it spent after its last marker. Per stage: the tokens it consumed, split own and subagent, and the running total. `$` covers the agent's own requests alone — a subagent's spend is reported in tokens, because there is no price table. With no ID, every agent. `--json` emits the report as JSON. |
 | `mael agent register ID` | Adopt an agent already live on a daemon with no Agent record: read its row from the daemon's own `list` and write a record by hand. The orchestrator's `list` adopts such an agent on its own, so this is for when it has not. `--task-id ID` names the Task it belongs to. |
 
 ```bash
@@ -1446,7 +1446,7 @@ agent change comms. A person uses the Comms view of the orchestrator UI.
 | `mael comms new TITLE` | Create a comm and print its id and its **Comm codename**, such as `c1 Lantern`. |
 | `mael comms list` | Print the open comms: id, codename, title, category, project, recipients and the number of linked tasks. |
 | `mael comms close COMM` | Close a comm. A closed comm leaves the open list. |
-| `mael comms link COMM TASK...` | Link tasks to a comm. All or nothing: an unknown task links none. |
+| `mael comms link COMM TASK...` | Link tasks to a comm. An unknown comm or task links none. |
 | `mael comms edit COMM` | Change a comm's title, content, recipients, category, project or codename. |
 | `mael comms landings` | Print each tracked task's **Landing**: its PR, its status, and each environment's state. |
 
@@ -1489,7 +1489,8 @@ The **Task metadata generator** (`OPENAI_API_KEY`) makes the codename. Without a
 **`mael comms edit`**
 
 With no option, `edit` opens the content in `$EDITOR`. Closing the editor without saving changes
-nothing.
+nothing. The server refuses the save when the content changed after the editor opened. The command
+then keeps your text in a file, and its error names the file.
 
 | Option | Description |
 |---|---|

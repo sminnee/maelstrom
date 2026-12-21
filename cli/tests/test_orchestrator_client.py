@@ -166,10 +166,10 @@ def test_a_refusal_with_a_parent_names_the_parent_and_its_source(
     url = "https://parent:3030" if delegated else "https://monolith:2772"
 
     with pytest.raises(click.ClickException) as caught:
-        refuse_with_parent("task log")
+        refuse_with_parent("task reconcile")
 
     assert caught.value.message == (
-        f"`mael task log` uses the local state database, and {whose} on {url}."
+        f"`mael task reconcile` uses the local state database, and {whose} on {url}."
     )
 
 
@@ -177,7 +177,7 @@ def test_without_a_parent_nothing_is_refused(home, monkeypatch):
     configure(home, "https://child:3030")
     monkeypatch.setenv(PARENT_URL_ENV, "")
 
-    refuse_with_parent("task log")
+    refuse_with_parent("task reconcile")
 
 
 @pytest.mark.binds_socket

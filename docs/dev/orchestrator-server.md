@@ -492,8 +492,8 @@ mode, because plan mode cannot edit files. Its `say` step carries `mode="plan"`,
 ### Task edits
 
 An edit of a task tells the task's live top-level agents, so an agent does not work from stale
-content. `_apply` finds the edit, so every write path counts: the UI, the API, and a Task tracker
-write by `mael task edit` that the poll publishes.
+content. `_apply` finds the edit, so every write path counts: the UI, the API, and a direct Task
+tracker write that the poll publishes.
 
 `_task_edits` pairs each task upsert with the task as the world holds it before the apply. A new
 task is not an edit. After the apply, `_schedule_task_tells` reads each followed task's new
@@ -526,15 +526,14 @@ task parks the task too. The event goes by the new follow, not by `actionable`: 
 parked already can gain a second follow, and its agent must still stop.
 
 **Sender suppression.** The agent that made the edit knows about it, so `task.updated` leaves it
-out. `mael task status`, `update`, `follow` and `unfollow` send `session`, from
+out. `mael task status`, `update`, `edit`, `follow` and `unfollow` send `session`, from
 `CLAUDE_CODE_SESSION_ID`. `_write_task` keeps it in `_task_edit_senders`, by task, until its
 forced refresh ends, because the poll can publish the write first. An agent whose `session` is
 the sender hears nothing. `task.queued` ignores the sender: the agent must stop even when it
-added the follow itself. `mael task edit` writes the Task tracker directly and sends no sender,
-so an agent that edits its own task with it hears the edit back.
+added the follow itself.
 
 The suppression is keyed by task, not by write. An edit by someone else that the same forced
-refresh publishes, such as a `mael task edit` the poll has not read yet, is not told to the
+refresh publishes, such as a direct write the poll has not read yet, is not told to the
 sender's agent either. Two writes to one task at once share one entry. Both cases are rare, and
 the cost is one missed `task.updated`.
 

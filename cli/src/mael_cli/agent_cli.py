@@ -19,6 +19,7 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import click
 
@@ -43,20 +44,17 @@ from mael_agent.agent_wire import (
 from mael_agent.harness_model import resolve_execute_model
 from mael_common.cli_async import AsyncGroup
 from mael_common.util import now_iso
-from mael_domain.agent_cost import AgentCost, Stage, build_cost_report
-from mael_domain.agent_store import (
-    SqliteAgentStore,
-    SqliteMilestoneStore,
-    register_agent,
-)
+from mael_domain.agent_store import SqliteAgentStore, register_agent
 from mael_domain.context import resolve_context
 from mael_domain.notebook_root import NotebookRootUnset
+from mael_domain.protocol import AgentCost, CostStage
 from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir
 from mael_domain.state_db.migrate import open_state_db
 from mael_domain.state_db.paths import get_state_db_path
 from mael_domain.state_db.types import StateDbError
 
 from .agent_view import render_agent_detail
+from .orchestrator_client import OrchestratorClient
 from .table_cli import draw_table
 from .task_cli import open_task_table
 
@@ -628,21 +626,14 @@ COST_COLUMNS = ["stage", "tokens", "own", "subagent", "total", "cost"]
 async def cmd_cost(agent_id: str, as_json: bool) -> None:
     """Show what each agent spent, and which stage of its work spent it.
 
-    Reads the milestone ledger, not the daemon, so a stopped agent still
-    reports. ``$`` covers the agent's own requests alone; a subagent's spend is
+    The server reads the milestone ledger, not the daemon, so a stopped agent
+    still reports. ``$`` covers the agent's own requests alone; a subagent's spend is
     reported in tokens.
     """
-    path = get_state_db_path()
-    db = open_state_db(path)
-    try:
-        try:
-            await db.check()
-        except StateDbError as exc:
-            raise click.ClickException(str(exc)) from exc
-        rows = await SqliteMilestoneStore(db).list(agent_id)
-    finally:
-        db.close()
-    report = build_cost_report(rows)
+    query = f"?agent={quote(agent_id, safe='')}" if agent_id else ""
+    report: list[AgentCost] = OrchestratorClient.from_config().get(
+        f"/api/agents/cost{query}"
+    )["agents"]
     if as_json:
         click.echo(json.dumps(report, indent=2))
         return
@@ -676,7 +667,7 @@ def _draw_cost(agent_cost: AgentCost) -> None:
     draw_table([_cost_row(stage) for stage in agent_cost["stages"]], COST_COLUMNS)
 
 
-def _cost_row(stage: Stage) -> dict[str, Any]:
+def _cost_row(stage: CostStage) -> dict[str, Any]:
     """One stage as a table row. An unrecognised name says so beside itself."""
     return {
         "stage": stage["name"] if stage["recognised"] else f"{stage['name']} (?)",

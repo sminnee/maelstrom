@@ -1822,19 +1822,17 @@ class TestMainExitCodes:
     def test_a_missing_notebook_root_is_an_error_not_a_traceback(
         self, monkeypatch, capsys
     ):
-        """Every task command resolves the notebook root, and the resolver sits
-        far below the command. Without a root they must say so, and name the
-        repair — the message is all a user gets.
+        """A command that opens the state database resolves the notebook root,
+        and the resolver sits far below the command. Without a root it must say
+        so, and name the repair — the message is all a user gets.
 
-        The project is named because `task get-status` resolves its project first, from the working directory. A
-        run from inside a project finds one and reaches the notebook; a run
-        from anywhere else raises "Could not determine project" and never gets
-        there. Naming it makes the test say the same thing wherever it runs.
+        The project is named, so the command does not take it from the working
+        directory. The test then says the same thing wherever it runs.
         """
         from mael_cli.cli import main
 
         monkeypatch.delenv("MAEL_NOTEBOOK_ROOT", raising=False)
-        code = main(["task", "get-status", "T-1", "--project", "someproject"])
+        code = main(["task", "reconcile", "--project", "someproject"])
         assert code == 1
         err = capsys.readouterr().err
         assert "MAEL_NOTEBOOK_ROOT is not set" in err

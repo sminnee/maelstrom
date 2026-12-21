@@ -11,7 +11,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import click
 
@@ -37,7 +37,15 @@ from mael_domain import task as task_model
 from mael_domain.build_runs import BuildRuns, parse_trigger
 from mael_domain.build_runs_github import GhBuildRuns
 from mael_domain.context import load_global_config, resolve_context, resolve_project
-from mael_domain.protocol import StatusMoved, TaskDetail, TaskFollower, TaskRow
+from mael_domain.protocol import (
+    MarkdownSaved,
+    NextTask,
+    StatusMoved,
+    TaskDetail,
+    TaskFollower,
+    TaskMarkdown,
+    TaskRow,
+)
 from mael_domain.shared_dir import core_plugin_dir
 from mael_domain.state_db.db import StateDb
 from mael_domain.state_db.migrate import open_state_db
@@ -59,9 +67,11 @@ from mael_domain.worktree import (
 )
 from mael_domain.worktree_model import WorktreeError
 
+from .editor import edit_text, keep_text
 from .env_cli import refresh_worktree_env
 from .orchestrator_client import (
     OrchestratorClient,
+    OrchestratorError,
     OrchestratorRefused,
     calling_session,
     launch_host,
@@ -441,6 +451,10 @@ async def _run_task(
 def _warn(line: str) -> None:
     """Report a lifecycle action's line on stderr."""
     click.echo(line, err=True)
+
+
+#: How long ``mael task current`` waits for the server. A prompt line runs it.
+CURRENT_TIMEOUT_SECS = 0.5
 
 
 def _resolve_task_id(id: str | None) -> str:
@@ -962,8 +976,6 @@ async def add_task(
     """
     # Each refusal comes before the project and the create: none needs a
     # project directory, and none leaves a task behind.
-    if edit:
-        refuse_with_parent("task add --edit")
     if run and cli:
         refuse_with_parent("task add --run --cli")
     proj = resolve_project(project)
@@ -1018,13 +1030,7 @@ async def add_task(
         # save the stand-in title and branch over the names.
         wait_for_operation(client, operation_id)
     if edit:
-        table = await _table()
-        try:
-            await task_model.edit_in_editor(table, proj, task_id)
-        except KeyError:
-            raise click.ClickException(f"Task not found: {task_id}")
-        except (RuntimeError, ValueError) as e:
-            raise click.ClickException(str(e))
+        _edit_on_server(proj, task_id)
     if run and cli:
         table = await _table()
         new = await task_model.load(table, proj, task_id)
@@ -1568,26 +1574,32 @@ async def task_next(
     global next task. With ``--branch``, restricts strictly to that branch (no
     fallback).
     """
-    refuse_with_parent("task next")
+    # On a host with a parent the daemon is the default, as for `task run`.
+    harness = resolve_harness_or_fail(cli, daemon or (not cli and bool(parent_url())))
+    if run and harness != TRANSPORT_DAEMON:
+        refuse_with_parent("task next --run --cli")
     proj = resolve_project(project)
-    table = await _table()
+    # The server applies the rule. The branch of this directory is the one
+    # fact it cannot read.
+    query = {"project": proj, "parent": parent or ""}
     if branch is not None:
-        effective_branch, fallback = branch, False
+        query |= {"branch": branch, "strict": "1"}
     else:
-        effective_branch, fallback = _current_branch_or_none(), True
-    nxt = await model.next_task(
-        table,
-        proj,
-        parent=parent,
-        branch=effective_branch,
-        fallback=fallback,
+        query["branch"] = _current_branch_or_none() or ""
+    reply: NextTask = OrchestratorClient.for_tasks().get(
+        f"/api/tasks/next?{urlencode({k: v for k, v in query.items() if v})}"
     )
-    if nxt is None:
+    if reply["taskId"] is None:
         raise click.ClickException("No actionable task.")
-    if run:
-        await _run_task(table, proj, nxt, harness=resolve_harness_or_fail(cli, daemon))
+    next_id = _notebook_id(reply["taskId"])
+    if not run:
+        click.echo(next_id)
+    elif harness == TRANSPORT_DAEMON:
+        _echo_started(next_id, _launch_on_server(proj, next_id))
     else:
-        click.echo(nxt.id)
+        table = await _table()
+        nxt = await model.load(table, proj, next_id)
+        await _run_task(table, proj, nxt, harness=harness)
 
 
 @task.command("run")
@@ -1848,13 +1860,7 @@ async def task_get_status(id: str | None, project: str | None) -> None:
     can embed it without parsing.
     """
     task_id = _resolve_task_id(id)
-    proj = resolve_project(project)
-    table = await _table()
-    try:
-        t = await model.load(table, proj, task_id)
-    except KeyError:
-        raise click.ClickException(f"Task not found: {task_id}")
-    click.echo(t.status)
+    click.echo(_task_call(resolve_project(project), task_id)["status"])
 
 
 @task.command("current")
@@ -1863,21 +1869,22 @@ async def task_current(project: str | None) -> None:
     """Print the session's task as "ID:STATUS", or nothing.
 
     Built for a shell prompt or status line, which redraws constantly and has
-    nowhere to show an error. So both "no task in this session" and "the task
-    has gone away" print an empty line and exit 0, and the caller can use the
-    output as-is.
+    nowhere to show an error. So "no task in this session", "the task has gone
+    away" and "no server answers" each print an empty line and exit 0, and the
+    caller can use the output as-is. The call waits at most
+    :data:`CURRENT_TIMEOUT_SECS`, so a prompt does not hang on a server that
+    is down.
     """
     task_id = os.environ.get("MAEL_TASK_ID")
     status: str | None = None
     if task_id:
         try:
-            found = await model.load(await _table(), resolve_project(project), task_id)
-            status = found.status
+            proj = resolve_project(project)
+            path = f"/api/tasks/{quote(proj, safe='')}/{quote(task_id, safe='')}"
+            client = OrchestratorClient.for_tasks(timeout=CURRENT_TIMEOUT_SECS)
+            status = client.get(path)["status"]
         except Exception:
-            # Every lookup failure is the same answer here: nothing to show. The
-            # catch is broad on purpose — a cwd outside any project, an unsafe
-            # id and a missing task all raise differently, and a prompt must
-            # render whatever the caller's context.
+            # Broad on purpose: each failure is the same answer, nothing to show.
             status = None
     click.echo(f"{task_id}:{status}" if status is not None else "")
 
@@ -1940,12 +1947,8 @@ def _size_label(size: int) -> str:
 @click.option("--project", default=None, help="Project name (default: from cwd).")
 async def task_prompt(id: str, project: str | None) -> None:
     """Print the initial Claude prompt for a task (for ``... | claude``)."""
-    proj = resolve_project(project)
-    try:
-        task = await model.load(await _table(), proj, id)  # raises if not found
-    except KeyError:
-        raise click.ClickException(f"Task not found: {id}")
-    click.echo(model.build_prompt(task), nl=False)
+    reply = _task_call(resolve_project(project), id, "prompt")
+    click.echo(reply["prompt"], nl=False)
 
 
 @task.command("log")
@@ -1954,13 +1957,7 @@ async def task_prompt(id: str, project: str | None) -> None:
 @click.option("--project", default=None, help="Project name (default: from cwd).")
 async def task_log(id: str, msg: str, project: str | None) -> None:
     """Append a line to a task's log."""
-    refuse_with_parent("task log")
-    proj = resolve_project(project)
-    table = await _table()
-    try:
-        await model.append_log(table, proj, id, msg)
-    except KeyError:
-        raise click.ClickException(f"Task not found: {id}")
+    _task_call(resolve_project(project), id, "log", {"message": msg})
     click.echo(f"Logged to {id}.")
 
 
@@ -2136,17 +2133,28 @@ async def task_update(
 @click.argument("id")
 @click.option("--project", default=None, help="Project name (default: from cwd).")
 async def task_edit(id: str, project: str | None) -> None:
-    """Open the task in $EDITOR (vi); write it back if changed."""
-    refuse_with_parent("task edit")
-    proj = resolve_project(project)
-    table = await _table()
-    try:
-        _task, changed = await model.edit_in_editor(table, proj, id)
-    except KeyError:
-        raise click.ClickException(f"Task not found: {id}")
-    except (RuntimeError, ValueError) as e:
-        raise click.ClickException(str(e))
+    """Open the task in $EDITOR (vi); send it to the server if changed.
+
+    The server refuses the save when the task changed after the editor opened.
+    A refused text is kept in a file, which the error names.
+    """
+    changed = _edit_on_server(resolve_project(project), id)
     click.echo(f"Updated {id}." if changed else f"No changes to {id}.")
+
+
+def _edit_on_server(project: str, id: str) -> bool:
+    """Edit the task's markdown in ``$EDITOR`` and save it; whether it changed."""
+    read: TaskMarkdown = _task_call(project, id, "markdown")
+    after = edit_text(read["markdown"])
+    if after == read["markdown"]:
+        return False
+    body = {"markdown": after, "updated": read["updated"], **calling_session()}
+    try:
+        saved: MarkdownSaved = _task_call(project, id, "markdown", body, method="PUT")
+    except OrchestratorError as exc:
+        kept = keep_text(f"task-{id}", after)
+        raise click.ClickException(f"{exc.message}. Your text is in {kept}.") from exc
+    return saved["changed"]
 
 
 @task.command("rm")
