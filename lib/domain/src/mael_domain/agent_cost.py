@@ -11,39 +11,9 @@ the total, which is what makes the report answer "where did the burn go".
 ``docs/dev/agent-daemon.md``, "A turn".
 """
 
-from typing import Any, TypedDict
+from typing import Any
 
-
-class Stage(TypedDict):
-    """One milestone: what the agent had spent, and what the stage cost."""
-
-    name: str
-    at: str
-    #: Whether the name is one the flow declares. A name outside it is reported
-    #: as the agent wrote it, so a typo is visible rather than silently lost.
-    recognised: bool
-    #: Own and subagent tokens by this stage, summed.
-    total_tokens: int
-    #: What this stage alone consumed, own and subagent.
-    delta_tokens: int
-    own_delta: int
-    subagent_delta: int
-    cost_delta: float
-
-
-class AgentCost(TypedDict):
-    """One agent's spend, and the stages it passed through."""
-
-    agent_id: str
-    own_tokens: int
-    subagent_tokens: int
-    #: The tree's total: the two figures above, summed. They are disjoint.
-    total_tokens: int
-    cost_usd: float
-    #: Always ``True``: the dollar figure covers the agent's own requests and
-    #: not its subagents'. A ``--json`` reader reads it rather than assuming.
-    cost_is_parent_only: bool
-    stages: list[Stage]
+from .protocol import AgentCost, CostStage
 
 
 def build_cost_report(rows: list[dict[str, Any]]) -> list[AgentCost]:
@@ -94,7 +64,7 @@ def _agent_cost(agent_id: str, snapshots: list[dict[str, Any]]) -> AgentCost:
     }
 
 
-def _stage(snapshot: dict[str, Any]) -> Stage:
+def _stage(snapshot: dict[str, Any]) -> CostStage:
     own_delta, sub_delta = snapshot["own_delta"], snapshot["sub_delta"]
     return {
         "name": str(snapshot["name"]),
