@@ -180,10 +180,17 @@ def test_open_items_come_by_kind_then_oldest_first_and_cleared_ones_are_left_out
         make_item("perm", "permission"),
         make_item("doc", "document_review"),
         make_item("login", "login", raisedAt="2026-09-04T13:00:00Z"),
+        make_item(
+            "unlock",
+            "secret_unlock",
+            raisedAt="2026-09-04T14:00:00Z",
+            prompt={"kind": "secret_unlock", "starts": []},
+        ),
     ]
     report = waiting_on_user(world_of(agents=[idle_agent()], attention=items))
 
     assert [item["id"] for item in report["attention"]] == [
+        "unlock",
         "login",
         "plan",
         "doc",
@@ -308,7 +315,7 @@ def test_an_item_on_a_task_that_is_history_is_left_out_but_an_exit_stays():
     assert [item["id"] for item in report["attention"]] == ["exit"]
 
 
-def test_an_item_no_live_agent_waits_on_is_left_out_but_an_exit_stays():
+def test_an_item_no_live_agent_waits_on_is_left_out_but_an_exit_and_a_free_prompt_stay():
     report = waiting_on_user(
         world_of(
             tasks=[make_task()],
@@ -320,11 +327,18 @@ def test_an_item_no_live_agent_waits_on_is_left_out_but_an_exit_stays():
                 make_item("review", "document_review"),
                 make_item("free", "question", agentId="ag9", taskId=None),
                 make_item("exit", "agent_exited"),
+                make_item(
+                    "unlock",
+                    "secret_unlock",
+                    agentId=None,
+                    taskId=None,
+                    prompt={"kind": "secret_unlock", "starts": []},
+                ),
             ],
         )
     )
 
-    assert [item["id"] for item in report["attention"]] == ["exit"]
+    assert [item["id"] for item in report["attention"]] == ["unlock", "exit"]
 
 
 def test_an_item_shows_when_another_live_agent_runs_in_its_task():

@@ -38,6 +38,16 @@ LONG = "Should I\nrebase first? " + "The branch is behind main. " * 4
 
 REPORT: WaitingReport = {
     "attention": [
+        item(
+            "secret_unlock",
+            agentId=None,
+            taskId=None,
+            requestId=None,
+            project="",
+            taskTitle="",
+            summary="Unlock the secret store to start northwind/alpha",
+            prompt={"kind": "secret_unlock", "starts": []},
+        ),
         item("plan_review"),
         item(
             "document_review",
@@ -108,6 +118,8 @@ def test_each_line_names_where_what_waits_and_the_command_that_answers_it(server
     server.get.assert_called_once_with("/api/waiting")
     assert result.output == (
         "Attention:\n"
+        "  -    unlock: Unlock the secret store to start northwind/alpha\n"
+        "    mael secret unlock\n"
         "  northwind  NORT-7  plan review: Add order export\n"
         "    mael agent approve ag1 --request req-1  |  "
         "mael agent deny ag1 --request req-1\n"

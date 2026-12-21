@@ -19,7 +19,7 @@ import ssl
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from concurrent.futures import Executor, ThreadPoolExecutor
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
@@ -59,7 +59,7 @@ from mael_domain.pr_ledger_store import SqlitePrLedgerStore
 from mael_domain.push.store import PushDeviceStore, SqlitePushDeviceStore
 from mael_domain.release_bundle.layout import installed_web_root
 from mael_domain.secret_store import FileSecretStore, secrets_dir
-from mael_domain.secrets import SecretResolver, SecretVault
+from mael_domain.secrets import SecretResolver, SecretVault, StoreLocked
 from mael_domain.session_logs import SessionLogArchive
 from mael_domain.ssh_target import SshTarget
 from mael_domain.state_db.db import StateDb
@@ -107,6 +107,7 @@ from .routes import Bind, build_app, serve_app
 from .server import WORKTREE_POLL_SECS, Orchestrator
 from .sources import (
     CloseBlocked,
+    EnvNeedsUnlock,
     ListAllWorktreeSource,
     NotebookTaskSource,
     TaskHome,
@@ -161,6 +162,56 @@ def _refresh_env(
     if refresh.changed:
         lines.append(f"Regenerated .env for {project}/{setup.name}.")
     return lines or [".env unchanged."]
+
+
+def env_runner(
+    vault: SecretVault, projects_dir: Path, executor: Executor | None = None
+) -> Callable[..., Awaitable[None]]:
+    """The ``env`` operation of the worktree source: start, stop or restart.
+
+    A start that the locked ``vault`` refused raises :class:`EnvNeedsUnlock`,
+    so the server can raise the **Unlock prompt**. Each other refusal is a
+    :class:`CloseBlocked`.
+    """
+
+    async def env_worktree(
+        project: str,
+        nato: str,
+        path: str,
+        action: str,
+        service: str | None,
+        *,
+        hook: StepHook,
+        install: bool | None = None,
+    ) -> None:
+        locked = False
+
+        def noting_lock(names: Iterable[str], project: str | None) -> dict[str, str]:
+            # run_env turns each refusal into text: note the lock to type it.
+            nonlocal locked
+            try:
+                return vault.resolve(names, project)
+            except StoreLocked:
+                locked = True
+                raise
+
+        ran = await run_env(
+            project,
+            nato,
+            Path(path),
+            projects_dir / project,
+            action,
+            service=service,
+            install=install,
+            secrets=noting_lock,
+            executor=executor,
+            hook=hook,
+        )
+        if not ran.ok:
+            blocked = ran.blocked or "The environment did not change"
+            raise EnvNeedsUnlock(blocked) if locked else CloseBlocked(blocked)
+
+    return env_worktree
 
 
 def build_orchestrator(
@@ -363,30 +414,7 @@ def build_orchestrator(
             log.warning("auto-merge of PR %d in %s refused: %s", number, path, exc)
             raise CloseBlocked(str(exc)) from exc
 
-    async def env_worktree(
-        project: str,
-        nato: str,
-        path: str,
-        action: str,
-        service: str | None,
-        *,
-        hook: StepHook,
-        install: bool | None = None,
-    ) -> None:
-        ran = await run_env(
-            project,
-            nato,
-            Path(path),
-            projects_dir / project,
-            action,
-            service=service,
-            install=install,
-            secrets=secrets,
-            executor=worktree_executor,
-            hook=hook,
-        )
-        if not ran.ok:
-            raise CloseBlocked(ran.blocked or "The environment did not change")
+    env_worktree = env_runner(vault, projects_dir, worktree_executor)
 
     def ensure_worktree_terminal(project: str, nato: str, path: str) -> str:
         cmux = MaelCmux.current()
@@ -506,6 +534,7 @@ def build_orchestrator(
             if config.agent_idle_stop_hours > 0
             else None
         ),
+        store_locked=lambda: vault.locked,
     )
 
 

@@ -24,11 +24,12 @@ from mael_domain.protocol import (
 
 #: The order of the attention kinds, as the attention chip cycles them.
 _RANK = {
-    "login": 0,
-    "plan_review": 1,
-    "document_review": 2,
-    "question": 3,
-    "permission": 4,
+    "secret_unlock": 0,
+    "login": 1,
+    "plan_review": 2,
+    "document_review": 3,
+    "question": 4,
+    "permission": 5,
 }
 
 
@@ -42,7 +43,8 @@ def waiting_on_user(world: World) -> WaitingReport:
     An item on a task that is history is left out, as the UI leaves it out.
     A dormant item is left out too: no live agent runs in its task. An
     ``agent_exited`` item stays, though the node of a faulted agent draws
-    ``exited``: the user can resume the agent.
+    ``exited``: the user can resume the agent. A **Server prompt** with no
+    owner agent is never dormant.
     """
     agents = _agent_by_task(world["agents"].values())
     open_items = [
@@ -151,10 +153,12 @@ def _is_history_item(world: World, agents: dict[str, Agent], item: Attention) ->
 def _is_dormant(world: World, agents: dict[str, Agent], item: Attention) -> bool:
     """No live agent runs in the item's task, or, with no task, its agent stopped.
 
-    An ``agent_exited`` item is never dormant. Mirrors ``isShown`` in
-    ``orchestrator-ui/src/protocol/attention.ts``.
+    An ``agent_exited`` item is never dormant, nor is a **Server prompt** with no
+    owner agent. Mirrors ``isShown`` in ``orchestrator-ui/src/protocol/attention.ts``.
     """
     if item["kind"] == "agent_exited":
+        return False
+    if "prompt" in item and not item["agentId"]:
         return False
     if item["taskId"]:
         agent = agents.get(item["taskId"])

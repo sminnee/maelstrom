@@ -138,15 +138,17 @@ class WebPushSender(PushSender):
 def item_uri(world: World, item: WaitingAttention) -> str:
     """The link URI a tap on the item's notification opens.
 
-    The document of a document review, the owner agent of a Server prompt, else the item's
-    task, else its agent.
+    The document of a document review, the owner agent of a Server prompt, the
+    prompt itself for one with no owner agent, else the item's task, else its agent.
     ``""`` when the world holds none of them. ``attentionUri`` in the UI holds the same
     rule for the **Attention toast**.
     """
     if item["kind"] == "document_review" and item["documentId"]:
         return link_uri("doc", item["documentId"])
-    if "prompt" in item and item["agentId"]:
-        return link_uri("session", item["agentId"])
+    if "prompt" in item:
+        if item["agentId"]:
+            return link_uri("session", item["agentId"])
+        return link_uri("prompt", item["id"])
     task = world["tasks"].get(item["taskId"] or "")
     if task is not None:
         return link_uri("task", task["project"], task["notebookId"])

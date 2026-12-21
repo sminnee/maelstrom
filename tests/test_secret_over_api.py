@@ -1,5 +1,6 @@
 """``mael secret`` against a real orchestrator server."""
 
+import json
 import os
 import time
 from pathlib import Path
@@ -8,12 +9,13 @@ import pytest
 from click.testing import CliRunner
 from served_orchestrator import PROJECT
 
+from mael_cli.attention_cli import attention
 from mael_cli.env_cli import env as env_group
 from mael_cli.secret_cli import secret
 from mael_domain.secret_store import FileSecretStore, secrets_dir
 from mael_domain.secrets import SecretVault
-from mael_domain.worktree_ops import run_env
-from mael_orchestrator.sources import CloseBlocked, InMemoryWorktreeSource
+from mael_orchestrator.cli import env_runner
+from mael_orchestrator.sources import InMemoryWorktreeSource
 from mael_orchestrator.world_build import worktree_entity
 
 pytestmark = pytest.mark.binds_socket
@@ -90,8 +92,8 @@ def served_env(start_server, home):
     """A served orchestrator whose env operation starts real Services.
 
     Service ``a`` declares ``TOKEN`` and ``b`` does not. Each writes the
-    ``TOKEN`` it got to a file in the worktree. The env source runs the model
-    as ``build_orchestrator`` wires it: with the vault's resolver.
+    ``TOKEN`` it got to a file in the worktree. The env source is the one
+    ``build_orchestrator`` wires.
     """
     project_path = home / "Projects" / PROJECT
     worktree = project_path / f"{PROJECT}-alpha"
@@ -106,25 +108,9 @@ def served_env(start_server, home):
         '    command: echo "${TOKEN:-none}" > got-b\n'
     )
     vault = SecretVault(FileSecretStore(secrets_dir()))
-
-    async def env(project, nato, path, action, service, *, hook, install=None):
-        ran = await run_env(
-            project,
-            nato,
-            Path(path),
-            project_path,
-            action,
-            service=service,
-            install=install,
-            secrets=vault.resolve,
-            hook=hook,
-        )
-        if not ran.ok:
-            raise CloseBlocked(ran.blocked or "The environment did not change")
-
     source = InMemoryWorktreeSource(
         worktrees=[worktree_entity(PROJECT, {"name": "alpha", "path": str(worktree)})],
-        env=env,
+        env=env_runner(vault, project_path.parent),
     )
     start_server(source, vault=vault)
 
@@ -172,3 +158,29 @@ def test_a_start_with_the_secret_unset_names_it(served_env):
 
     assert result.exit_code == 1
     assert "TOKEN" in result.output
+
+
+def _unlock_prompts() -> list[dict]:
+    result = CliRunner().invoke(attention, ["--json"], catch_exceptions=False)
+    return [
+        item
+        for item in json.loads(result.output)["attention"]
+        if item["kind"] == "secret_unlock"
+    ]
+
+
+def test_a_start_on_a_locked_store_raises_the_unlock_prompt_and_an_unlock_clears_it(
+    served_env,
+):
+    """A server with no store yet is locked: the first unlock creates the store."""
+    mael_env, _ = served_env
+
+    refused = mael_env("start")
+    raised = _unlock_prompts()
+    mael_secret("unlock", stdin=PASSPHRASE)
+
+    assert refused.exit_code == 1
+    assert "mael secret unlock" in refused.output
+    (item,) = raised
+    assert [s["nato"] for s in item["prompt"]["starts"]] == ["alpha"]
+    assert _unlock_prompts() == []

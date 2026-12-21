@@ -162,7 +162,7 @@ def build_app(
     add_auth_routes(app)
     if vault is None:
         vault = SecretVault(FileSecretStore(secrets_dir()))
-    add_secret_routes(app, vault)
+    add_secret_routes(app, vault, on_unlock=orch.secret_store_unlocked)
     add_script_routes(app, orch, vault, script_timing)
     app.router.add_get("/api/projects", _projects)
     app.router.add_get("/api/worktrees", _worktrees)

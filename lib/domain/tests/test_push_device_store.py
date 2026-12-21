@@ -88,7 +88,7 @@ async def test_a_row_saved_with_no_form_reads_as_mobile():
     db.close()
 
 
-async def test_a_device_stored_before_the_login_kind_pushes_it():
+async def test_a_device_stored_before_the_later_kinds_pushes_them():
     """A device keeps each kind it turned off, and gets each kind it was never offered."""
     db = open_state_db(":memory:")
     await db.migrate()
@@ -97,5 +97,5 @@ async def test_a_device_stored_before_the_login_kind_pushes_it():
 
     device = await SqlitePushDeviceStore(db).read_device("phone")
 
-    assert device is not None and device.kinds == ["question", "login"]
+    assert device is not None and device.kinds == ["question", "login", "secret_unlock"]
     db.close()

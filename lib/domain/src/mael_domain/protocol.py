@@ -720,6 +720,26 @@ class LoginDetail(TypedDict):
     expiresAt: str
 
 
+class UnlockStart(TypedDict):
+    """One environment start that waits on an **Unlock prompt**."""
+
+    worktreeId: str
+    project: str
+    nato: str
+    #: ``start`` or ``restart``.
+    action: str
+    #: ``None`` for the whole environment.
+    service: str | None
+
+
+class UnlockDetail(TypedDict):
+    """What a ``secret_unlock`` item shows: see "Unlock prompt" in CONTEXT.md."""
+
+    kind: Literal["secret_unlock"]
+    #: Each start the locked store refused, oldest first.
+    starts: list[UnlockStart]
+
+
 class Attention(TypedDict):
     id: str
     kind: str
@@ -731,7 +751,7 @@ class Attention(TypedDict):
     raisedAt: str
     clearedAt: str | None
     #: A **Server prompt**'s detail, tagged by its kind. Only a Server prompt has it.
-    prompt: NotRequired[LoginDetail]
+    prompt: NotRequired[LoginDetail | UnlockDetail]
 
 
 class WaitingAttention(Attention):

@@ -5,12 +5,14 @@ import json
 import pytest
 from soft_authenticator import SoftAuthenticator
 from test_orchestrator_auth import Server, served, sign_in, sign_up, verified_browser
-from test_orchestrator_server import HOST_KEY, Harness, run
+from test_orchestrator_server import HOST_KEY, Harness, operated, run
+from test_orchestrator_server import NOW as NOW_SERVER
 
 from mael_common.audit_log import AuditLog
 from mael_domain.secret_store import InMemorySecretStore
 from mael_domain.secrets import Kdf, SecretVault
 from mael_orchestrator.routes import build_app, serving
+from mael_orchestrator.sources import EnvNeedsUnlock
 
 pytestmark = pytest.mark.binds_socket
 
@@ -132,6 +134,41 @@ def test_the_store_is_locked_at_each_server_start(store):
     assert state.body == {"exists": True, "locked": True}
     assert (status, refusal["error"]["code"]) == (409, "secret_store_locked")
     assert (listed.status, listed.body["locked"]) == (200, True)
+
+
+def test_an_unlock_clears_the_unlock_prompt_and_starts_nothing(harness):
+    starts: list[str] = []
+
+    def env(project, nato, path, action, service, **_):
+        starts.append(action)
+        raise EnvNeedsUnlock("The Secret store is locked.")
+
+    harness.worktrees.env = env
+
+    def prompt():
+        (item,) = [
+            a
+            for a in harness.orch.world["attention"].values()
+            if a["kind"] == "secret_unlock"
+        ]
+        return item["clearedAt"]
+
+    async def scenario():
+        async with served(harness) as server, server.client(HOST_KEY) as host:
+            await unlock(host, create=True)
+            await operated(
+                host, "/api/worktrees/northwind-alpha/env", {"action": "start"}
+            )
+            raised = prompt()
+            await unlock(host, passphrase="wrong")
+            after_wrong = prompt()
+            await unlock(host)
+            return raised, after_wrong, prompt()
+
+    raised, after_wrong, after_unlock = run(scenario())
+    assert (raised, after_wrong) == (None, None)
+    assert after_unlock == NOW_SERVER
+    assert starts == ["start"]
 
 
 def test_a_wrong_passphrase_is_refused(harness):

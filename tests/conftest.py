@@ -72,6 +72,7 @@ def start_server(table, home) -> Iterator:
             ScriptedAsyncDaemonClient(rows={row["id"]: row for row in agents or []}),
             clock=lambda: NOW,
             live_session_ids=_no_live_sessions,
+            store_locked=(lambda: vault.locked) if vault else lambda: True,
         )
         store = InMemoryAuthStore()
         loop = asyncio.new_event_loop()

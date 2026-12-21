@@ -116,6 +116,7 @@ from mael_orchestrator.routes import SOCKETS, build_app, serving
 from mael_orchestrator.server import Orchestrator
 from mael_orchestrator.sources import (
     CloseBlocked,
+    EnvNeedsUnlock,
     InMemoryWorktreeSource,
     NotebookTaskSource,
     PrStateCache,
@@ -12363,6 +12364,87 @@ def test_starting_an_environment_passes_the_action_and_refreshes_the_world(harne
     )
     assert acted == [("alpha", "start", None)]
     assert worktrees["worktrees"][0]["env"]["state"] == "running"
+
+
+def _refusing_env(harness, refusal):
+    def env(project, nato, path, action, service, **_):
+        raise refusal
+
+    harness.worktrees.env = env
+
+
+def _unlock_prompts(harness) -> list[dict]:
+    return [
+        a
+        for a in harness.orch.world["attention"].values()
+        if a["kind"] == "secret_unlock"
+    ]
+
+
+def test_a_start_refused_by_a_locked_store_raises_one_unlock_prompt_of_each_start(
+    harness,
+):
+    _refusing_env(harness, EnvNeedsUnlock("The Secret store is locked."))
+    env = "/api/worktrees/northwind-alpha/env"
+
+    async def scenario():
+        async with harness.client() as api:
+            ops = [
+                await operated(api, env, {"action": "start"}),
+                await operated(api, env, {"action": "restart", "service": "ladle"}),
+                await operated(api, env, {"action": "start"}),
+            ]
+            return ops, _unlock_prompts(harness)
+
+    ops, prompts = run(scenario())
+    assert [op["state"] for op in ops] == ["refused"] * 3
+    (item,) = prompts
+    assert (item["agentId"], item["taskId"], item["clearedAt"]) == (None, None, None)
+    assert item["prompt"] == {
+        "kind": "secret_unlock",
+        "starts": [
+            {
+                "worktreeId": "northwind-alpha",
+                "project": "northwind",
+                "nato": "alpha",
+                "action": "start",
+                "service": None,
+            },
+            {
+                "worktreeId": "northwind-alpha",
+                "project": "northwind",
+                "nato": "alpha",
+                "action": "restart",
+                "service": "ladle",
+            },
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("refusal", "locked"),
+    [
+        (CloseBlocked("Missing secrets: API_KEY."), True),
+        (EnvNeedsUnlock("The Secret store is locked."), False),
+    ],
+    ids=["missing-secrets", "unlocked-since"],
+)
+def test_a_refused_start_raises_no_unlock_prompt_when_the_lock_is_not_why(
+    harness_factory, refusal, locked
+):
+    harness = harness_factory(store_locked=lambda: locked)
+    _refusing_env(harness, refusal)
+
+    async def scenario():
+        async with harness.client() as api:
+            op = await operated(
+                api, "/api/worktrees/northwind-alpha/env", {"action": "start"}
+            )
+            return op, _unlock_prompts(harness)
+
+    op, prompts = run(scenario())
+    assert op["state"] == "refused"
+    assert prompts == []
 
 
 def test_starting_one_service_passes_its_name_to_the_model(harness):

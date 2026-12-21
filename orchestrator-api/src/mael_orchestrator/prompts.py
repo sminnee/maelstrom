@@ -16,10 +16,13 @@ from mael_domain.protocol import (
     LoginDetail,
     LoginFact,
     ServerEvent,
+    UnlockDetail,
+    UnlockStart,
     World,
 )
 
 LOGIN = "login"
+SECRET_UNLOCK = "secret_unlock"
 #: The latest expiry a login raise may ask for, in seconds. An AWS device code lives 600 s.
 LOGIN_MAX_LIFE = 900
 
@@ -101,7 +104,7 @@ class ServerPrompts:
 
 def prompt_item(
     kind: str,
-    prompt: LoginDetail,
+    prompt: LoginDetail | UnlockDetail,
     *,
     summary: str,
     now: str,
@@ -184,6 +187,35 @@ def login_item(cmd: dict[str, Any], agent: Agent, *, now: str) -> Attention:
     }
     summary = f"{cmd['title']}: enter code {cmd['code']}"
     return prompt_item(LOGIN, detail, summary=summary, now=now, agent=agent)
+
+
+# --- the Unlock prompt ---------------------------------------------------------
+
+
+def unlock_summary(starts: list[UnlockStart]) -> str:
+    """The summary line of an Unlock prompt that holds ``starts``."""
+    names = ", ".join(sorted({f"{s['project']}/{s['nato']}" for s in starts}))
+    return f"Unlock the secret store to start {names}"
+
+
+def unlock_item(starts: list[UnlockStart], *, now: str) -> Attention:
+    """A new ``secret_unlock`` item with no agent, for ``starts``."""
+    detail: UnlockDetail = {"kind": "secret_unlock", "starts": starts}
+    return prompt_item(SECRET_UNLOCK, detail, summary=unlock_summary(starts), now=now)
+
+
+def joined(item: Attention, start: UnlockStart) -> Attention | None:
+    """``item`` with ``start`` added, or ``None`` when it already holds it."""
+    prompt = item.get("prompt")
+    assert prompt is not None and prompt["kind"] == "secret_unlock"
+    if start in prompt["starts"]:
+        return None
+    starts = [*prompt["starts"], start]
+    return {
+        **item,
+        "summary": unlock_summary(starts),
+        "prompt": {"kind": "secret_unlock", "starts": starts},
+    }
 
 
 # --- times ---------------------------------------------------------------------

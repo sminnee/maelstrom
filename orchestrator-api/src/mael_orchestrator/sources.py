@@ -233,6 +233,13 @@ class CloseBlocked(Exception):
     """
 
 
+class EnvNeedsUnlock(CloseBlocked):
+    """An environment start that the locked **Secret store** refused.
+
+    The server raises the **Unlock prompt** for it.
+    """
+
+
 def _bare_ref(task_id: str) -> str:
     """The notebook id of a wire task reference; the ``*`` wildcard stays."""
     return task_id if task_id == "*" else split_task_key(task_id)[1]
