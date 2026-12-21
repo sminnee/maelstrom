@@ -67,7 +67,7 @@ daemon, so a crash or a reboot left them down.
   is unset and a tty can answer.
 - After the switch, it runs `mael self check-host --quiet`, then the new release's
   `mael self setup --changed <components>`. So setup is always the code of the release it sets
-  up. With `--source`, `check-host --dev --quiet` runs from the checkout before the build.
+  up. With `--source`, `check-host --quiet` runs from the checkout before the build.
 
 ### `mael self setup`
 
@@ -161,6 +161,8 @@ daemon, so a crash or a reboot left them down.
 - **`orchestrator_url:` was stored in `~/.maelstrom/state/config.yaml`, then in
   `~/.maelstrom/config.yaml`.** Setup wrote it once, and it drifted from `dev_host:`. Setup now
   deletes a stored key.
+- **`check-host --dev` checked Node and pnpm for a source install**, and the tools were a list in
+  Python. maelstrom's own `host_checks:` replaced the flag.
 - **`check-host` ran on a first install only.** A first install that failed after the switch made
   the rerun an update, and the check never ran.
 - **The production notebook root was `~/.maelstrom`**, mixed with logs and ports. The daemon root

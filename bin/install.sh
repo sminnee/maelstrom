@@ -384,20 +384,23 @@ main() {
       [ "$setup" = 1 ] || set -- "$@" --no-setup
       exec sh "$source/bin/install.sh" "$@"
     fi
-    # The build needs node and pnpm. The exit code is ignored, as after the switch.
+    # The build needs node and pnpm. check-host offers them only when maelstrom is a
+    # project on this host, from the host_checks: of its _main. Its exit code is
+    # ignored, as after the switch.
     if [ "$setup" = 1 ]; then
-      set -- run --project "$source" mael self check-host --dev --quiet
+      set -- run --project "$source" mael self check-host --quiet
       if has_tty; then
         env -u MAEL_NOTEBOOK_ROOT MAEL_PRODUCTION=1 uv "$@" </dev/tty || true
       else
         env -u MAEL_NOTEBOOK_ROOT MAEL_PRODUCTION=1 uv "$@" || true
       fi
     fi
-    # check-host can decline or fail, so stop here and not after uv sync.
+    # check-host can decline or fail, so stop here and not after uv sync. This tests
+    # presence only: check-host reports a node that is too old.
     ensure_tangier
     for tool in node pnpm; do
       command -v "$tool" >/dev/null ||
-        die "$tool is not on PATH. A source install builds the web app with node and pnpm. Run \`MAEL_PRODUCTION=1 uv run --project $source mael self check-host --dev\` to install them, then run this again."
+        die "$tool is not on PATH. A source install builds the web app with node and pnpm. Install what \`host_checks:\` lists in $source/.maelstrom.yaml, then run this again. When maelstrom is a project on this host, this command offers them, also after a no: MAEL_PRODUCTION=1 uv run --project $source mael self check-host"
     done
     say "Installing dependencies in $source..."
     # Only the release's own setup migrates the state database.

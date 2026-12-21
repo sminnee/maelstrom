@@ -986,8 +986,6 @@ class HostCheck:
     echo: Echo
     #: Asks for a value, with a default. Reached only after a yes.
     prompt: Callable[[str, str | None], str] = lambda text, default: default or ""
-    #: Adds the tools a source install needs.
-    dev: bool = False
     #: Prints only the unmet items, and skips the optional ones declined before.
     quiet: bool = False
     #: The caller's PATH, to tell whether the shim's directory is on it.

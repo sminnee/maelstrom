@@ -2,6 +2,17 @@
 main_port_base: 277
 install_cmd: bin/install
 
+# What work on maelstrom's source needs, beside `mael self check-host`'s own tools.
+host_checks:
+  # Keep the version in step with the `node` entry of shared/host-checks.yaml.
+  - tool: node
+    min_version: "22"
+    brew: node
+    linux: curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
+  - tool: pnpm
+    brew: pnpm
+    npm: pnpm
+
 # The Changes tab's Diff groups. See docs/reference/configuration.md.
 diff_groups:
   - name: Goldens and fixtures
