@@ -146,7 +146,8 @@ export function startPerfReporter(deps: PerfDeps): PerfReporter {
 
   const prune = () => {
     const cutoff = deps.now() - RING_MS;
-    frames = frames.filter((f) => f.startTime + f.duration >= cutoff);
+    // A late start gets buffered entries older than the ring, which still wait for their join.
+    if (!settleTimer) frames = frames.filter((f) => f.startTime + f.duration >= cutoff);
     measures = measures.filter((m) => m.start + m.duration >= cutoff);
     slowWindows = slowWindows.filter((w) => w.end >= cutoff);
     // A storm of change notices can fill 5 s with more than RING_CAP measures: keep the newest

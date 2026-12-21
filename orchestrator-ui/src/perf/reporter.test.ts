@@ -131,6 +131,24 @@ describe('startPerfReporter', () => {
     ]);
   });
 
+  it('joins an input older than the ring with its scripts, when another frame comes first', () => {
+    const h = harness();
+    reporter = h.reporter;
+    h.clock.now = 8_000;
+    h.events([click(1_000, 150)]);
+    h.frames([
+      {
+        startTime: 990,
+        duration: 160,
+        scripts: [{ invoker: 'boot', startTime: 1_000, duration: 90 }],
+      },
+    ]);
+    h.frames([{ startTime: 7_900, duration: 60 }]);
+    h.settle();
+
+    expect(h.global.__maelPerf![0]!.scripts.map((s) => s.invoker)).toEqual(['boot']);
+  });
+
   it('records an input of 100 ms or more, and not one under 100 ms', () => {
     const h = harness();
     reporter = h.reporter;
