@@ -88,6 +88,20 @@ def _parse_bool(owner: str, data: dict, key: str) -> bool:
     return value
 
 
+def _parse_secrets(owner: str, data: dict) -> list[str]:
+    """Read a ``secrets:`` key: each Secret name once, in order.
+
+    Raises:
+        ValueError: If the key is not a list of Secret names.
+    """
+    raw = data.get("secrets", [])
+    if not isinstance(raw, list) or not all(
+        isinstance(s, str) and SECRET_NAME.fullmatch(s) for s in raw
+    ):
+        raise ValueError(f"{owner}: 'secrets' must be a list of Secret names")
+    return list(dict.fromkeys(raw))
+
+
 def _parse_service(name: str, data: dict) -> ServiceDef:
     """Parse a single ``services:`` entry into a ServiceDef.
 
@@ -111,12 +125,6 @@ def _parse_service(name: str, data: dict) -> ServiceDef:
         raise ValueError(f"Service {name!r}: 'ports' must be a list of names")
     ports = [PortSpec(name=p) for p in raw_ports]
 
-    raw_secrets = data.get("secrets", [])
-    if not isinstance(raw_secrets, list) or not all(
-        isinstance(s, str) and SECRET_NAME.fullmatch(s) for s in raw_secrets
-    ):
-        raise ValueError(f"Service {name!r}: 'secrets' must be a list of Secret names")
-
     raw_args = data.get("args", [])
     if not isinstance(raw_args, list) or not all(isinstance(a, str) for a in raw_args):
         raise ValueError(f"Service {name!r}: 'args' must be a list of strings")
@@ -129,7 +137,7 @@ def _parse_service(name: str, data: dict) -> ServiceDef:
         ports=ports,
         publish=list(data.get("publish", [])),
         env=dict(data.get("env", {})),
-        secrets=list(dict.fromkeys(raw_secrets)),
+        secrets=_parse_secrets(f"Service {name!r}", data),
         dir=data.get("dir"),
         command=data.get("command"),
         image=data.get("image"),
@@ -162,6 +170,81 @@ def _parse_service(name: str, data: dict) -> ServiceDef:
             )
 
     return svc
+
+
+ScriptType = Literal["shell", "pnpm", "uv"]
+SCRIPT_TYPES: tuple[ScriptType, ...] = ("shell", "pnpm", "uv")
+
+
+@dataclass(frozen=True)
+class ScriptDef:
+    """A **Script**: a one-shot command that ``mael run`` starts by name.
+
+    A ``shell`` script runs ``cmd``. A ``pnpm`` or ``uv`` script runs the
+    script of its own name, in ``package`` or else in the worktree root.
+    """
+
+    name: str
+    type: ScriptType = "shell"
+    cmd: str = ""
+    package: str | None = None
+    # The Secret names this script gets. See "Declared secret".
+    secrets: list[str] = field(default_factory=list)
+
+
+def _parse_script(name: object, data: object) -> ScriptDef:
+    """Parse a single ``scripts:`` entry into a ScriptDef.
+
+    Raises:
+        ValueError: If the entry is malformed for its type.
+    """
+    owner = f"Script {name!r}"
+    # A leading dash reads as an option to `mael run`, `pnpm run` and `uv run`.
+    if not isinstance(name, str) or not name or name.startswith("-"):
+        raise ValueError(f"{owner}: the name must be text that does not start with '-'")
+    if not isinstance(data, dict):
+        raise ValueError(f"{owner}: definition must be a mapping")
+
+    script_type = data.get("type", "shell")
+    if script_type not in SCRIPT_TYPES:
+        raise ValueError(
+            f"{owner}: unknown type {script_type!r} "
+            f"(expected one of {', '.join(SCRIPT_TYPES)})"
+        )
+    cmd, package = data.get("cmd"), data.get("package")
+    if script_type == "shell":
+        if not isinstance(cmd, str) or not cmd.strip():
+            raise ValueError(f"{owner}: a shell script requires 'cmd'")
+        if package is not None:
+            raise ValueError(f"{owner}: 'package' is only for a pnpm or uv script")
+    elif cmd is not None:
+        raise ValueError(
+            f"{owner}: 'cmd' is only for a shell script; "
+            f"a {script_type} script runs the {script_type} script of its name"
+        )
+    if package is not None and (not isinstance(package, str) or not package):
+        raise ValueError(f"{owner}: 'package' must be a package name")
+
+    return ScriptDef(
+        name=name,
+        type=script_type,
+        cmd=cmd or "",
+        package=package,
+        secrets=_parse_secrets(owner, data),
+    )
+
+
+def _parse_scripts(value: object) -> list[ScriptDef]:
+    """``scripts:`` in config order; ``[]`` when unset.
+
+    Raises:
+        ValueError: If the value is not a mapping, or an entry is malformed.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, dict):
+        raise ValueError(f"scripts must be a mapping, not {value!r}")
+    return [_parse_script(name, data) for name, data in value.items()]
 
 
 def _parse_main_port_base(value: object) -> int | None:
@@ -391,6 +474,8 @@ class MaelstromConfig:
     # Structured service definitions (preferred over Procfile / start_cmd).
     # Insertion order is preserved for deterministic port allocation.
     services: list[ServiceDef] = field(default_factory=list)
+    # The one-shot commands `mael run` starts by name.
+    scripts: list[ScriptDef] = field(default_factory=list)
     # The port base reserved for `_main`, the fixed environment. `None` means
     # the project does not opt in, so `_main` keeps no ports and no .env.
     main_port_base: int | None = None
@@ -417,8 +502,9 @@ class MaelstromConfig:
     aws_profiles: list[AwsProfile] = field(default_factory=list)
 
     def declared_secrets(self) -> list[str]:
-        """Each Secret name a service declares, once, in declaration order."""
-        return list(dict.fromkeys(n for svc in self.services for n in svc.secrets))
+        """Each Secret name a service or a script declares, once, in declaration order."""
+        owners = [*self.services, *self.scripts]
+        return list(dict.fromkeys(n for owner in owners for n in owner.secrets))
 
     @property
     def has_declared_secrets(self) -> bool:
@@ -430,7 +516,7 @@ class MaelstromConfig:
         """Create a config from a dictionary.
 
         Raises:
-            ValueError: If a ``services:`` entry is malformed.
+            ValueError: If a ``services:`` or ``scripts:`` entry is malformed.
         """
         linear_config = data.get("linear", {})
         if not isinstance(linear_config, dict):
@@ -459,6 +545,7 @@ class MaelstromConfig:
             host_checks=parse_host_checks(data.get("host_checks")),
             pre_push_cmd=data.get("pre_push_cmd"),
             services=services,
+            scripts=_parse_scripts(data.get("scripts")),
             main_port_base=main_port_base,
             linear_team_id=linear_config.get("team_id"),
             linear_workspace_labels=linear_config.get("workspace_labels"),

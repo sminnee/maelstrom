@@ -25,6 +25,7 @@ Put this file in your repository root.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `services` | map | `{}` | Structured service definitions. Preferred. See below. |
+| `scripts` | map | `{}` | One-shot commands that [`mael run`](cli.md#scripts) runs by name. See [`scripts:`](#scripts). |
 | `port_names` | list of string | `[]` | Legacy flat port names. Each gets a `<NAME>_PORT` variable. |
 | `shared_port_names` | list of string | `[]` | Legacy flat port names shared across worktrees in the project. |
 | `main_port_base` | int | — | Port base reserved for the `_main` worktree, making it the project's fixed environment. Must be 1-6552 and outside 300-999. See below. |
@@ -307,6 +308,51 @@ services:
     command: uv run serve
     secrets: [STRIPE_KEY, DB_PASSWORD]
 ```
+
+### `scripts:`
+
+Each key is the name of a one-shot command. [`mael run <name>`](cli.md#scripts) runs it. A name can
+hold a colon, and cannot start with `-`.
+
+```yaml
+scripts:
+  eval:tutor:                    # pnpm run eval:tutor, in the package's folder
+    type: pnpm
+    package: "@northwind/api"
+    secrets: [ANTHROPIC_API_KEY]
+  report:                        # uv run --package reports report
+    type: uv
+    package: reports
+  seed:                          # a shell command, in the worktree root
+    cmd: ./bin/seed --region eu
+```
+
+| Key | Type | For | Meaning |
+|---|---|---|---|
+| `type` | `shell`, `pnpm` or `uv` | all | What runs the script. Default: `shell`. |
+| `cmd` | string | `shell` | The command, for `sh`. Required. The arguments of `mael run` go after its last word, so a `cmd` that ends in `done`, `fi`, `&` or a comment cannot take any. |
+| `package` | string | `pnpm`, `uv` | The workspace package that has the script. For `pnpm` it must match one package. Default: the worktree root's own package. |
+| `secrets` | list of string | all | **Declared secrets**: the Secret names the script gets from the Secret store. |
+
+A `pnpm` or `uv` script runs the script of the same name: a `package.json` script, or a console
+script of the uv package.
+
+**The folder.** A `pnpm` script runs in its package's folder, and any other script runs in the
+worktree root. A relative path in an argument is relative to that folder.
+
+**The environment.** A script gets the values of the worktree's `.env` and its own secrets. A
+secret wins over a `.env` line of the same name. It gets no secret that only a service or another
+script declares. The next `mael env reset` removes a declared name from the worktree's `.env`, so a
+service that reads the name must declare it too.
+
+**A script with secrets runs on the orchestrator server**, which holds the Secret store. It does not
+get the caller's shell variables, input or terminal: `FOO=1 mael run eval:tutor` does not pass
+`FOO`. Put the value in `.env`, or pass an argument. It also does not inherit the server's
+`MAEL_NOTEBOOK_ROOT`, `MAEL_AGENT_ROOT` or `MAEL_PRODUCTION`: see
+[the roots](../guide/dev-environments.md#the-roots-of-a-service-the-server-starts).
+
+A script with no secrets replaces the `mael` process, and gets all three. A `.env` value wins over a
+shell variable of the same name, and a name that the project declares as a secret is removed.
 
 ### `linear:`
 
