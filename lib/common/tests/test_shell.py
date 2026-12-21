@@ -4,12 +4,14 @@ import asyncio
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from mael_common import shell
 from mael_common.shell import (
     Command,
+    Exact,
     Pipeline,
     RawShell,
     describe,
@@ -338,3 +340,106 @@ class TestAuditPrecedesEcho:
 
 class _ExecCalled(Exception):
     """Stands in for the exec that would replace this process."""
+
+
+def _run_with_process_of(cmd: Command) -> str:
+    argv, cwd, env = shell.process_of(cmd)
+    return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True).stdout
+
+
+class TestCommandFolderAndWholeEnv:
+    """A ``Command`` carries its folder, and an :class:`Exact` env is the whole env."""
+
+    @pytest.mark.parametrize(
+        "start",
+        [
+            pytest.param(lambda cmd: run_cmd(cmd, quiet=True).stdout, id="run_cmd"),
+            pytest.param(
+                lambda cmd: asyncio.run(run_cmd_async(cmd, quiet=True)).stdout,
+                id="run_cmd_async",
+            ),
+            pytest.param(_run_with_process_of, id="process_of"),
+        ],
+    )
+    def test_the_process_gets_the_folder_and_only_the_exact_env(
+        self, start, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("INHERITED", "leak")
+        cmd = Command(
+            ["sh", "-c", 'pwd; echo "$KEPT"; echo "${INHERITED-unset}"'],
+            env=Exact({"KEPT": "kept"}),
+            cwd=tmp_path,
+        )
+
+        assert start(cmd).split("\n") == [str(tmp_path), "kept", "unset", ""]
+
+    def test_an_async_overlay_keeps_the_inherited_env(self, monkeypatch):
+        monkeypatch.setenv("MAEL_PRESERVED", "from_parent")
+        ran = asyncio.run(
+            run_cmd_async(
+                ["sh", "-c", "echo $MAEL_PRESERVED $MAEL_EXTRA"],
+                quiet=True,
+                env={"MAEL_EXTRA": "added"},
+            )
+        )
+
+        assert ran.stdout.strip() == "from_parent added"
+
+    def test_an_exact_env_is_not_in_the_text(self):
+        cmd = Command(["tool", "a b"], env=Exact({"TOKEN": "s3cret"}))
+
+        assert to_argv(cmd) == ["tool", "a b"]
+        assert "s3cret" not in describe(cmd)
+        assert "s3cret" not in repr(cmd)
+
+    @pytest.mark.parametrize(
+        ("cmd", "env", "expected_env"),
+        [
+            pytest.param(
+                Command(["tool"], env=Exact({"A": "1"})), None, {"A": "1"}, id="exact"
+            ),
+            pytest.param(
+                ["tool"], {"A": "1"}, {"INHERITED": "kept", "A": "1"}, id="overlay"
+            ),
+        ],
+    )
+    def test_exec_cmd_gives_the_env(
+        self, cmd, env, expected_env, monkeypatch, tmp_path
+    ):
+        seen = {}
+
+        def execvpe(file, argv, env):
+            seen.update(file=file, argv=argv, env=env, cwd=os.getcwd())
+            raise _ExecCalled
+
+        monkeypatch.setattr(shell.os, "environ", {"INHERITED": "kept"})
+        monkeypatch.chdir(tmp_path.parent)
+        monkeypatch.setattr(shell.os, "execvpe", execvpe)
+        with pytest.raises(_ExecCalled):
+            exec_cmd(cmd, cwd=tmp_path, env=env, quiet=True)
+
+        assert seen == {
+            "file": "tool",
+            "argv": ["tool"],
+            "env": expected_env,
+            "cwd": str(tmp_path),
+        }
+
+    def test_a_second_folder_is_refused(self, tmp_path):
+        with pytest.raises(ValueError):
+            run_cmd(Command(["true"], cwd=tmp_path), cwd=tmp_path, quiet=True)
+
+    def test_an_env_over_an_exact_env_is_refused(self):
+        with pytest.raises(ValueError):
+            run_cmd(Command(["true"], env=Exact({})), env={"X": "1"}, quiet=True)
+
+    @pytest.mark.parametrize(
+        "stage",
+        [
+            pytest.param(Command(["b"], env=Exact({})), id="whole-env"),
+            pytest.param(Command(["b"], cwd=Path("/x")), id="folder"),
+        ],
+    )
+    def test_a_pipeline_stage_cannot_have_its_own_folder_or_whole_env(self, stage):
+        with pytest.raises(ValueError):
+            Pipeline([Command(["a"]), stage])

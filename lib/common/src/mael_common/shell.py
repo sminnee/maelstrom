@@ -9,10 +9,11 @@ The public entry points, all owned here so callers stay shell-agnostic:
 - ``describe`` — the human-readable shell string, for echo lines and test
   assertions. Display only; nothing executes it.
 - ``to_argv`` — the argv that actually executes the expression. A bare argv runs
-  directly (no shell, so no quoting round-trip and no injection surface); a
-  ``Command``/``Pipeline`` uses shell syntax (pipes, ``KEY=val`` prefixes) so it
-  goes through ``sh -c``. Whether a shell is needed is a property of the *node*,
-  decided once here — not a flag the caller toggles.
+  directly (no shell, so no quoting round-trip and no injection surface), and so
+  does a ``Command`` with an :class:`Exact` env. Any other ``Command`` and a
+  ``Pipeline`` use shell syntax (pipes, ``KEY=val`` prefixes), so they go
+  through ``sh -c``. Whether a shell is needed is decided once here — not a
+  flag the caller toggles.
 - ``run_cmd`` — fork-and-wait, returning a ``CompletedProcess``.
 - ``exec_cmd`` — exec-replace, never returning. Split from ``run_cmd`` because an
   exec has no result to check, no output to capture, and no wait to bound, so
@@ -22,9 +23,12 @@ The public entry points, all owned here so callers stay shell-agnostic:
   same raise on a non-zero exit. A blocking caller converts by adding
   ``await``. It is the only async runner, so no call site has to work out
   which of two near-identical names it is looking at.
+- ``process_of`` — the argv, folder and environment of a command, for a
+  caller that must start the process itself, such as one that streams its
+  output. It records the command on the audit log, as the runners do.
 
-``run_cmd``, ``exec_cmd`` and ``run_cmd_async`` together are the execution
-chokepoint: every command in the codebase routes through one of them, so they
+``run_cmd``, ``exec_cmd``, ``run_cmd_async`` and ``process_of`` together are the
+execution chokepoint: every command in the codebase routes through one of them, so they
 are the seam to mock / log / intercept. Each writes the command it runs to this
 module's logger, so one handler sees every command whatever the caller.
 
@@ -49,17 +53,34 @@ from typing import NoReturn, assert_never
 
 
 @dataclass(frozen=True)
-class Command:
-    """A single argv with optional per-command ``KEY=val`` env assignments.
+class Exact:
+    """The whole environment of a process: it inherits nothing else.
 
-    Env attaches HERE (per command), not at the pipeline, so it lands on the
-    correct pipe segment — POSIX scopes a front-of-line ``KEY=val`` prefix to only
-    the first stage of a pipeline. There is no way to express "env on the whole
-    pipeline", so the just-fixed MAEL_TASK_ID bug is structurally unrepresentable.
+    An overlay on the inherited environment cannot remove a variable, so a
+    process that must not see one, such as a Declared secret, needs this.
+    """
+
+    vars: dict[str, str] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Command:
+    """One process to start: its argv, its environment and its folder.
+
+    A ``dict`` env is a set of ``KEY=val`` assignments over the inherited
+    environment. They attach to the command, not the pipeline, because POSIX
+    scopes a front-of-line ``KEY=val`` prefix to the first pipeline stage only.
+
+    An :class:`Exact` env is the whole environment. The runner gives it to the
+    process, not as text, so no value goes into ``describe`` or the audit log.
+    It applies to a whole process, so a pipeline stage cannot have one.
+
+    ``cwd`` is the folder. A runner refuses a second folder as its ``cwd``.
     """
 
     argv: list[str]
-    env: dict[str, str] = field(default_factory=dict)
+    env: dict[str, str] | Exact = field(default_factory=dict)
+    cwd: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +88,15 @@ class Pipeline:
     """``a | b | c``. Each stage is a ``ShellExpr`` (normally a ``Command``/argv)."""
 
     stages: list["ShellExpr"]
+
+    def __post_init__(self) -> None:
+        for stage in self.stages:
+            if isinstance(stage, Command) and (
+                isinstance(stage.env, Exact) or stage.cwd is not None
+            ):
+                raise ValueError(
+                    "A pipeline stage cannot have its own folder or whole environment."
+                )
 
 
 class RawShell(str):
@@ -123,7 +153,8 @@ def _shell_string(expr: ShellExpr) -> str:
         case list():  # bare argv — base case
             return _join_argv(expr)
         case Command(argv, env):
-            prefix = "".join(f"{k}={shlex.quote(v)} " for k, v in env.items())
+            pairs = {} if isinstance(env, Exact) else env
+            prefix = "".join(f"{k}={shlex.quote(v)} " for k, v in pairs.items())
             return f"{prefix}{_join_argv(argv)}"
         case Pipeline(stages):
             return " | ".join(_shell_string(s) for s in stages)
@@ -158,6 +189,8 @@ def to_argv(expr: ShellExpr, *, replace_process: bool = False) -> list[str]:
             return ["sh", "-c", f"exec {s}" if replace_process else s]
         case list():  # bare argv — exec/run identically, no shell
             return expr
+        case Command(argv, Exact()):  # the env goes to the process, not the text
+            return argv
         case Command() | Pipeline():
             s = _shell_string(expr)
             return ["sh", "-c", f"exec {s}" if replace_process else s]
@@ -187,7 +220,7 @@ async def _run_cmd_streams(
     proc = await asyncio.create_subprocess_exec(
         *argv,
         cwd=cwd,
-        env={**os.environ, **env} if env is not None else None,
+        env=env,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         start_new_session=True,
@@ -239,11 +272,12 @@ async def run_cmd_async(
     ``text=False`` leaves ``stdout`` as bytes, for output that is not text,
     such as an image blob. ``stderr`` is still decoded.
     """
+    cwd, full_env = _process(cmd, cwd, env)
     _audit(cmd, cwd)
     if not quiet:
         _echo(cmd)
     argv, out, err, code = await _run_cmd_streams(
-        cmd, cwd=cwd, env=env, timeout=timeout
+        cmd, cwd=cwd, env=full_env, timeout=timeout
     )
     stdout = out.decode("utf-8", "replace") if text else out
     result = subprocess.CompletedProcess(argv, code, stdout, err)
@@ -288,6 +322,43 @@ def _echo(cmd: ShellExpr) -> None:
     print(f"$ {describe(cmd)}", flush=True)
 
 
+def _process(
+    cmd: ShellExpr, cwd: Path | None, env: dict | None
+) -> tuple[Path | None, dict[str, str] | None]:
+    """The folder and the environment of the process that runs ``cmd``.
+
+    The environment is ``None`` when the process inherits this one unchanged.
+
+    Raises:
+        ValueError: ``cwd`` names a second folder, or ``env`` adds to an
+            :class:`Exact` environment.
+    """
+    if isinstance(cmd, Command):
+        if cmd.cwd is not None:
+            if cwd is not None:
+                raise ValueError("The command has a folder, and the caller gave one.")
+            cwd = cmd.cwd
+        if isinstance(cmd.env, Exact):
+            if env:
+                raise ValueError(
+                    "The command has a whole environment, and env adds to it."
+                )
+            return cwd, dict(cmd.env.vars)
+    return cwd, ({**os.environ, **env} if env is not None else None)
+
+
+def process_of(cmd: ShellExpr) -> tuple[list[str], Path | None, dict[str, str] | None]:
+    """The argv, folder and environment that start ``cmd``, as the runners start it.
+
+    For a caller that must start the process itself, such as one that streams
+    its output. It records the command on the audit log, so that process is on
+    it too. The environment is ``None`` when the process inherits this one.
+    """
+    cwd, env = _process(cmd, None, None)
+    _audit(cmd, cwd)
+    return to_argv(cmd), cwd, env
+
+
 def exec_cmd(
     cmd: ShellExpr,
     *,
@@ -305,17 +376,19 @@ def exec_cmd(
     options that describe those are absent here rather than silently ignored.
 
     If ``env`` is provided, its keys are merged over the current process
-    environment (``os.environ``) rather than replacing it wholesale.
+    environment (``os.environ``) rather than replacing it wholesale. A
+    ``Command`` with an :class:`Exact` env gets that environment and no other.
     """
+    cwd, full_env = _process(cmd, cwd, env)
     _audit(cmd, cwd)
     if not quiet:
         _echo(cmd)
     if cwd is not None:
         os.chdir(cwd)
-    if env:
-        os.environ.update(env)
     argv = to_argv(cmd, replace_process=True)
-    os.execvp(argv[0], argv)  # NoReturn
+    if full_env is None:
+        os.execvp(argv[0], argv)  # NoReturn
+    os.execvpe(argv[0], argv, full_env)  # NoReturn
 
 
 def run_cmd(
@@ -331,8 +404,9 @@ def run_cmd(
     """Run a ``ShellExpr`` and wait for it — the fork-and-wait half of the chokepoint.
 
     The shell-vs-no-shell decision lives in :func:`to_argv`: a bare argv runs
-    directly with ``shell=False`` (the ~30 git sites stay byte-identical), a
-    ``Command``/``Pipeline`` goes through ``sh -c``.
+    directly with ``shell=False`` (the ~30 git sites stay byte-identical), as
+    does a ``Command`` with an :class:`Exact` env. Any other ``Command`` and a
+    ``Pipeline`` go through ``sh -c``.
 
     Use :func:`exec_cmd` to replace this process instead of forking.
 
@@ -347,10 +421,10 @@ def run_cmd(
     applies to a streamed command as much as a captured one, so a long-running
     child can be watched and still be given a deadline.
     """
+    cwd, merged_env = _process(cmd, cwd, env)
     _audit(cmd, cwd)
     if not quiet:
         _echo(cmd)
-    merged_env = {**os.environ, **env} if env is not None else None
     return subprocess.run(
         to_argv(cmd),
         cwd=cwd,
