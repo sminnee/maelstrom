@@ -388,10 +388,14 @@ when that key is unset or no server answers. The server runs the status actions,
 prints each action's line on stderr. The server writes each task that `add`, `promote` and
 `load-many` create, and puts it on the desk, so it shows on the canvas at once.
 
-An edit of a task tells its live agent with an External event. `status`, `follow` and `unfollow`
-send the caller's `CLAUDE_CODE_SESSION_ID`, so the agent that made the edit is not told of it,
-unless the edit makes the task follow unfinished work. `mael task update` sends it too.
-`mael task edit` sends no session, so the caller's agent hears its own edit.
+An edit of a task's title, content, status, follows, branch or post-merge work tells its live agent
+with an External event. The event shows the change, and any other field that the same edit changed.
+An edit of only another field, such as the priority or the model, sends nothing.
+
+`status`, `follow` and `unfollow` send the caller's `CLAUDE_CODE_SESSION_ID`, so the agent that
+made the edit is not told of it, unless the edit makes the task follow unfinished work.
+`mael task update` sends it too. `mael task edit` sends no session, so the caller's agent hears its
+own edit.
 
 A host can keep its tasks on a parent server. In a delegated agent, `MAEL_PARENT_URL` names the
 parent. On a host with `parent:` in its config, that key names it for every command. Then these

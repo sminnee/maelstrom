@@ -218,7 +218,8 @@ body says what to do: do it. The sources are:
   - `pr.conflict`: the PR conflicts with its base.
   - `pr.merged`: the PR merged. No action is needed.
 - `orchestrator`: `session.compacted`, `session.not_compacted`, and news about your task.
-  - `task.updated`: someone edited the task. The `fields` attribute names the changed fields.
+  - `task.updated`: someone edited the task. The `fields` attribute names the changed fields,
+    and the body shows the change.
   - `task.queued`: the task now follows unfinished work, so it is parked.
   - `document.not_stored`: a document you presented was not stored on the parent server.
     Present it again.

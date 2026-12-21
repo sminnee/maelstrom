@@ -387,6 +387,17 @@ def _task(**over: Any) -> Any:
         "status": "in-progress",
         "follows": [],
         "branch": "feat/orders",
+        "postMerge": "",
+        "command": "",
+        "mode": "plan",
+        "model": "",
+        "executeModel": "",
+        "priority": "medium",
+        "parent": "",
+        "sensitive": False,
+        "comms": [],
+        "schedule": "",
+        "trigger": "",
         "sessions": [],
         "actionable": True,
         "updated": "2026-09-01T00:00:00Z",
@@ -417,28 +428,85 @@ def _edit(old: Any, new: Any) -> ExternalEvent | None:
 
 class TestTaskEditEvent:
     @pytest.mark.parametrize(
-        ("over", "fields"),
+        ("over", "fields", "line"),
         [
-            ({"title": "Export orders"}, "title"),
-            ({"content": "Export orders as CSV."}, "content"),
-            ({"branch": "feat/other"}, "branch"),
-            ({"follows": ["northwind/NORT-1"]}, "follows"),
-            ({"title": "Export", "content": "CSV."}, "title,content"),
+            (
+                {"title": "Export orders"},
+                "title",
+                "- title: Add order export → Export orders",
+            ),
+            ({"status": "built"}, "status", "- status: in-progress → built"),
+            ({"branch": ""}, "branch", "- branch: feat/orders → none"),
+            (
+                {"postMerge": "Check it."},
+                "postMerge",
+                "postMerge:\n```diff\n@@ -0,0 +1 @@\n+Check it.\n```",
+            ),
+            (
+                {"content": "CSV.", "priority": "high"},
+                "content,priority",
+                "- priority: medium → high",
+            ),
+            (
+                {"title": "Export", "sensitive": True, "comms": ["c3", "c4"]},
+                "title,sensitive,comms",
+                "- sensitive: no → yes\n- comms: none → c3, c4",
+            ),
+        ],
+        ids=[
+            "title",
+            "status-to-built",
+            "emptied-branch",
+            "post-merge",
+            "beside-content",
+            "flag-and-list",
         ],
     )
-    def test_names_each_changed_watched_field(self, over, fields):
+    def test_reports_each_changed_field(self, over, fields, line):
         event = _edit(_task(), _task(**over))
         assert event is not None
         assert (event.source, event.type) == (ORCHESTRATOR, TASK_UPDATED)
         assert event.attrs == {"task": "northwind/NORT-7", "fields": fields}
-        assert "Read it with `mael task show NORT-7`." in event.body
+        assert line in event.body
 
-    def test_a_status_change_names_the_new_status(self):
-        event = _edit(_task(status="todo"), _task(status="in-progress"))
+    def test_a_follows_edit_shows_the_ids_of_its_own_project_bare(self):
+        old = _task(follows=["contoso/CONT-1"])
+        event = _edit(old, _task(follows=["northwind/NORT-1", "northwind/NORT-6"]))
+        assert event is not None
+        assert event.type == TASK_UPDATED
+        assert "- follows: contoso/CONT-1 → NORT-1, NORT-6" in event.body
+
+    def test_a_content_edit_is_shown_as_a_diff_after_the_values(self):
+        event = _edit(
+            _task(content="Export orders.\nAs XML."),
+            _task(content="Export orders.\nAs CSV.", title="Export"),
+        )
         assert event is not None
         assert event.body == (
-            "The status of task NORT-7 changed. Its status is now in-progress. "
-            "Read it with `mael task show NORT-7`."
+            "Task NORT-7 was edited. Adjust your work to the change. "
+            "`mael task show NORT-7` prints the whole task.\n\n"
+            "- title: Add order export → Export\n\n"
+            "content:\n"
+            "```diff\n"
+            "@@ -1,2 +1,2 @@\n"
+            " Export orders.\n"
+            "-As XML.\n"
+            "+As CSV.\n"
+            "```"
+        )
+
+    def test_a_code_fence_in_the_content_does_not_end_the_diff(self):
+        event = _edit(_task(), _task(content="Run:\n````sh\nexport\n````"))
+        assert event is not None
+        assert "\n`````diff\n" in event.body
+        assert event.body.endswith("\n+````\n`````")
+
+    def test_a_diff_over_the_limit_gives_its_line_counts(self):
+        new = "\n".join(["x" * 200] * 200)
+        event = _edit(_task(content="One.\nTwo."), _task(content=new))
+        assert event is not None
+        assert event.body.endswith(
+            "content: the diff is too long to show. Lines added: 200. Lines removed: 2."
         )
 
     @pytest.mark.parametrize(
@@ -447,14 +515,10 @@ class TestTaskEditEvent:
     def test_a_move_that_ends_the_work_sends_nothing(self, end):
         assert _edit(_task(), _task(**end)) is None
 
-    def test_a_move_to_built_is_told(self):
-        event = _edit(_task(), _task(status="built"))
-        assert event is not None
-        assert event.type == TASK_UPDATED
-
     def test_an_unwatched_change_sends_nothing(self):
         new = _task(sessions=[{"id": "s", "harness": "claude"}], actionable=False)
         assert _edit(_task(), new) is None
+        assert _edit(_task(), _task(priority="high")) is None
 
     @pytest.mark.parametrize(
         ("follows", "queued"),
@@ -495,13 +559,22 @@ class TestTaskEditEvent:
         assert event.type == TASK_UPDATED
 
     def test_the_queued_body_tells_the_agent_to_stop(self):
-        event = _edit(_task(), _task(follows=["northwind/NORT-2"]))
-        assert event is not None
-        assert event.body == (
+        stop = (
             "Task NORT-7 now follows a task whose build has not ended: NORT-2. "
             "Commit your work, "
             "write `<end-session>`, and end your turn. The user resumes the task "
             "when that build ends."
+        )
+        event = _edit(_task(), _task(follows=["northwind/NORT-2"]))
+        assert event is not None
+        assert event.body == stop
+
+        event = _edit(_task(), _task(follows=["northwind/NORT-2"], content="CSV."))
+        assert event is not None
+        assert event.body == (
+            f"{stop}\n\nThe whole edit:\n\n"
+            "- follows: none → NORT-2\n\n"
+            "content:\n```diff\n@@ -1 +1 @@\n-Export orders.\n+CSV.\n```"
         )
 
 

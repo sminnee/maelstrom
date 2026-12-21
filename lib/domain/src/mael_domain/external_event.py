@@ -5,6 +5,7 @@ the user's words. The facts are attributes; the body is what to do. See
 ``docs/dev/orchestrator-server.md``, "External events".
 """
 
+import difflib
 import html
 import re
 from dataclasses import dataclass, field
@@ -63,7 +64,30 @@ SYNC_BY_OPEN = "open"
 
 #: The task fields whose change tells the task's agent. See "Task edits" in
 #: ``docs/dev/orchestrator-server.md``.
-WATCHED_TASK_FIELDS = ("title", "content", "status", "follows", "branch")
+WATCHED_TASK_FIELDS = ("title", "content", "status", "follows", "branch", "postMerge")
+
+#: The task fields that an event reports beside a watched one. A change to
+#: these alone sends nothing. See "Task edits" in
+#: ``docs/dev/orchestrator-server.md``.
+REPORTED_TASK_FIELDS = (
+    "command",
+    "mode",
+    "model",
+    "executeModel",
+    "priority",
+    "parent",
+    "sensitive",
+    "comms",
+    "schedule",
+    "trigger",
+)
+
+#: The task fields that hold prose, which an event shows as a diff.
+_PROSE_TASK_FIELDS = ("content", "postMerge")
+
+#: The longest diff an event carries, in characters. A longer one becomes
+#: line counts.
+TASK_DIFF_LIMIT = 20_000
 
 _TAG = "external-event"
 
@@ -397,6 +421,55 @@ def rebase_event(mr: "MergeRequest") -> ExternalEvent:
     )
 
 
+def _diff_report(name: str, old: str, new: str) -> str:
+    """The change to prose field ``name``: a fenced diff, or its line counts."""
+
+    def lines(text: str) -> list[str]:
+        return text.split("\n") if text else []
+
+    # The first two lines are the `---` and `+++` headers, which name no file.
+    diff = list(difflib.unified_diff(lines(old), lines(new), lineterm=""))[2:]
+    text = "\n".join(diff)
+    if len(text) > TASK_DIFF_LIMIT:
+        added = sum(line.startswith("+") for line in diff)
+        removed = sum(line.startswith("-") for line in diff)
+        return (
+            f"{name}: the diff is too long to show. "
+            f"Lines added: {added}. Lines removed: {removed}."
+        )
+    # Prose can hold a code fence, so this one is longer than any in the diff.
+    longest = max(map(len, re.findall("`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{name}:\n{fence}diff\n{text}\n{fence}"
+
+
+def _edit_report(old: "Task", new: "Task", changed: list[str]) -> str:
+    """Each ``changed`` field of the edit: a line for a value, a diff for prose."""
+    project = new["id"].partition("/")[0]
+
+    def shown(task: "Task", name: str) -> str:
+        value = task[name]
+        if name == "follows":
+            value = [follow_ref(project, *split_follow_ref(project, f)) for f in value]
+        if isinstance(value, bool):
+            return "yes" if value else "no"
+        if isinstance(value, list):
+            value = ", ".join(value)
+        return value or "none"
+
+    values = [
+        f"- {name}: {shown(old, name)} → {shown(new, name)}"
+        for name in changed
+        if name not in _PROSE_TASK_FIELDS
+    ]
+    diffs = [
+        _diff_report(name, old[name], new[name])
+        for name in _PROSE_TASK_FIELDS
+        if name in changed
+    ]
+    return "\n\n".join((["\n".join(values)] if values else []) + diffs)
+
+
 def task_edit_event(
     old: "Task", new: "Task", status_of: "Callable[[str], str | None]"
 ) -> ExternalEvent | None:
@@ -409,9 +482,13 @@ def task_edit_event(
     """
     if new["done"] or new["status"] == STATUS_CANCELLED:
         return None
-    changed = [name for name in WATCHED_TASK_FIELDS if old[name] != new[name]]
-    if not changed:
+    if all(old[name] == new[name] for name in WATCHED_TASK_FIELDS):
         return None
+    changed = [
+        name
+        for name in WATCHED_TASK_FIELDS + REPORTED_TASK_FIELDS
+        if old[name] != new[name]
+    ]
     task_key, task_id = new["id"], new["notebookId"]
     project = task_key.partition("/")[0]
     unfinished = [
@@ -419,24 +496,26 @@ def task_edit_event(
         for dep in new["follows"]
         if dep not in old["follows"] and not ends_build(status_of(dep))
     ]
+    report = _edit_report(old, new, changed)
     if unfinished:
+        body = (
+            f"Task {task_id} now follows a task whose build has not ended: "
+            f"{', '.join(unfinished)}. "
+            "Commit your work, write `<end-session>`, and end your turn. The user "
+            "resumes the task when that build ends."
+        )
+        if changed != ["follows"]:
+            body += f"\n\nThe whole edit:\n\n{report}"
         return ExternalEvent(
             ORCHESTRATOR,
             TASK_QUEUED,
             {"task": task_key, "follows": ",".join(unfinished)},
-            f"Task {task_id} now follows a task whose build has not ended: "
-            f"{', '.join(unfinished)}. "
-            "Commit your work, write `<end-session>`, and end your turn. The user "
-            "resumes the task when that build ends.",
+            body,
         )
-    fields = ", ".join(changed)
-    body = f"The {fields} of task {task_id} changed."
-    if "status" in changed:
-        body += f" Its status is now {new['status']}."
-    body += f" Read it with `mael task show {task_id}`."
     return ExternalEvent(
         ORCHESTRATOR,
         TASK_UPDATED,
         {"task": task_key, "fields": ",".join(changed)},
-        body,
+        f"Task {task_id} was edited. Adjust your work to the change. "
+        f"`mael task show {task_id}` prints the whole task.\n\n{report}",
     )
