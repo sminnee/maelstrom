@@ -739,7 +739,7 @@ the server. No command prints a value. See
 
 | Command | Description |
 |---|---|
-| `mael secret unlock` | Unlock the store until the orchestrator server stops. The first run creates the store and sets its passphrase. The passphrase comes from a prompt with no echo, or from stdin when it is piped. |
+| `mael secret unlock` | Unlock the store until the orchestrator server stops. The first run creates the store and sets its passphrase. The passphrase comes from a prompt with no echo, or from stdin when it is piped. Clears the **Unlock prompt**, and starts no environment. |
 | `mael secret set NAME` | Store the Secret `NAME` for the cwd's project. `-p PROJECT` names another project, and `--global` stores it for every project. The value comes from a prompt with no echo, or from stdin when it is piped, never from an argument. A second `set` replaces the value. Needs an unlocked store. |
 | `mael secret list` | Print each Secret's name, scope and set date. Works on a locked store. |
 | `mael secret rm NAME` | Remove the Secret `NAME`. Takes `-p PROJECT` and `--global` as `set` does. An unknown name is an error. Needs an unlocked store. |
@@ -1420,7 +1420,7 @@ once. A SARIF document does not show on the card.
 
 | Section | What waits | The command that answers it |
 |---|---|---|
-| Attention | Each open **Attention item**: a question, a plan review, a permission, a document review, an exited agent, a CI failure, a **Login prompt**. Login prompts come first, then plan reviews, document reviews, questions, permissions and the rest; the oldest comes first within a kind. An item on a Done or `cancelled` task with no live agent is left out. A **dormant** item is left out too: no live agent runs in its task. | `mael agent answer`, `mael agent approve` or `deny`, each with `--request`; `mael doc approve` or `request-changes <id>`; `mael agent resume`; for a login, the code and the page to enter it on; else `mael agent show` |
+| Attention | Each open **Attention item**: a question, a plan review, a permission, a document review, an exited agent, a CI failure, a **Login prompt**, an **Unlock prompt**. The Unlock prompt comes first, then Login prompts, then plan reviews, document reviews, questions, permissions and the rest; the oldest comes first within a kind. An item on a Done or `cancelled` task with no live agent is left out. A **dormant** item is left out too: no live agent runs in its task. A **Server prompt** with no owner agent is never dormant. | `mael agent answer`, `mael agent approve` or `deny`, each with `--request`; `mael doc approve` or `request-changes <id>`; `mael agent resume`; for a login, the code and the page to enter it on; for an unlock, `mael secret unlock`; else `mael agent show` |
 | Unanswered agents | Each **Unanswered agent**, with its last message, oldest message first. | `mael agent say` |
 | Awaiting merge | Each task that is **Awaiting merge**, with its newest Registered PR. | The PR URL |
 
@@ -1711,7 +1711,7 @@ mael self import maelstrom-old-2026-11-06.zip   # load it on the new host
 The installer writes `projects_dir:`. Setup asks for it only when the key is unset and a terminal
 can answer. Without a terminal, it writes `~/Projects`. It moves an older install's state into `~/.maelstrom/state` once,
 migrates `state.db`, deletes a stored `orchestrator_url:` (see
-[configuration.md](configuration.md)), renews the dev certificate under `dev_https:`, installs the Claude integration, the plugins (see below) and the `mael` shim, then
+[configuration.md](configuration.md)), renews the dev certificate under `dev_https:`, installs the Claude integration (the sandbox exclusions, and `Read` and `Edit` deny rules for the **Secret store**'s folder), the plugins (see below) and the `mael` shim, then
 loads the host services and the scheduler. Its last line names the orchestrator URL. It
 restarts only the host services whose components or unit files changed. See
 [host services](../dev/host-services.md#setup) for each step and its order.

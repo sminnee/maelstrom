@@ -836,6 +836,26 @@ gets it, and no worktree `.env` holds it. An environment whose Services have a D
 starts on the orchestrator server, which holds the store.
 _Avoid_: Injected secret, service secret
 
+**Missing secret**:
+A **Declared secret** of a worktree that neither its project nor the global scope has. A
+worktree shows the names of its Missing secrets, with a link to the Project dialog's Secrets tab.
+A **Remote host**'s worktree shows none: its store is on that host.
+_Avoid_: Unset secret
+
+**Unlock prompt**:
+The one `secret_unlock` **Server prompt** of the server, with no owner agent. An environment start
+that the locked **Secret store** refuses raises it, or adds the start to the open one: one
+passphrase answers every start. The user types the passphrase in it, and "Unlock and start" sends
+each waiting start again. Any unlock clears it, and starts nothing by itself. With no store yet,
+it creates one.
+_Avoid_: Lock prompt, passphrase prompt
+
+**Reveal**:
+Showing one **Secret**'s value in the UI, after a Passkey prompt for that one Secret. The device
+must check the user by touch, face or PIN: a sign-in is not enough, and a request with an API key
+is refused. The value hides after 30 seconds.
+_Avoid_: Show secret, unmask
+
 ## Quality checks
 
 **Gate**:
@@ -1309,12 +1329,21 @@ and cleared by the backend, never inferred by the UI. An **Unanswered agent** is
 An open item is **dormant** while no live agent runs in its task, or, with no task, while its
 agent is stopped. No surface shows a dormant item: not the node, the attention tag, nor
 `mael attention`. When an agent starts or resumes in the task, the item shows again, with no new
-item raised. An `agent_exited` item is never dormant: it reports the stop.
+item raised. An `agent_exited` item is never dormant: it reports the stop. A **Server prompt**
+with no owner agent is never dormant either: no agent can start for it.
 A new item that a surface shows sends a **Push notification**.
-A `login` item is a **Login prompt**.
+A `login` item is a **Login prompt**. A `secret_unlock` item is an **Unlock prompt**.
+
+**Server prompt**:
+An **Attention item** that the server raises and clears itself. A card draws it from the item's
+`prompt` detail, tagged by its kind. No reply to the item clears it: the server clears it when
+the wait ends, so it is not a **Decision**. It has an owner agent or none, and an expiry or none. A prompt with no owner agent
+has no node: it shows in its own Needs you group, counts in the attention tag, and opens in the
+prompt dialog. The **Login prompt** and the **Unlock prompt** are its kinds.
+_Avoid_: Server item, system prompt
 
 **Login prompt**:
-A `login` **Attention item**: a device code that the user enters on a sign-in page, so that an
+A `login` **Server prompt**: a device code that the user enters on a sign-in page, so that an
 agent gets a new token. `mael aws login` raises it on the calling agent, and clears it when the
 AWS CLI ends. The server also clears it at the expiry of the code, 10 minutes after it is raised.
 It shows the code with a Copy button, a link to the page, who to log in as, and what the login

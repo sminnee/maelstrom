@@ -440,7 +440,31 @@ services:
 print its step log. A start refuses before any Service starts:
 
 - When a secret has no value, the refusal names each missing secret.
-- When the store is locked, the refusal names `mael secret unlock`.
+- When the store is locked, the refusal names `mael secret unlock`, and the UI raises an
+  **Unlock prompt**.
+
+### Unlock and manage secrets in the UI
+
+An **Unlock prompt** shows in Needs you, in the attention tag, and as a push notification. It
+lists each start that waits. Type the passphrase and click **Unlock and start**: the store
+unlocks, and each waiting start runs again. With no store yet, the prompt creates one, and asks
+for the passphrase twice. An unlock from `mael secret unlock` clears the prompt and starts
+nothing.
+
+The Project dialog's **Secrets** tab lists the project's and the global Secrets. It sets,
+replaces and removes them. A worktree names its **Missing secrets**, with a link to the tab.
+
+**Reveal** shows one value, after a passkey prompt for that one Secret. The device must check
+you by touch, face or PIN. The value hides after 30 seconds.
+
+### Claude Code and the store's files
+
+`mael self setup` adds two deny rules to `~/.claude/settings.json`: `Read` and `Edit` below
+`~/.maelstrom/state/secrets/`. They stop Claude Code's file tools. With Claude Code's sandbox off,
+which is its default, a script can still read the encrypted files. With the sandbox on, the rules
+cover scripts too. On Linux the sandbox needs `socat`: install it, and set `sandbox.enabled` to
+`true`. Some paths stay open: see [ADR 0007](../adr/0007-dev-env-secrets-in-a-brokered-store.md),
+"The limit".
 
 `mael env restart --changed` refuses for such an environment. Use `mael env restart`.
 

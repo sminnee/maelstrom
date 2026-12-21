@@ -153,18 +153,37 @@ in memory, and writes it to no file. A new vault is locked, so each server start
 | Route | Body | Returns |
 |---|---|---|
 | `GET /api/secret-store` | | `{exists, locked}` |
-| `POST /api/secret-store/unlock` | `{passphrase, create?}` | `{exists, locked}`. `create` makes the store and sets its passphrase. Without it, a server with no store refuses |
+| `POST /api/secret-store/unlock` | `{passphrase, create?}` | `{exists, locked}`. `create` makes the store and sets its passphrase. Without it, a server with no store refuses. Each unlock clears the **Unlock prompt** |
 | `GET /api/secrets` | | `{locked, secrets: [{name, project, setAt}]}`. `project` is `null` for the global scope. Works on a locked store |
 | `PUT /api/secrets/{name}` | `{value, project?}` | `{name, project, setAt}` |
 | `DELETE /api/secrets/{name}?project=` | | `{}` |
+| `POST /api/secrets/{name}/reveal/options` | `{project?}` | WebAuthn assertion options, on a challenge issued for that name and scope |
+| `POST /api/secrets/{name}/reveal` | `{project?, credential}` | `{name, project, value}`, with `Cache-Control: no-store` |
 
-**No route returns a value.** Do not add one. A **Delegate key** opens none of these routes:
-`scope_permits` lists what it opens, and they are not in the list.
+**Only a Reveal returns a value.** Do not add another route that does. The reveal routes refuse
+each request with an `Authorization` header as `forbidden`, the Host key too: an agent holds it.
+The cookie of a signed-in passkey is not enough either. The answer must be an assertion by a
+verified passkey, with user verification, on a challenge that `AuthParty.issue` gave for that
+name and scope. A challenge works once, for 5 minutes, and a sign-in challenge does not answer
+for a reveal. `SecretVault.reveal` gives the value at exactly the scope named: a global value
+does not answer for a project. The **Audit record** names the Secret by its route params and
+holds no value. A **Delegate key** opens none of these routes: `scope_permits` lists what it
+opens, and they are not in the list.
+
+**The Unlock prompt.** `env_runner` in `cli.py` notes a `StoreLocked` from the resolver, and
+raises `EnvNeedsUnlock` in place of `CloseBlocked`. The `worktree.env` operation then raises the
+one **Unlock prompt**, or adds the start to the open one. The raise runs on the loop and checks
+`store_locked` first, so a refusal that lands after an unlock leaves no open prompt. A refusal for
+missing secrets raises none. A launch does not raise it: its `write_env` step only warns on a
+locked store. See "Server prompts".
 
 | Refusal | Status | When |
 |---|---|---|
 | `secret_store_locked` | 409 | A set or a remove on a locked store. The message names `mael secret unlock` |
 | `wrong_passphrase` | 403 | The passphrase does not open the store |
+| `forbidden` | 403 | A reveal request with an API key |
+| `auth_required` | 401 | A reveal assertion that does not verify, or has no user verification |
+| `passkey_pending` | 403 | A reveal signed by a passkey that the host has not verified |
 | `unknown_id` | 404 | A remove of a Secret that the scope does not hold |
 | `invalid` | 400 | A bad name, an empty value, an unlock with no store, a create over a store, or a header that this build cannot read |
 
@@ -2582,11 +2601,35 @@ check being missing, both answer 400 `invalid`.
 | `POST /api/operations/{id}/seen` | | `operation.seen` | `{}` |
 | `POST /api/operations/{id}/retry` | | `operation.retry` | `202 {operationId}` |
 
-## Login prompts
+## Server prompts
 
-A **Login prompt** is a `login` **Attention item** that the server raises itself. `mael aws
-login` asks for it with `POST /api/logins`, and deletes it with `DELETE /api/logins/{id}` when
-the AWS CLI ends. The code is `logins.py`.
+A **Server prompt** is an **Attention item** that the server raises and clears itself.
+`ServerPrompts` in `prompts.py` holds the open prompts and their expiry timers, and writes
+through the orchestrator's `_apply`. It has `raise_(item, expires_in=None)`, `update`, `find`,
+`clear`, `clear_kind` and `stop`. A prompt clears once: a clear of a cleared prompt, or of an
+item that is no prompt, changes nothing.
+
+- **The wire.** The item's `prompt` field is a union tagged by `kind`: a `LoginDetail` or an
+  `UnlockDetail`. Only a Server prompt has the field.
+- **No owner agent.** A prompt with no `agentId` is never dormant, in `_is_dormant` and in the
+  UI's `isShown`. Its push and its toast open `mael:prompt/<id>`, the prompt dialog. A prompt
+  with an owner agent opens that agent's session. No agent can write `mael:prompt/` as a **Link
+  card**: `link_cards.py` keeps its own list of forms.
+- **The pushed pattern.** A prompt lives in the world only. A restart loses it.
+
+| Kind | Raised by | Owner agent | Expiry | Cleared by |
+|---|---|---|---|---|
+| `login` | `POST /api/logins` | The caller | `expiresAt` | `DELETE /api/logins/{id}`, or the expiry |
+| `secret_unlock` | A start that the locked store refused | None | None | Any unlock |
+
+An Unlock prompt is one for the server. Its `starts` lists each waiting start, `{worktreeId,
+project, nato, action, service}`, oldest first, and a repeat adds no second entry. Each raise
+has a new id, so a later lock toasts and pushes again.
+
+### Login prompts
+
+A **Login prompt** is a `login` **Server prompt**. `mael aws login` asks for it with
+`POST /api/logins`, and deletes it with `DELETE /api/logins/{id}` when the AWS CLI ends.
 
 - **The caller.** The item goes on the live top-level agent whose `session` is the body's
   `session`, else on the live agent of the body's `taskId`. A Codex agent has no session id
@@ -2595,17 +2638,17 @@ the AWS CLI ends. The code is `logins.py`.
   `https`, an `expiresAt` with no zone, and a malformed `facts` list are `invalid`. So is an
   `expiresAt` that is not after the server's clock, or is more than 15 minutes after it. The
   expiry is the one clear that a killed command leaves, so it must come.
-- **The item.** It carries a `login` field, a `LoginDetail`: `title`, `loginAs`, `facts`,
-  `url`, `code` and `expiresAt`. Only a `login` item has the field. Its summary is
+- **The item.** Its `prompt` field is a `LoginDetail`: `kind`, `title`, `loginAs`, `facts`,
+  `url`, `code` and `expiresAt`. Its summary is
   `<title>: enter code <code>`.
-- **The expiry.** A `loop.call_later` timer clears the item at `expiresAt`, because a killed
-  command cannot clear its own prompt. A clear cancels the timer.
-- **The pushed pattern.** The item lives in the world only. A restart loses it, and the cost is
-  one more `mael aws login`.
+- **The expiry.** `ServerPrompts` clears the item at `expiresAt`, because a killed command
+  cannot clear its own prompt. A clear cancels the timer.
 
-`waiting_on_user` ranks a `login` item before each other kind: its code expires. Its **Push
+`waiting_on_user` ranks a `login` item after the Unlock prompt and before each other kind: its
+code expires. Its **Push
 notification** opens the agent's session, not the task. The **Remote hosts** merge carries the
-item of a **Delegated agent**, `login` field and all, to the parent server.
+item of a **Delegated agent**, `prompt` field and all, to the parent server. A Remote host's
+Unlock prompt has no agent, so the parent does not show it: unlock that store on its own host.
 
 ## Attachments
 
@@ -2726,7 +2769,7 @@ The items of one task, else of one agent, go as one notification. The payload is
 | `title` | The task title, else `maelstrom` |
 | `body` | The oldest item's summary, then "and N more" |
 | `tag` | The task id, else the agent id. A newer notification with the tag replaces the older one |
-| `uri` | The **Link card** URI: `mael:doc/<id>` for a document review, `mael:session/<agent id>` for a login, else `mael:task/<project>/<id>`, else `mael:session/<agent id>` |
+| `uri` | The link URI: `mael:doc/<id>` for a document review, `mael:session/<agent id>` for a Server prompt with an owner agent, `mael:prompt/<id>` for one with none (no Link card), else `mael:task/<project>/<id>`, else `mael:session/<agent id>` |
 | `badge` | The count of shown open items |
 
 Each push has urgency `high`, a time to live of 1 day, and a `Topic` header: the first 32 hex
