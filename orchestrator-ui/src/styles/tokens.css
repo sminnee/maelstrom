@@ -16,6 +16,9 @@
   --tone-bad: var(--seal-text);
   --tone-busy: var(--lamp-text);
   --tone-special: var(--heather-text);
+  /* The one colour of a Gate job and of a running environment, wherever the app shows one. */
+  --tone-gate: var(--lamp-text);
+  --tone-env: var(--code-keyword);
 
   --z-card: 10;
   /* Over the main view, the panel and an open card. */

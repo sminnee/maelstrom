@@ -173,7 +173,7 @@ export function StageToolRow({
               key={tool}
               tab={devEnvTab(open.id, service.name)}
               external={service.url}
-              className={styles.beside}
+              className={`${styles.beside} ${styles.devEnv}`}
               icon={false}
             >
               <Icon name="external" />

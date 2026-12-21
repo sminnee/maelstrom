@@ -1,5 +1,4 @@
-/* An untoned pill at the Tag's size: a gate job is neither good nor
-   bad until it ends, and an ended job leaves the table. */
+/* A pill at the Tag's size, in the gate tone (`--tone-gate`): the one colour of a Gate job. */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -8,10 +7,11 @@
   height: var(--chip);
   padding: 0 var(--u);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--slate);
-  font-family: var(--font-mono);
+  border: none;
+  background: var(--tone-gate);
+  color: var(--ground);
+  font-family: var(--font-ui);
+  font-weight: var(--weight-medium);
   font-size: var(--text-meta);
   line-height: 1;
   white-space: nowrap;
@@ -20,6 +20,20 @@ button.chip {
   cursor: pointer;
 }
 button.chip:hover {
-  border-color: var(--slate);
+  background: color-mix(in srgb, var(--tone-gate) 85%, var(--ink));
 }
-/* A running gate throbs: see `[data-throb]` in base.css. */
+/* The fill of a running gate throbs, and the text stays. The mix is with Ink, not with the
+   ground: a paler fill would drop the text below 4.5:1. */
+.chip[data-throb] {
+  color: var(--ground);
+  animation-name: gateThrob;
+}
+@keyframes gateThrob {
+  0%,
+  100% {
+    background: var(--tone-gate);
+  }
+  50% {
+    background: color-mix(in srgb, var(--tone-gate) 60%, var(--ink));
+  }
+}

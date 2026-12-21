@@ -1,5 +1,6 @@
 import { useWorld } from '../api/useWorld';
 import type { Worktree } from '../protocol/entities';
+import { runningServices } from '../selectors/lozenges';
 import { devEnvTab, type TabOf } from '../selectors/tabs';
 import { worktreeTabOffers, type Offer } from '../selectors/worktreeTabs';
 import { PanelLink } from '../shell/PanelLink';
@@ -29,7 +30,7 @@ export function TabPicker({ worktree, openKeys }: { worktree: Worktree; openKeys
   const menu = usePopoverMenu();
   const { anchorStyle } = useAnchorName();
   const offers = worktreeTabOffers(world, worktree, now);
-  const live = (worktree.env?.services ?? []).filter((s) => s.running && s.url);
+  const live = runningServices(worktree).filter((s) => s.url);
   const devEnvs: DevEnvOffer[] = live.map((s) => ({
     tab: devEnvTab(worktree.id, s.name),
     label: live.length > 1 ? `Dev env: ${s.name}` : 'Dev env',

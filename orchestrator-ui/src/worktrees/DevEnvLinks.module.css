@@ -1,0 +1,4 @@
+/* The env tone, as the Dev env lozenge has it. */
+.devEnv {
+  color: var(--tone-env);
+}
