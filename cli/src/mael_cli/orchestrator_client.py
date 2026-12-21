@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -271,7 +271,44 @@ class OrchestratorClient:
     def delete(self, path: str, body: dict[str, Any] | None = None) -> Any:
         return self._call("DELETE", path, body)
 
+    def stream(self, path: str, body: dict[str, Any]) -> Iterator[dict[str, Any]]:
+        """POST ``body``, and yield each JSON line of the reply as it comes.
+
+        The server must send a line within the client's timeout. The iteration
+        ends when the connection does, however it ended, and drops a cut line:
+        a caller that needs the whole reply looks for its last line.
+        """
+        with self._open("POST", path, body) as response:
+            while True:
+                try:
+                    line = response.readline()
+                except (OSError, http.client.HTTPException) as exc:
+                    log.debug("%s%s was cut: %s", self.base_url, path, exc)
+                    return
+                if not line.endswith(b"\n"):
+                    return
+                yield self._decoded(line, response.status)
+
     def _call(self, method: str, path: str, body: dict[str, Any] | None) -> Any:
+        with self._open(method, path, body) as response:
+            try:
+                status, reply = response.status, response.read()
+            except (OSError, http.client.HTTPException) as exc:
+                raise OrchestratorUnreachable(self.base_url, exc) from exc
+        return self._decoded(reply or b"null", status)
+
+    def _decoded(self, text: bytes, status: int) -> Any:
+        try:
+            return json.loads(text)
+        except ValueError as exc:
+            raise OrchestratorRefused(
+                "invalid", f"The server at {self.base_url} did not answer JSON.", status
+            ) from exc
+
+    def _open(
+        self, method: str, path: str, body: dict[str, Any] | None
+    ) -> http.client.HTTPResponse:
+        """Send the request; the accepted reply, unread. The caller closes it."""
         url = f"{self.base_url}{path}"
         data = None if body is None else json.dumps(body).encode()
         # With no key file the call still goes out, so a server that is not
@@ -287,10 +324,9 @@ class OrchestratorClient:
             method=method,
         )
         try:
-            with urllib.request.urlopen(
+            return urllib.request.urlopen(
                 request, timeout=self.timeout, context=tls_for(url)
-            ) as response:
-                status, reply = response.status, response.read()
+            )
         except urllib.error.HTTPError as exc:
             raise _refusal(exc, self.refused_fix or _host_key_fix()) from exc
         except urllib.error.URLError as exc:
@@ -299,12 +335,6 @@ class OrchestratorClient:
         # ``OSError``; a socket timeout is an ``OSError`` but not a ``URLError``.
         except (OSError, http.client.HTTPException) as exc:
             raise OrchestratorUnreachable(self.base_url, exc) from exc
-        try:
-            return json.loads(reply or b"null")
-        except ValueError as exc:
-            raise OrchestratorRefused(
-                "invalid", f"The server at {self.base_url} did not answer JSON.", status
-            ) from exc
 
 
 def _refusal(exc: urllib.error.HTTPError, refused_fix: str) -> OrchestratorError:
