@@ -1442,10 +1442,13 @@ class Orchestrator:
 
         for key, old in edits:
             new = tasks.get(key)
-            event = task_edit_event(old, new, status_of) if new is not None else None
+            agents = self._task_agents(key)
+            # The event's diff runs on the loop, so skip a task with no agent.
+            if new is None or not agents:
+                continue
+            event = task_edit_event(old, new, status_of)
             if event is None:
                 continue
-            agents = self._task_agents(key)
             if event.type == TASK_UPDATED:
                 sender = self._task_edit_senders.get(key)
                 agents = [a for a in agents if not sender or a["session"] != sender]

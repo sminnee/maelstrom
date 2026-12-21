@@ -459,6 +459,8 @@ task:
   rewrite of a long task would fill the agent's context with both versions.
 - `task.queued` ends with the same report when the edit changed a field other than `follows`.
 
+The server makes the event only when the task has a live agent, because the diff runs on the loop.
+
 The new follow makes the task a **Parked task**, and `task.queued` tells its agent to stop.
 "Unfinished" is what `is_actionable` counts: any task that is not **Done**, so a follow on a `cancelled`
 task parks the task too. The event goes by the new follow, not by `actionable`: a task that is
