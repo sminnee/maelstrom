@@ -49,6 +49,7 @@ from mael_domain.worktree_changes import (
     read_file_versions,
 )
 
+from .audit import AUDIT_NOTE, audit_note
 from .auth import AUTH, AuthParty, add_auth_routes, auth_middleware, origin_allowed
 from .clients import client_is_local
 from .errors import BadBody, error_response, read_body
@@ -354,17 +355,6 @@ async def _json_errors(request: web.Request, handler: Handler) -> web.StreamResp
 #: Methods that change nothing, which a page on another site may send.
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-#: Where a handler or a middleware puts what it adds to the request's
-#: **Audit record**. See :func:`audit_note`.
-_AUDIT: web.RequestKey[dict[str, Any]] = web.RequestKey("audit", dict)
-
-
-def audit_note(request: web.Request, **fields: Any) -> None:
-    """Add ``fields`` to the request's **Audit record**, if it gets one."""
-    note = request.get(_AUDIT)
-    if note is not None:
-        note.update(fields)
-
 
 @web.middleware
 async def _audit(request: web.Request, handler: Handler) -> web.StreamResponse:
@@ -380,7 +370,7 @@ async def _audit(request: web.Request, handler: Handler) -> web.StreamResponse:
     ):
         return await handler(request)
     note: dict[str, Any] = {}
-    request[_AUDIT] = note
+    request[AUDIT_NOTE] = note
     status: int | None = 500
     try:
         response = await handler(request)
