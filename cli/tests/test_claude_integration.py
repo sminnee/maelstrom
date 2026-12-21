@@ -12,6 +12,7 @@ import pytest
 from mael_cli.self.claude_integration import (
     SANDBOX_EXCLUSIONS,
     install_sandbox_exclusions,
+    install_secret_deny_rules,
     remove_session_channel,
     remove_session_hooks,
 )
@@ -27,6 +28,43 @@ def _settings(tmp_path: Path, data: dict) -> Path:
 
 def _read(path: Path) -> list[str]:
     return json.loads(path.read_text())["sandbox"]["excludedCommands"]
+
+
+STORE = Path("/home/u/.maelstrom/state/secrets")
+DENY = [
+    "Read(//home/u/.maelstrom/state/secrets/**)",
+    "Edit(//home/u/.maelstrom/state/secrets/**)",
+]
+
+
+class TestSecretDenyRules:
+    """Claude Code's file tools must not open the Secret store's encrypted files."""
+
+    def test_it_denies_read_and_edit_below_the_store(self, tmp_path):
+        path = _settings(tmp_path, {})
+        install_secret_deny_rules(STORE, path)
+        assert json.loads(path.read_text())["permissions"]["deny"] == DENY
+
+    def test_it_keeps_the_rules_already_there_and_adds_nothing_twice(self, tmp_path):
+        path = _settings(
+            tmp_path,
+            {"permissions": {"deny": ["Bash(rm:*)"], "allow": ["Bash(mael:*)"]}},
+        )
+        install_secret_deny_rules(STORE, path)
+        install_secret_deny_rules(STORE, path)
+        permissions = json.loads(path.read_text())["permissions"]
+        assert permissions == {"deny": ["Bash(rm:*)", *DENY], "allow": ["Bash(mael:*)"]}
+
+    @pytest.mark.parametrize(
+        "data",
+        [{"permissions": "all"}, {"permissions": {"deny": "Read"}}],
+        ids=["permissions", "deny"],
+    )
+    def test_it_leaves_a_file_of_an_unexpected_shape_alone(self, tmp_path, data):
+        path = _settings(tmp_path, data)
+        messages = install_secret_deny_rules(STORE, path)
+        assert json.loads(path.read_text()) == data
+        assert messages[0].startswith("Cannot install")
 
 
 class TestSandboxExclusions:

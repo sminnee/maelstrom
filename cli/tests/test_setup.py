@@ -30,6 +30,8 @@ class SetupRun:
     #: What the fake ``tailscale cert`` writes, or the error it raises.
     cert: bytes | DevCertError = b"cert"
     issued: list[str] = field(default_factory=list)
+    #: The Secret store folder each Claude Code integration got.
+    integrated: list[Path] = field(default_factory=list)
 
     @property
     def config(self) -> Path:
@@ -47,12 +49,16 @@ class SetupRun:
             echo=self.output.append,
             inherited_path="/usr/bin",
             stop_main_services=lambda echo: None,
-            integrate=list,
+            integrate=self.integrate,
             install_plugins=lambda: [],
             interactive=self.interactive,
             prompt=prompt,
             issue_cert=self.issue_cert,
         )()
+
+    def integrate(self, folder: Path) -> list[str]:
+        self.integrated.append(folder)
+        return []
 
     def issue_cert(self, host: str) -> None:
         self.issued.append(host)
@@ -104,6 +110,15 @@ def test_setup_keeps_a_set_projects_dir(bare_home):
 
     assert run.asked == []
     assert run.config.read_text().startswith(f"projects_dir: {bare_home / 'src'}\n")
+
+
+def test_setup_denies_claude_code_the_production_secret_store(bare_home, monkeypatch):
+    monkeypatch.setenv("MAEL_NOTEBOOK_ROOT", str(bare_home / "dev-state"))
+    run = SetupRun(bare_home)
+
+    run()
+
+    assert run.integrated == [bare_home / ".maelstrom" / "state" / "secrets"]
 
 
 def test_setup_moves_the_production_keys_to_the_global_config(bare_home):

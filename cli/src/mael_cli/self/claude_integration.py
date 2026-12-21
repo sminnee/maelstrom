@@ -48,6 +48,40 @@ def install_sandbox_exclusions(path: Path | None = None) -> list[str]:
     return [f"Installed sandbox exclusions in {path}: {', '.join(added)}"]
 
 
+def secret_deny_rules(folder: Path) -> list[str]:
+    """The ``permissions.deny`` rules that keep Claude Code's file tools out of ``folder``.
+
+    ``//`` starts an absolute path in a rule. Claude Code merges both rules
+    into its sandbox, when that is on.
+    """
+    below = f"/{folder.as_posix()}/**"
+    return [f"Read({below})", f"Edit({below})"]
+
+
+def install_secret_deny_rules(folder: Path, path: Path | None = None) -> list[str]:
+    """Deny Claude Code's Read and Edit below the **Secret store**'s ``folder``.
+
+    Merges into whatever the file holds, as :func:`install_sandbox_exclusions`
+    does. A file of an unexpected shape is left alone.
+    """
+    path = path if path is not None else Path.home() / ".claude" / "settings.json"
+    data = read_json(path)
+
+    permissions = data.setdefault("permissions", {})
+    if not isinstance(permissions, dict):
+        return [f"Cannot install: {path} has non-object permissions"]
+    deny = permissions.setdefault("deny", [])
+    if not isinstance(deny, list):
+        return [f"Cannot install: {path} has non-list permissions.deny"]
+
+    added = [rule for rule in secret_deny_rules(folder) if rule not in deny]
+    if not added:
+        return [f"Secret store deny rules already installed in {path}"]
+    deny.extend(added)
+    _write_json(path, data)
+    return [f"Installed Secret store deny rules in {path}: {', '.join(added)}"]
+
+
 def _strip_mael_hooks(blocks: list) -> tuple[list, bool]:
     """Return (cleaned_blocks, removed_any) for a hook event's blocks list.
 
@@ -145,9 +179,13 @@ def remove_session_channel(path: Path | None = None) -> list[str]:
     return [f"Removed stale mael-session MCP entry from {path}"]
 
 
-def install_claude_integration() -> list[str]:
-    """Install the sandbox exclusions, and clear what older versions installed."""
+def install_claude_integration(secrets_folder: Path) -> list[str]:
+    """Install the sandbox exclusions and the deny rules of ``secrets_folder``.
+
+    Then clear what older versions installed.
+    """
     messages = install_sandbox_exclusions()
+    messages.extend(install_secret_deny_rules(secrets_folder))
     messages.extend(remove_session_hooks())
     messages.extend(remove_session_channel())
     return messages
