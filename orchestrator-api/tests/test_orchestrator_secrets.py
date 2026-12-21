@@ -3,9 +3,11 @@
 import json
 
 import pytest
-from test_orchestrator_auth import Server, served
+from soft_authenticator import SoftAuthenticator
+from test_orchestrator_auth import Server, served, sign_in, sign_up, verified_browser
 from test_orchestrator_server import HOST_KEY, Harness, run
 
+from mael_common.audit_log import AuditLog
 from mael_domain.secret_store import InMemorySecretStore
 from mael_domain.secrets import Kdf, SecretVault
 from mael_orchestrator.routes import build_app, serving
@@ -63,8 +65,11 @@ def test_the_host_sets_lists_and_removes_a_secret(harness):
     assert after.body["secrets"] == []
 
 
-def test_no_secret_route_answers_with_a_value(harness):
-    """Each secret route the app has, by each method, with a Secret in the store."""
+def test_no_secret_route_answers_an_api_key_with_a_value(harness):
+    """Each secret route the app has, by each method, with a Secret in the store.
+
+    The Host key opens every other route, so it is the strongest key to try.
+    """
 
     async def scenario():
         app = harness.app()
@@ -83,7 +88,11 @@ def test_no_secret_route_answers_with_a_value(harness):
                 heard = []
                 for path in paths:
                     for method in ("GET", "POST", "PUT", "PATCH"):
-                        body = {"passphrase": PASSPHRASE, "value": CANARY}
+                        body = {
+                            "passphrase": PASSPHRASE,
+                            "value": CANARY,
+                            "credential": {},
+                        }
                         async with host.session.request(
                             method, path, json=body
                         ) as response:
@@ -96,6 +105,8 @@ def test_no_secret_route_answers_with_a_value(harness):
         "/api/secret-store/unlock",
         "/api/secrets",
         "/api/secrets/API_KEY",
+        "/api/secrets/API_KEY/reveal",
+        "/api/secrets/API_KEY/reveal/options",
     ]
     assert CANARY not in json.dumps(heard)
 
@@ -155,3 +166,149 @@ def test_removing_an_unknown_secret_is_not_found(harness):
 
     reply = run(scenario())
     assert (reply.status, reply.body["error"]["code"]) == (404, "unknown_id")
+
+
+# -- reveal --
+
+
+async def reveal(browser, device, origin, name="API_KEY", project=None, **sign):
+    """Ask for a reveal challenge, and answer it with ``device``."""
+    options = (
+        await browser.post(f"/api/secrets/{name}/reveal/options", {"project": project})
+    ).body
+    credential = device.sign(options, origin, **sign)
+    async with browser.session.post(
+        f"/api/secrets/{name}/reveal",
+        json={"project": project, "credential": credential},
+    ) as response:
+        return (
+            response.status,
+            response.headers.get("Cache-Control"),
+            await response.json(),
+        )
+
+
+def revealing(harness, steps):
+    """Run ``steps(server, browser, device)`` for a signed-in, verified browser.
+
+    The store holds ``API_KEY`` globally and ``OTHER`` for northwind.
+    """
+    device = SoftAuthenticator()
+
+    async def scenario():
+        async with served(harness) as server:
+            await verified_browser(server, device)
+            async with server.client(HOST_KEY) as host:
+                await unlock(host, create=True)
+                await put(host, "API_KEY", {"value": CANARY})
+                await put(host, "OTHER", {"value": "other", "project": "northwind"})
+            async with server.client() as browser:
+                assert (await sign_in(browser, device, server.url)).status == 200
+                return await steps(server, browser, device)
+
+    return run(scenario())
+
+
+def test_a_verified_passkey_reveals_one_value_and_it_is_never_cached(harness):
+    async def steps(server, browser, device):
+        return await reveal(browser, device, server.url)
+
+    status, cache, body = revealing(harness, steps)
+    assert status == 200
+    assert cache == "no-store"
+    assert body == {"name": "API_KEY", "project": None, "value": CANARY}
+
+
+def test_a_reveal_with_no_user_verification_is_refused(harness):
+    async def steps(server, browser, device):
+        return await reveal(browser, device, server.url, user_verified=False)
+
+    status, _, body = revealing(harness, steps)
+    assert (status, body["error"]["code"]) == (401, "auth_required")
+
+
+async def answer(server, browser, device, options, name, project=None):
+    """Answer the challenge in ``options`` as a reveal of ``name``."""
+    credential = device.sign(options, server.url)
+    return await browser.post(
+        f"/api/secrets/{name}/reveal", {"project": project, "credential": credential}
+    )
+
+
+def test_a_reveal_signed_by_a_pending_passkey_is_refused(harness):
+    async def steps(server, browser, device):
+        pending = SoftAuthenticator()
+        async with server.client() as other:
+            await sign_up(other, pending, server.url)
+        return await reveal(browser, pending, server.url)
+
+    _, _, body = revealing(harness, steps)
+    assert body["error"]["code"] == "passkey_pending"
+
+
+def test_a_reveal_challenge_works_once(harness):
+    async def steps(server, browser, device):
+        options = (await browser.post("/api/secrets/API_KEY/reveal/options", {})).body
+        credential = device.sign(options, server.url)
+        body = {"project": None, "credential": credential}
+        first = await browser.post("/api/secrets/API_KEY/reveal", body)
+        replay = await browser.post("/api/secrets/API_KEY/reveal", body)
+        return first, replay
+
+    first, replay = revealing(harness, steps)
+    assert first.status == 200
+    assert (replay.status, replay.body["error"]["code"]) == (400, "invalid")
+
+
+def test_a_reveal_challenge_works_for_its_own_secret_alone(harness):
+    async def steps(server, browser, device):
+        async def options(path, body=None):
+            return (await browser.post(path, body)).body
+
+        return [
+            await answer(
+                server,
+                browser,
+                device,
+                await options("/api/auth/login/options"),
+                "API_KEY",
+            ),
+            await answer(
+                server,
+                browser,
+                device,
+                await options(
+                    "/api/secrets/OTHER/reveal/options", {"project": "northwind"}
+                ),
+                "API_KEY",
+            ),
+            await answer(
+                server,
+                browser,
+                device,
+                await options("/api/secrets/API_KEY/reveal/options", {}),
+                "API_KEY",
+                project="northwind",
+            ),
+        ]
+
+    replies = revealing(harness, steps)
+    assert [(r.status, r.body["error"]["code"]) for r in replies] == [
+        (400, "invalid")
+    ] * 3
+
+
+def test_the_audit_record_of_a_reveal_names_the_secret_and_holds_no_value(
+    store, tmp_path
+):
+    audit = tmp_path / "audit.jsonl"
+    harness = SecretHarness(store, audit=AuditLog(audit))
+
+    async def steps(server, browser, device):
+        return await reveal(browser, device, server.url)
+
+    assert revealing(harness, steps)[0] == 200
+    records = [json.loads(line) for line in audit.read_text().splitlines()]
+    (record,) = [r for r in records if r["path"] == "/api/secrets/API_KEY/reveal"]
+    assert (record["params"], record["status"]) == ({"name": "API_KEY"}, 200)
+    assert CANARY not in audit.read_text()

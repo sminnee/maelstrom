@@ -375,16 +375,37 @@ class SecretVault:
                 if key is None:
                     missing.append(name)
                     continue
-                entry = sealed[key][name]
-                try:
-                    values[name] = cipher.decrypt(
-                        _raw(entry["nonce"]), _raw(entry["value"]), _aad(key, name)
-                    ).decode()
-                except InvalidTag:
-                    raise DamagedSecret(name) from None
+                values[name] = _open(cipher, key, name, sealed[key][name])
             if missing:
                 raise MissingSecrets(missing)
             return values
+
+    def reveal(self, name: str, project: str | None) -> str:
+        """The value of the Secret ``name`` at exactly the scope ``project`` names.
+
+        A global value does not answer for a project.
+
+        Raises:
+            UnknownSecret: The scope has no Secret ``name``.
+            DamagedSecret: A sealed value was moved or changed in its file.
+        """
+        key = _scope_key(project)
+        with self._mutex:
+            cipher = self._cipher()
+            entry = self._sealed(key).get(name)
+            if entry is None:
+                raise UnknownSecret(name, project)
+            return _open(cipher, key, name, entry)
+
+
+def _open(cipher: AESGCM, scope_key: str, name: str, entry: dict[str, Any]) -> str:
+    """The plain value of the sealed ``entry`` of ``name`` at ``scope_key``."""
+    try:
+        return cipher.decrypt(
+            _raw(entry["nonce"]), _raw(entry["value"]), _aad(scope_key, name)
+        ).decode()
+    except InvalidTag:
+        raise DamagedSecret(name) from None
 
 
 def _aad(scope_key: str, name: str) -> bytes:

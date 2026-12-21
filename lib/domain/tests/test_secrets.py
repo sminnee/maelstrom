@@ -89,8 +89,9 @@ def test_each_file_of_the_store_is_private_to_the_user(tmp_path):
         lambda v: v.set("API_KEY", "new"),
         lambda v: v.remove("API_KEY"),
         lambda v: v.resolve(["API_KEY"], None),
+        lambda v: v.reveal("API_KEY", None),
     ],
-    ids=["set", "remove", "resolve"],
+    ids=["set", "remove", "resolve", "reveal"],
 )
 def test_a_locked_store_refuses_each_use_of_a_value(store, vault, use):
     vault.set("API_KEY", "old")
@@ -284,3 +285,21 @@ def test_a_sealed_value_opens_only_at_its_scope_and_name(
 
     with pytest.raises(DamagedSecret):
         vault.resolve([to_name], project)
+    with pytest.raises(DamagedSecret):
+        vault.reveal(to_name, project)
+
+
+# -- reveal --
+
+
+def test_reveal_gives_the_value_at_exactly_the_scope_named(vault):
+    vault.set("API_KEY", "global")
+    vault.set("API_KEY", "project", "northwind")
+    vault.set("SHARED", "shared")
+
+    assert vault.reveal("API_KEY", "northwind") == "project"
+    assert vault.reveal("API_KEY", None) == "global"
+    with pytest.raises(UnknownSecret):
+        vault.reveal("SHARED", "northwind")
+    with pytest.raises(UnknownSecret):
+        vault.reveal("ABSENT", None)

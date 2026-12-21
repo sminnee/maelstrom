@@ -1,13 +1,14 @@
-"""The **Secret store** routes: unlock, set, list and remove.
+"""The **Secret store** routes: unlock, set, list, remove and **Reveal**.
 
-No route here returns a value, and none ever may: an agent holds the CLI's
-Host key. See ``docs/adr/0007-dev-env-secrets-in-a-brokered-store.md``.
+Only a Reveal returns a value. See "The Secret store" in
+docs/dev/orchestrator-server.md, and
+``docs/adr/0007-dev-env-secrets-in-a-brokered-store.md``.
 """
 
 import asyncio
 from typing import Any
 
-from aiohttp import web
+from aiohttp import hdrs, web
 
 from mael_domain.secrets import (
     SecretError,
@@ -18,6 +19,12 @@ from mael_domain.secrets import (
     WrongPassphrase,
 )
 
+from .auth import (
+    AssertionRefused,
+    assertion_options,
+    check_assertion,
+    credential_body,
+)
 from .errors import BadBody, error_response, read_body
 
 #: The server's one vault.
@@ -41,6 +48,8 @@ def add_secret_routes(app: web.Application, vault: SecretVault) -> None:
     app.router.add_get("/api/secrets", _list)
     app.router.add_put("/api/secrets/{name}", _set)
     app.router.add_delete("/api/secrets/{name}", _remove)
+    app.router.add_post("/api/secrets/{name}/reveal/options", _reveal_options)
+    app.router.add_post("/api/secrets/{name}/reveal", _reveal)
 
 
 def _refusal(exc: SecretError | BadBody) -> web.Response:
@@ -123,3 +132,57 @@ async def _remove(request: web.Request) -> web.Response:
     except SecretError as exc:
         return _refusal(exc)
     return web.json_response({})
+
+
+def _reveal_purpose(name: str, project: str | None) -> str:
+    """What a reveal challenge is for: one Secret at one scope."""
+    return f"reveal:{project or ''}:{name}"
+
+
+def _key_refusal(request: web.Request) -> web.Response | None:
+    """The refusal of a request that carries an API key, or ``None``."""
+    if hdrs.AUTHORIZATION in request.headers:
+        return error_response("forbidden", "Only a signed-in passkey may reveal")
+    return None
+
+
+async def _reveal_options(request: web.Request) -> web.Response:
+    """A challenge for the reveal of one Secret, at one scope."""
+    if refused := _key_refusal(request):
+        return refused
+    try:
+        project = _project((await read_body(request)).get("project"))
+    except BadBody as exc:
+        return _refusal(exc)
+    purpose = _reveal_purpose(request.match_info["name"], project)
+    return assertion_options(request, purpose=purpose, require_user_verification=True)
+
+
+async def _reveal(request: web.Request) -> web.Response:
+    """The value of one Secret, for an assertion on its own challenge."""
+    if refused := _key_refusal(request):
+        return refused
+    name = request.match_info["name"]
+    try:
+        body, credential = await credential_body(request)
+        project = _project(body.get("project"))
+        passkey = await check_assertion(
+            request,
+            credential,
+            purpose=_reveal_purpose(name, project),
+            require_user_verification=True,
+        )
+    except BadBody as exc:
+        return _refusal(exc)
+    except AssertionRefused as exc:
+        return exc.response()
+    if passkey.state != "verified":
+        return error_response("passkey_pending", "Run `mael auth verify` on the host")
+    try:
+        value = await asyncio.to_thread(request.app[VAULT].reveal, name, project)
+    except SecretError as exc:
+        return _refusal(exc)
+    return web.json_response(
+        {"name": name, "project": project, "value": value},
+        headers={"Cache-Control": "no-store"},
+    )

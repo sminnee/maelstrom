@@ -14,8 +14,10 @@ import cbor2
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 
+#: User present.
+_UP = 0x01
 #: User present, user verified.
-_UP_UV = 0x01 | 0x04
+_UP_UV = _UP | 0x04
 #: Attested credential data follows.
 _AT = 0x40
 
@@ -90,14 +92,22 @@ class SoftAuthenticator:
             "clientExtensionResults": {},
         }
 
-    def sign(self, options: dict, origin: str, *, tamper: bool = False) -> dict:
+    def sign(
+        self,
+        options: dict,
+        origin: str,
+        *,
+        tamper: bool = False,
+        user_verified: bool = True,
+    ) -> dict:
         """The credential ``navigator.credentials.get`` returns, as JSON.
 
         ``tamper`` signs other bytes than the ones sent, as a forged
-        assertion would.
+        assertion would. ``user_verified=False`` answers as a device that
+        checked no touch, face or PIN.
         """
         client_data = self._client_data("webauthn.get", options, origin)
-        auth_data = self._auth_data(options["rpId"], _UP_UV)
+        auth_data = self._auth_data(options["rpId"], _UP_UV if user_verified else _UP)
         signed = auth_data + hashlib.sha256(client_data).digest()
         if tamper:
             signed += b"x"
