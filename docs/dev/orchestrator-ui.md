@@ -2715,6 +2715,11 @@ cd orchestrator-ui && pnpm lint && pnpm typecheck && pnpm build
 bin/knip-check                  # dead code, both passes
 ```
 
+**No module in `src/` may hold a top-level `await`, except a test.** `pnpm lint` fails on one. A
+lazy chunk can import the entry chunk. If the entry chunk then waits for the lazy chunk, each waits
+for the other, and the built app stays blank with no error. No test finds this fault: the UI tests
+and the dev server do not bundle, and the release bundle test does not run the UI it builds.
+
 **Start Ladle through `mael env`, not `pnpm ladle`.** The `ladle` service is `optional: true`, so
 `mael env start` leaves it alone and you ask for it by name. It takes the worktree's allocated
 `LADLE_APP_PORT`, which is what lets several worktrees serve their own catalogue at once — a hardcoded
