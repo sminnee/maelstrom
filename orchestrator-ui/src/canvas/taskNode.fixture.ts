@@ -274,7 +274,7 @@ const service = (name: string, url = '') => ({ name, optional: false, running: t
 /** Node cards with both lozenges in the footer, and one with no footer. */
 export const withFooter: { label: string; node: GraphNode }[] = [
   {
-    label: 'two services, a running gate',
+    label: 'two web-facing services, a running gate',
     node: node({
       id: 'MAEL-50-1',
       worktree: worktree({
@@ -283,7 +283,7 @@ export const withFooter: { label: string; node: GraphNode }[] = [
           services: [
             service('web', 'http://localhost:3320'),
             service('api'),
-            { ...service('ladle'), running: false },
+            service('ladle', 'http://localhost:3323'),
           ],
         },
         gate: { jobId: '41', state: 'running', gate: 'web', queuePosition: null },

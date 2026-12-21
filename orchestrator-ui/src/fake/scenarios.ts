@@ -224,13 +224,14 @@ function partialEnv(): Worktree['env'] {
   };
 }
 
-/** Two running services, so the dev env lozenge shows its count. */
+/** Two running web-facing services, so the dev env lozenge shows its count. */
 function runningEnv(): Worktree['env'] {
   return {
     state: 'running',
     services: [
       { name: 'web', optional: false, running: true, url: 'http://localhost:4220' },
       { name: 'orchestrator', optional: false, running: true, url: '' },
+      { name: 'ladle', optional: true, running: true, url: 'http://localhost:4222' },
     ],
   };
 }

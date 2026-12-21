@@ -28,17 +28,27 @@ const node = () => document.querySelector<HTMLElement>('[data-task-id="MAEL-40.1
 const footer = () => within(node()).queryByTestId('node-footer');
 
 describe('the node card footer', () => {
-  it('counts the running services of the worktree, and names them', async () => {
+  it('counts the running web-facing services, and names every running service', async () => {
     const { server } = await renderApp();
     setServices(server, [
       service('web', true, 'http://localhost:4210'),
       service('api', true),
-      service('ladle', false, 'http://localhost:4212'),
+      service('ladle', true, 'http://localhost:4212'),
+      service('site', false, 'http://localhost:4213'),
     ]);
+    const lozenge = await within(node()).findByRole('link', {
+      name: 'dev env running: web, api, ladle, open the dev env',
+    });
+    expect(lozenge).toHaveTextContent(/^dev env2$/);
+  });
+
+  it('shows no count for one web-facing service beside a back-end one', async () => {
+    const { server } = await renderApp();
+    setServices(server, [service('web', true, 'http://localhost:4210'), service('api', true)]);
     const lozenge = await within(node()).findByRole('link', {
       name: 'dev env running: web, api, open the dev env',
     });
-    expect(lozenge).toHaveTextContent('dev env2');
+    expect(lozenge).toHaveTextContent(/^dev env$/);
   });
 
   it('is absent when no service runs and no gate job is there', async () => {
@@ -57,10 +67,10 @@ describe('the node card footer', () => {
     expect(await screen.findByRole('tab', { name: /web/, selected: true })).toBeInTheDocument();
   });
 
-  it('is not a control when no service is web-facing', async () => {
+  it('is not a control, and has no count, when no service is web-facing', async () => {
     const { server } = await renderApp();
-    setServices(server, [service('api', true)]);
-    await waitFor(() => expect(footer()).toHaveTextContent('dev env'));
+    setServices(server, [service('api', true), service('orchestrator', true)]);
+    await waitFor(() => expect(footer()).toHaveTextContent(/^dev env$/));
     expect(within(footer()!).queryByRole('link')).toBeNull();
   });
 
@@ -68,6 +78,6 @@ describe('the node card footer', () => {
     await renderApp({ scenario: 'every-state', url: `/desk/${mode}` });
     const title = await screen.findByText('Stopped, and finished');
     const row = title.closest<HTMLElement>('[data-task-id]')!;
-    expect(within(row).getByLabelText('dev env running: web, orchestrator')).toBeInTheDocument();
+    expect(within(row).getByLabelText(/^dev env running: web, orchestrator/)).toBeInTheDocument();
   });
 });

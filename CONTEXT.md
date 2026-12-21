@@ -734,8 +734,8 @@ _Avoid_: Auto-stop, reap, garbage collection
 
 **Dev env lozenge**:
 The pill that says the **Environment** of a node's worktree runs: "dev env", with the count of
-running services when more than one runs. It is in the footer of a node card, at the left. On the
-graph, a click opens the dev env tab of the first web-facing service.
+running web-facing services when more than one runs. It is in the footer of a node card, at the
+left. On the graph, a click opens the dev env tab of the first web-facing service.
 _Avoid_: Service lozenge, env badge
 
 **Service**:
