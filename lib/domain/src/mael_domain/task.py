@@ -21,21 +21,16 @@ reach and no await point to yield at.
 storage format.
 """
 
-import os
 import re
 import secrets
 import string
-import subprocess
-import tempfile
 import uuid
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from mael_agent.harness_model import HARNESS_CLAUDE, HARNESS_CODEX
-from mael_common.shell import run_cmd
 from mael_common.util import now_iso
 
 from . import task_metadata_generator
@@ -1585,61 +1580,43 @@ async def withdraw_pr(
     return task, gone
 
 
-async def edit_in_editor(
+class TaskChanged(Exception):
+    """A task changed after the text of an edit was read."""
+
+
+async def save_markdown(
     table: "TaskTable",
     project: str,
     id: str,
+    text: str,
     *,
-    editor: str | None = None,
+    read_at: str | None = None,
+    now: str | None = None,
 ) -> tuple[Task, bool]:
-    """Open the task in ``$EDITOR``/vi; write it back only if it changed.
+    """Save ``text``, the whole task as markdown; write only when it changed.
 
-    Returns ``(task, changed)``. A no-op save (open + quit, no edits) writes
-    nothing. The row is rendered to a temporary file for the editor and
-    re-parsed afterwards, so the round trip is the markdown a user expects while
-    the notebook itself stays a table. On a real change ``updated`` bumps and
-    the whole row is written back.
+    Returns ``(task, changed)``. ``text`` is what :meth:`Task.to_markdown`
+    renders, as an editor saved it. ``read_at`` is the task's ``updated`` time
+    when the text was read: a task that changed since then is refused, so the
+    save does not undo that change. ``None`` skips the check.
 
-    The temp file is the one place the model still touches the filesystem, and
-    it is the same sanctioned exception the ``$EDITOR`` launch always was — see
-    ``docs/dev/architecture-patterns.md``, convention 2.
+    Raises:
+        KeyError: If the task does not exist.
+        TaskChanged: If the task's ``updated`` is not ``read_at``.
     """
     task = await load(table, project, id)
-    before = task.to_markdown()
-    ed = editor or os.environ.get("EDITOR") or "vi"
-    # Named for the task, so an editor showing its filename shows something
-    # meaningful, and suffixed .md so syntax highlighting works.
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / f"{id}.md"
-        path.write_text(before)
-        # Routed through ``run_cmd`` in the ``shell.py`` leaf (stdlib-only, imports
-        # nothing from maelstrom), so there is no storage/model/CLI layering concern.
-        # ``stream=True`` is required so the editor inherits the terminal's
-        # stdout/stderr; without it ``run_cmd`` captures the child's output into pipes
-        # (``capture_output=True``) and a full-screen editor like ``vi`` can't draw its
-        # screen, leaving it unusable. ``stream=True`` is the fork-and-wait equivalent
-        # of the original bare ``subprocess.run`` — same terminal inheritance, control
-        # returns here afterwards so the post-edit save logic below still runs. The only
-        # other change versus that bare call is a benign ``$ <editor> <path>`` echo
-        # before the editor opens; ``check=True`` is the default, so the
-        # ``CalledProcessError`` wrapping below still applies.
-        try:
-            run_cmd([ed, str(path)], stream=True)
-        except FileNotFoundError:
-            raise RuntimeError(f"Editor not found: {ed}")
-        except subprocess.CalledProcessError as e:
-            raise RuntimeError(f"Editor exited with status {e.returncode}: {ed}")
-        after = path.read_text()
-    if after == before:
+    if read_at is not None and task.updated != read_at:
+        raise TaskChanged(f"Task {id} changed after the edit began, at {task.updated}")
+    if text == task.to_markdown():
         return task, False
-    edited = Task.from_markdown(after, status=task.status)
+    edited = Task.from_markdown(text, status=task.status)
     # Identity is the table's, not the file's: an edit that rewrote `id` or
     # `project` would otherwise re-key the row and orphan the original.
     edited.id = task.id
     edited.project = task.project
     # The sessions are not in the markdown, so the edit cannot hold them.
     edited.sessions = task.sessions
-    edited.updated = now_iso()
+    edited.updated = now if now is not None else now_iso()
     await table.save(edited)
     return edited, True
 
