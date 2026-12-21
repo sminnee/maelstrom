@@ -453,8 +453,8 @@ def _signed_feedback_url(url: str, service: str) -> str:
         return _with_query(url, service=service)
 
 
-#: What a Service the orchestrator server starts does not inherit from the
-#: server: the roots name the server's own notebook and agents, and a dev
+#: What a Service or Script the orchestrator server starts does not inherit from
+#: the server: the roots name the server's own notebook and agents, and a dev
 #: orchestrator or daemon must name its own in its ``.env``.
 SERVER_ROOT_ENV = ("MAEL_NOTEBOOK_ROOT", "MAEL_AGENT_ROOT", "MAEL_PRODUCTION")
 
@@ -462,7 +462,7 @@ SERVER_ROOT_ENV = ("MAEL_NOTEBOOK_ROOT", "MAEL_AGENT_ROOT", "MAEL_PRODUCTION")
 def build_service_env(
     worktree_path: Path, *, withheld: Iterable[str] = (), server: bool = False
 ) -> dict[str, str]:
-    """Build the environment dict for spawned services.
+    """Build the environment dict for a spawned service or script.
 
     Starts with the current process environment, minus the variables no child
     should inherit, adds ``MAEL_FEEDBACK_URL`` with the worktree's ``path``, and
@@ -471,9 +471,9 @@ def build_service_env(
     ``MAEL_FEEDBACK_URL`` switches **Live feedback** off.
 
     ``withheld`` names the project's Declared secrets: none is in the result,
-    from the ``.env`` or the process. Each Service adds its own values at its
-    spawn. ``server`` drops :data:`SERVER_ROOT_ENV` from the process before
-    the ``.env`` overlay, so only the ``.env`` can name them.
+    from the ``.env`` or the process. The caller adds the values that the
+    Service or Script declares. ``server`` drops :data:`SERVER_ROOT_ENV` from
+    the process before the ``.env`` overlay, so only the ``.env`` can name them.
 
     The dev variables go in beneath the ``.env``, so a ``.env`` written before
     one of them existed still expands ``${DEV_SCHEME}`` in a service's ``env:``.
