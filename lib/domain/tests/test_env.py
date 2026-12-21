@@ -14,6 +14,7 @@ from mael_domain.config import ServiceDef
 from mael_domain.dev_cert import DevCertError
 from mael_domain.env import (
     MAX_LOG_BYTES,
+    DeclaredSecret,
     EnvRefresh,
     EnvState,
     EnvSummary,
@@ -4202,6 +4203,24 @@ class TestSummariseEnv:
                 WorktreeService("app", False, True, "http://localhost:3010"),
             ],
         )
+
+    def test_each_declared_secret_names_the_services_that_need_it(self):
+        """Shared services count. A name only optional services need is optional."""
+        summary = summarise_env(
+            [
+                ServiceDef(name="web", secrets=["API_KEY"]),
+                ServiceDef(name="db", shared=True, secrets=["DB_PASS"]),
+                ServiceDef(name="ladle", optional=True, secrets=["API_KEY", "TOKEN"]),
+            ],
+            {},
+            None,
+            None,
+        )
+        assert summary.secrets == [
+            DeclaredSecret("API_KEY", ["web", "ladle"], False),
+            DeclaredSecret("DB_PASS", ["db"], False),
+            DeclaredSecret("TOKEN", ["ladle"], True),
+        ]
 
     def test_a_stopped_legacy_project_has_a_stopped_app(self):
         summary = summarise_env([], {"app": "http://localhost:3010"}, None, None)
