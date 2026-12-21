@@ -148,8 +148,8 @@ project level. Knowledge is therefore unified across the worktrees of one projec
 across projects. A repo's own `docs/` is scoped to that repo. Neither can hold a pattern that
 belongs to no single project.
 
-Each page is one row in the state database, beside the tasks. The database is local, with no
-remote sync.
+Each page is one row in the state database, beside the tasks. `mael wiki` reads and writes the pages
+through the orchestrator server. On a host with a parent server, the pages are the parent's.
 
 A page is markdown with a one-line `description:` in its frontmatter. `mael wiki list`
 prints the path and the description of every page, which is how an agent finds the right
