@@ -1,38 +1,24 @@
-import { createRoot as plainCreateRoot } from 'react-dom/client';
 import { entryScript } from '../live/newBuild';
 import { matchRoutes } from 'react-router';
 import { locAt, screenRoutes } from '../nav/location';
-import { startPerfReporter, type EventEntry, type FrameEntry, type PageContext } from './reporter';
-
-/** How long the page waits for the flag before it starts without perf reporting. */
-const FLAG_TIMEOUT_MS = 1_000;
-
-/** Whether the server's `ui_perf` config key is on. A failure or a slow reply is off. */
-export async function serverPerfFlag(): Promise<boolean> {
-  try {
-    const response = await fetch('/api/perf/config', {
-      signal: AbortSignal.timeout(FLAG_TIMEOUT_MS),
-    });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { enabled?: unknown };
-    return body.enabled === true;
-  } catch {
-    return false;
-  }
-}
+import {
+  perfReporter,
+  startPerfReporter,
+  type EventEntry,
+  type FrameEntry,
+  type PageContext,
+} from './reporter';
 
 /**
- * Starts the perf reporter when `enabled` is on, and returns the `createRoot` to
- * start the app with. Off: plain React, and no reporter. On: React's profiling
- * build, loaded as its own chunk, and the reporter, which posts with `post`.
+ * Starts the perf reporter over the browser's own feeds. It posts with `post`.
+ * It does nothing when a reporter already runs: a second one would read the
+ * browser's buffered entries again and record each of them twice.
  * See docs/dev/orchestrator-ui.md, "Perf log".
  */
-export async function startReact(
-  enabled: boolean,
+export function startPerfReporting(
   opts: { basename?: string; post?: (body: string, beacon: boolean) => unknown } = {},
-): Promise<typeof plainCreateRoot> {
-  if (!enabled) return plainCreateRoot;
-  const { createRoot } = await import('react-dom/profiling');
+): void {
+  if (perfReporter()) return;
   startPerfReporter({
     observeEvents: (feed) =>
       observe('event', (list) => feed(list as unknown as EventEntry[]), { durationThreshold: 16 }),
@@ -50,7 +36,6 @@ export async function startReact(
     context: () => pageContext(opts.basename ?? ''),
     global: window as { __maelPerf?: never[] },
   });
-  return createRoot;
 }
 
 /** Posts a batch to the server; on page hide, as a beacon that outlives the page. */

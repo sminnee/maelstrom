@@ -83,6 +83,8 @@ export interface FakeWorld {
   comms: Record<string, Comm>;
   /** The agent host's reachability; `null` before the server's first poll settles. */
   host: Host | null;
+  /** Whether the server keeps a **Perf log**. */
+  perfLog: boolean;
   /** The gate jobs on the machine, as the server last read them from tangier. */
   gateJobs: Record<string, GateJob>;
   /** What `GET /api/system` answers: the install, not the world. */
@@ -240,6 +242,7 @@ export function emptyFakeWorld(): FakeWorld {
     system: fakeSystem(),
     remoteSystems: {},
     client: { local: true, host: '' },
+    perfLog: false,
     auth: { state: 'signed_in', label: 'Chrome on macOS' },
     host: {
       id: 'agent-host',
@@ -907,7 +910,7 @@ function read(path: string, server: FakeServer): Reply {
     const comm = world.comms[m[1]!];
     return comm ? ok(comm) : notFound(`comm ${m[1]}`);
   }
-  if (pathname === '/api/host') return ok({ host: world.host });
+  if (pathname === '/api/host') return ok({ host: world.host, perfLog: world.perfLog });
   if (pathname === '/api/system') return ok(world.system);
   const scoped = HOST_SCOPED.exec(pathname);
   // The metrics route is a socket: a plain GET of it gets no system body.

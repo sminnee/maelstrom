@@ -275,7 +275,6 @@ def build_app(
     app.router.add_post("/api/push/devices/{id}/test", _test_push_device)
     app.router.add_put("/api/push/presence/{id}", _push_presence)
     app.router.add_get("/api/voice", _voice)
-    app.router.add_get("/api/perf/config", _perf_config)
     app.router.add_post("/api/perf", _perf)
     app.router.add_post("/api/voice/transcription", _voice_transcription)
     app.router.add_post("/api/voice/speech", _voice_speech)
@@ -1015,10 +1014,17 @@ async def _host(request: web.Request) -> web.Response:
 
     ``loop`` is the server's own health: the longest gap between two loop
     ticks, and when the last stall was seen. See ``loop_watch``.
+
+    ``perfLog`` is whether the server keeps a **Perf log**. The UI reports its
+    slow inputs when it is on.
     """
     orch = await _ready(request)
     return web.json_response(
-        {"host": orch.world["host"].get(HOST_ID), "loop": orch.loop_watch.reading()}
+        {
+            "host": orch.world["host"].get(HOST_ID),
+            "loop": orch.loop_watch.reading(),
+            "perfLog": request.app[PERF_LOG] is not None,
+        }
     )
 
 
@@ -2150,11 +2156,6 @@ async def _push_presence(request: web.Request) -> web.Response:
 
 #: The largest batch of perf records the UI may post.
 PERF_MAX_BYTES = 256 * 1024
-
-
-async def _perf_config(request: web.Request) -> web.Response:
-    """Whether the UI reports its slow inputs: the config's ``ui_perf`` is on."""
-    return web.json_response({"enabled": request.app[PERF_LOG] is not None})
 
 
 async def _perf(request: web.Request) -> web.Response:

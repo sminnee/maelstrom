@@ -2796,11 +2796,15 @@ light by default, and each `light-dark()` pair follows it. `auto` follows the OS
 The **Perf log** records each slow input on the real desk, and where its time went. It is off by
 default. `ui_perf: true` in the orchestrator server's config turns it on.
 
-**The page picks its React build at start.** `main.tsx` asks `GET /api/perf/config` before the
-first render. A failure, or no answer in 1 s, is off. Off, it uses `react-dom/client`, starts no
-reporter, and each `<PerfArea>` draws only its children. On, it loads `react-dom/profiling`, so
-`<Profiler>` reports in production, and starts `perf/reporter.ts`. In the fake mode, the reporter is on
-unless the URL has `?perf=off`. It posts nothing: its records stay in `window.__maelPerf`.
+**The reporter starts after the app is up.** The app never waits for the flag. When
+the `GET /api/host` reply holds `perfLog: true`, `perf/usePerfReporting.ts` starts
+`perf/reporter.ts`. Measures from before that reply are lost, such as the first `world.build`. The
+browser buffers early slow inputs and long frames, so the reporter still gets those. In the fake
+mode, the entry starts the reporter before the first render, unless the URL has `?perf=off`. It
+posts nothing: its records stay in `window.__maelPerf`.
+
+**The reporter runs until the page unloads.** A server restart with the key on starts it in each
+open page. A restart with the key off does not stop it: reload the page.
 
 **The reporter joins three feeds:**
 

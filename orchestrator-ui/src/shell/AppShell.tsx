@@ -30,6 +30,7 @@ import { GatesOverlay } from './GatesDialog';
 import { UsageOverlay } from './UsageDialog';
 import { ProjectOverlays } from './ProjectOverlays';
 import { TopBar } from './TopBar';
+import { usePerfReporting } from '../perf/usePerfReporting';
 import styles from './AppShell.module.css';
 
 /** Room for the worktree sidebar, about 150px, beside a strip still wide enough to read. */
@@ -48,6 +49,7 @@ export function AppShell() {
   usePushSync();
   useOpenLinkMessages();
   usePresenceReports();
+  usePerfReporting();
   return useLayoutMode() === 'narrow' ? <MobileShell /> : <BodyShell />;
 }
 

@@ -754,6 +754,7 @@ body rather than the query builder.
     system: fakeSystem(),
     remoteSystems: {},
     client: { local: true, host: '' },
+    perfLog: false,
     auth: { state: 'signed_in', label: 'Chrome on macOS' },
     host: {
       id: 'agent-host',

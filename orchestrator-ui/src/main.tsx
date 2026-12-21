@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
 import './styles/fonts';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -6,7 +7,6 @@ import './styles/text.css';
 import { createApiClient } from './api/http';
 import { App } from './App';
 import { trackVisualViewport } from './layout/visualViewport';
-import { startReact, serverPerfFlag } from './perf/start';
 
 trackVisualViewport(document.documentElement, window.visualViewport);
 
@@ -19,9 +19,7 @@ if ('serviceWorker' in navigator) {
 
 // The REST API and the transcript sockets are same-origin: the dev server
 // proxies `/api` to the orchestrator. The change stream is not — see
-// `eventsUrl`. The server's perf flag picks the React DOM build first: see
-// docs/dev/orchestrator-ui.md, "Perf log".
-const createRoot = await startReact(await serverPerfFlag());
+// `eventsUrl`.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App deps={{ api: createApiClient() }} />
