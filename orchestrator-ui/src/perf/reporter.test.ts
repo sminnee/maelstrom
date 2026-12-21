@@ -62,9 +62,6 @@ const click = (startTime: number, duration: number, interactionId = 7): EventEnt
   target: null,
 });
 
-const commit = (r: PerfReporter, id: string, duration: number, at: number) =>
-  r.onRender(id, 'update', duration, duration, at - duration, at);
-
 let reporter: PerfReporter | undefined;
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -73,15 +70,12 @@ afterEach(() => {
 });
 
 describe('startPerfReporter', () => {
-  it('joins a slow input with the commits, scripts and measures that overlap it', () => {
+  it('joins a slow input with the scripts and measures that overlap it', () => {
     const h = harness();
     reporter = h.reporter;
     h.clock.now = 1_200;
     h.reporter.measure('desk.layout', 500, 530);
     h.reporter.measure('world.build', -2_000, -1_990);
-    commit(h.reporter, 'desk', 30, 1_080);
-    commit(h.reporter, 'app', 60, 1_090);
-    commit(h.reporter, 'panel', 5, 3_000);
     h.frames([
       {
         startTime: 990,
@@ -128,10 +122,6 @@ describe('startPerfReporter', () => {
           processing: 100,
           presentationDelay: 10,
         },
-        commits: [
-          { id: 'app', phase: 'update', duration: 60 },
-          { id: 'desk', phase: 'update', duration: 30 },
-        ],
         scripts: [
           { invoker: 'TimerHandler', fn: 'b', source: null, duration: 90, forcedLayout: 12 },
           { invoker: 'BUTTON.onclick', fn: 'a', source: 'x.js', duration: 20, forcedLayout: 0 },

@@ -30,7 +30,6 @@ import { GatesOverlay } from './GatesDialog';
 import { UsageOverlay } from './UsageDialog';
 import { ProjectOverlays } from './ProjectOverlays';
 import { TopBar } from './TopBar';
-import { PerfArea } from '../perf/PerfArea';
 import styles from './AppShell.module.css';
 
 /** Room for the worktree sidebar, about 150px, beside a strip still wide enough to read. */
@@ -49,9 +48,7 @@ export function AppShell() {
   usePushSync();
   useOpenLinkMessages();
   usePresenceReports();
-  return (
-    <PerfArea id="app">{useLayoutMode() === 'narrow' ? <MobileShell /> : <BodyShell />}</PerfArea>
-  );
+  return useLayoutMode() === 'narrow' ? <MobileShell /> : <BodyShell />;
 }
 
 /**
@@ -84,9 +81,7 @@ function BodyShell() {
   const panelRef = useRef<HTMLElement>(null);
   return (
     <div className={styles.shell}>
-      <PerfArea id="topbar">
-        <TopBar />
-      </PerfArea>
+      <TopBar />
       <ConnectionBanner hasData={status === 'ready'} />
       <HostBanner />
       <NewBuildBanner />
@@ -94,9 +89,7 @@ function BodyShell() {
         {body.view && (
           <section key={view} className={styles.view} data-testid="main-view">
             {view === 'desk' ? (
-              <PerfArea id="desk">
-                <Desk />
-              </PerfArea>
+              <Desk />
             ) : view === 'comms' ? (
               <CommList place="slot" />
             ) : view === 'projects' ? (
@@ -116,37 +109,27 @@ function BodyShell() {
         {split && <Grip width={width} panel={panelRef} />}
         {/* Hidden rather than unmounted: a session tab holds its scroll
             position, window floor and pending waits across a hide. */}
-        <PerfArea id="panel">
-          <Panel
-            ref={panelRef}
-            hidden={!body.panel}
-            className={styles.panel}
-            style={split ? { flex: 'none', width } : undefined}
-          />
-        </PerfArea>
-        {drawer.mounted && (
-          <PerfArea id="console">
-            <Console layout="drawer" open={!drawer.leaving} ref={drawerRef} />
-          </PerfArea>
-        )}
+        <Panel
+          ref={panelRef}
+          hidden={!body.panel}
+          className={styles.panel}
+          style={split ? { flex: 'none', width } : undefined}
+        />
+        {drawer.mounted && <Console layout="drawer" open={!drawer.leaving} ref={drawerRef} />}
       </main>
-      <PerfArea id="console-strip">
-        <ConsoleStrip covered={drawer.mounted} />
-      </PerfArea>
+      <ConsoleStrip covered={drawer.mounted} />
       {/* Before the editor and New work: a modal mounted later sits on top, and both open over
           the Project dialog. */}
-      <PerfArea id="overlays">
-        <ProjectOverlays />
-        {/* After the project dialogs, so the Gate jobs dialog opens over them. */}
-        <GatesOverlay />
-        <UsageOverlay />
-        {editingTaskId && !slotted && (
-          <TaskEditor key={editingTaskId} taskId={editingTaskId} place="side" />
-        )}
-        {/* After the task editor: its comm chips open a comm over it. */}
-        {!(body.view && view === 'comms') && <CommOverlay place="side" />}
-        {newWorkOpen && <NewWork />}
-      </PerfArea>
+      <ProjectOverlays />
+      {/* After the project dialogs, so the Gate jobs dialog opens over them. */}
+      <GatesOverlay />
+      <UsageOverlay />
+      {editingTaskId && !slotted && (
+        <TaskEditor key={editingTaskId} taskId={editingTaskId} place="side" />
+      )}
+      {/* After the task editor: its comm chips open a comm over it. */}
+      {!(body.view && view === 'comms') && <CommOverlay place="side" />}
+      {newWorkOpen && <NewWork />}
     </div>
   );
 }
