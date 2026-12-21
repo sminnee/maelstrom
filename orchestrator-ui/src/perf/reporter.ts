@@ -13,9 +13,9 @@ export const LONG_FRAME_MS = 200;
 export const BATCH_MS = 30_000;
 /** How many records `window.__maelPerf` keeps. */
 export const KEEP_RECORDS = 200;
-/** How long the rings keep commits, frames and measures. */
+/** How long the rings keep frames and measures. */
 const RING_MS = 5_000;
-/** The most commits or measures a ring keeps, whatever their age. */
+/** The most measures the ring keeps, whatever their age. */
 const RING_CAP = 500;
 /** How long an entry waits for the other entries of its input before the join. */
 const SETTLE_MS = 1_000;
@@ -51,15 +51,6 @@ export interface FrameEntry {
   scripts?: readonly FrameScript[];
 }
 
-/** One React commit of a `<PerfArea>`. */
-export interface Commit {
-  id: string;
-  phase: string;
-  duration: number;
-  /** When the commit ran, on the `performance.now()` clock. */
-  at: number;
-}
-
 /** One UI timing measure, such as `world.build`. */
 export interface Measure {
   name: string;
@@ -89,7 +80,6 @@ export interface PerfRecord extends PageContext {
     processing: number;
     presentationDelay: number;
   };
-  commits: { id: string; phase: string; duration: number }[];
   scripts: {
     invoker: string | null;
     fn: string | null;
@@ -116,19 +106,8 @@ export interface PerfDeps {
 }
 
 export interface PerfReporter {
-  /** A `<Profiler>`'s `onRender`. */
-  onRender: (
-    id: string,
-    phase: string,
-    actualDuration: number,
-    baseDuration: number,
-    startTime: number,
-    commitTime: number,
-  ) => void;
   /** Adds one UI timing measure. */
   measure: (name: string, start: number, end: number) => void;
-  /** The commits in the ring now. */
-  commits: () => readonly Commit[];
   stop: () => void;
 }
 
@@ -153,7 +132,6 @@ function describe(target: Element | null | undefined): NonNullable<PerfRecord['e
 
 /** Starts the reporter, and makes it the one `perfReporter()` gives. */
 export function startPerfReporter(deps: PerfDeps): PerfReporter {
-  let commits: Commit[] = [];
   let frames: FrameEntry[] = [];
   let measures: Measure[] = [];
   /** The longest entry of each input, by interaction id, not yet joined. */
@@ -168,21 +146,15 @@ export function startPerfReporter(deps: PerfDeps): PerfReporter {
 
   const prune = () => {
     const cutoff = deps.now() - RING_MS;
-    commits = commits.filter((c) => c.at >= cutoff);
     frames = frames.filter((f) => f.startTime + f.duration >= cutoff);
     measures = measures.filter((m) => m.start + m.duration >= cutoff);
     slowWindows = slowWindows.filter((w) => w.end >= cutoff);
-    // A commit storm can fill 5 s with more than RING_CAP entries: keep the newest half, so the
-    // next prune is RING_CAP / 2 entries away and the reporter adds no cost to each commit.
-    if (commits.length > RING_CAP) commits = commits.slice(-RING_CAP / 2);
+    // A storm of change notices can fill 5 s with more than RING_CAP measures: keep the newest
+    // half, so the next prune is RING_CAP / 2 measures away and adds no cost to each one.
     if (measures.length > RING_CAP) measures = measures.slice(-RING_CAP / 2);
   };
 
   const joined = (start: number, end: number) => ({
-    commits: top(
-      commits.filter((c) => overlaps(c.at - c.duration, c.at, start, end)),
-      10,
-    ).map(({ id, phase, duration }) => ({ id, phase, duration })),
     scripts: top(
       frames
         .filter((f) => overlaps(f.startTime, f.startTime + f.duration, start, end))
@@ -289,15 +261,10 @@ export function startPerfReporter(deps: PerfDeps): PerfReporter {
   }, BATCH_MS);
 
   const reporter: PerfReporter = {
-    onRender: (id, phase, actualDuration, _base, _start, commitTime) => {
-      commits.push({ id, phase, duration: actualDuration, at: commitTime });
-      if (commits.length > RING_CAP) prune();
-    },
     measure: (name, start, end) => {
       measures.push({ name, start, duration: end - start });
       if (measures.length > RING_CAP) prune();
     },
-    commits: () => commits,
     stop: () => {
       stopEvents();
       stopFrames();

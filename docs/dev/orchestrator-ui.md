@@ -2802,22 +2802,19 @@ reporter, and each `<PerfArea>` draws only its children. On, it loads `react-dom
 `<Profiler>` reports in production, and starts `perf/reporter.ts`. In the fake mode, the reporter is on
 unless the URL has `?perf=off`. It posts nothing: its records stay in `window.__maelPerf`.
 
-**The reporter joins four feeds:**
+**The reporter joins three feeds:**
 
 | Feed | Source | What it gives |
 | --- | --- | --- |
 | Slow inputs | Event Timing, `event` entries with an `interactionId` | Duration, input delay, processing, presentation delay, target |
 | Long frames | Long Animation Frame entries | The scripts of each frame: invoker, function, source, forced layout |
-| Commits | `<PerfArea id>`, a `<Profiler>` | `app`, `topbar`, `desk`, `card`, `panel`, `tab`, `console`, `console-strip`, `overlays` |
 | Measures | `perf/marks.ts`: `timed()` and `marked()` | `world.build`, `desk.layout`, `world.notice` |
 
-An input of 100 ms or more makes an `interaction` record. It holds the commits that overlap the
-input (top 10), the long-frame scripts (top 5), and the measures from 1 s before it to its end. A
-frame of 200 ms or more with no slow input in it makes a `frame` record. Each record also holds
-the build's entry script, the user agent, the screen's route, the view, the count of desk nodes,
-and the open panel tab's kind. A target is a tag, the nearest `data-testid` and a role, never text.
-
-Areas nest: `app` holds every other area. Subtract to find the cost of the shell itself.
+An input of 100 ms or more makes an `interaction` record. It holds the 5 longest scripts of
+the long frames that overlap the input, and the measures from 1 s before the input to its end. A
+frame of 200 ms or more with no slow input in it makes a `frame` record. Each record also holds the
+build's entry script, the user agent, the screen's route, the view, the count of desk nodes, and the
+open panel tab's kind. A target is a tag, the nearest `data-testid` and a role, never text.
 
 **Records post in batches.** The reporter posts at most every 30 s, and on page hide with
 `sendBeacon`. A failed post drops its batch. `window.__maelPerf` holds the last 200 records, also
@@ -2836,13 +2833,10 @@ jq -s '[.[] | select(.kind == "interaction") | .event]
   | {n: length, inputDelay: (map(.inputDelay) | add / length),
      processing: (map(.processing) | add / length),
      presentation: (map(.presentationDelay) | add / length)}' "$log"
-# Total commit time per Profiler area, over every slow input and long frame.
-jq -s '[.[] | .commits[]] | group_by(.id) | map({id: .[0].id, ms: (map(.duration) | add)})
-  | sort_by(-.ms)' "$log"
 ```
 
 A high input delay means the main thread was busy before the input: look at the measures. A high
-presentation delay means the render after the handler: look at the commits.
+presentation delay means the render after the handler: look at the long-frame scripts.
 
 ## What the tests cover
 
