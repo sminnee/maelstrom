@@ -742,6 +742,13 @@ _Avoid_: Service lozenge, env badge
 One process maelstrom spawns for a worktree, declared in `.maelstrom.yaml`. A service that
 declares an `engine` is a container service; every other service is a command service.
 
+**Script**:
+A one-shot command of a project, declared by name under `scripts:` in `.maelstrom.yaml`.
+`mael run <name>` runs it in a worktree, and ends with its exit code. A Script that has a
+**Declared secret** runs on the orchestrator server; any other Script replaces the `mael` process.
+It is not a **Service**, which keeps running, or an **Operation**, which the server records.
+_Avoid_: Task (for a script), job, command (alone)
+
 **Service version**:
 The hash of the **SHA bucket** named after the service, recorded when the service starts. It
 covers the committed files the service runs, so it moves only when a commit changes them. A
@@ -811,9 +818,9 @@ reserved base; a project that declares none gives `_main` no ports and no enviro
 ## Secrets
 
 **Secret**:
-A named value that a **Service** needs and that must stay private, such as an API key. Its name
-is the environment variable that carries it. A Secret has a project scope or the global scope,
-and a project's value wins over a global one.
+A named value that a **Service** or a **Script** needs and that must stay private, such as an API
+key. Its name is the environment variable that carries it. A Secret has a project scope or the
+global scope, and a project's value wins over a global one.
 _Avoid_: Credential (alone), env secret
 
 **Secret store**:
@@ -823,10 +830,10 @@ its passphrase.
 _Avoid_: Keyring, secrets file
 
 **Declared secret**:
-A **Secret** that a **Service** names under `secrets:` in `.maelstrom.yaml`. The Service gets
-its value at start, from the **Secret store**. No other Service gets it, and no worktree `.env`
-holds it. An environment with a Declared secret starts on the orchestrator server, which holds
-the store.
+A **Secret** that a **Service** or a **Script** names under `secrets:` in `.maelstrom.yaml`. The
+one that names it gets its value at start, from the **Secret store**. No other Service or Script
+gets it, and no worktree `.env` holds it. An environment whose Services have a Declared secret
+starts on the orchestrator server, which holds the store.
 _Avoid_: Injected secret, service secret
 
 ## Quality checks

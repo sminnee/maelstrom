@@ -525,6 +525,66 @@ class TestServicesConfig:
         with pytest.raises(ValueError, match="'api'.*secrets"):
             MaelstromConfig.from_dict(data)
 
+    def test_a_script_makes_a_declared_secret(self):
+        """A secret that only a script names is declared, and the CLI starts the services."""
+        config = MaelstromConfig.from_dict(
+            {
+                "services": {"api": {"command": "serve"}},
+                "scripts": {
+                    "eval:tutor": {
+                        "type": "pnpm",
+                        "package": "@northwind/api",
+                        "secrets": ["API_KEY"],
+                    },
+                    "greet": {"cmd": "echo hello"},
+                },
+            }
+        )
+        assert [(s.name, s.type) for s in config.scripts] == [
+            ("eval:tutor", "pnpm"),
+            ("greet", "shell"),
+        ]
+        assert config.declared_secrets() == ["API_KEY"]
+        assert config.has_declared_secrets is False
+
+    @pytest.mark.parametrize(
+        "definition",
+        [
+            {"type": "make", "cmd": "x"},
+            {},
+            {"type": "shell", "cmd": "x", "package": "api"},
+            {"type": "pnpm", "cmd": "x"},
+            {"type": "uv", "cmd": "x"},
+            {"cmd": "x", "secrets": "API_KEY"},
+            {"cmd": "x", "secrets": ["API-KEY"]},
+            {"type": "pnpm", "package": ""},
+            "echo hello",
+        ],
+        ids=[
+            "unknown-type",
+            "shell-without-cmd",
+            "shell-with-package",
+            "pnpm-with-cmd",
+            "uv-with-cmd",
+            "secrets-not-a-list",
+            "secrets-not-names",
+            "empty-package",
+            "not-a-mapping",
+        ],
+    )
+    def test_a_malformed_script_is_refused_by_name(self, definition):
+        with pytest.raises(ValueError, match="'eval:tutor'"):
+            MaelstromConfig.from_dict({"scripts": {"eval:tutor": definition}})
+
+    @pytest.mark.parametrize(
+        "scripts",
+        [{"-w": {"cmd": "x"}}, {1: {"cmd": "x"}}, {"": {"cmd": "x"}}, ["seed"]],
+        ids=["leading-dash", "name-not-text", "empty-name", "not-a-mapping"],
+    )
+    def test_malformed_scripts_are_refused(self, scripts):
+        with pytest.raises(ValueError, match="(?i)script"):
+            MaelstromConfig.from_dict({"scripts": scripts})
+
     def test_parse_optional_service(self):
         """optional: true parses onto the service."""
         data = {"services": {"ladle": {"command": "ladle serve", "optional": True}}}
