@@ -2193,110 +2193,62 @@ class TestUpdate:
         assert (await model.load(store, "p", t.id)).status == model.STATUS_IN_PROGRESS
 
 
-# --- edit_in_editor() ---
+# --- save_markdown() ---
 
 
-def _editor_script(tmp_path, py_body: str):
-    """Write an executable fake-editor (Python) script and return its path.
+class TestSaveMarkdown:
+    """The save of a task from its whole text, as an editor left it."""
 
-    ``py_body`` runs with ``sys.argv[1]`` bound to the task file path, so it can
-    rewrite or leave the file untouched to simulate a real editor session.
-    Python keeps the fake editor OS-portable (no sed/`-i ''` quirks).
-    """
-    import sys as _sys
-
-    script = tmp_path / "fake_editor.py"
-    script.write_text(f"#!{_sys.executable}\nimport sys\n" + py_body + "\n")
-    script.chmod(0o755)
-    return str(script)
-
-
-class TestEditInEditor:
-    """The one ``$EDITOR`` round trip.
-
-    The row is rendered to a temp file for the editor and re-parsed afterwards,
-    so these need no on-disk store — only a table and a fake editor.
-    """
-
-    async def test_changed_save_bumps_updated_and_keeps_the_sessions(
-        self, store, tmp_path
-    ):
+    async def test_changed_save_bumps_updated_and_keeps_the_sessions(self, store):
         t = await model.create(store, project="p", title="orig", now=NOW)
         await model.add_session(store, "p", t.id, "c-1", "claude")
-        before_updated = (await model.load(store, "p", t.id)).updated
-        # Insert text under the ## Content heading so the edit lands in a
-        # section the model parses back, mimicking a real editor change.
-        editor = _editor_script(
-            tmp_path,
-            "p = sys.argv[1]\n"
-            "t = open(p).read().replace('## Content\\n', '## Content\\nedited\\n')\n"
-            "open(p, 'w').write(t)\n",
-        )
-        task, changed = await model.edit_in_editor(store, "p", t.id, editor=editor)
+        before = await model.load(store, "p", t.id)
+        text = before.to_markdown().replace("## Content\n", "## Content\nedited\n")
+        task, changed = await model.save_markdown(store, "p", t.id, text)
         assert changed is True
-        assert task.updated != before_updated
-        # The row stays canonical and the edit reached the Content section.
+        assert task.updated != before.updated
         reloaded = await model.load(store, "p", t.id)
         assert "edited" in reloaded.content
         # The sessions are not in the markdown, so the save must not wipe them.
         assert reloaded.sessions == [model.TaskSession("c-1", "claude")]
 
-    async def test_noop_save_writes_nothing(self, store, tmp_path):
+    async def test_noop_save_writes_nothing(self, store):
         t = await model.create(store, project="p", title="orig", now=NOW)
         before = await model.load(store, "p", t.id)
-        editor = _editor_script(tmp_path, "pass")  # no-op: open + quit, no change
-        _task, changed = await model.edit_in_editor(store, "p", t.id, editor=editor)
+        _task, changed = await model.save_markdown(
+            store, "p", t.id, before.to_markdown(), now=NOW2
+        )
         assert changed is False
-        after = await model.load(store, "p", t.id)
-        assert after.updated == before.updated
-        assert after.content == before.content
+        assert (await model.load(store, "p", t.id)).updated == before.updated
 
-    async def test_update_task_E2_an_edit_cannot_change_the_id(self, store, tmp_path):
+    async def test_update_task_E2_an_edit_cannot_change_the_id(self, store):
         """Identity is the table's: an edited ``id`` must not orphan the task."""
         t = await model.create(store, project="p", title="orig", now=NOW)
-        editor = _editor_script(
-            tmp_path,
-            "p = sys.argv[1]\n"
-            "t = open(p).read().replace('id: ', 'id: hijacked-', 1)\n"
-            "open(p, 'w').write(t)\n",
-        )
-        edited, changed = await model.edit_in_editor(store, "p", t.id, editor=editor)
+        text = t.to_markdown().replace("id: ", "id: hijacked-", 1)
+        edited, changed = await model.save_markdown(store, "p", t.id, text)
         assert changed is True
         assert edited.id == t.id
         assert await store.load("p", t.id) is not None
 
     async def test_unknown_id_raises(self, store):
         with pytest.raises(KeyError):
-            await model.edit_in_editor(store, "p", "nope", editor="true")
+            await model.save_markdown(store, "p", "nope", "text")
 
-    async def test_missing_editor_raises_runtimeerror(self, store):
+    async def test_update_task_R3_a_task_that_changed_after_the_read_is_refused(
+        self, store
+    ):
         t = await model.create(store, project="p", title="orig", now=NOW)
-        with pytest.raises(RuntimeError):
-            await model.edit_in_editor(
-                store, "p", t.id, editor="definitely-not-an-editor-xyz"
-            )
+        text = t.to_markdown().replace("orig", "mine")
+        await model.update(store, "p", t.id, title="theirs", now=NOW2)
+        with pytest.raises(model.TaskChanged):
+            await model.save_markdown(store, "p", t.id, text, read_at=NOW)
+        assert (await model.load(store, "p", t.id)).title == "theirs"
 
-    async def test_editor_nonzero_exit_raises_runtimeerror(self, store, tmp_path):
+    async def test_update_task_R3_a_task_unchanged_since_the_read_is_saved(self, store):
         t = await model.create(store, project="p", title="orig", now=NOW)
-        editor = _editor_script(tmp_path, "sys.exit(1)")
-        with pytest.raises(RuntimeError):
-            await model.edit_in_editor(store, "p", t.id, editor=editor)
-
-    async def test_the_editor_gets_the_terminal(self, store, monkeypatch):
-        # The editor must inherit the terminal (``stream=True``) so a full-screen
-        # editor like ``vi`` can draw its screen; without it ``run_cmd`` captures
-        # stdout/stderr into pipes and the editor is unusable. Spy on ``run_cmd``
-        # to pin this contract — a non-interactive fake editor can't exercise it.
-        from unittest.mock import MagicMock
-
-        t = await model.create(store, project="p", title="orig", now=NOW)
-        spy = MagicMock()
-        monkeypatch.setattr(model, "run_cmd", spy)
-        # The mocked run_cmd leaves the file untouched, so edit_in_editor returns
-        # early with changed=False — irrelevant here; we only assert on the spy.
-        await model.edit_in_editor(store, "p", t.id, editor="some-editor")
-        spy.assert_called_once()
-        assert spy.call_args.kwargs.get("stream") is True
+        text = t.to_markdown().replace("orig", "mine")
+        await model.save_markdown(store, "p", t.id, text, read_at=NOW)
+        assert (await model.load(store, "p", t.id)).title == "mine"
 
 
 # --- duplicate + run-id (model-level) ---

@@ -110,9 +110,6 @@ worktree steps. The CLI passes a stderr echo. The orchestrator passes a logger.
 > Sanctioned exceptions are rare, obvious, and documented — they are not licence
 > for general I/O in the model:
 >
-> - launching an interactive editor (e.g. `edit_in_editor`,
->   [`task.py`](../../lib/domain/src/mael_domain/task.py#L942)), which is inherently a side
->   effect on the user's terminal;
 > - naming a task
 >   ([`task_metadata_generator.py`](../../lib/domain/src/mael_domain/task_metadata_generator.py)),
 >   which calls OpenAI through
