@@ -444,6 +444,27 @@ print its step log. A start refuses before any Service starts:
 
 `mael env restart --changed` refuses for such an environment. Use `mael env restart`.
 
+### Run a script that needs a Secret
+
+A one-shot command, such as an eval or a seed, declares its Secrets under `scripts:`:
+
+```yaml
+scripts:
+  eval:tutor:
+    type: pnpm
+    package: "@northwind/api"
+    secrets: [ANTHROPIC_API_KEY]
+```
+
+```bash
+mael secret set ANTHROPIC_API_KEY
+mael run eval:tutor --candidate brief.md
+```
+
+The orchestrator server runs the script, and `mael run` shows its output and exits with its exit
+code. The refusals are the same as for a Service. A restart of the server ends the script. See
+[`scripts:`](../reference/configuration.md#scripts) for the keys, and what the script gets.
+
 ### Move a value out of `.env`
 
 `mael secret import` moves one value in one step:
@@ -458,6 +479,10 @@ It puts the value from the project root `.env` in the store, adds `STRIPE_KEY` t
 `secrets:` of `api` in this worktree's `.maelstrom.yaml`, and removes the line from each `.env`
 of the project. A worktree whose `.maelstrom.yaml` does not declare the name yet starts `api`
 without the value, until the change merges and the worktree syncs.
+
+It takes services only. For a script, run `mael secret set`, and write the name under the script's
+`secrets:`. Then remove the line from the project root `.env` and from each worktree's `.env`. A
+worktree that does not declare the name yet copies a line that you leave back to the root `.env`.
 
 ### The roots of a Service the server starts
 

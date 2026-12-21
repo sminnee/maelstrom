@@ -732,7 +732,7 @@ mael auth revoke 3q2-7wEXr…   # an id from the list
 
 ## Secrets
 
-Manage the **Secrets** that dev environments use. Each command calls the orchestrator server,
+Manage the **Secrets** that services and scripts use. Each command calls the orchestrator server,
 which alone opens the **Secret store**. With no server that answers, a command fails and names
 the server. No command prints a value. See
 [dev-environments.md](../guide/dev-environments.md#secrets).
@@ -943,6 +943,38 @@ mael env restart --changed         # restart what the last pull changed
 | `env start`, `env stop`, `env restart`, `env logs`, `env status`, `env reset` | `-w`, `--worktree TARGET` | The worktree, as `project.worktree` — e.g. `-w askastro.b`. Default: the current directory. A positional `TARGET` on `status` and `reset` is a deprecated alias for `-w`. |
 | `env logs` | `-n INTEGER` | Number of lines to show. Default: 100. |
 | `env logs` | `-f`, `--follow` | Follow log output. |
+
+### Scripts
+
+| Command | Description |
+|---|---|
+| `mael run NAME [ARGS]...` | Run the script `NAME` that `.maelstrom.yaml` declares under [`scripts:`](configuration.md#scripts). Each word after `NAME` goes to the script, `--help` and `-w` included. The exit code is the script's: 128 plus the signal number when a signal ended it. |
+
+`-w`, `--worktree TARGET` names the worktree, as `project.worktree`, and goes before `NAME`. Default:
+the current directory.
+
+```bash
+mael run eval:tutor --candidate brief.md
+mael run -w northwind.bravo seed
+```
+
+A script that declares `secrets:` runs on the orchestrator server of this host, and gets them from
+this host's Secret store. That is so on a host with a **Parent server** too. `mael run` shows the
+output as it comes. When `mael run` ends first, the server stops the script and the processes in
+its process group. Ctrl-C does this, and exits 130.
+
+`mael run` exits 1 with a message in these cases:
+
+- No server answers, or the server refuses: a locked store, a missing secret, or a `pnpm`
+  `package:` that does not match one package. The script does not start.
+- The worktree is a `_main` whose name the server gives to another project. Run the script from
+  another worktree of the project.
+- The connection ends before the script does, for example at a server restart. The restart ends
+  the script. The message says that its result is unknown.
+
+An unknown `NAME` also exits 1, and the message lists the declared scripts.
+
+`mael run` does not run `install_cmd`.
 
 ### The fixed environment
 
