@@ -249,6 +249,69 @@ source_modules = ["mael_cli.*"]
 forbidden_modules = ["mael_cli.self"]
 ignore_imports = ["mael_cli.cli -> mael_cli.self.self_cli", "mael_cli.self.** -> mael_cli.self.**"]
 
+# The ratchet of ADR 0008. `ignore_imports` is the list of what has not moved.
+[[tool.importlinter.contracts]]
+name = "The mael CLI opens no State database"
+type = "forbidden"
+source_modules = ["mael_cli"]
+forbidden_modules = [
+    "mael_domain.state_db",
+    "mael_domain.auth.store",
+    "mael_domain.orchestrator_data",
+    "mael_domain.push.store",
+    "mael_domain.task_attachments",
+    "mael_domain.agent_store",
+    "mael_domain.comm_store",
+    "mael_domain.desk_store",
+    "mael_domain.env_store",
+    "mael_domain.landing_store",
+    "mael_domain.merge_request_store",
+    "mael_domain.operation_store",
+    "mael_domain.pr_ledger_store",
+    "mael_domain.secret_store",
+    "mael_domain.task_table",
+    "mael_domain.task",
+    "mael_domain.task_actions",
+    "mael_domain.task_launch",
+    "mael_domain.comms",
+    "mael_domain.wiki",
+    "mael_domain.landing",
+    "mael_domain.agent_cost",
+    "mael_domain.env",
+    "mael_domain.worktree_close",
+    "mael_domain.worktree_trash",
+    "mael_domain.worktree_ops",
+]
+allow_indirect_imports = true
+ignore_imports = [
+    # For good: `mael self` works with the server down.
+    "mael_cli.self.** -> **",
+    # Task 2, the worktree commands: add, close, rm, sync, project mv.
+    "mael_cli.cli -> mael_domain.state_db.types",
+    "mael_cli.cli -> mael_domain.task_launch",
+    "mael_cli.cli -> mael_domain.worktree_close",
+    "mael_cli.cli -> mael_domain.worktree_trash",
+    "mael_cli.mv_project_cli -> mael_domain.env",
+    "mael_cli.mv_project_cli -> mael_domain.task",
+    # Task 4, dev environments, agents and terminal launches: env *, agent *,
+    # session *, the --cli launches, task reconcile and task add-scheduled.
+    "mael_cli.agent_cli -> mael_domain.agent_store",
+    "mael_cli.agent_cli -> mael_domain.state_db.migrate",
+    "mael_cli.agent_cli -> mael_domain.state_db.paths",
+    "mael_cli.agent_cli -> mael_domain.state_db.types",
+    "mael_cli.env_cli -> mael_domain.env",
+    "mael_cli.env_cli -> mael_domain.env_store",
+    "mael_cli.session_cli -> mael_domain.task_table",
+    "mael_cli.task_cli -> mael_domain.state_db.db",
+    "mael_cli.task_cli -> mael_domain.state_db.migrate",
+    "mael_cli.task_cli -> mael_domain.state_db.paths",
+    "mael_cli.task_cli -> mael_domain.state_db.types",
+    "mael_cli.task_cli -> mael_domain.task",
+    "mael_cli.task_cli -> mael_domain.task_actions",
+    "mael_cli.task_cli -> mael_domain.task_launch",
+    "mael_cli.task_cli -> mael_domain.task_table",
+]
+
 # The domain is click-free, so the CLI and the orchestrator server can share it.
 # The async click group is the one library module allowed to import click.
 [[tool.importlinter.contracts]]

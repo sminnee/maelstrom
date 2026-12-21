@@ -1,12 +1,10 @@
 # The CLI over the orchestrator API
 
-Most `mael` commands should call the orchestrator server, not open `state.db` themselves. Then the
-server is the one writer of the state it holds, and `mael_domain` belongs to the server alone. This
-note sorts every command into a class, names the API gaps, and gives the migration order.
-
-`mael task show`, `read`, `list` and `status` are the pilot. They call the server today, as do
-`mael list`, `mael list-all`, and the creating commands `mael task add`, `promote` and
-`load-many`.
+A `mael` command calls the orchestrator server. It does not open `state.db` itself. Then the
+server is the one writer of the state it holds, and `mael_domain` belongs to the server alone.
+[ADR 0008](../adr/0008-the-cli-is-a-client-of-the-orchestrator-server.md) records the decision.
+This note sorts every command into a class, names what has moved, and gives the order of the
+rest.
 
 ## Why two writers fail
 
@@ -21,7 +19,7 @@ also holds state in memory, so a direct CLI write goes stale in it:
 
 When the server makes the write, it publishes the change at once, and nothing goes stale.
 
-Until every task write moves, `task run`, `task next --run`, `task log`, `task edit` and
+Until every task write moves, `task run --cli`, `task next --run --cli`, `task reconcile` and
 `task add-scheduled` still write the database. So a task read, a status move and each create route
 refresh the server's tasks first. That costs one revision query when nothing moved, and `mael task run`
 then `mael task status done` finds the moved task.
@@ -40,8 +38,8 @@ same shape: a wire contract and a client surface, so the CLI never imports `mael
 | What if no server answers? | `OrchestratorUnreachable`. The message names the URL and `mael self restart orchestrator`. |
 | What if the server refuses? | `OrchestratorRefused`, with the `{"error": {code, message}}` the server sent. A command maps `unknown_id` to its own "not found" message. |
 
-There is no fallback to the database. For a write, a fallback brings back the second writer. For
-a read, it answers from a different copy than the next write goes to.
+There is no fallback to the database.
+[ADR 0008](../adr/0008-the-cli-is-a-client-of-the-orchestrator-server.md) gives the reason.
 
 `mael secret` has no local path. Only the server may hold the unlocked key of the
 **Secret store**, because an agent runs the CLI. See
@@ -68,12 +66,12 @@ The client chooses the server by the state a command touches:
 
 | State | Constructor | Server |
 |---|---|---|
-| Tasks, Task documents | `OrchestratorClient.for_tasks()` | The parent when `task_parent()` names one, else `orchestrator_url:` |
+| Tasks, Task documents, Comms, the Wiki | `OrchestratorClient.for_tasks()` | The parent when `task_parent()` names one, else `orchestrator_url:` |
 | Worktrees, env, scripts, agents | `OrchestratorClient.from_config()` | `orchestrator_url:`: the own server, always |
 
-`for_tasks()` serves `task add/show/read/list/status/update/rm/run/promote/load-many`, `doc *`, the
+`for_tasks()` serves every `task` command that has moved, `doc *`, `comms *`, `wiki *`, the
 launch, and the `gh` PR commands.
-`mael list`, `list-all`, `close` and `rm` use `from_config()`.
+`mael list`, `list-all` and `agent cost` use `from_config()`.
 
 A launch made with a parent names this host: `launch_host()` gives its `host_name:` as the
 launch's `host`. So the agent runs on this host, and its task stays on the parent. With no
@@ -90,11 +88,17 @@ command works as a local one. See [remote-hosts.md](remote-hosts.md).
 
 | Class | Commands | Why |
 |---|---|---|
-| **A. Thin over REST: the routes exist** | `list`, `list-all`, `comms new/list/close/edit`, `close`, `rm`, `close --trash`, `agent cost`, `attention` (`GET /api/waiting`), `task list --search` (`GET /api/tasks/search`), `doc approve/request-changes` | The state is the server's. Both sides already call the same domain function. |
-| **B. Thin after API work** | `task next/log/reconcile`, `comms link/landings`, `sync`, `env start/stop/restart/reset/status`, `gh create-pr` (the push), `wiki list/read/update` | Each needs a new route or field. `sync`, `create-pr` and `env start` also need a streamed long command. |
-| **C. Stays local** | `self *`, `project check`, `session info/list`, `task edit`, `comms edit` with no options, `task add --run --cli`, `task add --edit`, `task run --cli`, `agent attach/tail`, `run` for a **Script** with no Declared secret | Bootstrap must work with the server down: `self setup` installs it, and `self restart orchestrator` restarts it. The rest use the TTY or `$EDITOR`, or exec into the caller's shell. |
-| **D. Not state: no reason to move** | `gh read-pr/check-log/download-artifact/show-code/has-pr/wait-for-pr`, `git status/squash-branch/uncommit-branch/merge`, `linear *` but `plan`, `sentry *`, `uptimerobot *`, `slack *` | They call git or a third-party API. The server holds none of that state, so a hop gains nothing. |
-| **E. Already a thin client** | `agent show/say/run/approve/…`, `auth *`, `secret *`, `run` for a **Script** with a Declared secret | They speak the agent daemon's wire contract, or call routes that have no local path. |
+| **A. A client of the server** | `list`, `list-all`, `attention`, `task add/show/read/list/status/update/follow/unfollow/rm/promote/load-many/sessions`, `task log/next/get-status/current/prompt/edit`, `task run` and `task next --run` on the daemon, `doc *`, `comms *`, `wiki *`, `agent cost`, `auth *`, `secret *`, `merge *`, the PR register of `gh create-pr/link-pr/withdraw-pr`, `env start/restart/reset` with a Declared secret, `run` for a **Script** with a Declared secret | The state is the server's, and the route exists. |
+| **B. Moves in a later task** | `add`, `close`, `rm`, `sync`, `sync-all`, `tidy-branches`, `project add/list/create/mv` (task 2). The push of `gh create-pr`, `git merge` and `merge submit` (task 3). `env *`, `agent *` but `cost`, `session list/info`, `task reconcile`, `task add-scheduled`, and the `--cli` launches (task 4). | Each still opens the State database, runs worktree git, or talks to the Agent daemon. The import contract lists its imports. |
+| **C. Stays local: `mael self`** | `self *` | It installs and restarts the server, so it must work with the server down. |
+| **D. Stays local: no server state** | `gh read-pr/check-log/download-artifact/show-code/has-pr/wait-for-pr`, `git status/squash-branch/uncommit-branch`, `linear *` but `plan`, `sentry *`, `uptimerobot *`, `slack *`, `aws *`, `ide`, `project check`, `run` for a **Script** with no Declared secret | They call git or a third-party API, or exec into the caller's shell. The server holds none of that state, so a hop gains nothing. |
+
+## The import contract
+
+"The mael CLI opens no State database", in `pyproject.toml`, forbids the storage modules of
+`mael_domain` to `mael_cli`. Its `ignore_imports` list names each import of a class B command,
+below a comment that names its task. `mael_cli.self` is excepted for good. A task is done when
+its lines are gone, so the list is the progress report of the migration.
 
 ## Done
 
@@ -113,8 +117,26 @@ client resolves the environment and the files:
 - A bare id from a flag becomes a wire id. `--follow-end '*'` stays `*`.
 - `promote` reads the draft files and sends their text. It deletes the files after a `2xx`
   reply, and leaves them on a refusal.
-- `--run` sets `launch`, and the server starts the agent on the daemon. `--run --cli` and
-  `--edit` stay local: they exec into the caller's shell or open `$EDITOR`.
+- `--run` sets `launch`, and the server starts the agent on the daemon. `--run --cli` stays local:
+  it execs into the caller's shell.
+
+`mael task log`, `get-status`, `current` and `prompt` call `POST .../log`, the task route and
+`GET .../prompt`. `current` waits at most 0.5 s, and prints an empty line when no server answers: a
+prompt line runs it.
+
+`mael task next` reads `GET /api/tasks/next`. The server applies the rule. The CLI sends the
+branch of the working directory, the one fact the server cannot read. `--run` then posts to the
+launch route. `--run --cli` still launches from the local table.
+
+`mael task edit` and `task add --edit` read `GET .../markdown`, open `$EDITOR`, and send the text
+to `PUT .../markdown` with the `updated` time they read. The server parses the text. A task that
+changed in between answers `stale_version`, and the CLI keeps the text in a file that its error
+names. `mael comms edit` with no option does the same with `PATCH /api/comms/{id}`: it sends the
+content it read as `base`.
+
+`mael comms new/list/close/edit/link/landings` call the comm routes. `link` is one
+`POST /api/comms/{id}/links`, so an unknown comm or task changes nothing. `landings` prints the table that `GET /api/comms/landings` returns. `mael wiki` calls
+`/api/wiki`. `mael agent cost` prints `GET /api/agents/cost`.
 
 `mael task show`, `read`, `list`, `status` and `rm` call the task routes. `rm` keeps the server's
 refusal of a task whose agent runs. `mael task run` posts to `POST /api/tasks/{p}/{id}/launch`,
@@ -136,9 +158,10 @@ replaces the `mael` process.
 
 | Gap | Commands it blocks |
 |---|---|
-| No route for a task log append | `task log` |
-| No actionable or next filter on `GET /api/tasks` | `task next`. It could filter the full list, as `task list` does. |
-| No streamed long command | `sync` and `create-pr` with a `pre_push_cmd`. They run for minutes, and the agent reads their output. This needs a job id and a log stream, on the WebSocket pattern the transcripts use. `env start` polls an Operation's log instead, and `mael run` streams its reply: see Done. The stream of `mael run` does not fit here: it ends the command when the caller goes away. |
+| No stream of an Operation's log | `sync`, `create-pr` and `add`. They run for minutes, and the agent reads their output. `env start` polls the log instead, and `mael run` streams its reply: see Done. The stream of `mael run` does not fit here: it ends the command when the caller goes away. Task 2 adds the stream. |
+| No route that opens a worktree with no agent | `add --no-agent`, `add --cli` |
+| `POST /api/worktrees/{id}/sync` lacks `--abort`, `--close`, `--no-push` and `--skip-pre-push` | `sync` |
+| No push route | `gh create-pr`, `git merge`, `merge submit` |
 
 The wire task is a projection of the Task tracker row: `branch` is the default branch when the row
 has none, and `log` is a list of entries. So `task read` prints the server's own rendering,
@@ -147,6 +170,7 @@ default branch.
 
 A rule the domain owns stays on the server. The status reply carries the follower that
 `mael task next --run` would start, so the CLI prints it and does not apply the rule itself.
+`comms new` sends `defaultProject`, and the server applies the category's **Default project**.
 
 ## UI actions with no CLI command
 
@@ -167,12 +191,12 @@ Foreman cannot take. The table lists each one, and whether it needs a command.
 | Operations | Mark seen, retry | `POST /api/operations/{id}/seen`, `/retry` | No command: console view state |
 | Tasks | Infer title and branch | `POST /api/tasks/infer` | No command: a form helper |
 
-Some CLI writes go past the server: `task edit/log`, `comms *`, and `agent *`, which goes to the agent daemon. The migration
-order below covers them.
+Some CLI writes still go past the server: the class B commands, and `agent *`, which goes to the
+agent daemon. The migration order below covers them.
 
 ## The package split
 
-After classes A and B move, the CLI uses `mael_domain` for three things only:
+After class B moves, the CLI uses `mael_domain` for three things only:
 
 | Package | Holds | For |
 |---|---|---|
@@ -186,15 +210,13 @@ server's alone.
 
 ## Migration order
 
-1. **Class A.** The routes exist, and agents use these commands most: `task status done` and
-   `task show`. The pilot did four of them.
-2. **Class B, by agent use.** `task next --run`, `sync`, then `create-pr`. The last two wait
-   for the streamed long command.
-3. **The package split.** Move the wire types out of `mael_domain`, then split the three
-   packages above.
+Five tasks, by the kind of state a command touches. The Rollout section of
+[ADR 0008](../adr/0008-the-cli-is-a-client-of-the-orchestrator-server.md#rollout) lists them and
+ticks each one.
 
 ## Testing a thin command
 
 Follow `tests/test_cli_over_api.py`: a real `build_app` on loopback, with the client pointed at
 it. The fixtures are in `tests/conftest.py`, and `tests/test_task_create_over_api.py` uses the
-same ones. `cli/tests/test_orchestrator_client.py` covers each failure against a stub server.
+same ones, as do `tests/test_comms_over_api.py` and `tests/test_wiki_over_api.py`.
+`cli/tests/test_orchestrator_client.py` covers each failure against a stub server.
