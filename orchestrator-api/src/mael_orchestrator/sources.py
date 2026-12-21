@@ -28,6 +28,7 @@ from mael_agent.harness_model import (
     resolve_execute_model,
 )
 from mael_common.claude_paths import has_claude_transcript
+from mael_domain import comms as comms_model
 from mael_domain import task as model
 from mael_domain import task_actions, task_documents
 from mael_domain.agent_store import AgentStore
@@ -45,10 +46,12 @@ from mael_domain.list_all import (
     project_branches,
 )
 from mael_domain.protocol import (
+    MarkdownSaved,
     Project,
     StatusMoved,
     Task,
     TaskFollower,
+    TaskMarkdown,
     Worktree,
 )
 from mael_domain.session_discovery import LiveSessionSet
@@ -332,11 +335,51 @@ class TaskSource(Protocol):
         """The revision a later :meth:`read_since` should be asked from."""
         ...
 
-    async def markdown(self, task_id: str) -> str | None:
+    async def markdown(self, task_id: str) -> TaskMarkdown | None:
         """The task as the notebook renders it, by wire id; ``None`` when there is none.
 
         The wire task is a projection: it fills in a default branch and splits
         the log. ``mael task read`` shows the notebook's own text.
+        """
+        ...
+
+    async def write_markdown(
+        self, task_id: str, text: str, read_at: str | None
+    ) -> MarkdownSaved:
+        """Save ``text`` as the whole task: what ``mael task edit`` sends.
+
+        Raises:
+            KeyError: If no task has ``task_id``.
+            TaskChanged: If the task changed after ``read_at``.
+        """
+        ...
+
+    async def append_log(self, task_id: str, message: str) -> None:
+        """Append ``message`` to the task's log.
+
+        Raises:
+            KeyError: If no task has ``task_id``.
+        """
+        ...
+
+    async def link_comm(self, comm_id: str, task_ids: list[str], *, add: bool) -> None:
+        """Add ``comm_id`` to the comms of each task, or remove it.
+
+        All or nothing for the tasks of one project.
+        """
+        ...
+
+    async def prompt(self, task_id: str) -> str | None:
+        """The first prompt of the task's session; ``None`` when there is no task."""
+        ...
+
+    async def next(
+        self, project: str, *, parent: str | None, branch: str | None, fallback: bool
+    ) -> str | None:
+        """The wire id of the next task to work on in ``project``, or ``None``.
+
+        A task on ``branch`` comes first. With ``fallback``, a task on another
+        branch is taken when ``branch`` has none.
         """
         ...
 
@@ -735,9 +778,45 @@ class NotebookTaskSource:
             schedule_zone=self.schedule_zone,
         )
 
-    async def markdown(self, task_id: str) -> str | None:
+    async def markdown(self, task_id: str) -> TaskMarkdown | None:
         task = await self.table.load(*split_task_key(task_id))
-        return task.to_markdown() if task is not None else None
+        if task is None:
+            return None
+        return {"markdown": task.to_markdown(), "updated": task.updated}
+
+    async def write_markdown(
+        self, task_id: str, text: str, read_at: str | None
+    ) -> MarkdownSaved:
+        project, notebook_id = split_task_key(task_id)
+        _task, changed = await model.save_markdown(
+            self.table, project, notebook_id, text, read_at=read_at
+        )
+        return {"changed": changed}
+
+    async def append_log(self, task_id: str, message: str) -> None:
+        project, notebook_id = split_task_key(task_id)
+        await model.append_log(self.table, project, notebook_id, message)
+
+    async def link_comm(self, comm_id: str, task_ids: list[str], *, add: bool) -> None:
+        relink = comms_model.link if add else comms_model.unlink
+        by_project: dict[str, list[str]] = {}
+        for task_id in task_ids:
+            project, notebook_id = split_task_key(task_id)
+            by_project.setdefault(project, []).append(notebook_id)
+        for project, ids in by_project.items():
+            await relink(self.table, comm_id, project, ids)
+
+    async def prompt(self, task_id: str) -> str | None:
+        task = await self.table.load(*split_task_key(task_id))
+        return model.build_prompt(task) if task is not None else None
+
+    async def next(
+        self, project: str, *, parent: str | None, branch: str | None, fallback: bool
+    ) -> str | None:
+        found = await model.next_task(
+            self.table, project, parent=parent, branch=branch, fallback=fallback
+        )
+        return task_key(project, found.id) if found is not None else None
 
     async def read_some(self, task_ids: list[str]) -> list[Task]:
         entities: list[Task] = []

@@ -70,6 +70,7 @@ from mael_domain.system_info import SystemPaths
 from mael_domain.task_attachments import SqliteTaskAttachmentTable
 from mael_domain.task_launch import LaunchBlocked
 from mael_domain.task_table import SqliteTaskTable
+from mael_domain.wiki import SqliteWikiTable
 from mael_domain.worktree import (
     WorktreeSetup,
     add_project,
@@ -499,6 +500,7 @@ def build_orchestrator(
         landings=landings,
         comms=SqliteCommStore(state_db),
         comm_updates=SqliteCommUpdateStore(state_db),
+        wiki=SqliteWikiTable(state_db),
         operations=SqliteOperationStore(state_db),
         pr_ledger=SqlitePrLedgerStore(state_db),
         orchestrator_data=SqliteOrchestratorDataStore(state_db),
