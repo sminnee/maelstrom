@@ -19,18 +19,34 @@
   white-space: nowrap;
   text-decoration: none;
 }
-/* The count of running services, inset at the right end. */
+/* The count of running web-facing services, in the right end of the pill. It has the same
+   inset at the top, the right and the bottom. One digit makes a circle. */
 .count {
+  --inset: calc(var(--u-half) / 2);
   display: inline-grid;
   place-items: center;
-  min-width: 14px;
-  height: 12px;
-  margin-right: calc(var(--u-half) * -1);
   box-sizing: border-box;
+  min-width: calc(var(--chip) - 2 * var(--inset));
+  height: calc(var(--chip) - 2 * var(--inset));
+  padding: 0 var(--inset);
   border-radius: var(--radius-pill);
   background: var(--ground);
   color: var(--tone-env);
-  font-size: var(--text-label);
+  font-size: 0.75em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  /* Centre the digits by their own height, not by the line box. */
+  text-box: trim-both cap alphabetic;
+}
+/* The pill's own end padding, less the inset. An external link has its icon after the count. */
+.count:last-child {
+  margin-right: calc(var(--inset) - var(--u));
+}
+@media (--narrow) {
+  .count {
+    font-size: var(--text-label);
+  }
 }
 .link {
   cursor: pointer;
