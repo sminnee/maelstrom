@@ -9,6 +9,10 @@ A plan has two readers: the user who approves it, and the build session. Approvi
 clears the session's context, so the build session sees only the plan. These rules override
 plan mode's built-in template.
 
+Before you research, read `codebase-design`, if that skill is available. Then read the sections
+of `docs/tidy.md` for the subsystems the work touches, and each ADR in `docs/adr/` with an open
+`## Rollout`. A tidy entry in the work's path is part of the work.
+
 In a planning session (`/plan-task`, `/plan-next-step`), skip the plan rules below and read [task-chains.md](task-chains.md).
 
 When the arguments carry a task, that task is what you plan.
@@ -30,24 +34,30 @@ new developer. A reader who stops after them knows what the change is and why it
    first.
 2. `## When we're done`: how it will work, as bullets, one fact per bullet. Put the most
    important fact first. End with one sentence that starts "The approach:".
-3. **Diagram sections.** One `##` section for each diagram the change needs, named for what it
+3. `## Smallest diff vs simplest end state`, for a plan that changes code. Three bullets:
+   - **Smallest diff:** the least change that meets the request.
+   - **Simplest end state:** the design as if the requirement had been known from the start,
+     what it deletes, and the tidy entries it takes in.
+   - **Chosen:** which one, and why. A refactor is bounded by the change, as `codebase-design`
+     says.
+4. **Diagram sections.** One `##` section for each diagram the change needs, named for what it
    shows. Draw none for a small change.
    - Classes or subsystems: `## Components`, the modules and their calls.
    - A schema change: `## Database changes`, the tables and keys that change, new items marked.
    - A deployment, trust or call path: a section named for the flow, such as `## Deploy flow`
      or `## Call routing`.
-4. `## Behaviour changes`: what a human user of the product sees. A table,
+5. `## Behaviour changes`: what a human user of the product sees. A table,
    `Who | Before | After`, in plain words. One row is one behaviour, not one rule.
-5. `## Operational changes`: what the dev and ops team sees: the runtime, the dev setup,
+6. `## Operational changes`: what the dev and ops team sees: the runtime, the dev setup,
    dashboards, costs, and the commands they run. A table, `Area | Before | After`.
-6. `## Infrastructure changes`: what changes for systems only: storage, the deploy, roles, and
+7. `## Infrastructure changes`: what changes for systems only: storage, the deploy, roles, and
    calls between services. A table, `System | Before | After`. A CI pipeline or a calling
    service is a system, not a user.
-7. `## Key decisions`: the decisions the user would question, at most 6. Number them. Give each
+8. `## Key decisions`: the decisions the user would question, at most 6. Number them. Give each
    its reason in one to three lines. A key decision appears only here.
-8. `## Manual steps`: what the user must do, and when. A sequence of steps gets a strip diagram.
-9. `## Risks`: what can go wrong, and the check that finds it.
-10. `## Out of scope`: what the work does not do. Give each task id a few words on what the task
+9. `## Manual steps`: what the user must do, and when. A sequence of steps gets a strip diagram.
+10. `## Risks`: what can go wrong, and the check that finds it.
+11. `## Out of scope`: what the work does not do. Give each task id a few words on what the task
     is.
 
 Keep out of the summary: rule ids, primary seams, test names, file paths that only the build
@@ -87,7 +97,8 @@ Write these sections in this order:
 4. `## Tests`: the primary seams and the existing tests to change, as below.
 5. `## Other decisions`: each decision that is not a key decision, with its reason.
 6. `## Files`: each file, with each feature file that a contract change edits. Put the build
-   detail of a key decision with the file it concerns.
+   detail of a key decision with the file it concerns. Name each tidy entry the build fixes and
+   deletes from `docs/tidy.md`, and each ADR rollout item it ticks.
 7. `## Code to reuse`.
 8. `## Verification`: the gates, and each ephemeral check for work that no rule covers.
 9. Commands for the user and the handoff, as they apply.
@@ -180,6 +191,18 @@ Primary seam: `mael_domain.landing.sync`, with a fake `LandingSignals`.
   what it is, in both parts.
 - Leave out the alternatives you rejected, unless the user would ask about them.
 - Follow `writing-for-humans`, if the skill is available, for sentence length and vocabulary.
+
+## Design review
+
+For a plan that changes code, run a design review before `ExitPlanMode`:
+
+1. Spawn one read-only subagent with [design-reviewer-prompt.md](design-reviewer-prompt.md). Give
+   it the plan file path and the path of `codebase-design`'s `SKILL.md`. Give it nothing of your
+   reasoning.
+2. Apply or reject each finding.
+3. Write one line at the end of `## Other decisions` on what the review changed.
+
+Then submit the plan.
 
 ## Follow-up tasks
 

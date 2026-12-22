@@ -92,6 +92,11 @@ Most work is clear enough to name up front, but the detail is best decided next 
 
 ### Answering a plan review
 
+A plan that changes code compares two designs. Its "Smallest diff vs simplest end state" section
+states the least change, the design as if the requirement had been known from the start, and the
+one it takes. Before the plan reaches you, a fresh subagent reviews that design, and the plan's
+"Other decisions" says what the review changed.
+
 A task's plan mode ends with a plan review: the agent waits on `ExitPlanMode` until you answer.
 The plan's tab and the expanded node show the review. With an empty field, the review offers
 **Approve**. Type in the field, and it offers two acts instead:
