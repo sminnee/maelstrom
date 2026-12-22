@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo, type MouseEvent } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import type { PluggableList } from 'unified';
 import rehypeSlug from 'rehype-slug';
@@ -78,17 +78,54 @@ function urlTransform(url: string): string {
   return isLinkUri(url) ? url : defaultUrlTransform(url);
 }
 
-/** A `mael:` link is a **Link card**. Every other link stays an ordinary one. */
-const linkComponent: Components['a'] = ({ node, ...anchor }) => {
-  // The hast node is not an attribute. Every other prop is: a footnote's link carries
-  // its id and its label.
-  void node;
-  return isLinkUri(anchor.href) ? (
-    <LinkCard uri={anchor.href} label={anchor.children} />
-  ) : (
-    <a {...anchor} />
-  );
-};
+/** Where a link goes: the `href` to render, and what a click does instead of following it. */
+export interface LinkTarget {
+  href: string;
+  /** Called on a plain click, which then does not follow the link. */
+  onOpen?: () => void;
+  /** Open in a new browser tab. */
+  external?: boolean;
+}
+
+/** Maps a link's `href` in the source to where it goes. */
+export type ResolveLink = (href: string) => LinkTarget;
+
+/** A click with no modifier: one a page may take over. A modified click opens a browser tab. */
+const plainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/**
+ * A `mael:` link is a **Link card**. Every other link stays an ordinary one, or goes where
+ * `resolveLink` sends it.
+ */
+function linkComponent(resolveLink: ResolveLink | undefined): Components['a'] {
+  return function Link({ node, ...anchor }) {
+    // The hast node is not an attribute. Every other prop is: a footnote's link carries
+    // its id and its label.
+    void node;
+    if (isLinkUri(anchor.href)) return <LinkCard uri={anchor.href} label={anchor.children} />;
+    if (!resolveLink || anchor.href === undefined) return <a {...anchor} />;
+    const { href, onOpen, external } = resolveLink(anchor.href);
+    return (
+      <a
+        {...anchor}
+        href={href}
+        {...(external && { target: '_blank', rel: 'noreferrer' })}
+        onClick={
+          onOpen &&
+          ((event) => {
+            if (!plainClick(event)) return;
+            event.preventDefault();
+            onOpen();
+          })
+        }
+      />
+    );
+  };
+}
+
+/** The link component with no resolver, made once. */
+const plainLink = linkComponent(undefined);
 
 /** A hast node, read only as far as the `svg` fence needs. */
 type HastNode = {
@@ -158,19 +195,22 @@ export type ResolveSrc = (src: string) => string;
 const MarkdownContent = memo(function MarkdownContent({
   source,
   resolveSrc,
+  resolveLink,
   headingIds,
 }: {
   source: string;
   resolveSrc?: ResolveSrc;
+  resolveLink?: ResolveLink;
   headingIds?: boolean;
 }) {
+  const a = useMemo(() => (resolveLink ? linkComponent(resolveLink) : plainLink), [resolveLink]);
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={headingIds ? REHYPE_SLUG : undefined}
       urlTransform={urlTransform}
       components={{
-        a: linkComponent,
+        a,
         img: ({ src: ref, alt }) => {
           if (typeof ref !== 'string') return null;
           const src = resolveSrc ? resolveSrc(ref) : ref;
@@ -219,6 +259,7 @@ export function Markdown({
   source,
   className,
   resolveSrc,
+  resolveLink,
   headingIds,
   ...rest
 }: {
@@ -226,6 +267,11 @@ export function Markdown({
   className?: string;
   /** Maps each image ref; pass a stable function, or the memo re-parses. */
   resolveSrc?: ResolveSrc;
+  /**
+   * Maps each link, other than a `mael:` Link card; pass a stable function, or the memo
+   * re-parses. Without it, a link is an ordinary one.
+   */
+  resolveLink?: ResolveLink;
   /**
    * Give each heading its GitHub slug as an id, after `HEADING_ID_PREFIX`,
    * as the server's fragments name it. Off by default: a page of many messages would repeat ids. Each
@@ -243,6 +289,7 @@ export function Markdown({
             <MarkdownContent
               source={segment.source}
               resolveSrc={resolveSrc}
+              resolveLink={resolveLink}
               headingIds={headingIds}
             />
           </div>
@@ -251,6 +298,7 @@ export function Markdown({
             key={index}
             source={segment.source}
             resolveSrc={resolveSrc}
+            resolveLink={resolveLink}
             headingIds={headingIds}
           />
         ),
