@@ -22,8 +22,9 @@ member's `tests/`, plus the repo-root `conftest.py`, `tests/`, `shared/`, `bin/p
 `bin/jig-release-version`.
 
 **Only the test pass fails the build.** A symbol neither `src/` nor `tests/` uses is dead by any
-reading. A symbol only tests reach is different: an in-memory store or a helper a test drives is a
-seam by design, and the pass cannot tell a seam from production code that lost its last caller.
+reading. A symbol only tests reach is different: a helper a test drives is a seam by design, and an
+`InMemory*` store waits on the rollout of ADR 0009. The pass cannot tell either from production
+code that lost its last caller.
 A human reads that list instead.
 
 Read the production list when you change a module. An entry you expected production code to call is
@@ -57,7 +58,8 @@ Take the first option that fits. Each one down the list is broader than the last
 3. **A decorator pattern** in `ignore_decorators`, when a decorator marks the whole category. This
    covers every Click command through `@*.command` and `@*.group`.
 4. **A name pattern** in `ignore_names`, when the category has no decorator. Textual resolves
-   `compose` and `on_*` by name, and `InMemory*` names the storage layer's test seam.
+   `compose` and `on_*` by name, and `InMemory*` names the stores that ADR 0009's rollout
+   still has to remove.
 5. **A whitelist entry** in `.vulture_whitelist.py`, for a field or attribute no pattern reaches.
 
 **Every whitelist entry needs a comment saying why the code is not dead.** An entry with no reason

@@ -83,6 +83,11 @@ Fakes do not ship in production modules. Two do now: `InMemoryWorktreeSource`
 
 ## Fakes and fixtures
 
+Do not fake maelstrom's own state. A test of code that reads or writes it opens a real SQLite
+database in a temporary directory, or writes files under `tmp_path`. The `InMemory*` stores that
+remain are not the target: [ADR 0009](../adr/0009-the-database-is-not-hidden-behind-a-store.md)
+tracks their removal. A fake stays for a system that maelstrom does not control.
+
 Build a fake's replies with the production builder or mapper. A hand-typed reply stops matching
 when the real reply gains a field, and the test still passes.
 

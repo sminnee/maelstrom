@@ -6,9 +6,8 @@ the worked reference — when in doubt, copy how it is built.
 
 This document covers *structure* (the layering view). For the task *domain model*
 — what `parent`, `follows`, and dotted ids mean — see [`tasks.md`](tasks.md). For
-Python style and Click rules (imports at top, `pathlib` over `os.path`,
-`click.ClickException` for user errors, docstrings, type hints), see
-[`.claude/review-guides/python.md`](../../.claude/review-guides/python.md).
+Python style, read the `language-style` skill's `python.md`, then maelstrom's additions in
+[`docs/review/python.md`](../review/python.md).
 
 ## The three layers
 
@@ -16,8 +15,8 @@ Each feature is split into three files with one responsibility each:
 
 | Layer | File | Responsibility | Reference |
 |-------|------|----------------|-----------|
-| **Storage** | `*_store.py`, `*_table.py` | An abstract base class plus an in-memory and a persistent backend. Hides *where* data lives. | [`task_table.py`](../../lib/domain/src/mael_domain/task_table.py) |
-| **Model** | `*.py` | Pure domain logic. The store is injected; no I/O, no printing. Raises typed domain errors. | [`task.py`](../../lib/domain/src/mael_domain/task.py) |
+| **Storage** | `*_store.py`, `*_table.py` | Plain functions that take the database connection or the file path, and return domain types. No abstract base, no in-memory backend. | [ADR 0009](../adr/0009-the-database-is-not-hidden-behind-a-store.md) |
+| **Model** | `*.py` | Pure domain logic. Its inputs are passed in; no I/O, no printing. Raises typed domain errors. | [`task.py`](../../lib/domain/src/mael_domain/task.py) |
 | **CLI** | `*_cli.py` | Thin adapter: parse args → call one model function → render. The *only* layer that prints or converts errors to exit codes. | [`task_cli.py`](../../cli/src/mael_cli/task_cli.py) |
 
 Dependencies point one way: CLI → model → store. The model never imports the CLI;
@@ -81,7 +80,7 @@ example:
   `TaskTable` abstract base class
   (`load` / `list` / `save` / `delete` / `find_by_session_id` / `transact` /
   `changed_since` / `revision`), with `InMemoryTaskTable` and `SqliteTaskTable`
-  backends.
+  backends. That storage shape is not the target: convention 5 has the rule.
 - [`task.py`](../../lib/domain/src/mael_domain/task.py) — the pure model.
 - [`task_cli.py`](../../cli/src/mael_cli/task_cli.py) — the thin CLI.
 
@@ -97,10 +96,10 @@ and `mael sentry list-issues`.
 ### 2. No I/O or printing in model code
 
 `subprocess` and `click.echo` live only in the CLI/adapter layer. Model functions
-take their inputs as arguments (including the injected store) and return data or
+take their inputs as arguments and return data or
 raise — they don't read the environment, shell out, or print. Because the model
-only touches the injected store, it can be exercised against an in-memory table
-such as `InMemoryTaskTable`, with no database and no filesystem (see the task unit tests).
+only touches what it is given, its tests pass it values, or a real SQLite database in a
+temporary directory. A pure decision takes values and returns values, and needs neither.
 
 A model that must report while it runs takes a line callback instead of
 printing: `warn: Callable[[str], None]` in
@@ -175,31 +174,23 @@ If two modules need a helper, promote it to a public function with a real name.
 this reason — `cli.py` and `task_cli.py` need it. A leading underscore means "private to this
 module", and reaching across for it couples the two files.
 
-### 5. All persistence goes through a store abstraction
+### 5. The database is not hidden behind a store
 
-Persisted state goes through a store like
-[`TaskTable`](../../lib/domain/src/mael_domain/task_table.py), not ad-hoc `json.dump`. A store
-gives you a swappable in-memory backend for tests, a single place for atomicity
-and locking, and — on the state database — transactions and a revision counter
-for free.
+[ADR 0009](../adr/0009-the-database-is-not-hidden-behind-a-store.md) holds this convention. Persisted state is part of the application:
 
-The env subsystem is the worked example of this convention beyond `task`.
-[`env_store.py`](../../lib/domain/src/mael_domain/env_store.py) defines the
-[`EnvStore` Protocol](../../lib/domain/src/mael_domain/env_store.py), with an `InMemoryEnvStore`
-and a `JsonEnvStore` backend. `JsonEnvStore` writes to a temp file then renames it,
-via [`util.atomic_write_json`](../../lib/common/src/mael_common/util.py). `env.py` writes only
-through the store.
+- A query or a write is a plain function that takes the database connection or the file path,
+  and returns domain types. No class wraps it, and no in-memory backend copies it.
+- A cross-row invariant is a constraint in the schema.
+- A file write is atomic: write a temp file, then rename it, via
+  [`util.atomic_write_json`](../../lib/common/src/mael_common/util.py).
+- Tests open a real SQLite database in a temporary directory, or write under `tmp_path`.
 
-Counter-example still to migrate: [`ports.py`](../../lib/domain/src/mael_domain/ports.py)
-reads and writes `~/.maelstrom/port_allocations.json` directly with `json.load` /
-`json.dump`, and the write is **not atomic** — a crash mid-write can leave a
-truncated allocations file. A `PortStore` mirroring `EnvStore` (atomic write,
-in-memory backend for tests) is the target.
+Most stores, such as `TaskTable` and `EnvStore`, still have an abstract base and an
+`InMemory*` backend. The ADR's rollout lists them. A change that passes through one converges it.
 
 ### 6. Imports at the top of the file
 
-No function-body imports. This repeats
-[`.claude/review-guides/python.md`](../../.claude/review-guides/python.md) because
+No function-body imports. This repeats the `language-style` skill's `python.md` because
 the rule is easy to break by accident. Module-level imports keep dependencies
 visible and avoid per-call import cost. New and refactored code must not
 reintroduce them, whatever the surrounding module already does.
@@ -264,9 +255,9 @@ callers — in `task_cli`, `worktree` and `agent_server` — move to
 
 When adding or refactoring a feature, ask:
 
-1. Is there a `*_store.py` Protocol with an in-memory backend, so the model is
-   testable without git/filesystem?
-2. Is the model pure — no `click`, no `subprocess`, no `print`, store injected?
+1. Is storage a set of plain functions over the connection or the path, with no in-memory
+   backend, as convention 5 says?
+2. Is the model pure — no `click`, no `subprocess`, no `print`, its inputs passed in?
 3. Does the model raise typed domain errors, and is the `*_cli.py` the only place
    that turns them into `ClickException` / exit codes?
 4. Are all imports public, top-of-file, and from concrete submodules?
