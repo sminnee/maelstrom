@@ -62,7 +62,8 @@ Recommend a tool unless the project is trivially small.
 ## Category: Agent config
 
 - **`CLAUDE.md` at the root.** Passes when it names the commands, the docs, and the architecture.
-- **Conventions written down.** Passes when `docs/review/coding-standards.md` or `.claude/review-guides/<language>.md` carry real rules.
+- **Conventions written down.** Passes when the project's own rules are in `docs/review/coding-standards.md` or `docs/review/<language>.md`. Fails when language rules sit in `.claude/review-guides/`, in a `.claude/skills/<language>` skill, or in README or CONTRIBUTING: move them to `docs/review/`, less each rule that the `language-style` skill holds.
+- **Tidy list.** Passes when `docs/tidy.md` exists, in the format of `domain-modeling`'s TIDY-FORMAT.md. `n/a` when the project has no debt yet.
 - **Permissions allowlist.** Passes when `.claude/settings.json` allows the routine commands the project needs.
 - **Env files handled.** Passes when `.env` is ignored, an example file lists each variable the project reads, and `.claude/CLAUDE.local.md` is ignored.
 - **Host tools checked.** Passes when `host_checks:` in `.maelstrom.yaml` lists each host tool that the project's commands, tests and services call and that `mael self check-host` does not check, such as `pdftotext` or `kubectl`, with its install for each OS. `n/a` when the project calls no such tool. A project that still sets `check_host_cmd:` fails: maelstrom no longer runs it. See `host_checks:` in the maelstrom repo's `docs/reference/configuration.md`.
