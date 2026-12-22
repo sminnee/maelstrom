@@ -923,8 +923,9 @@ class TestTheModelStaysPure:
     test again.
     """
 
-    # `shell` is in `mael_common`, so the one spelling is the absolute one.
-    BANNED = {"subprocess", "click", "mael_common.shell"}
+    # `shell` is in `mael_common`, so the one spelling is the absolute one. The
+    # pure `shell.command` and `shell.env` are allowed: a model builds a Command.
+    BANNED = {"subprocess", "click", "mael_common.shell.run"}
 
     @staticmethod
     def _imported_modules(path):
@@ -944,9 +945,18 @@ class TestTheModelStaysPure:
         assert self.BANNED.isdisjoint(imported), imported & self.BANNED
 
     def test_it_imports_no_maelstrom_module(self):
-        """A leaf, so no arrow out of it can cycle."""
+        """A leaf, so no arrow out of it can cycle.
+
+        The pure ``Command`` types are allowed: ``mael_common`` sits below
+        ``mael_domain``, so no arrow back to here exists.
+        """
         imported = self._imported_modules(github_model.__file__)
-        assert not {n for n in imported if n.startswith(".") or "mael" in n}
+        pure = ("mael_common.shell.command", "mael_common.shell.env")
+        assert not {
+            n
+            for n in imported
+            if n.startswith(".") or ("mael" in n and not n.startswith(pure))
+        }
 
 
 class TestSyncFailed:

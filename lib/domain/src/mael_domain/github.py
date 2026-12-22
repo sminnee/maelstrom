@@ -26,7 +26,8 @@ import time
 from pathlib import Path
 from typing import Callable, TypeVar
 
-from mael_common.shell import run_cmd, run_cmd_async
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd, run_cmd_async
 
 from .config import load_config_or_default
 from .context import load_global_config
@@ -58,7 +59,7 @@ from .github_model import (
     parse_pr_ref,
     parse_run_states,
     rollup_refused,
-    token_env,
+    with_token,
 )
 from .project_scaffold import scaffold_files
 from .worktree import (
@@ -92,7 +93,7 @@ async def gh_api(cwd: Path, *args: str, payload_decides: bool = False) -> str | 
     """
     try:
         result = await run_cmd_async(
-            ["gh", "api", *args], cwd=cwd, quiet=True, check=False
+            Command(["gh", "api", *args], cwd=cwd), quiet=True, check=False
         )
     except OSError as exc:
         log.warning("gh api %s failed in %s: %s", args[0], cwd, exc)
@@ -118,16 +119,18 @@ def get_repo_info(cwd: Path) -> tuple[str, str]:
     """
     try:
         result = run_cmd(
-            [
-                "gh",
-                "repo",
-                "view",
-                "--json",
-                "owner,name",
-                "-q",
-                '.owner.login + "/" + .name',
-            ],
-            cwd=cwd,
+            Command(
+                [
+                    "gh",
+                    "repo",
+                    "view",
+                    "--json",
+                    "owner,name",
+                    "-q",
+                    '.owner.login + "/" + .name',
+                ],
+                cwd=cwd,
+            ),
             quiet=True,
             check=True,
         )
@@ -174,11 +177,13 @@ def create_project_repo(
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
 
-            run_cmd(["git", "init", "-b", "main"], cwd=repo_dir, quiet=True)
-            run_cmd(["git", "add", "-A"], cwd=repo_dir, quiet=True)
+            run_cmd(Command(["git", "init", "-b", "main"], cwd=repo_dir), quiet=True)
+            run_cmd(Command(["git", "add", "-A"], cwd=repo_dir), quiet=True)
             run_cmd(
-                ["git", "commit", "-m", "chore: initial maelstrom project"],
-                cwd=repo_dir,
+                Command(
+                    ["git", "commit", "-m", "chore: initial maelstrom project"],
+                    cwd=repo_dir,
+                ),
                 quiet=True,
             )
 
@@ -194,13 +199,13 @@ def create_project_repo(
             ]
             if description:
                 create_cmd += ["--description", description]
-            run_cmd(create_cmd, cwd=repo_dir)
+            run_cmd(Command(create_cmd, cwd=repo_dir))
 
             # Ask GitHub rather than reading back origin: gh writes that remote
             # using the ambient `git_protocol`, and agent pushes need HTTPS. The
             # `url` field is always the HTTPS form.
             result = run_cmd(
-                ["gh", "repo", "view", name, "--json", "url", "-q", ".url"],
+                Command(["gh", "repo", "view", name, "--json", "url", "-q", ".url"]),
                 quiet=True,
             )
             return result.stdout.strip()
@@ -224,11 +229,9 @@ async def find_open_pr(
     """
     try:
         result = await run_cmd_async(
-            _pr_for_branch_argv(branch),
-            cwd=cwd,
+            with_token(Command(_pr_for_branch_argv(branch), cwd=cwd), token),
             quiet=True,
             check=False,
-            env=token_env(token),
         )
     except FileNotFoundError:
         raise GitHubCliMissing("gh")
@@ -284,7 +287,8 @@ def close_pr(cwd: Path, number: int, comment: str, token: str | None = None) -> 
     """
     try:
         run_cmd(
-            _close_pr_argv(number, comment), cwd=cwd, quiet=True, env=token_env(token)
+            with_token(Command(_close_pr_argv(number, comment), cwd=cwd), token),
+            quiet=True,
         )
     except subprocess.CalledProcessError as e:
         raise GitHubCommandFailed(f"close PR #{number}", e.stderr)
@@ -337,7 +341,9 @@ def _run_pr_merge(
     """
     try:
         run_cmd(
-            argv, cwd=cwd, quiet=True, env=token_env(token), timeout=MERGE_TIMEOUT_SECS
+            with_token(Command(argv, cwd=cwd), token),
+            quiet=True,
+            timeout=MERGE_TIMEOUT_SECS,
         )
     except subprocess.CalledProcessError as e:
         raise GitHubCommandFailed(action, e.stderr)
@@ -488,7 +494,7 @@ async def get_open_prs(cwd: Path, branches: set[str]) -> dict[str, PrStatus] | N
     query, aliases = _open_prs_query(sorted(branches))
     try:
         result = await run_cmd_async(
-            _open_prs_argv(query), cwd=cwd, quiet=True, check=False
+            Command(_open_prs_argv(query), cwd=cwd), quiet=True, check=False
         )
         if not result.stdout.strip():
             return None
@@ -523,7 +529,7 @@ async def _get_run_states(cwd: Path) -> dict[str, PrState]:
     """
     try:
         result = await run_cmd_async(
-            run_states_argv(), cwd=cwd, quiet=True, check=False
+            Command(run_states_argv(), cwd=cwd), quiet=True, check=False
         )
     except (OSError, FileNotFoundError):
         return {}
@@ -595,8 +601,9 @@ def push_head(cwd: Path) -> None:
     """
     try:
         result = run_cmd(
-            ["git", "push", "--force-with-lease", "-u", "origin", "HEAD"],
-            cwd=cwd,
+            Command(
+                ["git", "push", "--force-with-lease", "-u", "origin", "HEAD"], cwd=cwd
+            ),
             check=False,
         )
         if result.returncode != 0:
@@ -678,16 +685,18 @@ def create_pr(
     existing_number = ""
     try:
         result = run_cmd(
-            [
-                "gh",
-                "pr",
-                "view",
-                "--json",
-                "url,state,number",
-                "-q",
-                '.url + " " + .state + " " + (.number|tostring)',
-            ],
-            cwd=cwd,
+            Command(
+                [
+                    "gh",
+                    "pr",
+                    "view",
+                    "--json",
+                    "url,state,number",
+                    "-q",
+                    '.url + " " + .state + " " + (.number|tostring)',
+                ],
+                cwd=cwd,
+            ),
             quiet=True,
             check=False,
         )
@@ -754,7 +763,7 @@ def create_pr(
     if draft:
         cmd.append("--draft")
 
-    result = run_cmd(cmd, cwd=cwd, check=False)
+    result = run_cmd(Command(cmd, cwd=cwd), check=False)
 
     if result.returncode != 0:
         raise GitHubCommandFailed("create PR", result.stderr)
@@ -806,8 +815,9 @@ def _write_pr_body(
     """
     try:
         result = run_cmd(
-            ["gh", "pr", "edit", number, "--body-file", str(PR_DRAFT_PATH)],
-            cwd=cwd,
+            Command(
+                ["gh", "pr", "edit", number, "--body-file", str(PR_DRAFT_PATH)], cwd=cwd
+            ),
             quiet=True,
             check=False,
         )
@@ -843,14 +853,16 @@ def get_pr_info(cwd: Path) -> PRInfo:
     """
     try:
         result = run_cmd(
-            [
-                "gh",
-                "pr",
-                "view",
-                "--json",
-                "number,title,url,state,mergedAt,headRefName",
-            ],
-            cwd=cwd,
+            Command(
+                [
+                    "gh",
+                    "pr",
+                    "view",
+                    "--json",
+                    "number,title,url,state,mergedAt,headRefName",
+                ],
+                cwd=cwd,
+            ),
             quiet=True,
             check=True,
         )
@@ -932,20 +944,22 @@ def get_pr_comments(
 
     try:
         result = run_cmd(
-            [
-                "gh",
-                "api",
-                "graphql",
-                "-f",
-                f"query={query}",
-                "-f",
-                f"owner={owner}",
-                "-f",
-                f"repo={repo}",
-                "-F",
-                f"pr={pr_number}",
-            ],
-            cwd=cwd,
+            Command(
+                [
+                    "gh",
+                    "api",
+                    "graphql",
+                    "-f",
+                    f"query={query}",
+                    "-f",
+                    f"owner={owner}",
+                    "-f",
+                    f"repo={repo}",
+                    "-F",
+                    f"pr={pr_number}",
+                ],
+                cwd=cwd,
+            ),
             quiet=True,
             check=True,
         )
@@ -967,11 +981,10 @@ def get_pr_checks(cwd: Path) -> list[CheckRun]:
     """
     try:
         result = run_cmd(
-            ["gh", "pr", "checks", "--json", "name,state,link"],
-            cwd=cwd,
+            Command(["gh", "pr", "checks", "--json", "name,state,link"], cwd=cwd),
             quiet=True,
-            check=False,  # Don't fail if no checks
-        )
+            check=False,
+        )  # Don't fail if no checks
         if result.returncode != 0:
             return []
 
@@ -993,14 +1006,16 @@ def get_run_artifacts(cwd: Path, run_id: str) -> list[Artifact]:
     try:
         # Get artifacts via the API
         result = run_cmd(
-            [
-                "gh",
-                "api",
-                f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/artifacts",
-                "-q",
-                ".artifacts",
-            ],
-            cwd=cwd,
+            Command(
+                [
+                    "gh",
+                    "api",
+                    f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/artifacts",
+                    "-q",
+                    ".artifacts",
+                ],
+                cwd=cwd,
+            ),
             quiet=True,
             check=False,
         )
@@ -1025,8 +1040,7 @@ def get_check_logs_truncated(cwd: Path, run_id: str, max_lines: int = 50) -> str
     """
     try:
         result = run_cmd(
-            ["gh", "run", "view", run_id, "--log-failed"],
-            cwd=cwd,
+            Command(["gh", "run", "view", run_id, "--log-failed"], cwd=cwd),
             quiet=True,
             check=False,
         )
@@ -1063,7 +1077,7 @@ def get_full_check_log(cwd: Path, run_id: str, failed_only: bool = False) -> str
         else:
             cmd.append("--log")
 
-        result = run_cmd(cmd, cwd=cwd, quiet=True, check=True)
+        result = run_cmd(Command(cmd, cwd=cwd), quiet=True, check=True)
         return result.stdout
     except subprocess.CalledProcessError as e:
         raise GitHubCommandFailed(f"get logs for run {run_id}", e.stderr)
@@ -1098,17 +1112,19 @@ def download_artifact(
 
     try:
         run_cmd(
-            [
-                "gh",
-                "run",
-                "download",
-                run_id,
-                "-n",
-                artifact_name,
-                "-D",
-                str(output_dir),
-            ],
-            cwd=cwd,
+            Command(
+                [
+                    "gh",
+                    "run",
+                    "download",
+                    run_id,
+                    "-n",
+                    artifact_name,
+                    "-D",
+                    str(output_dir),
+                ],
+                cwd=cwd,
+            ),
             quiet=False,
             check=True,
         )

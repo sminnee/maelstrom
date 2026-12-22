@@ -13,7 +13,13 @@ from pathlib import Path
 from typing import Literal
 
 from mael_common.claude_paths import sanitise_path_for_claude
-from mael_common.shell import run_cmd, run_cmd_async
+from mael_common.shell.command import (
+    Command,
+    RawShell,
+    with_cwd,
+    with_env,
+)
+from mael_common.shell.run import run_cmd, run_cmd_async
 from mael_common.util import locked_file
 
 from . import install_status
@@ -25,7 +31,7 @@ from .config import (
 )
 from .dev_cert import dev_env_vars
 from .git_status import read_dirty_files, read_dirty_files_async
-from .github_model import token_env
+from .github_model import with_token
 from .ports import (
     allocate_port_base,
     generate_port_env_vars,
@@ -101,15 +107,19 @@ def run_git(
     cwd: Path | None = None,
     quiet: bool = False,
     check: bool = True,
-    env: dict[str, str] | None = None,
+    token: str | None = None,
 ) -> subprocess.CompletedProcess:
     """Run a git command and return the result.
+
+    ``token`` is the push token, as :func:`~mael_domain.github_model.with_token`
+    gives it.
 
     ``check=False`` returns the failed :class:`~subprocess.CompletedProcess`
     instead of raising, which is what a git *read* wants — asking whether a ref
     resolves is a question, not an error.
     """
-    return run_cmd(["git"] + args, cwd=cwd, quiet=quiet, check=check, env=env)
+    cmd = with_token(Command(["git", *args], cwd=cwd), token)
+    return run_cmd(cmd, quiet=quiet, check=check)
 
 
 async def run_git_async(
@@ -126,7 +136,7 @@ async def run_git_async(
     stalls every socket it is serving for the length of the command.
     """
     return await run_cmd_async(
-        ["git"] + args, cwd=cwd, quiet=quiet, check=check, text=text
+        Command(["git"] + args, cwd=cwd), quiet=quiet, check=check, text=text
     )
 
 
@@ -164,8 +174,10 @@ def update_local_main(project_path: Path) -> UpdateMainResult:
         UpdateMainResult with status and message.
     """
     result = run_cmd(
-        ["git", "rev-parse", "--verify", f"refs/heads/{MAIN_BRANCH}"],
-        cwd=project_path,
+        Command(
+            ["git", "rev-parse", "--verify", f"refs/heads/{MAIN_BRANCH}"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -174,8 +186,10 @@ def update_local_main(project_path: Path) -> UpdateMainResult:
     local_sha = result.stdout.strip()
 
     result = run_cmd(
-        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{MAIN_BRANCH}"],
-        cwd=project_path,
+        Command(
+            ["git", "rev-parse", "--verify", f"refs/remotes/origin/{MAIN_BRANCH}"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -416,7 +430,7 @@ def ensure_fetched(
         args = ["git", "fetch", "origin"] + (["--prune"] if prune else [])
         if refs:
             args += ["--no-write-fetch-head", *refs]
-        run_cmd(args, cwd=project_path, quiet=True, timeout=FETCH_TIMEOUT)
+        run_cmd(Command(args, cwd=project_path), quiet=True, timeout=FETCH_TIMEOUT)
         return update_local_main(project_path)
 
 
@@ -444,8 +458,9 @@ def get_commits_ahead(worktree_path: Path, base_branch: str = "origin/main") -> 
         return 0
 
     result = run_cmd(
-        ["git", "rev-list", "--count", f"{base_branch}..HEAD"],
-        cwd=worktree_path,
+        Command(
+            ["git", "rev-list", "--count", f"{base_branch}..HEAD"], cwd=worktree_path
+        ),
         quiet=True,
         check=False,
     )
@@ -460,8 +475,9 @@ async def get_commits_ahead_async(
         return 0
 
     result = await run_cmd_async(
-        ["git", "rev-list", "--count", f"{base_branch}..HEAD"],
-        cwd=worktree_path,
+        Command(
+            ["git", "rev-list", "--count", f"{base_branch}..HEAD"], cwd=worktree_path
+        ),
         quiet=True,
         check=False,
     )
@@ -500,8 +516,7 @@ def get_local_only_commits(worktree_path: Path, branch: str | None) -> int:
     # Check if remote branch exists
     remote_branch = f"origin/{branch}"
     result = run_cmd(
-        ["git", "rev-parse", "--verify", remote_branch],
-        cwd=worktree_path,
+        Command(["git", "rev-parse", "--verify", remote_branch], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -510,8 +525,10 @@ def get_local_only_commits(worktree_path: Path, branch: str | None) -> int:
         # Remote exists, count commits not on remote
         return _parse_count(
             run_cmd(
-                ["git", "rev-list", "--count", f"{remote_branch}..HEAD"],
-                cwd=worktree_path,
+                Command(
+                    ["git", "rev-list", "--count", f"{remote_branch}..HEAD"],
+                    cwd=worktree_path,
+                ),
                 quiet=True,
                 check=False,
             )
@@ -528,8 +545,7 @@ async def get_local_only_commits_async(worktree_path: Path, branch: str | None) 
 
     remote_branch = f"origin/{branch}"
     result = await run_cmd_async(
-        ["git", "rev-parse", "--verify", remote_branch],
-        cwd=worktree_path,
+        Command(["git", "rev-parse", "--verify", remote_branch], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -537,8 +553,10 @@ async def get_local_only_commits_async(worktree_path: Path, branch: str | None) 
     if result.returncode == 0:
         return _parse_count(
             await run_cmd_async(
-                ["git", "rev-list", "--count", f"{remote_branch}..HEAD"],
-                cwd=worktree_path,
+                Command(
+                    ["git", "rev-list", "--count", f"{remote_branch}..HEAD"],
+                    cwd=worktree_path,
+                ),
                 quiet=True,
                 check=False,
             )
@@ -551,7 +569,9 @@ async def get_head_sha_async(worktree_path: Path) -> str | None:
     if not worktree_path.is_dir():
         return None
     result = await run_cmd_async(
-        ["git", "rev-parse", "HEAD"], cwd=worktree_path, quiet=True, check=False
+        Command(["git", "rev-parse", "HEAD"], cwd=worktree_path),
+        quiet=True,
+        check=False,
     )
     if result.returncode != 0:
         return None
@@ -576,8 +596,7 @@ def get_pushed_commit_count(worktree_path: Path, branch: str) -> int | None:
 
     # Check if remote branch exists
     result = run_cmd(
-        ["git", "rev-parse", "--verify", remote_branch],
-        cwd=worktree_path,
+        Command(["git", "rev-parse", "--verify", remote_branch], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -588,8 +607,15 @@ def get_pushed_commit_count(worktree_path: Path, branch: str) -> int | None:
     # Count commits on remote branch ahead of main
     return _parse_count(
         run_cmd(
-            ["git", "rev-list", "--count", f"origin/{MAIN_BRANCH}..{remote_branch}"],
-            cwd=worktree_path,
+            Command(
+                [
+                    "git",
+                    "rev-list",
+                    "--count",
+                    f"origin/{MAIN_BRANCH}..{remote_branch}",
+                ],
+                cwd=worktree_path,
+            ),
             quiet=True,
             check=False,
         )
@@ -604,8 +630,7 @@ async def get_pushed_commit_count_async(worktree_path: Path, branch: str) -> int
     remote_branch = f"origin/{branch}"
 
     result = await run_cmd_async(
-        ["git", "rev-parse", "--verify", remote_branch],
-        cwd=worktree_path,
+        Command(["git", "rev-parse", "--verify", remote_branch], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -615,8 +640,15 @@ async def get_pushed_commit_count_async(worktree_path: Path, branch: str) -> int
 
     return _parse_count(
         await run_cmd_async(
-            ["git", "rev-list", "--count", f"origin/{MAIN_BRANCH}..{remote_branch}"],
-            cwd=worktree_path,
+            Command(
+                [
+                    "git",
+                    "rev-list",
+                    "--count",
+                    f"origin/{MAIN_BRANCH}..{remote_branch}",
+                ],
+                cwd=worktree_path,
+            ),
             quiet=True,
             check=False,
         )
@@ -721,8 +753,10 @@ def _has_origin_main(project_path: Path) -> bool:
     failure of the commits-ahead batch, which the two cases must not share.
     """
     result = run_cmd(
-        ["git", "rev-parse", "--verify", "--quiet", f"origin/{MAIN_BRANCH}"],
-        cwd=project_path,
+        Command(
+            ["git", "rev-parse", "--verify", "--quiet", f"origin/{MAIN_BRANCH}"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -732,8 +766,10 @@ def _has_origin_main(project_path: Path) -> bool:
 async def _has_origin_main_async(project_path: Path) -> bool:
     """:func:`_has_origin_main`, without blocking the calling thread."""
     result = await run_cmd_async(
-        ["git", "rev-parse", "--verify", "--quiet", f"origin/{MAIN_BRANCH}"],
-        cwd=project_path,
+        Command(
+            ["git", "rev-parse", "--verify", "--quiet", f"origin/{MAIN_BRANCH}"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -765,8 +801,10 @@ def _commits_ahead_batch(project_path: Path, commits: list[str]) -> dict[str, in
     if not unique:
         return {}
     result = run_cmd(
-        ["git", "rev-list", *unique, "--not", f"origin/{MAIN_BRANCH}"],
-        cwd=project_path,
+        Command(
+            ["git", "rev-list", *unique, "--not", f"origin/{MAIN_BRANCH}"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -790,8 +828,10 @@ async def _commits_ahead_batch_async(
     if not unique:
         return {}
     result = await run_cmd_async(
-        ["git", "rev-list", *unique, "--not", f"origin/{MAIN_BRANCH}"],
-        cwd=project_path,
+        Command(
+            ["git", "rev-list", *unique, "--not", f"origin/{MAIN_BRANCH}"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -908,8 +948,7 @@ def rebase_in_progress(worktree_path: Path) -> bool:
     """
     for state_dir in ("rebase-merge", "rebase-apply"):
         result = run_cmd(
-            ["git", "rev-parse", "--git-path", state_dir],
-            cwd=worktree_path,
+            Command(["git", "rev-parse", "--git-path", state_dir], cwd=worktree_path),
             quiet=True,
             check=False,
         )
@@ -926,8 +965,7 @@ def rebase_in_progress(worktree_path: Path) -> bool:
 def _abort_rebase(worktree_path: Path) -> None:
     """Abort an in-progress rebase, restoring the worktree to its previous state."""
     run_cmd(
-        ["git", "rebase", "--abort"],
-        cwd=worktree_path,
+        Command(["git", "rebase", "--abort"], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -1080,12 +1118,7 @@ def rebase_worktree(
         pass
 
     rebase = plan_squash_rebase(squash=squash)
-    result = run_cmd(
-        rebase.argv,
-        cwd=worktree_path,
-        check=False,
-        env=rebase.env,
-    )
+    result = run_cmd(with_cwd(rebase, worktree_path), check=False)
 
     if result.returncode != 0:
         # Rebase failed - likely conflicts
@@ -1238,12 +1271,10 @@ def sync_worktree(
                     message=f"{result.message}. {e}",
                 )
         # Remote branch exists - push with force-with-lease
-        push_result = run_cmd(
-            ["git", "push", "--force-with-lease", "origin", branch],
-            cwd=worktree_path,
-            check=False,
-            env=token_env(token),
+        push = Command(
+            ["git", "push", "--force-with-lease", "origin", branch], cwd=worktree_path
         )
+        push_result = run_cmd(with_token(push, token), check=False)
         if push_result.returncode == 0:
             pushed = True
             push_message = f"Pushed {branch} to origin"
@@ -1294,9 +1325,7 @@ def merged_sync(
         else [ORIGIN_MAIN]
     )
     result = run_cmd(
-        ["git", "rebase", "--autostash", *onto],
-        cwd=worktree_path,
-        check=False,
+        Command(["git", "rebase", "--autostash", *onto], cwd=worktree_path), check=False
     )
     if result.returncode != 0:
         return SyncResult(
@@ -1376,7 +1405,7 @@ def merge_to_main(
 
     # 3. push main (carries any local-only commits)
     push = run_cmd(
-        ["git", "push", "origin", MAIN_BRANCH], cwd=project_path, check=False
+        Command(["git", "push", "origin", MAIN_BRANCH], cwd=project_path), check=False
     )
     if push.returncode != 0:
         return SyncResult(
@@ -1783,8 +1812,7 @@ def _merge_in_progress(worktree_path: Path) -> bool:
     rather than a state directory.
     """
     result = run_cmd(
-        ["git", "rev-parse", "--git-path", "MERGE_HEAD"],
-        cwd=worktree_path,
+        Command(["git", "rev-parse", "--git-path", "MERGE_HEAD"], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -2244,9 +2272,9 @@ def _lay_out_project(
     """Clone ``git_url`` into ``project_path`` and lay out ``_main`` and alpha."""
     # Clone as bare into .git subdirectory. `--` keeps a URL from reading as an option.
     git_dir = project_path / ".git"
+    clone = Command(["git", "clone", "--bare", "--", git_url, str(git_dir)])
     run_cmd(
-        ["git", "clone", "--bare", "--", git_url, str(git_dir)],
-        env=BATCH_GIT_ENV if batch else None,
+        with_env(clone, BATCH_GIT_ENV) if batch else clone,
         timeout=BATCH_CLONE_TIMEOUT_SECS if batch else None,
     )
 
@@ -2590,8 +2618,10 @@ def run_install_cmd(worktree_path: Path, names: tuple[str, str] | None = None) -
     if not config.install_cmd:
         return
     project, worktree = names or install_status.names_from_path(worktree_path)
-    argv = install_status.install_argv(project, worktree, config.install_cmd, tee=True)
-    run_cmd(argv, cwd=worktree_path, stream=True, check=False)
+    install = install_status.install_command(
+        project, worktree, config.install_cmd, tee=True
+    )
+    run_cmd(with_cwd(install, worktree_path), stream=True, check=False)
     status = install_status.read_install_status(project, worktree)
     code = 1 if status is None or status.code is None else status.code
     if code != 0:
@@ -2610,8 +2640,7 @@ def run_pre_push_cmd(worktree_path: Path, config: MaelstromConfig) -> None:
     if not config.pre_push_cmd:
         return
     result = run_cmd(
-        ["sh", "-c", config.pre_push_cmd],
-        cwd=worktree_path,
+        Command(RawShell(config.pre_push_cmd), cwd=worktree_path),
         stream=True,
         check=False,
     )
@@ -3337,8 +3366,10 @@ def list_local_branches(project_path: Path) -> list[str]:
         List of branch names.
     """
     result = run_cmd(
-        ["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"],
-        cwd=project_path,
+        Command(
+            ["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -3358,8 +3389,7 @@ def branch_exists_on_remote(project_path: Path, branch: str) -> bool:
         True if branch exists on origin.
     """
     result = run_cmd(
-        ["git", "rev-parse", "--verify", f"origin/{branch}"],
-        cwd=project_path,
+        Command(["git", "rev-parse", "--verify", f"origin/{branch}"], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -3380,16 +3410,10 @@ def is_branch_merged(
         True if branch points to the same commit as base.
     """
     branch_result = run_cmd(
-        ["git", "rev-parse", branch],
-        cwd=project_path,
-        quiet=True,
-        check=False,
+        Command(["git", "rev-parse", branch], cwd=project_path), quiet=True, check=False
     )
     base_result = run_cmd(
-        ["git", "rev-parse", base],
-        cwd=project_path,
-        quiet=True,
-        check=False,
+        Command(["git", "rev-parse", base], cwd=project_path), quiet=True, check=False
     )
     if branch_result.returncode != 0 or base_result.returncode != 0:
         return False
@@ -3414,8 +3438,7 @@ def delete_branch(
 
     # Delete local branch
     result = run_cmd(
-        ["git", "branch", "-D", branch],
-        cwd=project_path,
+        Command(["git", "branch", "-D", branch], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -3426,8 +3449,7 @@ def delete_branch(
     # Delete remote branch if requested
     if delete_remote:
         result = run_cmd(
-            ["git", "push", "origin", "--delete", branch],
-            cwd=project_path,
+            Command(["git", "push", "origin", "--delete", branch], cwd=project_path),
             quiet=True,
             check=False,
         )
@@ -3501,14 +3523,13 @@ def rename_remote_branch(
         raise WorktreeError(
             f"origin/{old} has commits the local {old} lacks; sync the branch first"
         )
-    env = token_env(token)
     run_git(
         ["push", "origin", f"refs/heads/{old}:refs/heads/{new}"],
         cwd=project_path,
-        env=env,
+        token=token,
     )
     if on_origin:
-        run_git(["push", "origin", "--delete", old], cwd=project_path, env=env)
+        run_git(["push", "origin", "--delete", old], cwd=project_path, token=token)
 
 
 def rename_branch(project_path: Path, old: str, new: str) -> None:
@@ -3545,13 +3566,15 @@ def _prune_working_history(project_path: Path, branch: str) -> None:
     delete one leaves the branch deletion alone.
     """
     result = run_cmd(
-        [
-            "git",
-            "for-each-ref",
-            "--format=%(refname)",
-            history_ref_prefix(branch),
-        ],
-        cwd=project_path,
+        Command(
+            [
+                "git",
+                "for-each-ref",
+                "--format=%(refname)",
+                history_ref_prefix(branch),
+            ],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -3560,8 +3583,7 @@ def _prune_working_history(project_path: Path, branch: str) -> None:
     for ref in result.stdout.split("\n"):
         if ref.strip():
             run_cmd(
-                ["git", "update-ref", "-d", ref.strip()],
-                cwd=project_path,
+                Command(["git", "update-ref", "-d", ref.strip()], cwd=project_path),
                 quiet=True,
                 check=False,
             )
@@ -3606,8 +3628,7 @@ def tidy_branch(
 
     # Checkout the branch in temp worktree
     checkout_result = run_cmd(
-        ["git", "checkout", branch],
-        cwd=temp_worktree_path,
+        Command(["git", "checkout", branch], cwd=temp_worktree_path),
         quiet=True,
         check=False,
     )
@@ -3622,16 +3643,16 @@ def tidy_branch(
     # If remote exists, reset to match remote (pull in any changes)
     if has_remote:
         run_cmd(
-            ["git", "reset", "--hard", f"origin/{branch}"],
-            cwd=temp_worktree_path,
+            Command(
+                ["git", "reset", "--hard", f"origin/{branch}"], cwd=temp_worktree_path
+            ),
             quiet=True,
             check=False,
         )
 
     # Attempt rebase against origin/main
     rebase_result = run_cmd(
-        ["git", "rebase", f"origin/{MAIN_BRANCH}"],
-        cwd=temp_worktree_path,
+        Command(["git", "rebase", f"origin/{MAIN_BRANCH}"], cwd=temp_worktree_path),
         quiet=True,
         check=False,
     )
@@ -3639,8 +3660,7 @@ def tidy_branch(
     if rebase_result.returncode != 0:
         # Rebase failed - abort and skip
         run_cmd(
-            ["git", "rebase", "--abort"],
-            cwd=temp_worktree_path,
+            Command(["git", "rebase", "--abort"], cwd=temp_worktree_path),
             quiet=True,
             check=False,
         )
@@ -3656,8 +3676,10 @@ def tidy_branch(
         # Branch is fully merged - delete it
         # First checkout detached to allow deleting the branch
         run_cmd(
-            ["git", "checkout", "--detach", f"origin/{MAIN_BRANCH}"],
-            cwd=temp_worktree_path,
+            Command(
+                ["git", "checkout", "--detach", f"origin/{MAIN_BRANCH}"],
+                cwd=temp_worktree_path,
+            ),
             quiet=True,
             check=False,
         )
@@ -3676,8 +3698,10 @@ def tidy_branch(
     # Branch has unmerged work - push if it has a remote
     if has_remote:
         push_result = run_cmd(
-            ["git", "push", "--force-with-lease", "origin", branch],
-            cwd=temp_worktree_path,
+            Command(
+                ["git", "push", "--force-with-lease", "origin", branch],
+                cwd=temp_worktree_path,
+            ),
             quiet=True,
             check=False,
         )
@@ -3772,16 +3796,20 @@ def tidy_branches(project_path: Path) -> list[TidyBranchResult]:
 
             # Return to detached state before next branch
             run_cmd(
-                ["git", "checkout", "--detach", f"origin/{MAIN_BRANCH}"],
-                cwd=temp_worktree_path,
+                Command(
+                    ["git", "checkout", "--detach", f"origin/{MAIN_BRANCH}"],
+                    cwd=temp_worktree_path,
+                ),
                 quiet=True,
                 check=False,
             )
     finally:
         # Clean up temporary worktree
         run_cmd(
-            ["git", "worktree", "remove", "--force", str(temp_worktree_path)],
-            cwd=project_path,
+            Command(
+                ["git", "worktree", "remove", "--force", str(temp_worktree_path)],
+                cwd=project_path,
+            ),
             quiet=True,
             check=False,
         )

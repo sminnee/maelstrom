@@ -82,7 +82,7 @@ class TestTransport:
         signals = GhLandingSignals(Path("/projects"))
         with patch("mael_domain.github.run_cmd_async", return_value=refused) as run:
             assert await signals.deploy("p", "uat") is None
-        assert run.call_args.kwargs["cwd"] == Path("/projects/p/_main")
+        assert run.call_args.args[0].cwd == Path("/projects/p/_main")
 
     async def test_the_newest_successful_deploy_is_the_one_read(self):
         answers = [
