@@ -507,6 +507,7 @@ def build_orchestrator(
         merge_requests=merge_requests,
         builds=SqliteBuildStore(state_db),
         build_host=BuildHost(projects_dir),
+        projects_dir=projects_dir,
         executor=executor,
         worktree_executor=worktree_executor,
         gate_watch=watch_gates,

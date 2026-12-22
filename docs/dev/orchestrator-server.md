@@ -2266,6 +2266,9 @@ without waiting for the poll.
 | Route | Returns |
 |---|---|
 | `GET /api/projects` | `{projects: [Project]}` |
+| `GET /api/projects/{id}/docs` | `ProjectDocs`: `{sections: [{label, layout, docs: [{path, title}]}]}`, the **Doc sections** of the project's `_main` at HEAD. Read from git on each request. A config that does not load gives no sections. A project the world lacks, or one with no `_main` folder, is `unknown_id` |
+| `GET /api/projects/{id}/docs/file?path=` | `{path, text, truncated}`: one file of `_main` at HEAD, whole. `text` is `null` for a binary file, and when `truncated`. A path HEAD lacks is `unknown_id`; a path out of the repo is `invalid`. Compressed |
+| `GET /api/projects/{id}/docs/raw?path=` | One file of `_main` at HEAD, as its bytes, with the sandbox headers of `/api/worktrees/{id}/raw`: an image a doc draws |
 | `GET /api/linear/issues?project=` | `{issues: [{id, title, status}]}` — the project's current Linear cycle. Refused unless the project sets `linear.team_id` |
 | `GET /api/worktrees?max_age=` | `{projects: [Project], worktrees: [Worktree]}`. With `max_age` (seconds), the route first reads every branch on disk, unless such a read finished within `max_age`. A poll's desk-only read does not count. `mael list` uses it. A `max_age` that is not a finite, non-negative number is `invalid`. `prStale` is true when the PR fields are the last known state. `appUrl` and `appRunning` are the first web port and a port probe on it. A worktree's `env` is `{state, services}`: its env state, and its per-worktree services as `{name, optional, running, url}` — declared ones in config order, or for a Procfile project its tracked services and a synthetic `app`. `running` reads the tracked pid, not a port probe |
 | `GET /api/worktrees/{id}/changes` | `WorktreeChanges`: `{dirtyFiles: [{path, status}], commits: [BranchCommit]}`. Read from git on each request. See "A worktree's changes" |

@@ -72,7 +72,7 @@ def test_build_list_all_data_reports_a_project_that_configures_a_linear_team(
     assert data["projects"][0]["has_linear"] is True
 
 
-def test_build_list_all_data_carries_the_task_skills_a_worktree_config_names(
+def test_build_list_all_data_carries_the_task_skills_and_links_a_worktree_config_names(
     project_with_worktree,
 ):
     project_path, worktree_path, _remote = project_with_worktree
@@ -80,6 +80,8 @@ def test_build_list_all_data_carries_the_task_skills_a_worktree_config_names(
     (worktree_path / ".maelstrom.yaml").write_text(
         "task_skills:\n"
         "  - {label: Provision project, command: provision-project, mode: normal}\n"
+        "links:\n"
+        "  - {label: Live, url: https://example.com}\n"
     )
     with (
         patch("mael_domain.session_discovery.LiveSessionSet.count_for", return_value=0),
@@ -88,6 +90,9 @@ def test_build_list_all_data_carries_the_task_skills_a_worktree_config_names(
 
     assert data["projects"][0]["task_skills"] == [
         {"label": "Provision project", "command": "provision-project", "mode": "normal"}
+    ]
+    assert data["projects"][0]["links"] == [
+        {"label": "Live", "url": "https://example.com"}
     ]
 
 
@@ -109,6 +114,7 @@ def test_build_list_all_data_reads_the_project_and_its_worktree(
     # No `.maelstrom.yaml`, so no Linear team to plan against, and no skills.
     assert project["has_linear"] is False
     assert project["task_skills"] == []
+    assert project["links"] == []
     assert len(project["worktrees"]) == 1
     row = project["worktrees"][0]
     assert row["name"] == "alpha"

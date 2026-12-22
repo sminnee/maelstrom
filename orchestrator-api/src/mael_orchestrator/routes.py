@@ -32,9 +32,11 @@ from mael_domain.diff_groups import group_files, read_diff_groups
 from mael_domain.landing import landing_table
 from mael_domain.live_feedback_key import verify
 from mael_domain.operation_store import operation_number
+from mael_domain.project_docs import read_project_docs
 from mael_domain.protocol import (
     HOST_ID,
     NextTask,
+    ProjectDocs,
     TaskDetail,
     WikiPageRow,
     document_row,
@@ -56,7 +58,10 @@ from mael_domain.worktree_changes import (
     read_excerpt,
     read_file_bytes,
     read_file_versions,
+    read_head_bytes,
+    read_head_file,
 )
+from mael_domain.worktree_model import MAIN_WORKTREE_FOLDER
 
 from .audit import AUDIT_NOTE, audit_note
 from .auth import AUTH, AuthParty, add_auth_routes, auth_middleware, origin_allowed
@@ -175,6 +180,9 @@ def build_app(
     add_secret_routes(app, vault, on_unlock=orch.secret_store_unlocked)
     add_script_routes(app, orch, vault, script_timing)
     app.router.add_get("/api/projects", _projects)
+    app.router.add_get("/api/projects/{id}/docs", _project_docs)
+    app.router.add_get("/api/projects/{id}/docs/file", _project_doc_file)
+    app.router.add_get("/api/projects/{id}/docs/raw", _project_doc_raw)
     app.router.add_get("/api/worktrees", _worktrees)
     app.router.add_get("/api/worktrees/{id}/changes", _worktree_changes)
     app.router.add_get("/api/worktrees/{id}/diff", _worktree_diff)
@@ -592,6 +600,77 @@ def _open_worktree_path(orch: Orchestrator, worktree_id: str) -> Path | None:
     if row is None or row["isClosed"]:
         return None
     return Path(row["path"])
+
+
+def _main_worktree_path(orch: Orchestrator, project: str) -> Path | None:
+    """A project's ``_main`` path; ``None`` for a project the world lacks, or with no ``_main``."""
+    if project not in orch.world["projects"]:
+        return None
+    path = orch.projects_dir / project / MAIN_WORKTREE_FOLDER
+    return path if path.is_dir() else None
+
+
+async def _project_docs(request: web.Request) -> web.Response:
+    """A project's **Project docs**: the Doc sections of ``_main`` at HEAD."""
+    orch = await _ready(request)
+    project = request.match_info["id"]
+    path = _main_worktree_path(orch, project)
+    if path is None:
+        return error_response("unknown_id", f"No project {project}")
+    try:
+        docs: ProjectDocs = {"sections": await read_project_docs(path)}
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return _git_failed(exc)
+    return web.json_response(docs)
+
+
+async def _project_doc_file(request: web.Request) -> web.Response:
+    """One file of ``_main`` at HEAD, whole: the doc the Docs tab renders."""
+    orch = await _ready(request)
+    project = request.match_info["id"]
+    path = _main_worktree_path(orch, project)
+    if path is None:
+        return error_response("unknown_id", f"No project {project}")
+    file = request.query.get("path", "")
+    if not file:
+        return error_response("invalid", "Name a path")
+    try:
+        head = await read_head_file(path, file)
+    except BadPath as exc:
+        return error_response("invalid", f"Path {exc} is outside the project")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return _git_failed(exc)
+    if head is None:
+        return error_response("unknown_id", f"No file {file} on main")
+    response = web.json_response(
+        {"path": file, "text": head.text, "truncated": head.truncated}
+    )
+    response.enable_compression()
+    return response
+
+
+async def _project_doc_raw(request: web.Request) -> web.Response:
+    """One file of ``_main`` at HEAD, as its bytes: an image a doc draws."""
+    orch = await _ready(request)
+    project = request.match_info["id"]
+    path = _main_worktree_path(orch, project)
+    if path is None:
+        return error_response("unknown_id", f"No project {project}")
+    file = request.query.get("path", "")
+    if not file:
+        return error_response("invalid", "Name a path")
+    try:
+        data = await read_head_bytes(path, file)
+    except BadPath as exc:
+        return error_response("invalid", f"Path {exc} is outside the project")
+    except FileTooLarge:
+        return error_response("invalid", f"{file} is too large to show")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return _git_failed(exc)
+    if data is None:
+        return error_response("unknown_id", f"No file {file} on main")
+    content_type = mimetypes.guess_type(file)[0] or "application/octet-stream"
+    return web.Response(body=data, content_type=content_type, headers=_RAW_HEADERS)
 
 
 async def _worktree_changes(request: web.Request) -> web.Response:
