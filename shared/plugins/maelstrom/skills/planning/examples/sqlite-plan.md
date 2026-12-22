@@ -19,6 +19,16 @@
 The approach: move the Member store to SQLite first (this session), keyed by a Member id, then
 add accounts, then password reset, as three tasks on this branch.
 
+## Smallest diff vs simplest end state
+
+- **Smallest diff:** keep the JSON file, add a Member id to the file name, and add accounts in a
+  second JSON file.
+- **Simplest end state:** one SQLite database through Kysely, as the one way to the database.
+  It deletes the JSON file store and its file locking. It takes in the tidy entry "the JSON
+  store rewrites the whole file on each save".
+- **Chosen: simplest end state.** Accounts are relational data, and two JSON files would need
+  their own locking and a join in application code.
+
 ## Components
 
 The API reaches the database through Kysely, a typed query builder. SQLite runs in a worker

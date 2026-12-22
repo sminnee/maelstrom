@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Vocabulary and rules for designing deep modules. Use to improve an interface, choose a seam, deepen a design, make code testable or AI-navigable, or supply shared design terms.
+description: Vocabulary and rules for designing deep modules. Use to improve an interface, choose a seam, deepen a design, make code testable or AI-navigable, supply shared design terms, or plan a change.
 metadata:
   opencode/slash: true
 ---
@@ -8,6 +8,43 @@ metadata:
 # Codebase design
 
 Design **deep modules**: much behaviour behind a small interface, at a clean seam, tested through that interface.
+
+## Context
+
+Agent defaults suit a stranger's enterprise codebase: touch little, break nothing, guard everything. Our projects differ:
+
+- One owner.
+- Every caller is in the repo.
+- Breaking changes and migrations are cheap.
+
+Most agent biases follow from the enterprise default. Apply this context before any rule below.
+
+The exception is a **named external consumer**: a published package, a shipped config key or CLI flag, an API that another team calls, or a migration that runs on users' installs. For that surface, keep compatibility and name the consumer that needs it.
+
+## Functional core, imperative shell
+
+- The domain is pure functions over precise types.
+- Effects (database, HTTP, files, clock, randomness) live at the edge.
+- Domain code never imports the database or HTTP. Keep only this dependency direction from hexagonal architecture.
+- The database is part of the application. Do not hide it behind a repository class or an in-memory fake. A typed query is a plain function that takes a db handle and returns domain types.
+
+[FUNCTIONAL-CORE.md](FUNCTIONAL-CORE.md) has the anti-patterns that agents drift into in types, flow, errors, the database and data, each with its counter. Read it before you design a change or review a plan.
+
+## Design from the end state
+
+Design as if the requirement had been known from the start. Say what the change deletes. Each item below names an agent bias and its anti-pattern. [BIASES.md](BIASES.md) gives the counter to each:
+
+- **Additive bias**: a new branch, flag or parallel function beside what exists.
+- **Compatibility hedging**: shims, deprecated wrappers and fallback paths.
+- **Defensive noise**: try/catch, null checks and silent fallbacks at every layer.
+- **Code-first planning**: the data model treated as fixed.
+- **Shallow modules**: many tiny functions and pass-through layers.
+- **Speculative generality**: an interface with one implementation, an unused option or extension point.
+- **Reinvention**: a new helper where one exists.
+- **Symptom patching**: a fix where the bug surfaces, not where the bad state starts.
+- **Easy over simple**: the familiar pattern that entangles concerns.
+
+A plan states the smallest diff and the simplest end state, then justifies its choice.
 
 ## Vocabulary
 
@@ -26,14 +63,15 @@ Choose the seam before its implementation. Minimise methods, parameters, orderin
 
 Use the deletion test: deleting a deep module spreads its complexity across callers; deleting a pass-through removes little. Callers and tests cross the same interface. Internal seams may support implementation tests, but do not leak them into the external interface.
 
-Introduce an adapter only when variation is real. One adapter is hypothetical indirection; two adapters justify a seam. Keep policy in the deep module and transport or infrastructure in adapters. Translate adapter errors at the seam.
+Introduce an adapter only when variation is real: an external system you do not control, or two real implementations. One adapter is hypothetical indirection (see speculative generality in [BIASES.md](BIASES.md)). Keep policy in the deep module and transport or infrastructure in adapters. Translate adapter errors at the seam.
 
 Make dependencies inputs rather than construction details. Return useful values rather than relying only on mutation and side effects. These choices make behaviour testable through the interface.
 
 ## Refactor rules
 
+- Bound the scope. Restructure only the code that the change touches. Write a wider refactor to the project's tidy list (`domain-modeling`'s TIDY-FORMAT.md), not into the change.
 - Replace the existing mechanism; do not add a parallel one. Extract today's behaviour as the first implementation and delete superseded dependencies.
-- Move a symbol by updating every call site. Leave compatibility shims only for genuine external consumers.
+- Move a symbol by updating every call site. Leave a compatibility shim only for a named external consumer.
 - Give an extension point a default behaviour. Do not make callers branch on sentinels or opt-in flags.
 - Widen a suitable union before adding a near-duplicate component.
 - A decorator must delegate after its work. Use a callback when delegation is not part of the role.
