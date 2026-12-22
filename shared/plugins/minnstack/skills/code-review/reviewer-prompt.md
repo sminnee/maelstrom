@@ -15,6 +15,8 @@ Always:
 
 - `review-guide.md` in the `code-review` skill's directory, which the parent names — the cross-project review baseline: what to
   look for and what not to report. Load it first.
+- The `language-style` skill's guide of each language the branch changed (`python.md`,
+  `typescript.md`, `rust.md`, `php.md`), in the skills directory the parent names.
 - `CLAUDE.md` at the repo root if present.
 
 Conditionally (only if the file/directory exists in the project):
@@ -24,8 +26,8 @@ Conditionally (only if the file/directory exists in the project):
 - `docs/review/review-guide.md` — the project's own review guide, in the same shape as the
   baseline above: what to look for in this codebase, and the recurring mistakes worth catching.
   Scan the diff for any pattern it lists.
-- `.claude/review-guides/<language>.md` — per-language review criteria, if the project keeps
-  them. Load the guides matching the languages the branch changed, and no others.
+- `docs/review/<language>.md` — the project's additions to and overrides of the language guide.
+  Load the guides of the languages the branch changed, and no others.
 - `.claude/skills/` — project skills encoding conventions, patterns, and review-relevant guidance.
   Discover them by listing the directory and reading the `description:` frontmatter line of each
   `SKILL.md`; that line tells you when the skill applies.
@@ -39,8 +41,8 @@ Conditionally (only if the file/directory exists in the project):
   Be liberal in loading: a wrongly-loaded skill costs a little context, a missed skill misses
   the review. Do not load speculatively for file types the diff doesn't touch.
 
-Where these disagree, the more specific source wins: project `docs/review/` over the skill's own
-`review-guide.md`.
+Where these disagree, the more specific source wins: project `docs/review/` over the
+`language-style` guides and the skill's own `review-guide.md`.
 
 ## Scope
 
@@ -141,8 +143,9 @@ say that you found it repeated. See **Broken windows** in `review-guide.md`.
 **Report potential refactors.** If the change reveals that a larger piece of work would pay off
 — a seam in the wrong place, a pattern the code is working around, an abstraction the codebase
 has outgrown — report it, and label it clearly as out of scope for this branch. Do not suppress
-it because the fix is too big to make here; the parent raises these with the user rather than
-acting on them. An unreported refactor is a finding lost.
+it because the fix is too big to make here. Each one is a candidate entry for the project's tidy
+list: give its location, the rule it breaks, and the simpler shape. An unreported refactor is a
+finding lost.
 
 ## Output
 

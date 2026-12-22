@@ -9,6 +9,7 @@ import type { TaskId } from './ids';
 const PHASES = {
   shape: 'shape',
   'plan-task': 'shape',
+  tidy: 'shape',
   'plan-next-step': 'plan',
   'watch-pr': 'land',
 } as const satisfies Record<string, Phase>;
@@ -20,6 +21,7 @@ const PHASES = {
 export const KNOWN_COMMANDS = [
   'shape',
   'plan-task',
+  'tidy',
   'plan-next-step',
   'watch-pr',
 ] as const satisfies readonly (keyof typeof PHASES)[];

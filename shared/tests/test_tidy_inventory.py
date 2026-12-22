@@ -1,4 +1,4 @@
-"""Tests for ``inventory.py``, the section planner of the ``/review-codebase`` skill.
+"""Tests for ``inventory.py``, the section planner of the ``/tidy`` skill.
 
 The seam is the script's command line, run on a small git repository: the skill
 runs it in a project that has no maelstrom installed.
@@ -14,8 +14,7 @@ import pytest
 from git_helpers import run_git, setup_git_repo
 
 SCRIPT = (
-    Path(__file__).resolve().parents[1]
-    / "plugins/minnstack/skills/review-codebase/inventory.py"
+    Path(__file__).resolve().parents[1] / "plugins/minnstack/skills/tidy/inventory.py"
 )
 
 

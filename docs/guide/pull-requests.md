@@ -34,8 +34,9 @@ The gates run on the current `main` and on a clean tree, so a project can record
 on that commit. The project's pre-push check can then reuse that record.
 
 Review triages its own findings: it applies what is correct and in scope, discards what does not
-apply, and writes scope changes and potential refactors into `.drafts/pr.md` under
-`## Raised by review, not actioned`.
+apply, and writes scope changes into `.drafts/pr.md` under `## Raised by review, not actioned`.
+It writes each potential refactor to the project's [tidy list](planning.md#the-tidy-list),
+`docs/tidy.md`.
 
 **Review comes before present.** Review's findings become plain edits to the working tree, so
 present partitions code whose review points are already addressed — and the story a reviewer
@@ -215,16 +216,17 @@ copy it would keep and the words the cut would save.
 your release pressure, or what you already plan to change. It therefore reports what it found
 and what it costs to leave. The parent then sorts by what each fix would cost: apply the correct,
 in-scope ones; discard the ones that do not apply; raise anything that materially changes scope
-with you. Potential refactors always go in that last bucket — a review is the best place to
-notice them, and dropping them silently is how they get lost.
+with you. Potential refactors go to the tidy list. A review is the best place to notice them, and
+dropping them silently is how they get lost.
 
 Every code reviewer loads `review-guide.md` from the skill directory — the cross-project
 baseline, worked layer by layer: specifications & subsystems, architecture, test design,
-security & correctness, coding standards. The prose reviewer loads the `writing-for-humans` and
+security & correctness, coding standards. It also loads the `language-style` guide of each
+changed language. The prose reviewer loads the `writing-for-humans` and
 `writing-for-agents` skills instead, plus `CONTEXT.md` and each `docs/specs/*/CONTEXT.md` as the
 glossary. If the project also
-supplies `docs/review/coding-standards.md` or its own `docs/review/review-guide.md`, those load
-too and take precedence.
+supplies `docs/review/coding-standards.md`, `docs/review/<language>.md` or its own
+`docs/review/review-guide.md`, those load too and take precedence.
 
 Review commits its fixes as one `wip: review fixes` commit. The gates then run on the reviewed
 tree, and `/present` runs after them.

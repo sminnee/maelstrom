@@ -385,30 +385,42 @@ then approves the chain that implements it.
 The confirmed rows become one execute block per theme, chained with `follow`, with `branch:`
 unset — so the whole audit lands as one pull request.
 
-## Reviewing existing code
+## The tidy list
 
-`/review-codebase` is a third way into a chain. `/code-review` reviews one branch. This skill
-applies the same rules to code that already exists. It writes its state files as it works, so
-launch it with `--mode normal`: plan mode would block those writes.
+Architectural debt is not a backlog of tasks. Each project keeps one **tidy list**,
+`docs/tidy.md`, with one section for each subsystem. Each **tidy entry** is one line: the
+location, the rule it breaks, the simpler shape, and the date it was last seen. A target that
+many components must reach is an ADR with a `## Rollout` checklist instead.
+
+The list changes in three ways:
+
+- **A change tidies its own path.** Planning reads the tidy entries of the subsystems that the
+  work touches, and takes them into the plan. The build fixes each one and deletes it.
+- **`/code-review` adds entries.** A refactor that a review defers goes to the list, not to the
+  PR body.
+- **`/tidy` works through the rest.** Run it from time to time.
+
+`/tidy` is a third way into a chain. It writes the list and its state files, so launch it with
+`--mode normal`: plan mode would block those writes.
 
 ```bash
-mael task add "Codebase review: maelstrom" --mode normal --run
+mael task add "Tidy: maelstrom" --command tidy --mode normal --run
 ```
 
-Then run `/review-codebase [path]` in that session.
+`/tidy` re-checks each entry and each open rollout item against the code with read-only
+subagents. It deletes a fixed entry, rewrites a changed one, and refreshes the date of an open
+one. Then it proposes one to three units of work, each a cluster of entries that one task fixes,
+with the reason it pays now. You choose the units. The skill drafts one task for each, as a
+planning session does, and promotes them when you approve. It ships its edits to the list through
+the normal PR flow.
 
-The skill runs a script, `inventory.py`, that splits the code into sections of at most 5k code
-lines, one or more for each package, highest churn × size first. Before the sweep starts, a check
-confirms that every code file is in a section. The report counts the files it left out, such as
-lockfiles and docs. The skill then reviews three sections at a time with read-only subagents,
-and each returns five hotspots at most. All state is in `.drafts/codebase-review/`: the section
-ledger, one findings file per section, and the report. After each batch the session can compact,
-and a new session continues at the next unticked section.
-
-The report merges a smell found in several sections into one row, and ranks the rows by
-consequence × breadth. As with the audit, it stops at the report checkpoint. You choose fix,
-defer or reject for each row. The skill then drafts one task for each row you chose to fix, as a
-planning session does, and promotes them when you approve.
+`/tidy sweep [path]` first reviews the code itself. A script, `inventory.py`, splits the code
+into sections of at most 5k code lines, one or more for each package, highest churn × size first.
+Before the sweep starts, a check confirms that every code file is in a section. The skill then
+reviews three sections at a time with read-only subagents, and each returns five hotspots at
+most. It merges a smell found in several sections into one entry, and writes the entries to the
+tidy list. All state is in `.drafts/tidy/`. After each batch the session can compact, and a new
+session continues at the next unticked section.
 
 ## Testing a running app for security
 

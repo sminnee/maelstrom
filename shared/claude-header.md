@@ -73,8 +73,8 @@ or deleted when changing behaviour.
 
 Use `codebase-design` for the vocabulary when the boundary itself is the open question.
 
-Refactoring is not part of the loop — it belongs to `/code-review`, step 3 of the task-completion
-flow.
+Tidy the area you work in: a refactor that the plan names is build work, done first as its own
+commit. Other refactoring belongs to `/code-review`, step 3 of the task-completion flow.
 
 ## Finishing a task — run automatically, do not wait to be asked
 
