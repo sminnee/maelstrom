@@ -1,133 +1,22 @@
-"""Tests for mael_common.shell — the closed command algebra and its two views."""
+"""Tests for the executors of mael_common.shell, with real child processes."""
 
 import asyncio
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
-from mael_common import shell
-from mael_common.shell import (
-    Command,
-    Exact,
-    Pipeline,
-    RawShell,
-    describe,
-    exec_cmd,
+from mael_common.shell import run as shell
+from mael_common.shell.command import Command, RawShell, with_env, with_secrets
+from mael_common.shell.env import Env
+from mael_common.shell.run import (
+    replace_process,
     run_cmd,
     run_cmd_async,
-    to_argv,
+    spawn,
+    spawn_async,
 )
-
-
-class TestDescribe:
-    """Table-driven coverage of ``describe`` (the human-readable view)."""
-
-    @pytest.mark.parametrize(
-        "expr,expected",
-        [
-            # Bare argv — base case, just shlex-joins.
-            (["claude"], "claude"),
-            (["git", "status"], "git status"),
-            # argv with a space gets quoted.
-            (["echo", "hi there"], "echo 'hi there'"),
-            # Command with no env renders byte-identically to a bare argv.
-            (
-                Command(["claude", "--permission-mode", "plan", "hi there"]),
-                "claude --permission-mode plan 'hi there'",
-            ),
-            # Command with env — the value is quoted, the prefix leads.
-            (
-                Command(["claude", "hi"], env={"MAEL_TASK_ID": "a b"}),
-                "MAEL_TASK_ID='a b' claude hi",
-            ),
-            # Empty env yields no stray leading space (matches old env_prefixed).
-            (Command(["claude"], env={}), "claude"),
-        ],
-    )
-    def test_describe(self, expr, expected):
-        assert describe(expr) == expected
-
-    def test_task_pipeline_full(self):
-        # The task launch pipeline: env on the RIGHT stage (the claude segment).
-        expr = Pipeline(
-            [
-                Command(["mael", "task", "prompt", "t1", "--project", "proj"]),
-                Command(
-                    ["claude", "--permission-mode", "plan"],
-                    env={"MAEL_TASK_ID": "t1"},
-                ),
-            ]
-        )
-        assert describe(expr) == (
-            "mael task prompt t1 --project proj "
-            "| MAEL_TASK_ID=t1 claude --permission-mode plan"
-        )
-
-    def test_env_on_right_segment_only(self):
-        # Structural guard: env attaches to the claude Command, so MAEL_TASK_ID=
-        # is absent from the left (prompt) stage. A front-of-pipeline prefix is
-        # unrepresentable in the algebra.
-        expr = Pipeline(
-            [
-                Command(["mael", "task", "prompt", "t1", "--project", "proj"]),
-                Command(["claude"], env={"MAEL_TASK_ID": "t1"}),
-            ]
-        )
-        left, right = describe(expr).split(" | ", 1)
-        assert "MAEL_TASK_ID=" not in left
-        assert right == "MAEL_TASK_ID=t1 claude"
-
-    def test_empty_env_byte_identical_to_no_env(self):
-        # Old env_prefixed stripped the prefix entirely when env was empty.
-        assert describe(Command(["claude"], env={})) == describe(["claude"])
-
-
-class TestToArgv:
-    """``to_argv`` decides shell-vs-no-shell per node; this guards that split."""
-
-    def test_bare_argv_runs_directly_no_shell(self):
-        # A bare argv is returned as-is — no sh hop, no quoting round-trip, so no
-        # injection surface for the ~30 git sites that pass list[str].
-        assert to_argv(["git", "status"]) == ["git", "status"]
-
-    def test_bare_argv_replace_is_noop(self):
-        # exec/run are identical for a bare argv — it already replaces directly.
-        assert to_argv(["claude"], replace_process=True) == ["claude"]
-
-    def test_command_wraps_in_sh_c(self):
-        # A Command carries shell syntax (the env prefix), so it goes through sh.
-        assert to_argv(Command(["claude"], env={"X": "1"})) == [
-            "sh",
-            "-c",
-            "X=1 claude",
-        ]
-
-    def test_command_replace_prefixes_exec(self):
-        # replace_process prefixes ``exec`` so the wrapping sh replaces itself.
-        assert to_argv(Command(["claude"]), replace_process=True) == [
-            "sh",
-            "-c",
-            "exec claude",
-        ]
-
-    def test_pipeline_replace_prefixes_exec(self):
-        expr = Pipeline(
-            [
-                Command(["mael", "task", "prompt", "t1", "--project", "p"]),
-                Command(
-                    ["claude", "--permission-mode", "plan"], env={"MAEL_TASK_ID": "t1"}
-                ),
-            ]
-        )
-        assert to_argv(expr, replace_process=True) == [
-            "sh",
-            "-c",
-            "exec mael task prompt t1 --project p "
-            "| MAEL_TASK_ID=t1 claude --permission-mode plan",
-        ]
 
 
 class TestRunCmdEnv:
@@ -137,9 +26,11 @@ class TestRunCmdEnv:
         """A provided env dict is merged over os.environ, not used wholesale."""
         monkeypatch.setenv("MAEL_PRESERVED", "from_parent")
         result = run_cmd(
-            ["sh", "-c", "echo $MAEL_PRESERVED $MAEL_EXTRA"],
+            with_env(
+                Command(["sh", "-c", "echo $MAEL_PRESERVED $MAEL_EXTRA"]),
+                {"MAEL_EXTRA": "added"},
+            ),
             quiet=True,
-            env={"MAEL_EXTRA": "added"},
         )
         # Parent var survives the merge, and the override is applied.
         assert result.stdout.strip() == "from_parent added"
@@ -151,7 +42,7 @@ class TestRunCmdEnv:
         way a captured one is.
         """
         with pytest.raises(subprocess.TimeoutExpired):
-            run_cmd(["sleep", "5"], quiet=True, timeout=0.1)
+            run_cmd(Command(["sleep", "5"]), quiet=True, timeout=0.1)
 
     def test_echo_precedes_a_streamed_command_output(self):
         """The `$ cmd` line must land before the output it describes.
@@ -166,8 +57,9 @@ class TestRunCmdEnv:
             [
                 sys.executable,
                 "-c",
-                "from mael_common.shell import run_cmd;"
-                "run_cmd(['echo', 'child-output'], stream=True)",
+                "from mael_common.shell.run import run_cmd;"
+                "from mael_common.shell.command import Command;"
+                "run_cmd(Command(['echo', 'child-output']), stream=True)",
             ],
             capture_output=True,
             text=True,
@@ -179,10 +71,7 @@ class TestRunCmdEnv:
     def test_env_none_uses_inherited_environment(self, monkeypatch):
         """With env=None the child inherits the parent environment unchanged."""
         monkeypatch.setenv("MAEL_PRESERVED", "inherited")
-        result = run_cmd(
-            ["sh", "-c", "echo $MAEL_PRESERVED"],
-            quiet=True,
-        )
+        result = run_cmd(Command(["sh", "-c", "echo $MAEL_PRESERVED"]), quiet=True)
         assert result.stdout.strip() == "inherited"
 
 
@@ -198,7 +87,9 @@ class TestRunCmdAsync:
 
     def test_it_returns_a_completed_process_like_run_cmd(self):
         result = asyncio.run(
-            run_cmd_async(["sh", "-c", "printf out; printf err >&2"], quiet=True)
+            run_cmd_async(
+                Command(["sh", "-c", "printf out; printf err >&2"]), quiet=True
+            )
         )
         assert result.stdout == "out"
         assert result.stderr == "err"
@@ -208,19 +99,19 @@ class TestRunCmdAsync:
         """``check=True`` is the default on both, so a converted caller keeps
         the error handling it already had."""
         with pytest.raises(subprocess.CalledProcessError):
-            asyncio.run(run_cmd_async(["false"], quiet=True))
+            asyncio.run(run_cmd_async(Command(["false"]), quiet=True))
 
     def test_check_false_returns_the_failure_instead_of_raising(self):
         """A server has no script to abort, so it reads the code instead."""
         result = asyncio.run(
-            run_cmd_async(["sh", "-c", "exit 3"], quiet=True, check=False)
+            run_cmd_async(Command(["sh", "-c", "exit 3"]), quiet=True, check=False)
         )
         assert result.returncode == 3
 
     def test_it_captures_both_streams(self):
         result = asyncio.run(
             run_cmd_async(
-                ["sh", "-c", "printf out; printf err >&2; exit 3"],
+                Command(["sh", "-c", "printf out; printf err >&2; exit 3"]),
                 quiet=True,
                 check=False,
             )
@@ -232,7 +123,7 @@ class TestRunCmdAsync:
         replace its invalid bytes. stderr stays text, for the error message."""
         result = asyncio.run(
             run_cmd_async(
-                ["sh", "-c", r"printf '\211PNG\000\377'; printf err >&2"],
+                Command(["sh", "-c", r"printf '\211PNG\000\377'; printf err >&2"]),
                 quiet=True,
                 text=False,
             )
@@ -242,26 +133,30 @@ class TestRunCmdAsync:
     def test_a_raw_string_goes_through_a_shell(self):
         """``RawShell`` is the one way a raw string reaches the chokepoint, so
         a grep for it finds every place user text is executed."""
-        result = asyncio.run(run_cmd_async(RawShell("echo a | tr a b"), quiet=True))
+        result = asyncio.run(
+            run_cmd_async(Command(RawShell("echo a | tr a b")), quiet=True)
+        )
         assert result.stdout.strip() == "b"
 
     def test_a_bare_argv_takes_no_shell(self):
-        """The ShellExpr guarantee holds on the async path: no shell, so a
-        metacharacter in an argument is data, not syntax."""
-        result = asyncio.run(run_cmd_async(["echo", "a; whoami"], quiet=True))
+        """No shell on the async path either, so a metacharacter in an
+        argument is data, not syntax."""
+        result = asyncio.run(run_cmd_async(Command(["echo", "a; whoami"]), quiet=True))
         assert result.stdout.strip() == "a; whoami"
         assert result.args == ["echo", "a; whoami"]
 
     def test_it_runs_in_the_given_directory(self, tmp_path):
         (tmp_path / "marker.txt").write_text("x")
-        result = asyncio.run(run_cmd_async(["ls"], cwd=tmp_path, quiet=True))
+        result = asyncio.run(run_cmd_async(Command(["ls"], cwd=tmp_path), quiet=True))
         assert "marker.txt" in result.stdout
 
     def test_a_timeout_kills_the_whole_process_group(self):
         """A pipeline's children must die with it, or they hold the worktree."""
         with pytest.raises(subprocess.TimeoutExpired):
             asyncio.run(
-                run_cmd_async(RawShell("sleep 30 | cat"), quiet=True, timeout=0.3)
+                run_cmd_async(
+                    Command(RawShell("sleep 30 | cat")), quiet=True, timeout=0.3
+                )
             )
 
     def test_a_cancelled_run_kills_its_child(self, tmp_path):
@@ -271,7 +166,8 @@ class TestRunCmdAsync:
         async def scenario():
             run = asyncio.create_task(
                 run_cmd_async(
-                    RawShell(f"echo $$ > {pidfile}; exec sleep 30"), quiet=True
+                    Command(RawShell(f"echo $$ > {pidfile}; exec sleep 30")),
+                    quiet=True,
                 )
             )
             while not pidfile.exists() or not pidfile.read_text().strip():
@@ -296,7 +192,7 @@ class TestRunCmdAsync:
                     await asyncio.sleep(0.01)
 
             ticker = asyncio.create_task(tick())
-            await run_cmd_async(["sh", "-c", "sleep 0.2"], quiet=True)
+            await run_cmd_async(Command(["sh", "-c", "sleep 0.2"]), quiet=True)
             ticker.cancel()
 
         asyncio.run(scenario())
@@ -313,42 +209,51 @@ class TestAuditPrecedesEcho:
 
     def _order(self, monkeypatch):
         order = []
-        monkeypatch.setattr(shell, "_audit", lambda cmd, cwd: order.append("audit"))
+        monkeypatch.setattr(shell, "_audit", lambda cmd: order.append("audit"))
         monkeypatch.setattr(shell, "_echo", lambda cmd: order.append("echo"))
         return order
 
     def test_run_cmd_audits_first(self, monkeypatch):
         order = self._order(monkeypatch)
-        run_cmd(["true"])
+        run_cmd(Command(["true"]))
         assert order == ["audit", "echo"]
 
     def test_run_cmd_async_audits_first(self, monkeypatch):
         order = self._order(monkeypatch)
-        asyncio.run(run_cmd_async(["true"]))
+        asyncio.run(run_cmd_async(Command(["true"])))
         assert order == ["audit", "echo"]
 
-    def test_exec_cmd_audits_first(self, monkeypatch):
-        """``exec_cmd`` never returns, so the exec is stubbed to end the call."""
+    def test_replace_process_audits_first(self, monkeypatch):
+        """``replace_process`` never returns, so the exec is stubbed to end the call."""
         order = self._order(monkeypatch)
         monkeypatch.setattr(
-            shell.os, "execvp", lambda *a: (_ for _ in ()).throw(_ExecCalled())
+            shell.os, "execvpe", lambda *a: (_ for _ in ()).throw(_ExecCalled())
         )
         with pytest.raises(_ExecCalled):
-            exec_cmd(["true"])
+            replace_process(Command(["true"]))
         assert order == ["audit", "echo"]
+
+    def test_the_audit_line_holds_no_env_value(self, caplog):
+        cmd = with_secrets(
+            with_env(Command(["true"]), {"PLAIN": "v4lue"}), {"TOKEN": "s3cret"}
+        )
+        with caplog.at_level("INFO", logger="mael_common.shell"):
+            run_cmd(cmd, quiet=True)
+
+        assert "PLAIN=*** TOKEN=*** true" in caplog.text
+        assert "v4lue" not in caplog.text
+        assert "s3cret" not in caplog.text
 
 
 class _ExecCalled(Exception):
     """Stands in for the exec that would replace this process."""
 
 
-def _run_with_process_of(cmd: Command) -> str:
-    argv, cwd, env = shell.process_of(cmd)
-    return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True).stdout
+_PRINT_ENV = Command(["sh", "-c", 'pwd; echo "$KEPT"; echo "${INHERITED-unset}"'])
 
 
-class TestCommandFolderAndWholeEnv:
-    """A ``Command`` carries its folder, and an :class:`Exact` env is the whole env."""
+class TestCommandFolderAndEnv:
+    """Each executor gives the process the folder and the resolved env of the Command."""
 
     @pytest.mark.parametrize(
         "start",
@@ -358,88 +263,85 @@ class TestCommandFolderAndWholeEnv:
                 lambda cmd: asyncio.run(run_cmd_async(cmd, quiet=True)).stdout,
                 id="run_cmd_async",
             ),
-            pytest.param(_run_with_process_of, id="process_of"),
+            pytest.param(
+                lambda cmd: spawn(cmd, stdout=subprocess.PIPE, text=True).communicate()[
+                    0
+                ],
+                id="spawn",
+            ),
         ],
     )
-    def test_the_process_gets_the_folder_and_only_the_exact_env(
+    def test_the_process_gets_the_folder_and_only_the_whole_env(
         self, start, tmp_path, monkeypatch
     ):
         monkeypatch.setenv("INHERITED", "leak")
         cmd = Command(
-            ["sh", "-c", 'pwd; echo "$KEPT"; echo "${INHERITED-unset}"'],
-            env=Exact({"KEPT": "kept"}),
-            cwd=tmp_path,
+            _PRINT_ENV.run, cwd=tmp_path, env=Env(inherit=False, set={"KEPT": "kept"})
         )
 
         assert start(cmd).split("\n") == [str(tmp_path), "kept", "unset", ""]
 
-    def test_an_async_overlay_keeps_the_inherited_env(self, monkeypatch):
-        monkeypatch.setenv("MAEL_PRESERVED", "from_parent")
-        ran = asyncio.run(
-            run_cmd_async(
-                ["sh", "-c", "echo $MAEL_PRESERVED $MAEL_EXTRA"],
-                quiet=True,
-                env={"MAEL_EXTRA": "added"},
-            )
+    def test_replace_process_gives_the_whole_env_to_execve(self, tmp_path):
+        """A real exec, in a child: the child replaces itself and prints."""
+        script = (
+            "from pathlib import Path;"
+            "from mael_common.shell.command import Command;"
+            "from mael_common.shell.env import Env;"
+            "from mael_common.shell.run import replace_process;"
+            "replace_process(Command(['sh', '-c', 'pwd; echo \"$KEPT\"; "
+            'echo "${INHERITED-unset}"\'], cwd=Path(%r), '
+            "env=Env(inherit=False, set={'KEPT': 'kept'})), quiet=True)"
+        ) % str(tmp_path)
+        out = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "INHERITED": "leak"},
+        ).stdout
+
+        assert out.split("\n") == [str(tmp_path), "kept", "unset", ""]
+
+    def test_run_cmd_stdin_devnull_closes_the_child_stdin(self):
+        result = run_cmd(
+            Command(["cat"]), quiet=True, stdin=subprocess.DEVNULL, timeout=5
         )
 
-        assert ran.stdout.strip() == "from_parent added"
+        assert result.stdout == ""
 
-    def test_an_exact_env_is_not_in_the_text(self):
-        cmd = Command(["tool", "a b"], env=Exact({"TOKEN": "s3cret"}))
 
-        assert to_argv(cmd) == ["tool", "a b"]
-        assert "s3cret" not in describe(cmd)
-        assert "s3cret" not in repr(cmd)
+class TestSpawn:
+    """``spawn`` and ``spawn_async`` start the child in its own session."""
 
-    @pytest.mark.parametrize(
-        ("cmd", "env", "expected_env"),
-        [
-            pytest.param(
-                Command(["tool"], env=Exact({"A": "1"})), None, {"A": "1"}, id="exact"
-            ),
-            pytest.param(
-                ["tool"], {"A": "1"}, {"INHERITED": "kept", "A": "1"}, id="overlay"
-            ),
-        ],
-    )
-    def test_exec_cmd_gives_the_env(
-        self, cmd, env, expected_env, monkeypatch, tmp_path
-    ):
-        seen = {}
+    def test_spawn_child_leads_its_own_session_and_its_pipes_work(self):
+        proc = spawn(
+            Command(["cat"]),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        sid = os.getsid(proc.pid)  # cat blocks on its stdin, so it is alive
+        out, _ = proc.communicate("piped\n", timeout=5)
 
-        def execvpe(file, argv, env):
-            seen.update(file=file, argv=argv, env=env, cwd=os.getcwd())
-            raise _ExecCalled
+        assert sid == proc.pid
+        assert out == "piped\n"
 
-        monkeypatch.setattr(shell.os, "environ", {"INHERITED": "kept"})
-        monkeypatch.chdir(tmp_path.parent)
-        monkeypatch.setattr(shell.os, "execvpe", execvpe)
-        with pytest.raises(_ExecCalled):
-            exec_cmd(cmd, cwd=tmp_path, env=env, quiet=True)
+    def test_spawn_async_child_leads_its_own_session_with_a_line_limit(self):
+        async def scenario():
+            proc = await spawn_async(
+                Command(["sh", "-c", "read x; printf '%0100d'"]),
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                limit=10,
+            )
+            assert proc.stdin is not None and proc.stdout is not None
+            sid = os.getsid(proc.pid)  # the child blocks on read, so it is alive
+            proc.stdin.write(b"go\n")
+            proc.stdin.close()
+            with pytest.raises(ValueError):
+                await proc.stdout.readline()
+            await proc.wait()
+            return proc.pid, sid
 
-        assert seen == {
-            "file": "tool",
-            "argv": ["tool"],
-            "env": expected_env,
-            "cwd": str(tmp_path),
-        }
-
-    def test_a_second_folder_is_refused(self, tmp_path):
-        with pytest.raises(ValueError):
-            run_cmd(Command(["true"], cwd=tmp_path), cwd=tmp_path, quiet=True)
-
-    def test_an_env_over_an_exact_env_is_refused(self):
-        with pytest.raises(ValueError):
-            run_cmd(Command(["true"], env=Exact({})), env={"X": "1"}, quiet=True)
-
-    @pytest.mark.parametrize(
-        "stage",
-        [
-            pytest.param(Command(["b"], env=Exact({})), id="whole-env"),
-            pytest.param(Command(["b"], cwd=Path("/x")), id="folder"),
-        ],
-    )
-    def test_a_pipeline_stage_cannot_have_its_own_folder_or_whole_env(self, stage):
-        with pytest.raises(ValueError):
-            Pipeline([Command(["a"]), stage])
+        pid, sid = asyncio.run(scenario())
+        assert sid == pid
