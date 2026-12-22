@@ -10,7 +10,8 @@ from collections import deque
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from mael_common.shell import kill_process_group
+from mael_common.shell.command import Command
+from mael_common.shell.run import kill_process_group, spawn_async
 
 #: The lines of tangier's stderr an error keeps.
 STDERR_TAIL = 5
@@ -36,17 +37,11 @@ async def watch_gates() -> AsyncGenerator[dict[str, Any]]:
             its stderr is in the message.
     """
     try:
-        proc = await asyncio.create_subprocess_exec(
-            "tangier",
-            "gate",
-            "status",
-            "--watch",
-            "--json",
-            "--all",
+        proc = await spawn_async(
+            Command(["tangier", "gate", "status", "--watch", "--json", "--all"]),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            start_new_session=True,
             limit=LINE_LIMIT,
         )
     except FileNotFoundError as e:

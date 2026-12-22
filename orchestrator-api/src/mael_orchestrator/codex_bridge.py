@@ -8,10 +8,13 @@ import logging
 import os
 import re
 import struct
+import subprocess
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from mael_common.shell.command import Command, describe
+from mael_common.shell.run import run_cmd_async, spawn_async
 from mael_orchestrator import __version__
 
 MINIMUM_CODEX_VERSION = (0, 154, 0)
@@ -153,10 +156,8 @@ class CodexBridge:
 
     async def _start_proxy(self) -> None:
         try:
-            process = await asyncio.create_subprocess_exec(
-                self.executable,
-                "app-server",
-                "proxy",
+            process = await spawn_async(
+                Command([self.executable, "app-server", "proxy"]),
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
@@ -209,7 +210,7 @@ class CodexBridge:
     async def _check_daemon_version(self, cli_version: str) -> None:
         result = await self._run("app-server", "daemon", "version")
         if result.returncode != 0:
-            detail = result.stderr.decode().strip() or "Codex daemon version failed."
+            detail = result.stderr.strip() or "Codex daemon version failed."
             raise CodexUnavailable(detail)
         try:
             versions = json.loads(result.stdout)
@@ -227,9 +228,9 @@ class CodexBridge:
     async def _check_cli(self) -> str:
         result = await self._run("--version")
         if result.returncode != 0:
-            detail = result.stderr.decode().strip() or "Codex CLI version failed."
+            detail = result.stderr.strip() or "Codex CLI version failed."
             raise CodexUnavailable(detail)
-        version_text = result.stdout.decode().strip()
+        version_text = result.stdout.strip()
         match = _STABLE_VERSION.fullmatch(version_text)
         if match is None:
             raise CodexIncompatible(
@@ -246,34 +247,23 @@ class CodexBridge:
     async def _start_daemon(self) -> None:
         result = await self._run("app-server", "daemon", "start")
         if result.returncode != 0:
-            detail = (
-                result.stderr.decode().strip()
-                or "Codex app-server daemon start failed."
-            )
+            detail = result.stderr.strip() or "Codex app-server daemon start failed."
             raise CodexUnavailable(detail)
 
-    async def _run(self, *args: str) -> "_CompletedProcess":
+    async def _run(self, *args: str) -> subprocess.CompletedProcess:
+        command = Command([self.executable, *args])
         try:
-            process = await asyncio.create_subprocess_exec(
-                self.executable,
-                *args,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            return await run_cmd_async(
+                command, quiet=True, check=False, timeout=self.command_timeout
             )
         except FileNotFoundError as error:
             raise CodexUnavailable(
                 f"Codex CLI is not available at {self.executable!r}."
             ) from error
-        try:
-            stdout, stderr = await asyncio.wait_for(
-                process.communicate(), timeout=self.command_timeout
-            )
-        except TimeoutError as error:
-            process.kill()
-            await process.wait()
-            command = " ".join((self.executable, *args))
-            raise CodexUnavailable(f"Timed out running `{command}`.") from error
-        return _CompletedProcess(process.returncode or 0, stdout, stderr)
+        except subprocess.TimeoutExpired as error:
+            raise CodexUnavailable(
+                f"Timed out running `{describe(command)}`."
+            ) from error
 
     async def _write(self, message: dict[str, Any]) -> None:
         payload = json.dumps(message, separators=(",", ":")).encode()
@@ -469,10 +459,3 @@ class CodexBridge:
             self._stderr.extend(chunk)
             if len(self._stderr) > 16384:
                 del self._stderr[:-16384]
-
-
-@dataclass(frozen=True)
-class _CompletedProcess:
-    returncode: int
-    stdout: bytes
-    stderr: bytes

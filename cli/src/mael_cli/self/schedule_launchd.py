@@ -14,7 +14,9 @@ only — never from setup, which must stay non-interactive.
 """
 
 import platform
-import subprocess
+
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 
 
 def _has_repeating_wake() -> bool:
@@ -24,7 +26,7 @@ def _has_repeating_wake() -> bool:
     section lists transient one-off system alarms we did not set, which would
     otherwise look like ours.
     """
-    result = subprocess.run(["pmset", "-g", "sched"], capture_output=True, text=True)
+    result = run_cmd(Command(["pmset", "-g", "sched"]), quiet=True, check=False)
     if result.returncode != 0:
         return False
     in_repeating = False
@@ -59,7 +61,9 @@ def clear_leftover_wake() -> list[str]:
     """
     if platform.system() != "Darwin" or not _has_repeating_wake():
         return []
-    result = subprocess.run(["sudo", "pmset", "repeat", "cancel"])
+    result = run_cmd(
+        Command(["sudo", "pmset", "repeat", "cancel"]), stream=True, check=False
+    )
     if result.returncode != 0:
         return [
             "Schedule wake: found a repeating pmset wake but could not clear it. "

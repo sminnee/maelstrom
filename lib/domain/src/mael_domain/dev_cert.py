@@ -3,7 +3,8 @@
 import subprocess
 from pathlib import Path
 
-from mael_common.shell import run_cmd
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_common.util import get_maelstrom_dir, harden_path
 
 from . import context
@@ -54,7 +55,7 @@ def ensure_dev_cert(host: str) -> tuple[Path, Path]:
         host,
     ]
     try:
-        run_cmd(argv, quiet=True, timeout=_ISSUE_TIMEOUT_SECS)
+        run_cmd(Command(argv), quiet=True, timeout=_ISSUE_TIMEOUT_SECS)
     except subprocess.TimeoutExpired as e:
         raise DevCertError(
             f"tailscale cert {host} did not finish in {_ISSUE_TIMEOUT_SECS}s. "

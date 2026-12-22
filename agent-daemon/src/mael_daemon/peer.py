@@ -20,6 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
+
 log = logging.getLogger(__name__)
 
 #: How many processes the ancestry holds, the caller first.
@@ -152,7 +155,7 @@ def _cwd(pid: int) -> str | None:
 
 def _run(argv: list[str]) -> str | None:
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=2)
+        done = run_cmd(Command(argv), quiet=True, check=False, timeout=2)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None

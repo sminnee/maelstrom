@@ -10,7 +10,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .shell import run_cmd_async
+from .shell.command import Command
+from .shell.run import run_cmd_async
 
 # ``mael`` launches ``claude --session-id <uuid>``, and continues an existing
 # session with ``claude --resume <uuid>``; recover that uuid from either.
@@ -82,7 +83,7 @@ async def list_claude_processes() -> list[ProcessInfo]:
         ["pgrep", "-f", "--", "--permission-prompt-tool stdio"],
     ):
         try:
-            result = await run_cmd_async(argv, quiet=True, check=False)
+            result = await run_cmd_async(Command(argv), quiet=True, check=False)
         except (OSError, ValueError) as exc:
             raise ProcessTableUnavailable(f"pgrep failed: {exc}") from exc
         if result.returncode not in (0, 1):
@@ -98,7 +99,7 @@ async def list_claude_processes() -> list[ProcessInfo]:
         return []
     args = ["ps", "-ww", "-o", "pid=,pgid=,command=", "-p", ",".join(map(str, pids))]
     try:
-        result = await run_cmd_async(args, quiet=True, check=False)
+        result = await run_cmd_async(Command(args), quiet=True, check=False)
     except (OSError, ValueError) as exc:
         raise ProcessTableUnavailable(f"ps failed: {exc}") from exc
     if result.returncode not in (0, 1):
@@ -139,7 +140,9 @@ async def command_of(pid: int) -> str | None:
     """
     try:
         result = await run_cmd_async(
-            ["ps", "-ww", "-o", "command=", "-p", str(pid)], quiet=True, check=False
+            Command(["ps", "-ww", "-o", "command=", "-p", str(pid)]),
+            quiet=True,
+            check=False,
         )
     except (OSError, ValueError):
         return None
@@ -156,7 +159,7 @@ async def cwds_for_pids(pids: list[int]) -> dict[int, Path]:
     """
     args = ["lsof", "-a", "-d", "cwd", "-p", ",".join(str(p) for p in pids), "-F", "pn"]
     try:
-        result = await run_cmd_async(args, quiet=True, check=False)
+        result = await run_cmd_async(Command(args), quiet=True, check=False)
     except (OSError, ValueError):
         return {}
     cwds: dict[int, Path] = {}

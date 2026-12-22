@@ -51,7 +51,9 @@ class TestProcessTable:
     ):
         calls: list[list[str]] = []
 
-        async def fake_run(cmd, **kwargs):
+        async def fake_run(command, **kwargs):
+
+            cmd = command.argv
             calls.append(list(cmd))
             if cmd[0] == "pgrep" and cmd[1] == "-x":
                 return subprocess.CompletedProcess(cmd, 0, stdout="101\n", stderr="")
@@ -105,7 +107,9 @@ class TestProcessTable:
         with pytest.raises(process_table.ProcessTableUnavailable):
             asyncio.run(process_table.list_claude_processes())
 
-        async def ps_refused(cmd, **kw):
+        async def ps_refused(command, **kw):
+
+            cmd = command.argv
             if cmd[0] == "pgrep":
                 return subprocess.CompletedProcess(cmd, 0, stdout="101\n", stderr="")
             raise OSError("operation not permitted: ps")
@@ -115,7 +119,8 @@ class TestProcessTable:
             asyncio.run(process_table.list_claude_processes())
 
     def test_ps_exit_1_means_some_pids_have_gone_not_a_closed_table(self, monkeypatch):
-        async def some_gone(cmd, **kw):
+        async def some_gone(command, **kw):
+            cmd = command.argv
             if cmd[0] == "pgrep":
                 return subprocess.CompletedProcess(
                     cmd, 0, stdout="101\n202\n", stderr=""
@@ -131,7 +136,8 @@ class TestProcessTable:
 
 
 def test_cwds_for_pids_pairs_each_pid_with_its_cwd(monkeypatch):
-    async def lsof(cmd, **kw):
+    async def lsof(command, **kw):
+        cmd = command.argv
         return subprocess.CompletedProcess(
             cmd, 1, stdout="p101\nn/w/alpha\np202\np303\nn/w/bravo\n", stderr=""
         )
@@ -147,7 +153,9 @@ def test_cwds_for_pids_pairs_each_pid_with_its_cwd(monkeypatch):
 def test_command_of_reads_one_process_at_full_width(monkeypatch):
     calls = []
 
-    async def ps(cmd, **kw):
+    async def ps(command, **kw):
+
+        cmd = command.argv
         calls.append(list(cmd))
         return subprocess.CompletedProcess(
             cmd, 0, stdout="/opt/homebrew/bin/claude --resume x\n", stderr=""
@@ -161,13 +169,14 @@ def test_command_of_reads_one_process_at_full_width(monkeypatch):
 
 
 def test_command_of_a_gone_pid_or_a_missing_ps_is_none(monkeypatch):
-    async def gone(cmd, **kw):
+    async def gone(command, **kw):
+        cmd = command.argv
         return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
 
     monkeypatch.setattr(process_table, "run_cmd_async", gone)
     assert asyncio.run(process_table.command_of(42)) is None
 
-    async def missing(cmd, **kw):
+    async def missing(command, **kw):
         raise OSError("ps not found")
 
     monkeypatch.setattr(process_table, "run_cmd_async", missing)
@@ -175,7 +184,8 @@ def test_command_of_a_gone_pid_or_a_missing_ps_is_none(monkeypatch):
 
 
 def test_a_pgrep_line_that_is_not_a_pid_is_skipped(monkeypatch):
-    async def run(cmd, **kw):
+    async def run(command, **kw):
+        cmd = command.argv
         if cmd[0] == "pgrep":
             return subprocess.CompletedProcess(
                 cmd, 0, stdout="garbage\n42\n", stderr=""

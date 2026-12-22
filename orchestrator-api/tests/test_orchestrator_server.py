@@ -17367,7 +17367,7 @@ def test_a_gate_watch_job_end_ends_the_running_queue_build(store):
     watch = ScriptedGateWatch()
     started = (Path(__file__).parent / "fixtures" / "gate-run-started.txt").read_text()
 
-    async def tangier(argv, cwd, env):
+    async def tangier(cmd):
         return 3, started
 
     harness = Harness(
