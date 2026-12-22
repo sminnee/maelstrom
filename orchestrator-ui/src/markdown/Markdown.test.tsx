@@ -374,3 +374,48 @@ describe('a mael: link in a message', () => {
     expect(screen.queryByTestId('link-card')).not.toBeInTheDocument();
   });
 });
+
+describe('a link resolver', () => {
+  const source = 'Read [the guide](guide.md).';
+
+  it('renders each link where it goes, and opens it in place of following it on a click', async () => {
+    const user = userEvent.setup();
+    const opened: string[] = [];
+    render(
+      <Markdown
+        source={source}
+        resolveLink={(href) => ({ href: `/resolved/${href}`, onOpen: () => opened.push(href) })}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'the guide' });
+    expect(link).toHaveAttribute('href', '/resolved/guide.md');
+
+    await user.click(link);
+
+    expect(opened).toEqual(['guide.md']);
+  });
+
+  it('follows the link, and opens nothing, on a modified click', async () => {
+    const user = userEvent.setup();
+    const opened: string[] = [];
+    render(
+      <Markdown
+        source={source}
+        resolveLink={(href) => ({ href, onOpen: () => opened.push(href) })}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'the guide' });
+    // jsdom does not navigate: the test stops the click before it tries.
+    link.addEventListener('click', (event) => event.preventDefault());
+
+    await user.keyboard('{Meta>}');
+    await user.click(link);
+
+    expect(opened).toEqual([]);
+  });
+
+  it('opens an external target in a new browser tab', () => {
+    render(<Markdown source={source} resolveLink={(href) => ({ href, external: true })} />);
+    expect(screen.getByRole('link', { name: 'the guide' })).toHaveAttribute('target', '_blank');
+  });
+});

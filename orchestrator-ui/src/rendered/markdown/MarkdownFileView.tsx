@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from 'react';
 import { Markdown, type ResolveSrc } from '../../markdown/Markdown';
+import { resolveRepoPath } from '../../markdown/repoPath';
 import type { DiffRowKind } from '../../ui/diffSign';
 import type { Diffed } from '../gherkin/diffFeature';
 import type { RenderedProps, Side } from '../plugin';
@@ -8,9 +9,6 @@ import { diffBlocks, markdownDefinitions } from './blocks';
 
 /** An ATX heading, or a setext one: a line underlined with `=` or `-`. */
 const HEADING = /^ {0,3}#{1,6}(\s|$)|\n {0,3}(=+|-+)[ \t]*$/;
-
-/** A ref with a scheme, a protocol-relative or rooted path, or a fragment. */
-const NOT_RELATIVE = /^([a-z][a-z0-9+.-]*:|\/|#)/i;
 
 /**
  * A markdown file as a document. Whole file and Changes only draw it block by
@@ -131,23 +129,7 @@ function resolver(
   sideUrl: (path: string, side: Side) => string,
 ): ResolveSrc {
   return (ref) => {
-    if (NOT_RELATIVE.test(ref)) return ref;
-    const parts = path.split('/').slice(0, -1);
-    for (const part of ref.split(/[?#]/, 1)[0]!.split('/')) {
-      if (part === '..') {
-        if (parts.length === 0) return ref;
-        parts.pop();
-      } else if (part && part !== '.') parts.push(decoded(part));
-    }
-    return sideUrl(parts.join('/'), side);
+    const target = resolveRepoPath(path, ref);
+    return target ? sideUrl(target.path, side) : ref;
   };
-}
-
-/** A path segment with its percent escapes undone; a malformed escape stays. */
-function decoded(part: string): string {
-  try {
-    return decodeURIComponent(part);
-  } catch {
-    return part;
-  }
 }
