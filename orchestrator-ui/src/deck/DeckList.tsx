@@ -1,3 +1,4 @@
+import { ProjectMenu } from '../projects/ProjectMenu';
 import { useWorld } from '../api/useWorld';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { showsProject } from '../selectors/filters';
@@ -92,12 +93,16 @@ export function DeckList() {
             if (laneRows.length === 0) return null;
             return (
               <section key={lane.id} aria-label={lane.label} data-lane={lane.id}>
-                <h3 className={styles.laneHead}>
-                  <LaneTick colour={lane.colour} />
-                  <span className="truncate">{lane.label}</span>
-                  <ProjectWarningMark warnings={lane.warnings} />
-                  <span className={styles.count}>{laneRows.length}</span>
-                </h3>
+                {/* The menu is beside the heading, not in it: its items are not the heading's name. */}
+                <div className={styles.laneHead}>
+                  <h3 className={styles.laneTitle}>
+                    <LaneTick colour={lane.colour} />
+                    <span className="truncate">{lane.label}</span>
+                    <ProjectWarningMark warnings={lane.warnings} />
+                    <span className={styles.count}>{laneRows.length}</span>
+                  </h3>
+                  {lane.id && <ProjectMenu project={lane.id} />}
+                </div>
                 {/* A row under a subheading does not name its project: the subheading does. */}
                 {laneRows.map((node) => row(node, false))}
               </section>

@@ -59,7 +59,15 @@ function gateJob(
 }
 
 function project(id: string, hasLinear = false, taskSkills: Project['taskSkills'] = []): Project {
-  return { id, name: id, hasLinear, warnings: [], taskSkills };
+  return {
+    id,
+    name: id,
+    hasLinear,
+    warnings: [],
+    taskSkills,
+    repoUrl: `https://github.com/example/${id}`,
+    links: [{ label: 'Live', url: `https://${id}.example.com` }],
+  };
 }
 
 function worktree(

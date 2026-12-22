@@ -4,12 +4,15 @@ import { useWorld } from '../api/useWorld';
 import type { ProjectTab } from '../nav/location';
 import { useNewWork, useProjectDetail } from '../nav/useOverlays';
 import type { ProjectId } from '../protocol/ids';
-import { hasUserTasks, listProjects, projectPaths } from '../selectors/projects';
+import { hasUserTasks, listProjects, projectLinks, projectPaths } from '../selectors/projects';
+import { docsTab } from '../selectors/tabs';
+import { useOpenPanelTab } from '../shell/useOpenPanelTab';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import { Dialog, DialogFooter, DialogHeader } from '../ui/Dialog';
 import { SecretsTab } from '../secrets/SecretsTab';
 import { WorktreeTable } from '../worktrees/WorktreeTable';
+import { ProjectLinks } from './ProjectMenu';
 import { useSetUpProject } from './useSetUpProject';
 import styles from './ProjectDetail.module.css';
 
@@ -35,6 +38,7 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
     [world, projectId],
   );
   const paths = useMemo(() => projectPaths(world, projectId, home), [world, projectId, home]);
+  const openPanelTab = useOpenPanelTab();
   const firstTask = useMemo(() => !hasUserTasks(world, projectId), [world, projectId]);
 
   if (!row) {
@@ -97,6 +101,20 @@ export function ProjectDetail({ projectId }: { projectId: ProjectId }) {
             <dt className={styles.term}>linear</dt>
             <dd className={row.hasLinear ? undefined : styles.faint}>
               {row.hasLinear ? 'Linear' : 'none'}
+            </dd>
+            <dt className={styles.term}>links</dt>
+            <dd>
+              {projectLinks(row).length > 0 ? (
+                <ProjectLinks project={row} className={styles.links} />
+              ) : (
+                <span className={styles.faint}>none</span>
+              )}
+            </dd>
+            <dt className={styles.term}>docs</dt>
+            <dd>
+              <AppButton variant="quiet" onClick={() => openPanelTab(docsTab(row.id))}>
+                Open docs
+              </AppButton>
             </dd>
           </dl>
         )}

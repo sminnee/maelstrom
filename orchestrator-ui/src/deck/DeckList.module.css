@@ -89,7 +89,16 @@
   color: var(--ink);
 }
 /* The lane's count ends the head. */
-.laneHead > .count {
+.laneTitle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+.laneTitle > .count {
   margin-left: auto;
   font-family: var(--font-ui);
   font-weight: 400;

@@ -1,4 +1,5 @@
 import { useGo, useLoc } from '../nav/useNav';
+import { ProjectMenu } from '../projects/ProjectMenu';
 import { onlyProject } from '../selectors/filters';
 import type { DeskLane } from './lanes';
 import styles from './LaneHead.module.css';
@@ -7,7 +8,8 @@ type LaneHeadLane = Pick<DeskLane, 'id' | 'label' | 'colour' | 'ink'>;
 
 /**
  * The project's name inside a block of its lane colour, in the lane's ink. A project's lane head
- * toggles the Project filter. A free agent's lane, id '', has no project and is not a button.
+ * toggles the Project filter, and the **Project menu** is beside it. A free agent's lane, id '',
+ * has no project: it is not a button and has no menu.
  */
 export function LaneHead({ lane }: { lane: LaneHeadLane }) {
   const look = { background: lane.colour, color: lane.ink };
@@ -18,7 +20,12 @@ export function LaneHead({ lane }: { lane: LaneHeadLane }) {
       </span>
     );
   }
-  return <LaneHeadButton lane={lane} look={look} />;
+  return (
+    <>
+      <LaneHeadButton lane={lane} look={look} />
+      <ProjectMenu project={lane.id} />
+    </>
+  );
 }
 
 function LaneHeadButton({ lane, look }: { lane: LaneHeadLane; look: React.CSSProperties }) {

@@ -1,4 +1,4 @@
-import type { Project } from '../protocol/entities';
+import type { Project, ProjectLink } from '../protocol/entities';
 import type { ProjectId } from '../protocol/ids';
 import { tildePath } from '../protocol/paths';
 import type { WorldView } from './world';
@@ -55,4 +55,12 @@ export function hasUserTasks(world: Pick<WorldView, 'tasks'>, projectId: Project
   return Object.values(world.tasks).some(
     (t) => t.project === projectId && t.command !== SETUP_COMMAND,
   );
+}
+
+/** A project's links: GitHub from its remote, then each **Project link** of `links:`. */
+export function projectLinks(project: Pick<Project, 'repoUrl' | 'links'>): ProjectLink[] {
+  return [
+    ...(project.repoUrl ? [{ label: 'GitHub', url: project.repoUrl }] : []),
+    ...project.links,
+  ];
 }

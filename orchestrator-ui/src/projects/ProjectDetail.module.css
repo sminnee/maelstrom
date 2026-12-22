@@ -71,3 +71,9 @@
   font-weight: 700;
   color: var(--ink);
 }
+/* A project's links, side by side. */
+.links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--u-2);
+}
