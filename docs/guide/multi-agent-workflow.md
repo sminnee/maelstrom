@@ -247,10 +247,8 @@ CLAUDE.md defines them:
    PR merges, and to `published` when the merge reaches `live`.
 8. Run `/watch-pr` to take CI (continuous integration) to green.
 
-`/code-review` reviews one branch. To apply the same rules to code that already exists, run
-`/review-codebase [path]`. It sweeps the code section by section, ranks the hotspots in one
-report, and makes a task for each row you choose. See
-[Reviewing existing code](planning.md#reviewing-existing-code).
+`/code-review` reviews one branch. Architectural debt goes to the project's tidy list: see
+[The tidy list](planning.md#the-tidy-list).
 
 When the work has a result you can see, the session also writes a **verification** at
 `.drafts/verification.md`. It says what the session checked, with screenshots and Playwright

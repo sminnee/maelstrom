@@ -1,6 +1,6 @@
 # Section reviewer prompt
 
-The `/review-codebase` skill gives this prompt to each section reviewer. The parent appends the
+The `/tidy` skill gives, in sweep mode, this prompt to each section reviewer. The parent appends the
 section name, its paths, and the paths of `code-review/review-guide.md` and
 `code-review/reviewer-prompt.md`.
 
@@ -15,7 +15,8 @@ the exact shape below.
 You can read files, list directories, and run read-only git commands such as `git log`,
 `git show`, and `git grep`.
 
-Read `review-guide.md` first. Then load the project context that the "Context to load" section of
+Read `review-guide.md` first. Then read `codebase-design`'s `SKILL.md`, `FUNCTIONAL-CORE.md`
+and `BIASES.md`, and the `language-style` guide of each language in your section. Then load the project context that the "Context to load" section of
 `reviewer-prompt.md` lists, for the languages in your section. These files are the standard. Use
 only that section of `reviewer-prompt.md`: its scope and output rules are for a branch review.
 
@@ -49,7 +50,8 @@ For each hotspot, give:
 
 - **Locations** — `path:line` for each place. Give the worst three when there are more, and the
   count.
-- **Guide rule** — the checklist name, in `review-guide.md`, of the rule that it breaks, verbatim.
+- **Guide rule** — the rule that it breaks, verbatim: a checklist name in `review-guide.md`, or a
+  rule of `codebase-design` or `language-style`.
 - **Consequence** — what it costs this codebase when it stays. Be concrete.
 - **Fix** — what resolves it.
 - **Effort** — `S`, `M` or `L`.

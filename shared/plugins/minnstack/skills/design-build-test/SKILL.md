@@ -18,7 +18,7 @@ A contract is the set of rules of one command or query. A rule is one clause: wh
    - An outer seam, such as a handler, an API route, a CLI command or a page, gets a test only for what it adds: that it passes the request on, and that it shows a refusal. Such a test cites no rule id. Name it for the seam.
    - Code below the primary seam gets tests of its own only when it is a query with a contract: a deep module that several commands call, such as a parser or a store.
    - Choose an ephemeral check when a regression test would cost more than it protects: a layout (browser screenshot), a script nothing else calls (run it), a migration that runs once and is then deleted. A migration that ships to users' installs gets a test.
-3. **Build the code.** When a contract change edits a feature file, edit the file first: add, change, or withdraw the rule. Run the existing suite as you go. It guards what already works.
+3. **Build the code.** Before you write code, read the `language-style` guide of each language you change, if that skill is available. When a contract change edits a feature file, edit the file first: add, change, or withdraw the rule. Run the existing suite as you go. It guards what already works.
 4. **Select the tests.** The contract changes select them.
    - Give each contract change a test at its primary seam, an ephemeral check, or a reason for neither.
    - Choose the cases of a rule by equivalence class: a representative case, then a boundary. Fields that the code maps one by one are not one class: give each field a case.
@@ -72,7 +72,7 @@ Prefer no test: reach first for a type or an assertion that makes the rule impos
 
 When a test catches real user behaviour such as a debounce or animation, wait for its signal rather than removing that behaviour.
 
-Production refactoring belongs in `/code-review`, not this loop. When a test or a check fails, own the failure as `collaboration` says.
+A refactor that the plan names is build work: do it first, as its own commit, with the suite green. Delete each tidy entry it fixes. Other production refactoring belongs in `/code-review`. When a test or a check fails, own the failure as `collaboration` says.
 
 ## Milestones
 

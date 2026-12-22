@@ -1897,7 +1897,7 @@ def build_prompt(
 
     The shape is ``/<command> <title>`` followed by a blank line and the task's
     content. ``command`` names a Claude skill/slash-command, so it is prefixed
-    with ``/`` to invoke it, and may carry arguments (``review-codebase lib/domain``). The
+    with ``/`` to invoke it, and may carry arguments (``tidy sweep lib/domain``). The
     leading ``/<command> `` is omitted when ``command`` is empty (a plain
     execute), except in plan mode, where the head is ``/planning <title>``.
     The trailing ``\\n\\n<content>`` is omitted when the task has no content.

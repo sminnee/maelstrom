@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split a repository into review sections for ``/review-codebase``.
+"""Split a repository into review sections for ``/tidy sweep``.
 
 Prints JSON: the units (one per package manifest), the sections of each unit,
 the files left out, and the reviewer and batch counts. Standard library only,

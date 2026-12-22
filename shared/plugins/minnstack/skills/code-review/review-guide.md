@@ -30,7 +30,8 @@ Scan this first, layer by layer, top down. Read the layer's section below only f
 hit.
 
 **Layer 1 — Specifications & subsystems** — essence captured? · responsibilities in the right
-subsystems? · implementation exposing mistakes in the plan?
+subsystems? · implementation exposing mistakes in the plan? · smallest diff over a simpler
+system · refactor beyond the change
 
 **Layer 2 — Architecture** — accidental complexity · a supporting tool the code is tolerating
 instead of redesigning · reimplemented helper · wrong layer · leaked abstraction · inconsistent
@@ -49,7 +50,8 @@ testing configuration · mocked integration test
 overbroad permissions · input trusted by origin · swallowed errors · data loss · unhandled
 partial failure · boundary cases · silent coercion at boundaries
 
-**Layer 5 — Coding standards** — project's `docs/review/coding-standards.md` · name and behaviour
+**Layer 5 — Coding standards** — the `language-style` guide of each changed language · project's
+`docs/review/coding-standards.md` and `docs/review/<language>.md` · name and behaviour
 disagree · vague identifiers · inconsistent vocabulary · metadata-only log entries ·
 user-visible change with no doc change
 
@@ -72,6 +74,11 @@ Judge the change against what it set out to build, before judging the code.
   mistakes in the original plan — a wrong assumption, a missing requirement, a subsystem boundary
   that does not hold. Report these. The plan is not certified by having been executed; the
   implementation is the evidence against it.
+- **Smallest diff over a simpler system.** The change adds a branch, a flag or a parallel path
+  beside the code it should have reshaped. Name the simpler end state: the design as if the
+  requirement had been known from the start (`codebase-design`, "Design from the end state").
+- **Refactor beyond the change.** The reverse: the change restructures code it does not need to
+  touch. The bound is the code the change touches; the rest goes to the tidy list.
 
 ## Layer 2 — Architecture
 
@@ -121,11 +128,10 @@ name the tool that should change.
 ### Simplicity
 
 - **Speculative abstraction.** A new helper used in only one place, a class wrapping a single
-  function, or parameters and config no current caller uses. Three similar lines beat a premature
-  abstraction.
-- **Premature backwards-compat shim.** For unreleased code — supporting both an old and a new API
-  surface when the old one never shipped — replace the old surface outright. Carrying both during
-  a refactor doubles the maintenance load for no one's benefit.
+  function, or parameters and config no current caller uses. See speculative generality in
+  `codebase-design`'s BIASES.md.
+- **Premature backwards-compat shim.** A shim, wrapper or fallback path with no named external
+  consumer. See compatibility hedging in `codebase-design`'s BIASES.md.
 - **Unnecessary indirection.** A wrapper, alias, or layer that only forwards.
 - **Dead paths.** Branches that no input can reach; flags that are never set.
 - **Pointless try/except.** A handler that only re-raises, or only logs without adding context.
@@ -288,8 +294,9 @@ migrations before.
 
 ## Layer 5 — Coding standards
 
-The project's `docs/review/coding-standards.md` is the source of truth for project-specific
-conventions — load it where it exists and scan the diff against it. The universal floor:
+Read the `language-style` guide of each language the change touches. Then read the project's
+`docs/review/coding-standards.md` and `docs/review/<language>.md`, where they exist: they are the
+source of truth for project-specific conventions, and a project rule wins. The universal floor:
 
 - **Name and behaviour disagree.** `get_*` that writes, `is_*` that returns non-boolean,
   `validate_*` that mutates. Judge the name against what the code does now.
@@ -326,8 +333,8 @@ Guard against it:
   the standard. A module that predates them, or drifted from them, does not amend them.
 - **Widespread decay is a refactor finding.** When a whole module or subsystem has drifted, the
   fix is usually too big for the commit in front of you. Report it as a potential refactor rather
-  than dropping it — that is the bucket built for exactly this, and it is how the bar gets raised
-  instead of quietly lowered.
+  than dropping it. It goes to the project's tidy list, `docs/tidy.md`, and that is how the bar
+  gets raised instead of quietly lowered.
 
 The counterweight is real, though: do not report every historical wart in a file the commit
 barely touches. The commit's own code is the target. Existing decay is worth raising when the
@@ -357,11 +364,7 @@ commit adds to it, follows it, or sits close enough that a reader would take it 
 Patterns that look wrong at a glance but are correct. Reviewers — LLM reviewers especially —
 have flagged these before. Do not report them.
 
-- **`except TypeError, ValueError:` is valid in Python 3.14+.** The parser accepts a
-  parenthesis-free tuple of exception types. It is *not* Python 2's `except Type as name:` —
-  that form bound the exception to a name; this form catches either type. Ruff may rewrite it to
-  the parenthesised form depending on the module's target version, but that is a formatter
-  preference, not a correctness issue.
+- A language-specific anti-smell is in that language's `language-style` guide.
 
 When a review produces a false positive that a reader had to argue down, add it here if it
 generalises, or to the project's own guide if it does not. This section is how the review stops

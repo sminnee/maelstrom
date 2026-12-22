@@ -31,6 +31,8 @@ The model has one hierarchy:
 
 The glossary gives the words, and the feature file states the contract in those words.
 
+Architectural debt is not part of the model. It goes in the tidy list, `docs/tidy.md`, as TIDY-FORMAT.md says.
+
 Content that fits none of these is a candidate for deletion. When it is mechanism, it goes in the project's developer docs.
 
 Create a file or a directory only when the first term, rule, or ADR needs it. A project whose `docs/README.md` lists no subsystems has one glossary, the root `CONTEXT.md`. A project whose subsystems share one language has no subdomain level: its feature files are in `docs/specs/<subsystem>/`.
@@ -50,6 +52,7 @@ This is an active design discipline. Reading a glossary for existing vocabulary 
 - Read [CONTEXT-FORMAT.md](CONTEXT-FORMAT.md) before you add a term, choose the glossary a term goes in, split a glossary, or add a subsystem to `docs/README.md`.
 - Read [FEATURE-FORMAT.md](FEATURE-FORMAT.md) before you write or edit a feature file, write a contract rule, specify a repository, or cite a rule id in a test.
 - Read [ADR-FORMAT.md](ADR-FORMAT.md) before you offer or write an ADR, or continue or tick a rollout.
+- Read [TIDY-FORMAT.md](TIDY-FORMAT.md) before you add, rewrite or delete a tidy entry.
 
 Offer an ADR only for a choice that is costly to reverse, surprising without context, and made after a real trade-off. Edit the ADR of the topic before you add one.
 

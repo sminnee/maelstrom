@@ -1515,13 +1515,10 @@ class TestBuildPrompt:
             id="x",
             title="Redo the settings page",
             project="p",
-            mode="plan",
-            command="review-codebase lib/domain",
+            mode="normal",
+            command="tidy sweep lib/domain",
         )
-        assert (
-            model.build_prompt(t)
-            == "/review-codebase lib/domain Redo the settings page"
-        )
+        assert model.build_prompt(t) == "/tidy sweep lib/domain Redo the settings page"
 
     def test_no_command_omits_leading_space(self):
         t = Task(id="x", title="Do thing", project="p", mode="auto", content="Details.")
@@ -1546,11 +1543,11 @@ class TestBuildPrompt:
             title="Redo the settings page",
             project="p",
             mode="auto",
-            command="review-codebase lib/domain",
+            command="tidy sweep lib/domain",
             content="Details.",
         )
         assert model.build_prompt(t, harness="codex") == (
-            "Load the `review-codebase` skill with the arguments `lib/domain`, then: "
+            "Load the `tidy` skill with the arguments `sweep lib/domain`, then: "
             "Redo the settings page\n\nDetails."
         )
 
