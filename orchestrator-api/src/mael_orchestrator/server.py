@@ -793,6 +793,7 @@ class Orchestrator:
         merge_requests: MergeRequestStore | None = None,
         builds: BuildStore | None = None,
         build_host: BuildHost | None = None,
+        projects_dir: Path | None = None,
         build_run: Run | None = None,
         clock: Callable[[], str] = now_iso,
         executor: Executor | None = None,
@@ -987,6 +988,8 @@ class Orchestrator:
             self.ids,
             audit,
         )
+        #: The folder that holds each project, as ``<projects_dir>/<project>/_main``.
+        self.projects_dir = projects_dir or Path.home() / "Projects"
         #: The **Build queue**: the Merge requests and their Builds. Started
         #: after the agents are read, because a re-tell may resume one.
         self.build_queue = BuildQueue(
@@ -996,7 +999,7 @@ class Orchestrator:
             builds if builds is not None else InMemoryBuildStore(),
             operations=self.operations,
             tell=self._tell_chaperone,
-            host=build_host or BuildHost(Path.home() / "Projects"),
+            host=build_host or BuildHost(self.projects_dir),
             clock=clock,
             on_change=self._publish_merge_requests,
             run=build_run or run_process,

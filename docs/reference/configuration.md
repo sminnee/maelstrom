@@ -38,6 +38,8 @@ Put this file in your repository root.
 | `uptimerobot` | map | — | UptimeRobot settings. See below. |
 | `deploy` | map | — | The GitHub environments that signal each **Landing** step. See below. |
 | `diff_groups` | list of map | `[]` | The **Diff groups** the Changes tab sorts a diff's files into. See below. |
+| `docs` | list of map | one `Docs` section | The **Doc sections** the Docs tab lists a project's markdown files in. See below. |
+| `links` | list of map | `[]` | The **Project links** the Project menu offers, such as the live site. See below. |
 | `merge` | string | `github` | How a task's work merges: `github` (a PR) or `local` (the **Build queue**). See below. |
 | `build_slots` | int | `2` | How many **Build worktrees** the Build queue runs at once, in a `merge: local` project. 1 or more. |
 | `task_skills` | list of map | `[]` | The **Task skills** the orchestrator UI's Planning field offers after its three levels. See below. |
@@ -452,6 +454,67 @@ diff_groups:
 - With no `diff_groups:`, or a config that does not load, every file is in Other. Then the tab
   draws no group heads.
 
+### `docs:`
+
+`docs:` names the **Doc sections** of the Docs tab. Each section is a label and a list of
+globs. The Docs tab lists each markdown file of `_main` at HEAD that a section's globs match.
+The orchestrator server reads `docs:` from `_main`'s working tree on each request, so an edit to
+the key shows at once.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `label` | string | The section's name in the tree. **Required.** |
+| `paths` | list of string | Globs over the repo-relative path, with the `diff_groups:` glob rules. **Required.** |
+| `exclude` | list of string | Globs of files the section leaves out. Default `[]`. |
+| `layout` | string | `tree` (the default) shows folders. `flat` shows one list of titles. Any other value reads as `tree`. |
+
+```yaml
+docs:
+  - label: Guides
+    paths: [/README.md, /CONTEXT.md, docs/]
+    exclude: [docs/adr/]
+  - label: ADRs
+    paths: [docs/adr/]
+  - label: Code
+    layout: flat
+    paths: ["service/**/README.md", "lib/**/README.md"]
+```
+
+- Only files that end in `.md` are listed, whatever the glob says.
+- A glob with no slash matches at any depth: `README.md` is each README in the repo, and
+  `/README.md` is the root README only.
+- A file can be in more than one section. A section with no files is not shown.
+- With no `docs:` key, a project has one `tree` section, `Docs`: `/README.md` and `docs/`.
+  `docs: []` gives no sections.
+- In a `flat` section, a `README.md` or `index.md` takes the name of its folder. Any other file
+  takes its path, less `.md`. The folder that every title of the section shares is taken off:
+  `service/api/README.md` and `service/web/README.md` read `api` and `web`.
+- An entry with no label, or with `paths` that is not a list of strings, is dropped. A config that
+  does not load gives no sections.
+- An uncommitted edit to a doc in `_main` does not show: the tab reads the docs of `main`.
+
+### `links:`
+
+`links:` names the **Project links**: labelled URLs, such as the live site and a test site. The
+Project menu, the Projects list and the Project dialog show each one, after GitHub. Each opens
+in a new browser tab.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `label` | string | The link's name. **Required.** |
+| `url` | string | An `http://` or `https://` URL. **Required.** |
+
+```yaml
+links:
+  - label: Live
+    url: https://app.example.com
+  - label: UAT
+    url: https://uat.example.com
+```
+
+- The GitHub link comes from the project's `remote.origin.url`, with no config.
+- An entry with no label, or with a URL that is not `http://` or `https://`, is dropped.
+
 ### `task_skills:`
 
 `task_skills:` names the project's **Task skills**. Each one is a skill command and the mode a
@@ -530,6 +593,14 @@ diff_groups:
   - name: Lockfiles
     paths: [uv.lock]
     collapsed: true
+
+docs:
+  - label: Docs
+    paths: [/README.md, docs/]
+
+links:
+  - label: Live
+    url: https://app.example.com
 
 task_skills:
   - label: Provision project

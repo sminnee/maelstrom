@@ -364,6 +364,88 @@ def _parse_diff_groups(value: object) -> list[DiffGroup]:
     return groups
 
 
+DocLayout = Literal["tree", "flat"]
+
+
+@dataclass(frozen=True)
+class DocSection:
+    """A **Doc section**: a labelled class of markdown files the Docs tab lists."""
+
+    label: str
+    #: Globs over the repo-relative path; see ``mael_domain.diff_groups``.
+    paths: list[str]
+    #: Globs of files the section leaves out.
+    exclude: list[str] = field(default_factory=list)
+    #: ``tree`` shows folders; ``flat`` shows one list of titles.
+    layout: DocLayout = "tree"
+
+
+#: The one section of a project with no ``docs:`` key: the root README and ``docs/``.
+DEFAULT_DOC_SECTIONS = (DocSection(label="Docs", paths=["/README.md", "docs/"]),)
+
+
+def _string_list(value: object) -> list[str] | None:
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        return None
+    return value
+
+
+def _parse_docs(value: object) -> list[DocSection]:
+    """``docs:`` in config order; the default section when the key is unset.
+
+    An entry with no label or no list of string paths is dropped, and a bad
+    ``exclude`` or ``layout`` reads as its default: the docs route reads the
+    block on each request, so it must not raise.
+    """
+    if value is None:
+        return list(DEFAULT_DOC_SECTIONS)
+    if not isinstance(value, list):
+        return []
+    sections: list[DocSection] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            continue
+        label = entry.get("label")
+        paths = _string_list(entry.get("paths"))
+        if not isinstance(label, str) or not label or not paths:
+            continue
+        layout = entry.get("layout")
+        sections.append(
+            DocSection(
+                label=label,
+                paths=paths,
+                exclude=_string_list(entry.get("exclude")) or [],
+                layout=layout if layout in ("tree", "flat") else "tree",
+            )
+        )
+    return sections
+
+
+@dataclass(frozen=True)
+class ProjectLink:
+    """A **Project link**: a labelled URL the Project menu offers."""
+
+    label: str
+    url: str
+
+
+def _parse_links(value: object) -> list[ProjectLink]:
+    """``links:`` in config order. An entry with no label or no http(s) URL is dropped."""
+    if not isinstance(value, list):
+        return []
+    links: list[ProjectLink] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            continue
+        label, url = entry.get("label"), entry.get("url")
+        if not isinstance(label, str) or not label or not isinstance(url, str):
+            continue
+        if not url.startswith(("http://", "https://")):
+            continue
+        links.append(ProjectLink(label=label, url=url))
+    return links
+
+
 @dataclass(frozen=True)
 class TaskSkill:
     """A **Task skill**: a command and mode pair the Planning field offers."""
@@ -497,6 +579,10 @@ class MaelstromConfig:
     deploy_environments: dict[str, str] = field(default_factory=dict)
     # The Changes tab's file classes, in match priority.
     diff_groups: list[DiffGroup] = field(default_factory=list)
+    # The Docs tab's sections, in config order.
+    docs: list[DocSection] = field(default_factory=lambda: list(DEFAULT_DOC_SECTIONS))
+    # The Project menu's labelled URLs, in config order.
+    links: list[ProjectLink] = field(default_factory=list)
     # How work merges: through a GitHub PR, or through the local Build queue.
     merge: MergeMode = "github"
     # How many Build worktrees the Build queue runs at once.
@@ -560,6 +646,8 @@ class MaelstromConfig:
             uptimerobot_monitors=ur_config.get("monitors"),
             deploy_environments=_parse_deploy_environments(data.get("deploy")),
             diff_groups=_parse_diff_groups(data.get("diff_groups")),
+            docs=_parse_docs(data.get("docs")),
+            links=_parse_links(data.get("links")),
             merge=_parse_merge(data.get("merge")),
             build_slots=_parse_build_slots(data.get("build_slots")),
             task_skills=_parse_task_skills(data.get("task_skills")),

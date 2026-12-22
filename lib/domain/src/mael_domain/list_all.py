@@ -275,17 +275,20 @@ async def _project_data(
     # Reads `.maelstrom.yaml` from disk, so it goes to a thread rather than
     # blocking every other project's reads. Of Linear, only the flag crosses to
     # the UI: the team id itself is of no use to a browser. One pass over the
-    # configs answers both keys, so each config is parsed at most once.
-    def read_project_config() -> tuple[bool, list[dict[str, str]]]:
-        has_linear, skills = False, []
+    # configs answers all three keys, so each config is parsed at most once.
+    def read_project_config() -> tuple[
+        bool, list[dict[str, str]], list[dict[str, str]]
+    ]:
+        has_linear, skills, links = False, [], []
         for config in project_configs(project_path, [wt.path for wt in worktrees]):
             has_linear = has_linear or bool(config.linear_team_id)
             skills = skills or config.task_skills
-            if has_linear and skills:
+            links = links or config.links
+            if has_linear and skills and links:
                 break
-        return has_linear, [asdict(s) for s in skills]
+        return has_linear, [asdict(s) for s in skills], [asdict(k) for k in links]
 
-    has_linear, task_skills = await asyncio.to_thread(read_project_config)
+    has_linear, task_skills, links = await asyncio.to_thread(read_project_config)
 
     # Skip the project root (bare repo). Resolved, because git reports the
     # real path and a symlinked projects dir would never match. A Build
@@ -335,6 +338,7 @@ async def _project_data(
         "has_linear": has_linear,
         "warnings": project_warnings(project_name, main_behind=main_behind),
         "task_skills": task_skills,
+        "links": links,
         "worktrees": worktree_data,
     }
 

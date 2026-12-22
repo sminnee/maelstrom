@@ -11316,6 +11316,65 @@ def test_the_tree_route_lists_the_files_of_each_rev(harness, tmp_path):
     )
 
 
+def _give_northwind_a_main(harness, path: Path) -> None:
+    """A ``_main`` repo in the projects folder, with a README and an image committed."""
+    main = path / "northwind" / "_main"
+    main.mkdir(parents=True)
+    setup_git_repo(main)
+    create_commit(main, "README.md", "# Northwind\n", "chore: start")
+    create_commit(main, "flow.png", "png\0data", "docs: flow")
+    harness.orch.projects_dir = path
+
+
+def test_the_docs_routes_list_and_serve_the_docs_of_main(harness, tmp_path):
+    _give_northwind_a_main(harness, tmp_path)
+
+    async def scenario():
+        async with harness.client() as api:
+            base = "/api/projects/northwind/docs"
+            raw = await api.get(base + "/raw?path=flow.png")
+            return (
+                await api.get_json(base),
+                await api.get_json(base + "/file?path=README.md"),
+                await api.get_json(base + "/file?path=flow.png"),
+                (raw.status, raw.headers["Content-Type"]),
+            )
+
+    # The section rules are the domain suite's; this pins the wiring and the shape.
+    docs, file, binary, raw = run(scenario())
+    assert docs == {
+        "sections": [
+            {
+                "label": "Docs",
+                "layout": "tree",
+                "docs": [{"path": "README.md", "title": "README.md"}],
+            }
+        ]
+    }
+    assert file == {"path": "README.md", "text": "# Northwind\n", "truncated": False}
+    assert binary == {"path": "flow.png", "text": None, "truncated": False}
+    assert raw == (200, "image/png")
+
+
+def test_the_docs_routes_refuse_an_unknown_project_and_a_missing_file(
+    harness, tmp_path
+):
+    _give_northwind_a_main(harness, tmp_path)
+
+    async def scenario():
+        async with harness.client() as api:
+            return [
+                await api.get("/api/projects/nowhere/docs"),
+                await api.get("/api/projects/northwind/docs/file?path=missing.md"),
+                await api.get("/api/projects/northwind/docs/raw?path=missing.png"),
+            ]
+
+    replies = run(scenario())
+    assert [(r.status, r.body["error"]["code"]) for r in replies] == [
+        (404, "unknown_id")
+    ] * 3
+
+
 def test_the_excerpt_route_serves_lines_of_the_new_side(harness, tmp_path):
     _point_alpha_at_a_repo(harness, tmp_path)
 

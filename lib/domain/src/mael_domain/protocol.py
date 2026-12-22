@@ -34,6 +34,13 @@ class TaskSkill(TypedDict):
     mode: str
 
 
+class ProjectLinkEntry(TypedDict):
+    """One **Project link**."""
+
+    label: str
+    url: str
+
+
 class Project(TypedDict):
     id: str
     name: str
@@ -43,6 +50,31 @@ class Project(TypedDict):
     warnings: list[str]
     #: The project's task skills, in config order.
     taskSkills: list[TaskSkill]
+    #: The web URL of the project's repo, from ``remote.origin.url``.
+    repoUrl: str | None
+    #: The **Project link** list, from ``links:``, in config order.
+    links: list[ProjectLinkEntry]
+
+
+class ProjectDoc(TypedDict):
+    """One doc of a **Doc section**: a repo-relative path and the title the tree shows."""
+
+    path: str
+    title: str
+
+
+class DocSectionEntry(TypedDict):
+    """One **Doc section** as the Docs tab reads it."""
+
+    label: str
+    layout: Literal["tree", "flat"]
+    docs: list[ProjectDoc]
+
+
+class ProjectDocs(TypedDict):
+    """``GET /api/projects/{id}/docs``: the project's docs on ``_main`` at HEAD."""
+
+    sections: list[DocSectionEntry]
 
 
 #: The **Env state** in ``CONTEXT.md``.

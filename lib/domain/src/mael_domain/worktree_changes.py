@@ -275,6 +275,34 @@ async def read_file_bytes(
     return await _blob_bytes(path, f"{refs.new}:{file}")
 
 
+class HeadFile(NamedTuple):
+    """One file at ``HEAD``: its text, or ``None`` when binary or too large."""
+
+    text: str | None
+    truncated: bool
+
+
+async def read_head_file(path: Path, file: str) -> HeadFile | None:
+    """``file`` at ``HEAD``, read whole; ``None`` when ``HEAD`` has no such file.
+
+    Raises :class:`BadPath`.
+    """
+    check_paths(file)
+    if not await _exists(path, _Refs("HEAD", "HEAD"), file):
+        return None
+    side = await _blob(path, f"HEAD:{file}")
+    return HeadFile(side.text, side.too_large)
+
+
+async def read_head_bytes(path: Path, file: str) -> bytes | None:
+    """``file`` at ``HEAD``, as raw bytes; ``None`` when missing.
+
+    Raises :class:`BadPath` and :class:`FileTooLarge`.
+    """
+    check_paths(file)
+    return await _blob_bytes(path, f"HEAD:{file}")
+
+
 async def new_commit(path: Path, rev: str) -> str | None:
     """The sha of ``rev``'s new side; ``None`` for the working tree. Raises :class:`UnknownRev`."""
     refs = await _refs(path, rev)

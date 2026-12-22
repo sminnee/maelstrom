@@ -10,8 +10,10 @@ from mael_domain.config import (
     CONFIG_FILENAME,
     AwsProfile,
     DiffGroup,
+    DocSection,
     MaelstromConfig,
     PortSpec,
+    ProjectLink,
     TaskSkill,
     find_config_file,
     linear_team_id,
@@ -79,6 +81,100 @@ class TestMaelstromConfig:
         """Test that a non-dict uptimerobot block is ignored gracefully."""
         config = MaelstromConfig.from_dict({"uptimerobot": "garbage"})
         assert config.uptimerobot_monitors is None
+
+
+class TestDocs:
+    """`docs:` names the Doc sections of the Docs tab."""
+
+    def test_unset_is_one_docs_section_of_the_readme_and_docs_folder(self):
+        assert MaelstromConfig.from_dict({}).docs == [
+            DocSection(label="Docs", paths=["/README.md", "docs/"])
+        ]
+
+    def test_an_empty_list_is_no_sections(self):
+        assert MaelstromConfig.from_dict({"docs": []}).docs == []
+
+    def test_parsed_in_order(self):
+        config = MaelstromConfig.from_dict(
+            {
+                "docs": [
+                    {"label": "Guides", "paths": ["docs/"], "exclude": ["docs/adr/"]},
+                    {"label": "Code", "layout": "flat", "paths": ["*/README.md"]},
+                ]
+            }
+        )
+        assert config.docs == [
+            DocSection(label="Guides", paths=["docs/"], exclude=["docs/adr/"]),
+            DocSection(label="Code", paths=["*/README.md"], layout="flat"),
+        ]
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "Guides",
+            {"paths": ["docs/"]},
+            {"label": "", "paths": ["docs/"]},
+            {"label": "Guides"},
+            {"label": "Guides", "paths": []},
+            {"label": "Guides", "paths": "docs/"},
+            {"label": "Guides", "paths": [3]},
+        ],
+    )
+    def test_skips_a_bad_entry(self, entry):
+        config = MaelstromConfig.from_dict(
+            {"docs": [entry, {"label": "ADRs", "paths": ["docs/adr/"]}]}
+        )
+        assert config.docs == [DocSection(label="ADRs", paths=["docs/adr/"])]
+
+    @pytest.mark.parametrize(
+        "bad", [{"layout": "grid"}, {"exclude": "docs/adr/"}], ids=["layout", "exclude"]
+    )
+    def test_a_bad_field_reads_as_its_default(self, bad):
+        config = MaelstromConfig.from_dict(
+            {"docs": [{"label": "Docs", "paths": ["docs/"], **bad}]}
+        )
+        assert config.docs == [DocSection(label="Docs", paths=["docs/"])]
+
+    def test_a_docs_key_that_is_not_a_list_gives_no_sections(self):
+        assert MaelstromConfig.from_dict({"docs": "docs/"}).docs == []
+
+
+class TestLinks:
+    """`links:` names the Project links of the Project menu."""
+
+    def test_absent_by_default(self):
+        assert MaelstromConfig.from_dict({}).links == []
+
+    def test_parsed_in_order(self):
+        config = MaelstromConfig.from_dict(
+            {
+                "links": [
+                    {"label": "Live", "url": "https://example.com"},
+                    {"label": "UAT", "url": "http://uat.example.com"},
+                ]
+            }
+        )
+        assert config.links == [
+            ProjectLink(label="Live", url="https://example.com"),
+            ProjectLink(label="UAT", url="http://uat.example.com"),
+        ]
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "Live",
+            {"url": "https://example.com"},
+            {"label": "", "url": "https://example.com"},
+            {"label": "Live"},
+            {"label": "Live", "url": "javascript:alert(1)"},
+            {"label": "Live", "url": "example.com"},
+        ],
+    )
+    def test_skips_a_bad_entry(self, entry):
+        config = MaelstromConfig.from_dict(
+            {"links": [entry, {"label": "UAT", "url": "https://uat.example.com"}]}
+        )
+        assert config.links == [ProjectLink(label="UAT", url="https://uat.example.com")]
 
 
 class TestDiffGroups:
