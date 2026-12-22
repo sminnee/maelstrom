@@ -5,7 +5,14 @@ import { TASK_STATUSES, type TaskStatus } from '../protocol/entities';
 import { AGENT_STATUS_LABELS, noFilters, type Filters } from '../selectors/filters';
 import { OPEN_STATUSES, noListFilters, type ListFilters } from '../selectors/taskList';
 import { noWorktreeFilters, type WorktreeFilters } from '../selectors/worktrees';
-import { changesTab, devEnvTab, documentTab, foremanTab, sessionTab } from '../selectors/tabs';
+import {
+  changesTab,
+  devEnvTab,
+  docsTab,
+  documentTab,
+  foremanTab,
+  sessionTab,
+} from '../selectors/tabs';
 import type { PanelTab, View } from '../store/uiSlice';
 import { NARROW_QUERY } from '../layout/mediaQueries';
 
@@ -176,6 +183,13 @@ function panelValue(tab: PanelTab): string {
       return `changes/${tab.worktreeId}`;
     case 'devenv':
       return `devenv/${tab.worktreeId}/${tab.service}`;
+    case 'docs':
+      // `docs/<project>[/<path>][#<fragment>]`. A project name holds no `/`.
+      return (
+        `docs/${tab.project}` +
+        (tab.path ? `/${tab.path}` : '') +
+        (tab.fragment ? `#${tab.fragment}` : '')
+      );
     case 'foreman':
       return 'foreman';
   }
@@ -209,6 +223,12 @@ function parsePanel(value: string | null): PanelTab | null {
       return at > 0 && at < rest.length - 1
         ? devEnvTab(rest.slice(0, at), rest.slice(at + 1))
         : null;
+    }
+    case 'docs': {
+      const found = /^([^/#]+)(?:\/([^#]*))?(?:#(.+))?$/.exec(rest);
+      if (!found) return null;
+      const [, project, path, fragment] = found;
+      return docsTab(project!, path ?? '', fragment);
     }
     default:
       return null;

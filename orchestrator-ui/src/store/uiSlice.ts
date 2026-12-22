@@ -1,4 +1,11 @@
-import type { AgentId, DocumentId, OperationId, TaskId, WorktreeId } from '../protocol/ids';
+import type {
+  AgentId,
+  DocumentId,
+  OperationId,
+  ProjectId,
+  TaskId,
+  WorktreeId,
+} from '../protocol/ids';
 
 /**
  * One tab in the panel: a session, a document, a worktree's changes, or one of its running web
@@ -10,6 +17,11 @@ export type PanelTab =
   | { key: string; kind: 'document'; documentId: DocumentId; version?: number; fragment?: string }
   | { key: string; kind: 'changes'; worktreeId: WorktreeId }
   | { key: string; kind: 'devenv'; worktreeId: WorktreeId; service: string }
+  /**
+   * The **Docs tab** of one project. `path` is the doc it shows, `''` for the first doc;
+   * `fragment` is a heading slug to scroll to.
+   */
+  | { key: string; kind: 'docs'; project: ProjectId; path: string; fragment?: string }
   /** The **Foreman tab**. There is one foreman, so there is one key. */
   | { key: 'foreman'; kind: 'foreman' };
 

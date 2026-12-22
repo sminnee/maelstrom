@@ -20,6 +20,7 @@ const TAB_ICON: Record<PanelTab['kind'], IconName> = {
   document: 'doc',
   changes: 'changes',
   devenv: 'external',
+  docs: 'file',
   foreman: 'session',
 };
 

@@ -3,6 +3,7 @@ import { useAppStore } from '../store/store';
 import type { PanelTab } from '../store/uiSlice';
 import { ChangesTab } from '../changes/ChangesTab';
 import { DevEnvTab } from '../devenv/DevEnvTab';
+import { DocsTab } from '../docs/DocsTab';
 import { DocumentTab } from '../documents/DocumentTab';
 import { ForemanTab } from '../foreman/ForemanTab';
 import { SessionTab } from '../session/SessionTab';
@@ -121,6 +122,11 @@ function TabBody({ tab }: { tab: Exclude<PanelTab, { kind: 'devenv' }> }) {
     case 'changes':
       // Keyed: the tab holds the rev it shows, which belongs to one worktree.
       return <ChangesTab key={tab.worktreeId} worktreeId={tab.worktreeId} />;
+    case 'docs':
+      // Keyed: the tab holds the tree's fold, which belongs to one project.
+      return (
+        <DocsTab key={tab.project} project={tab.project} path={tab.path} fragment={tab.fragment} />
+      );
     case 'foreman':
       return <ForemanTab />;
   }

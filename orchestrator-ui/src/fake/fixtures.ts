@@ -21,6 +21,8 @@ export function makeProject(over: Partial<Project> = {}): Project {
     hasLinear: false,
     warnings: [],
     taskSkills: [],
+    repoUrl: null,
+    links: [],
     ...over,
   };
 }

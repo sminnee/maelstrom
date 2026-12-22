@@ -3,6 +3,7 @@ import { useWorld } from '../api/useWorld';
 import { useOwnHost } from '../api/host';
 import { DeckList } from '../deck/DeckList';
 import { ChangesTab } from '../changes/ChangesTab';
+import { DocsTab } from '../docs/DocsTab';
 import { CommList } from '../comms/CommList';
 import { ForemanTab } from '../foreman/ForemanTab';
 import { ProjectList } from '../projects/ProjectList';
@@ -283,6 +284,8 @@ function useScreenTitle(screen: MobileScreen | undefined, node: GraphNode | unde
       return 'Session';
     case 'changes':
       return 'Changes';
+    case 'docs':
+      return 'Docs';
     case 'foreman':
       return 'Chat';
     case 'document':
@@ -305,6 +308,13 @@ function Screen({ screen, onBack }: { screen: MobileScreen; onBack: () => void }
           <SessionTab key={screen.agentId} agentId={screen.agentId} />
         ) : screen.kind === 'changes' ? (
           <ChangesTab key={screen.worktreeId} worktreeId={screen.worktreeId} />
+        ) : screen.kind === 'docs' ? (
+          <DocsTab
+            key={screen.project}
+            project={screen.project}
+            path={screen.path}
+            fragment={screen.fragment}
+          />
         ) : screen.kind === 'foreman' ? (
           <ForemanTab />
         ) : (

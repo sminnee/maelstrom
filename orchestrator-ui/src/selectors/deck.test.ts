@@ -7,6 +7,7 @@ import { deriveGraph } from './graph';
 import {
   makeAgent,
   makeAttention,
+  makeProject,
   makeTask,
   makeWorktree,
   onDesk,
@@ -118,8 +119,8 @@ describe('deriveDeck lanes', () => {
   it('splits the zones into one lane per project, in id order, with work of two projects', () => {
     const world = drawnWorld({
       projects: [
-        { id: 'northwind', name: 'Northwind', hasLinear: false, warnings: [], taskSkills: [] },
-        { id: 'aurora', name: 'Aurora', hasLinear: false, warnings: [], taskSkills: [] },
+        makeProject({ id: 'northwind', name: 'Northwind' }),
+        makeProject({ id: 'aurora', name: 'Aurora' }),
       ],
       tasks: [
         makeTask({ id: 'N1', project: 'northwind', status: 'todo', actionable: true }),

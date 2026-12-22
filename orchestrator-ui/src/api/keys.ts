@@ -48,6 +48,11 @@ export const keys = {
   linear: {
     issues: (project: string) => ['linear', 'issues', project] as const,
   },
+  /** A project's docs, read from its `_main` on each fetch. */
+  projectDocs: {
+    list: (project: string) => ['projectDocs', project, 'list'] as const,
+    file: (project: string, path: string) => ['projectDocs', project, 'file', path] as const,
+  },
   worktreeChanges: {
     all: () => ['worktreeChanges'] as const,
     of: (worktreeId: string) => ['worktreeChanges', worktreeId] as const,
