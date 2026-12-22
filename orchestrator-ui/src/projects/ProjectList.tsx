@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useWorld } from '../api/useWorld';
 import { useAddProjectDialog, useProjectDetail } from '../nav/useOverlays';
 import { listProjects } from '../selectors/projects';
+import { ProjectLinks } from './ProjectMenu';
 import { actionIcon } from '../ui/actionIcons';
 import { AppButton } from '../ui/AppButton';
 import list from '../comms/CommList.module.css';
@@ -30,6 +31,7 @@ export function ProjectList() {
             <th>Project</th>
             <th>Worktrees</th>
             <th>Linear</th>
+            <th>Links</th>
           </tr>
         </thead>
         <tbody>
@@ -50,11 +52,14 @@ export function ProjectList() {
               <td className={row.hasLinear ? undefined : styles.faint} data-linear={row.hasLinear}>
                 {row.hasLinear ? 'Linear' : 'none'}
               </td>
+              <td className="nowrap">
+                <ProjectLinks project={row} className={styles.links} />
+              </td>
             </tr>
           ))}
           {status === 'ready' && rows.length === 0 && (
             <tr>
-              <td colSpan={3} className={styles.faint}>
+              <td colSpan={4} className={styles.faint}>
                 No projects yet.
               </td>
             </tr>

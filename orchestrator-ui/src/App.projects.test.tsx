@@ -122,6 +122,16 @@ describe('the projects view', () => {
     expect(router.state.location.search).toBe(`?detail=${id}`);
     // The dialog reads the row's facts: the same worktree count as the list.
     expect(dialog.getByText(within(row(id)!).getByText(/ open$/).textContent!)).toBeInTheDocument();
+    // Both name the project's links: GitHub from its remote, then its `links:`.
+    const project = server.world.projects[id]!;
+    const links = ['GitHub', ...project.links.map((l) => l.label)];
+    expect(
+      within(row(id)!)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(links);
+    expect(dialog.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', project.repoUrl);
+    expect(dialog.getByRole('button', { name: 'Open docs' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
