@@ -10,10 +10,10 @@ import json
 import logging
 import os
 from contextlib import suppress
-from pathlib import Path
 from typing import Any
 
-from mael_common.shell import kill_process_group
+from mael_common.shell.command import Command
+from mael_common.shell.run import kill_process_group, spawn_async
 
 log = logging.getLogger(__name__)
 
@@ -34,11 +34,11 @@ class LspClient:
     spawns a new one, as the Codex bridge does.
     """
 
-    def __init__(
-        self, command: list[str], root: Path, options: dict[str, Any] | None = None
-    ) -> None:
+    def __init__(self, command: Command, options: dict[str, Any] | None = None) -> None:
+        assert command.cwd is not None, "a language server runs in its root"
         self.command = command
-        self.root = root
+        self.root = command.cwd
+        self.name = command.argv[0]
         #: The ``initializationOptions``.
         self.options = options or {}
         self._process: asyncio.subprocess.Process | None = None
@@ -68,16 +68,14 @@ class LspClient:
         self._idle.clear()
         try:
             # Its own session, so a stop kills the node runtime under the wrapper too.
-            self._process = await asyncio.create_subprocess_exec(
-                *self.command,
-                cwd=self.root,
+            self._process = await spawn_async(
+                self.command,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
-                start_new_session=True,
             )
         except OSError as exc:
-            raise LspError(f"{self.command[0]} did not start: {exc}") from exc
+            raise LspError(f"{self.name} did not start: {exc}") from exc
         self._stderr_reader = asyncio.create_task(self._read_stderr(self._process))
         self._reader = asyncio.create_task(self._read(self._process))
         try:
@@ -114,7 +112,7 @@ class LspClient:
     async def request(self, method: str, params: Any, timeout: float) -> Any:
         """Send one request and wait for its result. Raises :class:`LspError`."""
         if not self.running:
-            raise LspError(f"{self.command[0]} is not running")
+            raise LspError(f"{self.name} is not running")
         self._next_id += 1
         request_id = self._next_id
         future = asyncio.get_running_loop().create_future()
@@ -124,7 +122,7 @@ class LspClient:
             return await asyncio.wait_for(future, timeout)
         except TimeoutError as exc:
             raise LspError(
-                f"{self.command[0]} did not answer {method} in {timeout:g}s"
+                f"{self.name} did not answer {method} in {timeout:g}s"
             ) from exc
         finally:
             self._pending.pop(request_id, None)
@@ -137,9 +135,7 @@ class LspClient:
         try:
             await asyncio.wait_for(self._idle.wait(), timeout)
         except TimeoutError:
-            log.warning(
-                "%s reported no end of its load in %gs", self.command[0], timeout
-            )
+            log.warning("%s reported no end of its load in %gs", self.name, timeout)
             self._idle.set()
 
     async def notify(self, method: str, params: Any) -> None:
@@ -169,14 +165,14 @@ class LspClient:
     async def _send(self, message: dict[str, Any]) -> None:
         process = self._process
         if process is None or process.stdin is None:
-            raise LspError(f"{self.command[0]} is not running")
+            raise LspError(f"{self.name} is not running")
         body = json.dumps({"jsonrpc": "2.0", **message}).encode()
         async with self._write_lock:
             try:
                 process.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
                 await process.stdin.drain()
             except (ConnectionError, OSError) as exc:
-                raise LspError(f"{self.command[0]} closed its input") from exc
+                raise LspError(f"{self.name} closed its input") from exc
 
     async def _read(self, process: asyncio.subprocess.Process) -> None:
         assert process.stdout is not None
@@ -197,8 +193,7 @@ class LspClient:
                 with suppress(TimeoutError, asyncio.CancelledError):
                     await asyncio.wait_for(asyncio.shield(self._stderr_reader), 1)
             error = LspError(
-                f"{self.command[0]} exited with {process.returncode}: "
-                f"{self.stderr_tail()}"
+                f"{self.name} exited with {process.returncode}: {self.stderr_tail()}"
             )
             for future in self._pending.values():
                 if not future.done():

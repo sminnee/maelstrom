@@ -16,6 +16,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from mael_common.shell.command import Command
+from mael_common.shell.env import Env
 from mael_domain.context import (
     GLOBAL_CONFIG_FILENAME,
     PRODUCTION_ORCHESTRATOR_PORT,
@@ -112,24 +114,28 @@ def host_services(
     return [
         HostService(
             name=ORCHESTRATOR,
-            argv=(
-                str(prod.bin / "mael-orchestrator"),
-                "serve",
-                "--host",
-                "127.0.0.1",
-                *public,
-                "--port",
-                str(PRODUCTION_ORCHESTRATOR_PORT),
+            command=Command(
+                [
+                    str(prod.bin / "mael-orchestrator"),
+                    "serve",
+                    "--host",
+                    "127.0.0.1",
+                    *public,
+                    "--port",
+                    str(PRODUCTION_ORCHESTRATOR_PORT),
+                ],
+                cwd=prod.state,
+                env=Env(set=orchestrator_env),
             ),
-            env=orchestrator_env,
-            cwd=prod.state,
             log=prod.service_logs / f"{ORCHESTRATOR}.log",
         ),
         HostService(
             name=AGENT_DAEMON,
-            argv=(str(prod.bin / "mael-agent-daemon"), "serve"),
-            env=env,
-            cwd=prod.state,
+            command=Command(
+                [str(prod.bin / "mael-agent-daemon"), "serve"],
+                cwd=prod.state,
+                env=Env(set=env),
+            ),
             log=prod.service_logs / f"{AGENT_DAEMON}.log",
             daemon_owns_children=True,
         ),
@@ -140,10 +146,12 @@ def scheduler(prod: Production, inherited_path: str) -> HostService:
     """The hourly run of due template tasks."""
     return HostService(
         name=SCHEDULER,
-        argv=(str(prod.shim), "task", "add-scheduled", "--all-projects", "--run"),
-        env=production_env(prod, inherited_path),
+        command=Command(
+            [str(prod.shim), "task", "add-scheduled", "--all-projects", "--run"],
+            cwd=prod.state,
+            env=Env(set=production_env(prod, inherited_path)),
+        ),
         hourly=True,
-        cwd=prod.state,
         log=prod.maelstrom / "schedule.log",
     )
 
@@ -377,7 +385,7 @@ class Setup:
         config = load_config_file(self.prod.config)
         renewed = self.renew_cert(config.tls_host)
         specs = host_services(self.prod, config, self.inherited_path)
-        orchestrator = specs[0].env
+        orchestrator = specs[0].command.env.set
         for var in ("DEV_TLS_CERT", "DEV_TLS_KEY"):
             if var in orchestrator and not Path(orchestrator[var]).is_file():
                 self.echo(

@@ -12,13 +12,14 @@ watch hands each job end to :meth:`BuildQueue.job_ended`. The Merge of a
 import asyncio
 import json
 import logging
-import os
 import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from mael_common.shell import run_cmd
+from mael_common.shell.command import Command
+from mael_common.shell.env import Env
+from mael_common.shell.run import run_cmd, spawn_async
 from mael_domain import merge_request as model
 from mael_domain.config import MaelstromConfig, load_config_or_default
 from mael_domain.external_event import (
@@ -68,22 +69,16 @@ UNCLAIMED_KEPT = 64
 
 _JOB_LINE = re.compile(r"^job (\d+):", re.MULTILINE)
 
-#: ``(argv, cwd, env)`` → ``(exit code, stdout and stderr)``.
-Run = Callable[
-    [list[str], Path | None, dict[str, str] | None], Awaitable[tuple[int, str]]
-]
+#: A command → ``(exit code, stdout and stderr)``.
+Run = Callable[[Command], Awaitable[tuple[int, str]]]
 #: Tells a Build's chaperone; true when an agent took the event.
 Tell = Callable[[MergeRequest, ExternalEvent], Awaitable[bool]]
 
 
-async def run_process(
-    argv: list[str], cwd: Path | None, env: dict[str, str] | None
-) -> tuple[int, str]:
-    """Run ``argv`` to its end; its exit code and its merged output."""
-    proc = await asyncio.create_subprocess_exec(
-        *argv,
-        cwd=cwd,
-        env=env,
+async def run_process(cmd: Command) -> tuple[int, str]:
+    """Run ``cmd`` to its end; its exit code and its merged output."""
+    proc = await spawn_async(
+        cmd,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
@@ -131,11 +126,13 @@ class BuildHost:
         since the last fetch rejects it.
         """
         pushed = run_cmd(
-            ["git", "push", "origin", f"{sha}:refs/heads/{MAIN_BRANCH}"],
-            cwd=self.projects_dir / project,
+            Command(
+                ["git", "push", "origin", f"{sha}:refs/heads/{MAIN_BRANCH}"],
+                cwd=self.projects_dir / project,
+                env=Env(set=BATCH_GIT_ENV),
+            ),
             quiet=True,
             check=False,
-            env=BATCH_GIT_ENV,
             timeout=PUSH_TIMEOUT,
         )
         return pushed.returncode == 0, (pushed.stdout or "") + (pushed.stderr or "")
@@ -146,11 +143,13 @@ class BuildHost:
         The worktree keeps its local branch: it may still have it checked out.
         """
         deleted = run_cmd(
-            ["git", "push", "origin", "--delete", f"refs/heads/{branch}"],
-            cwd=self.projects_dir / project,
+            Command(
+                ["git", "push", "origin", "--delete", f"refs/heads/{branch}"],
+                cwd=self.projects_dir / project,
+                env=Env(set=BATCH_GIT_ENV),
+            ),
             quiet=True,
             check=False,
-            env=BATCH_GIT_ENV,
             timeout=PUSH_TIMEOUT,
         )
         if deleted.returncode == 0:
@@ -565,9 +564,12 @@ class BuildQueue:
             raise _Stale
 
     async def _gates(self, build: Build, path: Path) -> None:
-        env = {**os.environ, "TANGIER_RUNNER_KIND": RUNNER_KIND}
         code, out = await self._run(
-            ["tangier", "gate", "run", *BUILD_GATE_ARGS], path, env
+            Command(
+                ["tangier", "gate", "run", *BUILD_GATE_ARGS],
+                cwd=path,
+                env=Env(set={"TANGIER_RUNNER_KIND": RUNNER_KIND}),
+            )
         )
         found = _JOB_LINE.search(out)
         if found is None:
@@ -630,9 +632,9 @@ class BuildQueue:
         still = {"id": job, "state": "running"}
         try:
             code, out = await self._run(
-                ["tangier", "gate", "status", "--json", "--all", "--job", str(job)],
-                None,
-                None,
+                Command(
+                    ["tangier", "gate", "status", "--json", "--all", "--job", str(job)]
+                )
             )
             data = json.loads(out)
         except Exception:  # noqa: BLE001 — see the docstring
@@ -857,9 +859,9 @@ class BuildQueue:
             return False
         try:
             code, _ = await self._run(
-                ["tangier", "gate", "cancel", "--job", str(job), "--reason", reason],
-                None,
-                None,
+                Command(
+                    ["tangier", "gate", "cancel", "--job", str(job), "--reason", reason]
+                )
             )
         except Exception:  # noqa: BLE001 — the job's end still comes from the watch
             log.warning("could not cancel gate job %s", job)

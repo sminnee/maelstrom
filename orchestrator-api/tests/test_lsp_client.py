@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from mael_common.shell.command import Command
 from mael_orchestrator.lsp_client import LspClient, LspError
 
 FAKE_SERVER = Path(__file__).parent / "fixtures" / "fake_lsp_server.py"
@@ -37,7 +38,7 @@ def fake(tmp_path):
 async def test_the_handshake_answers_the_servers_requests_then_says_initialized(
     fake,
 ):
-    client = LspClient(fake.command, fake.root)
+    client = LspClient(Command(fake.command, cwd=fake.root))
     try:
         await client.start(timeout=10)
     finally:
@@ -85,7 +86,7 @@ async def test_a_definition_round_trip_reads_split_frames_with_multibyte_bodies(
         },
     }
     fake = FakeServer(tmp_path, definition=[location])
-    client = LspClient(fake.command, fake.root)
+    client = LspClient(Command(fake.command, cwd=fake.root))
     try:
         await client.start(timeout=10)
         result = await client.request(
@@ -103,7 +104,7 @@ async def test_a_definition_round_trip_reads_split_frames_with_multibyte_bodies(
 
 
 async def test_loaded_waits_for_the_end_of_each_load(fake):
-    client = LspClient(fake.command, fake.root)
+    client = LspClient(Command(fake.command, cwd=fake.root))
     try:
         await client.start(timeout=10)
         # tsserver loads each project of a solution-style tsconfig on its own.
@@ -121,7 +122,7 @@ async def test_loaded_waits_for_the_end_of_each_load(fake):
 
 
 async def test_loaded_gives_up_on_a_server_that_reports_no_progress(fake):
-    client = LspClient(fake.command, fake.root)
+    client = LspClient(Command(fake.command, cwd=fake.root))
     try:
         await client.start(timeout=10)
         await client.loaded(timeout=0.01)
@@ -140,7 +141,7 @@ async def test_loaded_gives_up_on_a_server_that_reports_no_progress(fake):
     ],
 )
 async def test_a_crashed_server_fails_its_request_and_starts_again(fake, method, error):
-    client = LspClient(fake.command, fake.root)
+    client = LspClient(Command(fake.command, cwd=fake.root))
     try:
         await client.start(timeout=10)
         with pytest.raises(LspError, match=error):

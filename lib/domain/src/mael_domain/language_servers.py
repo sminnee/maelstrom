@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from mael_common.shell.command import Command
+
 from .diff_groups import glob_matches
 
 #: The LSP symbol kinds that make a **Fragment**: Class, Method, Constructor, Function.
@@ -76,7 +78,8 @@ class Resolved:
     """The server that reads a file, the command that starts it, and its options."""
 
     server: LanguageServer
-    command: list[str]
+    #: Runs in the worktree.
+    command: Command
     #: The ``initializationOptions`` to start it with.
     options: dict[str, Any]
 
@@ -96,7 +99,7 @@ def server_for(
             continue
         executable = _resolve(worktree_path, server.command[0])
         if executable:
-            command = [executable, *server.command[1:]]
+            command = Command([executable, *server.command[1:]], cwd=worktree_path)
             return Resolved(server, command, _options(worktree_path, server, file))
     return None
 

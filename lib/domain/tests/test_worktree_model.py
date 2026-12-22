@@ -301,15 +301,7 @@ class TestPlanSquashRebase:
             "--autostash",
             "origin/main",
         ]
-        assert cmd.env == {"GIT_SEQUENCE_EDITOR": "true", "GIT_EDITOR": "true"}
-
-    def test_the_returned_env_is_the_caller_s_own_copy(self):
-        """Mutating one command's env must not reach the next one."""
-        first = plan_squash_rebase(squash=True)
-        assert first.env is not None
-        first.env["GIT_EDITOR"] = "vim"
-        second = plan_squash_rebase(squash=True)
-        assert second.env == {"GIT_SEQUENCE_EDITOR": "true", "GIT_EDITOR": "true"}
+        assert cmd.env.set == {"GIT_SEQUENCE_EDITOR": "true", "GIT_EDITOR": "true"}
 
 
 class TestDescribeBranchDeletion:

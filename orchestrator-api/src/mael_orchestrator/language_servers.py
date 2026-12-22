@@ -113,7 +113,7 @@ class LanguageServers:
         key = (worktree_id, spec.name)
         server = self._running.get(key)
         if server is None:
-            client = LspClient(found.command, path, found.options)
+            client = LspClient(found.command, found.options)
             server = self._running[key] = _Server(client)
         async with server.lock:
             if server.closed:
