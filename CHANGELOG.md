@@ -176,6 +176,8 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Changed
 
+- **A `$ …` command echo and the shell audit log show env names, not values.** A command with
+  an env shows `GH_TOKEN=*** gh …`, and `ps` shows its argv only.
 - **A dev env stops when its worktree loses its last live card.** Off desk, a Dismiss, or a move
   to done or cancelled can remove it. The environment of `_main` is never stopped this way. Run
   `mael env start` to use the services again. See

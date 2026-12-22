@@ -223,16 +223,19 @@ converting every caller in every subsystem that reads it. One private helper,
 no store and no test of a caller. Write a store async from the start when its
 backend may become a network database; keep it sync otherwise.
 
-Where the I/O actually is. Re-derive the counts with:
+Where the I/O actually is. Every process starts through one of the five
+executors of `mael_common.shell` (`run_cmd`, `run_cmd_async`, `replace_process`,
+`spawn`, `spawn_async`), or through `run_git`, which wraps `run_cmd`. Re-derive
+the counts with:
 
 ```bash
-grep -cE '\b(run_cmd|run_git)\w*\(' lib/domain/src/mael_domain/<module>.py
+grep -cE '\b(run_cmd|run_git|replace_process|spawn)\w*\(' lib/domain/src/mael_domain/<module>.py
 ```
 
-| Module | `run_cmd` / `run_git` call sites |
-|--------|----------------------------------|
-| [`worktree.py`](../../lib/domain/src/mael_domain/worktree.py) | 100 |
-| [`github.py`](../../lib/domain/src/mael_domain/github.py) | 26 |
+| Module | Executor and `run_git` call sites |
+|--------|-----------------------------------|
+| [`worktree.py`](../../lib/domain/src/mael_domain/worktree.py) | 131 |
+| [`github.py`](../../lib/domain/src/mael_domain/github.py) | 28 |
 | [`task.py`](../../lib/domain/src/mael_domain/task.py) | 1 — the `$EDITOR` launch, a convention 2 exception |
 | [`worktree_model.py`](../../lib/domain/src/mael_domain/worktree_model.py), [`github_model.py`](../../lib/domain/src/mael_domain/github_model.py), [`task_actions.py`](../../lib/domain/src/mael_domain/task_actions.py), [`task_launch.py`](../../lib/domain/src/mael_domain/task_launch.py), [`normalise.py`](../../lib/domain/src/mael_domain/normalise.py), [`world.py`](../../orchestrator-api/src/mael_orchestrator/world.py) | 0 |
 

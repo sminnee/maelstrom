@@ -3072,7 +3072,7 @@ The server writes timestamped logs to stderr. Under `mael env` that stream lands
 | Level | What it carries |
 | --- | --- |
 | `debug` | Everything below, plus aiohttp's and asyncio's own detail. Maelstrom logs nothing at this level yet |
-| `info` | Every shell-out, as `shell.py` records it |
+| `info` | Every shell-out, as `mael_common.shell` records it |
 | `warning` | A refused attach, a missing backlog marker, an unreachable host, a loop stall |
 | `error` | A failed refresh, a failed command, and anything that escapes a task |
 
