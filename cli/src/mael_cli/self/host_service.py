@@ -22,6 +22,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
+
 #: Runs one command and returns its result. It never raises on a non-zero exit.
 Run = Callable[[list[str]], subprocess.CompletedProcess]
 
@@ -56,15 +59,14 @@ class HostService:
     """
 
     name: str
-    argv: tuple[str, ...]
-    env: Mapping[str, str] = field(default_factory=dict)
+    #: What runs, in its folder, with its env. No ``.env`` is in the folder to
+    #: name another notebook.
+    command: Command
     hourly: bool = False
     oneshot: bool = False
     #: The launchd plist of a one-shot unit. It must lie outside
     #: ``~/Library/LaunchAgents``; see docs/dev/host-services.md.
     plist: Path | None = None
-    #: The working directory. No ``.env`` is there to name another notebook.
-    cwd: Path | None = None
     #: The log file, on macOS. Linux logs to the journal.
     log: Path | None = None
     #: The unit's own process stops its children, and an OOM kill takes one
@@ -83,12 +85,25 @@ class HostService:
         return f"maelstrom-{self.name}"
 
 
+def unit_env(spec: HostService) -> Mapping[str, str]:
+    """The env values of ``spec``'s unit, over what the supervisor gives it.
+
+    Raises:
+        ValueError: The env removes a name, holds a secret, or inherits
+            nothing. A unit file cannot say these.
+    """
+    env = spec.command.env
+    if env.unset or env.secret or not env.inherit:
+        raise ValueError(f"The {spec.name} unit can hold set env values only.")
+    return env.set
+
+
 def render_plist(spec: HostService) -> bytes:
     """The launchd agent of ``spec``."""
     plist: dict[str, object] = {
         "Label": spec.label,
-        "ProgramArguments": list(spec.argv),
-        "EnvironmentVariables": dict(spec.env),
+        "ProgramArguments": spec.command.argv,
+        "EnvironmentVariables": dict(unit_env(spec)),
         "RunAtLoad": True,
     }
     if spec.hourly:
@@ -96,8 +111,8 @@ def render_plist(spec: HostService) -> bytes:
         plist["StartCalendarInterval"] = {"Minute": 0}
     elif not spec.oneshot:
         plist["KeepAlive"] = True
-    if spec.cwd is not None:
-        plist["WorkingDirectory"] = str(spec.cwd)
+    if spec.command.cwd is not None:
+        plist["WorkingDirectory"] = str(spec.command.cwd)
     if spec.log is not None:
         plist["StandardOutPath"] = str(spec.log)
         plist["StandardErrorPath"] = str(spec.log)
@@ -114,10 +129,10 @@ def render_unit(spec: HostService) -> dict[str, str]:
     ]
     if spec.hourly:
         service.append("Type=oneshot")
-    service.append(f"ExecStart={' '.join(_quote(a) for a in spec.argv)}")
-    service += [f"Environment={_quote(f'{k}={v}')}" for k, v in spec.env.items()]
-    if spec.cwd is not None:
-        service.append(f"WorkingDirectory={_quote(str(spec.cwd))}")
+    service.append(f"ExecStart={' '.join(_quote(a) for a in spec.command.argv)}")
+    service += [f"Environment={_quote(f'{k}={v}')}" for k, v in unit_env(spec).items()]
+    if spec.command.cwd is not None:
+        service.append(f"WorkingDirectory={_quote(str(spec.command.cwd))}")
     if spec.daemon_owns_children:
         service += ["KillMode=mixed", "OOMPolicy=continue"]
     if not spec.hourly:
@@ -470,16 +485,16 @@ class Systemd(Supervisor):
         # --collect unloads the unit when it ends, so the name is free for the
         # next submit. systemd-run refuses the name while the unit runs.
         argv = ["systemd-run", "--user", f"--unit={spec.unit}", "--collect"]
-        argv += [f"--setenv={k}={v}" for k, v in spec.env.items()]
-        if spec.cwd is not None:
-            argv.append(f"--property=WorkingDirectory={spec.cwd}")
+        argv += [f"--setenv={k}={v}" for k, v in unit_env(spec).items()]
+        if spec.command.cwd is not None:
+            argv.append(f"--property=WorkingDirectory={spec.command.cwd}")
         if spec.log is not None:
             # What the job prints before it opens its log, such as a traceback.
             argv += [
                 f"--property=StandardOutput=append:{spec.log}",
                 f"--property=StandardError=append:{spec.log}",
             ]
-        result = self.run([*argv, "--", *spec.argv])
+        result = self.run([*argv, "--", *spec.command.argv])
         if result.returncode != 0:
             raise SubmitError(f"systemd-run failed: {_failed(result)}")
 
@@ -494,6 +509,6 @@ def supervisor(run: Run, home: Path) -> Supervisor:
 def run_quietly(argv: list[str]) -> subprocess.CompletedProcess:
     """The real :data:`Run`: capture the output, and never raise on exit."""
     try:
-        return subprocess.run(argv, capture_output=True, text=True)
+        return run_cmd(Command(argv), quiet=True, check=False)
     except FileNotFoundError as exc:
         return subprocess.CompletedProcess(argv, 127, "", str(exc))

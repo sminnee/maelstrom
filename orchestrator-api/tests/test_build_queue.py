@@ -20,6 +20,7 @@ from git_helpers import (
 )
 
 from mael_agent.host_ids import IdSpace
+from mael_common.shell.env import resolve_env
 from mael_domain.config import MaelstromConfig
 from mael_domain.merge_request import MergeRequestError
 from mael_domain.merge_request_store import (
@@ -105,7 +106,7 @@ class FakeHost:
 
 class FakeTangier:
     def __init__(self) -> None:
-        self.calls: list[tuple[list[str], dict[str, str] | None]] = []
+        self.calls: list[tuple[list[str], dict[str, str]]] = []
         self.next_job = 7
         self.status: dict = {}
         #: Runs as the run returns, before the queue reads the job id.
@@ -113,8 +114,9 @@ class FakeTangier:
         #: ``tangier gate cancel``'s exit: 0 once the job has stopped.
         self.cancel_code = 0
 
-    async def __call__(self, argv, cwd, env):
-        self.calls.append((argv, env))
+    async def __call__(self, cmd):
+        argv = cmd.argv
+        self.calls.append((argv, resolve_env(cmd.env, {})))
         if argv[:3] == ["tangier", "gate", "run"]:
             job, self.next_job = self.next_job, self.next_job + 1
             if self.on_run is not None:

@@ -17,6 +17,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from mael_common.shell.command import Command
+from mael_common.shell.env import Env
+
 # Fixed worktree names (NATO phonetic alphabet)
 WORKTREE_NAMES = [
     "alpha",
@@ -584,16 +587,6 @@ def apply_preserved_values(text: str, preserved: dict[str, str]) -> str:
     return "\n".join(out) + "\n"
 
 
-@dataclass(frozen=True)
-class RebaseCommand:
-    """A ``git rebase`` invocation."""
-
-    argv: list[str]
-    """The full argv, ``git`` included."""
-    env: dict[str, str] | None = None
-    """Environment overrides, or ``None`` when the rebase needs none."""
-
-
 ORIGIN_MAIN = f"origin/{MAIN_BRANCH}"
 
 # --autosquash makes git open the rebase todo in an editor. Stubbing both editors
@@ -601,20 +594,20 @@ ORIGIN_MAIN = f"origin/{MAIN_BRANCH}"
 NON_INTERACTIVE_REBASE_ENV = {"GIT_SEQUENCE_EDITOR": "true", "GIT_EDITOR": "true"}
 
 
-def plan_squash_rebase(*, squash: bool) -> RebaseCommand:
+def plan_squash_rebase(*, squash: bool) -> Command:
     """Build the rebase command that lands the branch on ``origin/main``.
 
     Args:
         squash: Autosquash ``fixup!`` commits into their targets.
 
     Returns:
-        The :class:`RebaseCommand` to run.
+        The ``git rebase`` command to run, with no folder.
     """
     if not squash:
-        return RebaseCommand(argv=["git", "rebase", "--autostash", ORIGIN_MAIN])
-    return RebaseCommand(
-        argv=["git", "rebase", "--autosquash", "--autostash", ORIGIN_MAIN],
-        env=dict(NON_INTERACTIVE_REBASE_ENV),
+        return Command(["git", "rebase", "--autostash", ORIGIN_MAIN])
+    return Command(
+        ["git", "rebase", "--autosquash", "--autostash", ORIGIN_MAIN],
+        env=Env(set=dict(NON_INTERACTIVE_REBASE_ENV)),
     )
 
 

@@ -32,7 +32,7 @@ def test_a_python_file_uses_the_worktrees_venv_server(tmp_path, bin_on_path):
 
     assert found is not None
     assert found.server.name == "pyright"
-    assert found.command == [str(venv), "--stdio"]
+    assert found.command.argv == [str(venv), "--stdio"]
     assert found.options == {}
 
 
@@ -42,7 +42,7 @@ def test_a_python_file_falls_back_to_the_server_on_path(tmp_path, bin_on_path):
     found = server_for(tmp_path / "alpha", "orders.py")
 
     assert found is not None
-    assert found.command == [str(on_path), "--stdio"]
+    assert found.command.argv == [str(on_path), "--stdio"]
 
 
 def test_a_python_file_with_no_server_installed_is_not_navigable(tmp_path, bin_on_path):
@@ -70,7 +70,7 @@ def test_a_typescript_file_uses_the_worktrees_shim_before_path(
 
     assert found is not None
     assert found.server.name == "typescript"
-    assert found.command == [str(shim), "--stdio"]
+    assert found.command.argv == [str(shim), "--stdio"]
 
 
 def test_the_typescript_server_uses_the_nearest_typescript_above_the_file(

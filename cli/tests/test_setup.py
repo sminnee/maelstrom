@@ -11,9 +11,16 @@ import pytest
 import yaml
 from self_cli_support import FakeSupervisor
 
-from mael_cli.self.host_service import ORCHESTRATOR, render_unit
+from mael_cli.self.host_service import (
+    ORCHESTRATOR,
+    HostService,
+    render_plist,
+    render_unit,
+)
 from mael_cli.self.production import Production
 from mael_cli.self.setup import Setup, SetupError
+from mael_common.shell.command import Command
+from mael_common.shell.env import Env
 from mael_domain.dev_cert import DevCertError, cert_paths
 
 
@@ -228,12 +235,12 @@ def test_setup_replaces_a_stored_url_with_the_one_dev_host_names(bare_home):
         "http://localhost:2772/" in line and "https://box.ts.net:2772" in line
         for line in run.output
     )
-    argv = run.orchestrator.argv
+    argv = run.orchestrator.command.argv
     assert argv[argv.index("--host") + 1] == "127.0.0.1"
     assert argv[argv.index("--public-host") + 1] == "box.ts.net"
     cert, key = cert_paths("box.ts.net")
-    assert run.orchestrator.env["DEV_TLS_CERT"] == str(cert)
-    assert run.orchestrator.env["DEV_TLS_KEY"] == str(key)
+    assert run.orchestrator.command.env.set["DEV_TLS_CERT"] == str(cert)
+    assert run.orchestrator.command.env.set["DEV_TLS_KEY"] == str(key)
     assert run.output[-1].endswith("runs at https://box.ts.net:2772.")
 
 
@@ -242,8 +249,8 @@ def test_setup_without_a_dev_host_serves_loopback_only(bare_home):
 
     run()
 
-    assert "--public-host" not in run.orchestrator.argv
-    assert "DEV_TLS_CERT" not in run.orchestrator.env
+    assert "--public-host" not in run.orchestrator.command.argv
+    assert "DEV_TLS_CERT" not in run.orchestrator.command.env.set
     assert run.issued == []
 
 
@@ -260,6 +267,20 @@ def test_only_the_agent_daemon_unit_keeps_its_children_through_a_stop(bare_home)
     }
     assert {name for name, lines in found.items() if lines} == {"agent-daemon"}
     assert found["agent-daemon"] == keys
+
+
+@pytest.mark.parametrize(
+    "env",
+    [Env(unset=frozenset({"X"})), Env(secret={"X": "s"}), Env(inherit=False)],
+    ids=["unset", "secret", "no-inherit"],
+)
+@pytest.mark.parametrize("render", [render_unit, render_plist])
+def test_a_unit_refuses_an_env_it_cannot_hold(env, render):
+    """A unit file holds set values only: any other env would run silently wrong."""
+    spec = HostService(name="x", command=Command(["true"], env=env))
+
+    with pytest.raises(ValueError, match="set env values only"):
+        render(spec)
 
 
 @pytest.mark.parametrize(("old", "restarted"), [(b"old", True), (b"cert", False)])
