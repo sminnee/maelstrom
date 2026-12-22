@@ -1144,7 +1144,7 @@ The call that raises a wait draws no card. `AskUserQuestion` and `ExitPlanMode` 
 `wait` kind, and the transcript gives them no row: the wait item that follows renders the same
 prompt in full.
 
-The panel holds five tab kinds: session, document, changes, dev env and foreman. It sits on the
+The panel holds six tab kinds: session, document, changes, dev env, foreman and docs. It sits on the
 right of the body; see "The three layouts". A panel off screen is hidden with the `hidden`
 attribute; `shell/AppShell.tsx` says why not an unmount. A panel link opens a tab, and shows the
 panel too; `shell/PanelLink.tsx` says why links, not buttons. Every session and document tab

@@ -172,7 +172,8 @@ the project. See [Setting up a project](planning.md#setting-up-a-project).
 Click a project's row to open its Project dialog. It has two tabs:
 
 - **Overview** shows where `_main` is and where the worktrees go, for example
-  `~/Projects/askastro/askastro-alpha..zulu`. It also shows the Linear link.
+  `~/Projects/askastro/askastro-alpha..zulu`. It also shows the Linear link, the **Project
+  links**, and **Open docs**, which opens the **Docs tab**.
 - **Worktrees** lists the project's worktrees, with their sync, environment and close controls.
 
 Its **Set up** button launches the same task. **Create your first task** opens the new-work form

@@ -50,6 +50,32 @@ _Avoid_: Reference checkout, main worktree
 A worktree that cannot be closed, recycled or removed. `_main` is the only one: it holds the
 project's main checkout, and losing it would leave the project with none.
 
+**Project docs**:
+The markdown files of a project's `_main` at HEAD, sorted into **Doc sections**. The **Docs
+tab** shows them. An uncommitted edit in `_main` is not part of them.
+_Avoid_: Wiki, documentation site
+
+**Doc section**:
+A labelled list of **Project docs**, named in `docs:` in `.maelstrom.yaml` by its globs. See
+`docs/reference/configuration.md`.
+_Avoid_: Doc group, category
+
+**Docs tab**:
+A panel tab that shows one project's **Project docs**: the tree of its Doc sections beside the
+rendered doc. A project has one Docs tab. The **Project menu** and the Project dialog open it.
+_Avoid_: Doc browser, docs viewer
+
+**Project link**:
+A labelled URL of a project, such as its live site, named in `links:` in `.maelstrom.yaml`. The
+GitHub link comes from the project's git remote, with no config.
+_Avoid_: Bookmark, environment link
+
+**Project menu**:
+The menu behind the ▾ button beside a project's name on the desk. It opens the **Docs tab**,
+each **Project link**, and the Project dialog. A free agent's lane has no project, so it has no
+menu.
+_Avoid_: Lane menu, project actions
+
 **Recycle**:
 Reuse a closed worktree's folder, name and port base for new work. Recycling is why worktree
 names and ports stay stable over time.

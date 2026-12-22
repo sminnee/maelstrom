@@ -183,6 +183,11 @@ New task in a comm's editor writes a task linked to it. A task's editor links co
 linked to one comm, on Desk and Tasks.
 Projects lists each project, and adds one from a git URL, as `mael project add` does. A row opens
 the project's **Project dialog**. Its **Set up** button launches a task that runs `/setup-project`.
+The ▾ **Project menu** beside a project's name on the desk opens the project's **Docs tab**, its
+GitHub repo, each **Project link**, and its Project dialog. The Docs tab shows the markdown docs
+of `main` as a tree beside the rendered doc. A link to another doc opens in the same tab. Set
+them with `docs:` and `links:` in `.maelstrom.yaml`: see
+[configuration.md](../reference/configuration.md).
 Tick several rows to set their status, or to add them to the desk or take them off, in one action.
 On Desk, Shift-click several nodes to set their status, link or unlink a comm, or Dismiss them,
 in one action.
