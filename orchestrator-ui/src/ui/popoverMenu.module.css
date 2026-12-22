@@ -8,10 +8,12 @@
   margin: 0;
   padding: var(--u);
   flex-direction: column;
-  /* Capped at the screen. A menu that is higher than the screen scrolls. */
+  /* Capped at the visible screen. A menu that is higher than the screen scrolls. `dvh`, not
+     `vh`: on iOS, `100vh` ignores the browser toolbar, and a menu that tall fits no fallback
+     position, so it stays below its trigger, off the screen. */
   width: max-content;
   max-width: calc(100vw - 2 * var(--u));
-  max-height: calc(100vh - 2 * var(--u));
+  max-height: calc(var(--vvh, 100dvh) - 2 * var(--u));
   overflow-y: auto;
   font-size: var(--text-small);
   line-height: var(--leading-small);
