@@ -12,7 +12,7 @@ shape.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import MISSING, asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
@@ -43,7 +43,8 @@ from mael_agent.agent_wire import (
 )
 from mael_agent.harness_model import HARNESS_TYPE_ENV, TRANSPORT_DAEMON
 from mael_agent.tags import ATTRIBUTES, NOTE_TAG
-from mael_common.util import sanitise_child_env
+from mael_common.shell.command import Command, with_env, without_env
+from mael_common.util import STRIPPED_CHILD_ENV
 
 
 def build_agent_argv(
@@ -160,16 +161,21 @@ LOST_ASK_RESUME_PROMPT = (
 )
 
 
-def build_agent_env(
-    base: dict[str, str], extra: dict[str, str] | None, root: Path | None = None
-) -> dict[str, str]:
-    """The environment for a driven ``claude`` child.
+def agent_command(
+    argv: list[str],
+    cwd: Path | None,
+    extra: Mapping[str, str] | None,
+    root: Path | None,
+    base: Mapping[str, str],
+) -> Command:
+    """The command of a driven ``claude`` child.
 
-    Takes ``base`` (the daemon's own environment), drops the variables no child
-    should inherit and the two markers that can stop the child writing a
-    transcript, drops the ``CMUX_`` variables of the daemon's own pane, asks for
-    persistence outright, turns off cmux's hook injection, names ``root`` as the
-    daemon root, then lets ``extra`` win. The harness transport is the
+    ``base`` MUST be the environment the child inherits (the daemon's own):
+    the executor resolves the command over it. From ``base``, it removes the variables no
+    child should inherit, the two markers that can stop the child writing a
+    transcript, and the ``CMUX_`` variables of the daemon's own pane. It asks
+    for persistence outright, turns off cmux's hook injection, names ``root``
+    as the daemon root, then lets ``extra`` win. The harness transport is the
     exception: every driven child must inherit `daemon`.
 
     ``root`` is the spawning daemon's own root, so a ``mael agent`` command run
@@ -177,19 +183,15 @@ def build_agent_env(
     inherits whatever root the daemon's shell named, which is the same root
     only by luck.
     """
-    env = sanitise_child_env(base)
-    for marker in _CHILD_MARKERS:
-        env.pop(marker, None)
-    pane = [k for k in env if k.startswith(_CMUX_PREFIX)]
-    for key in set(pane) - set(_CMUX_CONNECTION):
-        del env[key]
-    env[FORCE_PERSISTENCE_ENV] = "1"
+    pane = {k for k in base if k.startswith(_CMUX_PREFIX)} - set(_CMUX_CONNECTION)
+    cmd = without_env(
+        Command(argv, cwd=cwd), {*STRIPPED_CHILD_ENV, *_CHILD_MARKERS, *pane}
+    )
+    fixed = {FORCE_PERSISTENCE_ENV: "1", CMUX_HOOKS_DISABLED_ENV: "1"}
     if root is not None:
-        env[ROOT_ENV] = str(root)
-    env[CMUX_HOOKS_DISABLED_ENV] = "1"
-    env.update(extra or {})
-    env[HARNESS_TYPE_ENV] = TRANSPORT_DAEMON
-    return env
+        fixed[ROOT_ENV] = str(root)
+    cmd = with_env(with_env(cmd, fixed), extra or {})
+    return with_env(cmd, {HARNESS_TYPE_ENV: TRANSPORT_DAEMON})
 
 
 @dataclass(frozen=True)

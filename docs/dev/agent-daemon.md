@@ -445,7 +445,7 @@ The command runs with the daemon's own privileges, and there is no allowlist. Th
 deliberate: the feature is "run what the user typed", and a filter would break it while only
 looking like safety. So the socket's mode is the whole boundary, and the daemon sets it —
 `0600` on the socket, `0700` on the root. Resting it on `~/.maelstrom` happening to be `0700`
-would leave the boundary one `mkdir` from gone. Every command also reaches `shell.py`'s logger,
+would leave the boundary one `mkdir` from gone. Every command also reaches the `mael_common.shell` logger,
 so what ran stays answerable afterwards. This is not a sandbox.
 
 ## The layers
@@ -1352,7 +1352,7 @@ session list both hide that entrypoint, so a driven session does not appear in e
 The transcript is what makes a resume possible, so the daemon protects it. Every child is spawned
 without `CLAUDECODE` and `CLAUDE_CODE_CHILD_SESSION`, which an inherited marker can use to
 suppress the write, and with `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1`. See
-`agent_model.build_agent_env`.
+`agent_model.agent_command`.
 
 Each child also gets `CMUX_CLAUDE_HOOKS_DISABLED=1`. Inside a cmux terminal a shell script named
 `claude` shadows the real binary on `PATH`, and that script adds a `--settings` block of hooks

@@ -17,6 +17,7 @@ from mael_cli.worktree_launcher import (
     start_agent_in_worktree,
     start_install_async,
 )
+from mael_common.shell.command import Command
 from mael_domain.install_status import wait_for_install
 
 
@@ -30,7 +31,8 @@ class TestOpenWorktree:
             with patch("mael_cli.worktree_launcher.run_cmd") as mock_run:
                 mock_run.return_value = None
                 open_worktree(worktree_path, "code")
-                mock_run.assert_called_once_with(["code", str(worktree_path)])
+                mock_run.assert_called_once()
+                assert mock_run.call_args.args[0].argv == ["code", str(worktree_path)]
 
     def test_open_worktree_command_not_found(self):
         """Test that FileNotFoundError is wrapped in RuntimeError."""
@@ -83,20 +85,20 @@ class TestAddLauncher:
         worktree.mkdir(parents=True)
         (worktree / ".maelstrom.yaml").write_text('install_cmd: "pwd"\n')
 
-        with patch("mael_cli.worktree_launcher.subprocess.Popen") as popen:
+        with patch("mael_cli.worktree_launcher.spawn") as popen:
             assert start_install_async(worktree) is None
         popen.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_regular_cli_runs_in_the_prepared_worktree(self, tmp_path):
-        with patch("mael_cli.worktree_launcher.subprocess.run") as run:
+        with patch("mael_cli.worktree_launcher.run_cmd") as run:
             run.return_value.returncode = 0
             assert await launch_add_in_worktree(
                 tmp_path,
                 terminal=True,
                 harness="cli",
             )
-        assert run.call_args.kwargs["cwd"] == tmp_path
+        assert run.call_args.args[0].cwd == tmp_path
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -125,7 +127,7 @@ class TestAddLauncher:
     async def test_regular_cli_uses_the_selected_model_command(
         self, tmp_path, model, command
     ):
-        with patch("mael_cli.worktree_launcher.subprocess.run") as run:
+        with patch("mael_cli.worktree_launcher.run_cmd") as run:
             run.return_value.returncode = 0
             assert await launch_add_in_worktree(
                 tmp_path,
@@ -133,7 +135,7 @@ class TestAddLauncher:
                 harness="cli",
                 model=model,
             )
-        assert run.call_args.args[0] == command
+        assert run.call_args.args[0].argv == command
 
     @pytest.mark.asyncio
     async def test_regular_cli_loads_the_core_plugin(self, tmp_path, monkeypatch):
@@ -141,26 +143,26 @@ class TestAddLauncher:
         monkeypatch.setattr(
             "mael_cli.worktree_launcher.core_plugin_dir", lambda: plugin
         )
-        with patch("mael_cli.worktree_launcher.subprocess.run") as run:
+        with patch("mael_cli.worktree_launcher.run_cmd") as run:
             run.return_value.returncode = 0
             assert await launch_add_in_worktree(
                 tmp_path,
                 terminal=True,
                 harness="cli",
             )
-        argv = run.call_args.args[0]
+        argv = run.call_args.args[0].argv
         assert argv[argv.index("--plugin-dir") + 1] == str(plugin)
 
     @pytest.mark.asyncio
     async def test_omitted_model_uses_claude_opus(self, tmp_path):
-        with patch("mael_cli.worktree_launcher.subprocess.run") as run:
+        with patch("mael_cli.worktree_launcher.run_cmd") as run:
             run.return_value.returncode = 0
             assert await launch_add_in_worktree(
                 tmp_path,
                 terminal=True,
                 harness="cli",
             )
-        assert run.call_args.args[0] == ["claude", "--model", "opus"]
+        assert run.call_args.args[0].argv == ["claude", "--model", "opus"]
 
     @pytest.mark.asyncio
     async def test_daemon_receives_the_claude_model_alias(self, tmp_path):
@@ -220,7 +222,7 @@ class TestAddLauncher:
                 "mael_cli.worktree_launcher.start_agent_in_worktree",
                 return_value="agent-1",
             ) as start,
-            patch("mael_cli.worktree_launcher.subprocess.run") as run,
+            patch("mael_cli.worktree_launcher.run_cmd") as run,
         ):
             assert await launch_add_in_worktree(
                 tmp_path,
@@ -236,17 +238,18 @@ class TestAddLauncher:
     async def test_no_agent_runs_a_subshell_in_the_worktree(self, tmp_path):
         with (
             patch.dict(os.environ, {"SHELL": "/bin/zsh"}),
-            patch("mael_cli.worktree_launcher.subprocess.run") as run,
+            patch("mael_cli.worktree_launcher.run_cmd") as run,
         ):
             run.return_value.returncode = 0
             assert await launch_add_in_worktree(
                 tmp_path, terminal=True, harness="cli", no_agent=True
             )
-        run.assert_called_once_with(["/bin/zsh"], cwd=tmp_path)
+        run.assert_called_once()
+        assert run.call_args.args[0] == Command(["/bin/zsh"], cwd=tmp_path)
 
     @pytest.mark.asyncio
     async def test_no_agent_without_a_terminal_stops_after_the_worktree(self, tmp_path):
-        with patch("mael_cli.worktree_launcher.subprocess.run") as run:
+        with patch("mael_cli.worktree_launcher.run_cmd") as run:
             assert await launch_add_in_worktree(
                 tmp_path, terminal=False, harness="cli", no_agent=True
             )

@@ -12,6 +12,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from mael_common.shell.command import Command, RawShell
+
 from . import context
 from .worktree_model import extract_worktree_name_from_folder
 
@@ -89,10 +91,10 @@ def mark_running(project: str, worktree: str, pid: int) -> None:
     path.write_text(f"running {pid}\n")
 
 
-def install_argv(
+def install_command(
     project: str, worktree: str, install_cmd: str, *, tee: bool = False
-) -> list[str]:
-    """``sh`` argv that runs ``install_cmd`` and writes the install status.
+) -> Command:
+    """The shell command that runs ``install_cmd`` and writes the install status.
 
     The command runs in a subshell, so an ``exit`` in it still lets the status
     be written. With ``tee``, the output goes to the install log and to stdout.
@@ -104,7 +106,7 @@ def install_argv(
     if tee:
         log = shlex.quote(str(install_log_path(project, worktree)))
         body = f"{{ {body}; }} | tee {log}"
-    return ["sh", "-c", body]
+    return Command(RawShell(body))
 
 
 def _alive(pid: int) -> bool:

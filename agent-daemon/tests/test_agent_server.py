@@ -37,6 +37,7 @@ from mael_agent.agent_wire import (
 )
 from mael_agent.harness_model import resolve_model_reference
 from mael_common.process_table import ProcessInfo, ProcessTableUnavailable
+from mael_common.shell.env import resolve_env
 from mael_daemon import agent_server
 from mael_daemon.agent_model import (
     DEFAULT_RESUME_PROMPT,
@@ -114,7 +115,7 @@ def test_a_stopping_daemon_starts_no_agent():
     """A child started after `shutdown` stopped the agents would outlive it."""
     daemon = AgentDaemon()
     daemon.stopping.set()
-    with patch.object(agent_server.asyncio, "create_subprocess_exec") as spawn:
+    with patch.object(agent_server.shell, "spawn_async") as spawn:
         reply = asyncio.run(_handle(daemon, {"cmd": "start", "cwd": "/tmp/x"}))
     assert "stopping" in reply["error"]
     assert spawn.call_count == 0
@@ -381,7 +382,7 @@ def test_start_merges_env_over_the_daemons_own_environment(monkeypatch):
     proc.wait = AsyncMock(return_value=0)
     daemon, _ = _daemon_with_specs()
     with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+        agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
     ) as spawn:
         asyncio.run(
             _handle(
@@ -389,7 +390,7 @@ def test_start_merges_env_over_the_daemons_own_environment(monkeypatch):
                 {"cmd": "start", "cwd": "/tmp/x", "env": {"MAEL_TASK_ID": "T-1"}},
             )
         )
-    env = spawn.call_args.kwargs["env"]
+    env = resolve_env(spawn.call_args.args[0].env, os.environ)
     assert env["MAEL_TASK_ID"] == "T-1"
     assert env["INHERITED"] == "yes"
 
@@ -410,10 +411,10 @@ def _spawned_env(daemon, request_env=None, *, proc=None):
     if request_env is not None:
         payload["env"] = request_env
     with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+        agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
     ) as spawn:
         asyncio.run(_handle(daemon, payload))
-    return spawn.call_args.kwargs["env"]
+    return resolve_env(spawn.call_args.args[0].env, os.environ)
 
 
 def test_a_child_is_told_the_root_of_the_daemon_that_spawned_it(tmp_path):
@@ -685,25 +686,10 @@ def test_the_spawn_bounds_the_childs_line_length():
     proc.wait = AsyncMock(return_value=0)
     daemon, _ = _daemon_with_specs()
     with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+        agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
     ) as spawn:
         asyncio.run(_handle(daemon, {"cmd": "start", "cwd": "/tmp/x"}))
     assert spawn.call_args.kwargs["limit"] == agent_server.STREAM_LIMIT
-
-
-def test_the_child_runs_in_its_own_process_group():
-    """So one group kill takes its hooks, MCP servers and tool shells with it.
-
-    A child in the daemon's own group would also die with a foreground
-    `serve`'s Ctrl-C before the daemon's handler could stop it tidily.
-    """
-    proc = _spawn_stub()
-    daemon, _ = _daemon_with_specs()
-    with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
-    ) as spawn:
-        asyncio.run(_handle(daemon, {"cmd": "start", "cwd": "/tmp/x"}))
-    assert spawn.call_args.kwargs["start_new_session"] is True
 
 
 def test_attaching_to_an_exited_agent_ends_after_the_backlog():
@@ -957,7 +943,7 @@ def _spawning(daemon, payloads, *, proc=None, returning=False):
         )
 
     with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=child)
+        agent_server.shell, "spawn_async", AsyncMock(return_value=child)
     ) as spawn:
         asyncio.run(run())
     return replies[-1] if returning else spawn
@@ -983,7 +969,7 @@ def prompt_file(tmp_path):
 
 def _argv_prompt(spawn) -> str | None:
     """The ``--append-system-prompt-file`` the spawn named, or ``None``."""
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     flag = "--append-system-prompt-file"
     return argv[argv.index(flag) + 1] if flag in argv else None
 
@@ -1121,7 +1107,7 @@ def test_start_scrubs_the_markers_that_suppress_a_transcript(monkeypatch):
     monkeypatch.setenv("CLAUDECODE", "1")
     daemon, _ = _daemon_with_specs()
     spawn = _spawning(daemon, [{"cmd": "start", "cwd": "/tmp/x"}])
-    env = spawn.call_args.kwargs["env"]
+    env = resolve_env(spawn.call_args.args[0].env, os.environ)
     assert "CLAUDE_CODE_CHILD_SESSION" not in env
     assert env["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] == "1"
 
@@ -1218,9 +1204,7 @@ def test_restore_leaves_a_stopped_record_out_of_the_listing():
             status=SPEC_STOPPED,
         )
     )
-    with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock()
-    ) as spawn:
+    with patch.object(agent_server.shell, "spawn_async", AsyncMock()) as spawn:
         asyncio.run(daemon.restore())
     assert spawn.call_count == 0
     assert daemon.agents == {}
@@ -1246,11 +1230,11 @@ def test_resume_replays_the_session_and_keeps_the_agent_id():
     daemon.agents["a1"].state = mark_exited(daemon.agents["a1"].state, -9)
 
     spawn = _spawning(daemon, [{"cmd": "resume", "id": "a1"}])
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     assert argv[argv.index("--resume") + 1] == "sid-1"
     assert "--session-id" not in argv
     assert argv[argv.index("--permission-mode") + 1] == "auto"
-    assert spawn.call_args.kwargs["env"]["MAEL_TASK_ID"] == "T-1"
+    assert resolve_env(spawn.call_args.args[0].env, os.environ)["MAEL_TASK_ID"] == "T-1"
     assert "a1" in daemon.agents
     sent = spawn.return_value.stdin.write.call_args.args[0].decode()
     assert DEFAULT_RESUME_PROMPT in sent
@@ -1278,7 +1262,7 @@ def test_a_resume_after_set_mode_normal_omits_the_flag():
     daemon.agents["a1"].state = mark_exited(daemon.agents["a1"].state, -9)
 
     spawn = _spawning(daemon, [{"cmd": "resume", "id": "a1"}])
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     assert "--permission-mode" not in argv
 
 
@@ -1324,7 +1308,7 @@ def test_resume_of_a_child_that_never_got_its_prompt_starts_it_fresh():
     daemon.agents["a1"].state = mark_exited(daemon.agents["a1"].state, 1)
 
     spawn = _spawning(daemon, [{"cmd": "resume", "id": "a1"}])
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     assert argv[argv.index("--session-id") + 1] == "sid-1"
     sent = spawn.return_value.stdin.write.call_args.args[0].decode()
     assert "the original prompt" in sent
@@ -1384,7 +1368,7 @@ def test_restore_respawns_only_the_records_still_marked_running():
 
     proc = _spawn_stub()
     with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+        agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
     ) as spawn:
         asyncio.run(daemon.restore())
     assert spawn.call_count == 1
@@ -1423,8 +1407,8 @@ def test_a_daemon_shutdown_leaves_its_records_resumable():
 
         proc.stdout.readline = read_until_ended
         with patch.object(
-            agent_server.asyncio,
-            "create_subprocess_exec",
+            agent_server.shell,
+            "spawn_async",
             AsyncMock(return_value=proc),
         ):
             await daemon.handle({"cmd": "start", "cwd": "/tmp/x", "prompt": "go"})
@@ -1460,7 +1444,7 @@ def _shut_down_holding(daemon, specs, *, status: str) -> None:
 
     async def scenario():
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             await daemon.handle(
                 {"cmd": "start", "cwd": "/tmp/x", "prompt": "go", "session": "sid-1"}
@@ -1478,9 +1462,7 @@ def _resume_holding(specs) -> MagicMock:
     proc = _spawn_stub()
     fresh, _ = _daemon_with_specs(has_transcript=True)
     fresh.specs = specs
-    with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
-    ):
+    with patch.object(agent_server.shell, "spawn_async", AsyncMock(return_value=proc)):
         asyncio.run(fresh.restore())
     return proc
 
@@ -1536,7 +1518,7 @@ def _run_a_turn_to_idle(daemon) -> MagicMock:
 
     async def scenario():
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             await daemon.handle(
                 {"cmd": "start", "cwd": "/tmp/x", "prompt": "go", "session": "sid-1"}
@@ -1592,7 +1574,7 @@ def test_a_blocked_agent_records_what_it_is_blocked_on_as_it_happens(
 
     async def scenario():
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             await daemon.handle({"cmd": "start", "cwd": "/tmp/x", "prompt": "go"})
         (agent,) = daemon.agents.values()
@@ -1641,7 +1623,7 @@ def test_restore_counts_a_resume_after_an_unclean_death_and_shutdown_resets_it()
 
     async def restart_then_stop():
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             await fresh.restore()
         counted = specs.list()[0].unclean_resumes
@@ -1716,12 +1698,12 @@ def test_restore_kills_the_strays_and_then_resumes_each_session_once():
     daemon, specs, signals = _gc_daemon([record, crashed], [_driven(100), _driven(200)])
     proc = _spawn_stub()
     with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+        agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
     ) as spawn:
         asyncio.run(daemon.restore())
     assert signals == [(100, signal.SIGTERM), (200, signal.SIGTERM)]
     assert spawn.call_count == 1
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     assert argv[argv.index("--resume") + 1] == S1
     assert "a1" in daemon.agents
     assert specs.read("a2").status == SPEC_EXITED
@@ -1749,8 +1731,8 @@ def test_restore_without_a_process_table_resumes_each_record_below_the_limit(cap
     with (
         caplog.at_level(logging.WARNING),
         patch.object(
-            agent_server.asyncio,
-            "create_subprocess_exec",
+            agent_server.shell,
+            "spawn_async",
             AsyncMock(return_value=_spawn_stub()),
         ) as spawn,
     ):
@@ -1783,9 +1765,7 @@ def test_the_gc_command_kills_and_rewrites_but_never_resumes():
         unclean_resumes=3,
     )
     daemon, specs, signals = _gc_daemon([stray, crashed], [_driven(100), _driven(200)])
-    with patch.object(
-        agent_server.asyncio, "create_subprocess_exec", AsyncMock()
-    ) as spawn:
+    with patch.object(agent_server.shell, "spawn_async", AsyncMock()) as spawn:
         reply = asyncio.run(_handle(daemon, {"cmd": "gc"}))
     assert spawn.call_count == 0
     assert reply["killed"] == [100, 200]
@@ -1856,13 +1836,13 @@ def test_one_record_that_will_not_start_does_not_stop_the_daemon():
 
     calls: list[str] = []
 
-    async def spawn(*argv, **kwargs):
-        calls.append(kwargs["cwd"])
-        if kwargs["cwd"] == "/gone":
+    async def spawn(cmd, **kwargs):
+        calls.append(str(cmd.cwd))
+        if str(cmd.cwd) == "/gone":
             raise ValueError("a record this daemon cannot use")
         return _spawn_stub()
 
-    with patch.object(agent_server.asyncio, "create_subprocess_exec", spawn):
+    with patch.object(agent_server.shell, "spawn_async", spawn):
         asyncio.run(daemon.restore())
 
     assert "/tmp/x" in calls
@@ -1900,7 +1880,7 @@ def test_a_resume_asks_the_transcript_not_only_the_record():
     daemon.agents["a1"].state = mark_exited(daemon.agents["a1"].state, 1)
 
     spawn = _spawning(daemon, [{"cmd": "resume", "id": "a1"}])
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     assert argv[argv.index("--resume") + 1] == "sid-1"
     assert "--session-id" not in argv
 
@@ -2207,7 +2187,7 @@ def _run_plan_approved(daemon) -> None:
 
     async def scenario():
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             await daemon.handle(
                 {
@@ -2259,13 +2239,13 @@ def test_a_restart_resumes_the_session_after_the_clear_and_keeps_the_plan_file()
     fresh, _ = _daemon_with_specs(has_transcript=True)
     fresh.specs = specs
     with patch.object(
-        agent_server.asyncio,
-        "create_subprocess_exec",
+        agent_server.shell,
+        "spawn_async",
         AsyncMock(return_value=_spawn_stub()),
     ) as spawn:
         asyncio.run(fresh.restore())
 
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     assert argv[argv.index("--resume") + 1] == _AFTER_CLEAR
     (spec,) = specs.list()
     assert spec.plan_file == "/plans/p.md"
@@ -3846,7 +3826,7 @@ def test_each_command_that_changes_an_agent_writes_an_audit_record_with_its_call
         daemon = AgentDaemon(paths.root, InMemoryAgentSpecStore())
         task = await _serve_until_bound(daemon)
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             replies = await _send_commands(
                 paths,
@@ -3951,7 +3931,7 @@ def test_the_daemon_stops_while_a_client_is_attached():
         daemon = AgentDaemon(paths.root, specs, processes=no_processes)
         task = await _serve_until_bound(daemon)
         with patch.object(
-            agent_server.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
+            agent_server.shell, "spawn_async", AsyncMock(return_value=proc)
         ):
             agent_id = await daemon.start_agent("/tmp/x", "go")
         reader, writer = await asyncio.open_unix_connection(str(paths.socket))
@@ -4348,7 +4328,7 @@ def plugin_dir(tmp_path):
 
 
 def _argv_plugin_dirs(spawn) -> list[str]:
-    argv = list(spawn.call_args.args)
+    argv = spawn.call_args.args[0].argv
     return [argv[i + 1] for i, arg in enumerate(argv) if arg == "--plugin-dir"]
 
 

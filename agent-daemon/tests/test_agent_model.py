@@ -29,6 +29,7 @@ from mael_agent.agent_wire import (
     PendingRequest,
     detail_frame,
 )
+from mael_common.shell.env import resolve_env
 from mael_daemon.agent_model import (
     MESSAGE_CHARS,
     MESSAGE_SUMMARY_CHARS,
@@ -43,10 +44,10 @@ from mael_daemon.agent_model import (
     AgentState,
     TranscriptMeta,
     UsageWindow,
+    agent_command,
     apply_event,
     build_agent_argv,
     build_agent_detail,
-    build_agent_env,
     build_agent_row,
     build_plan_handover_prompt,
     build_stopped_row,
@@ -382,11 +383,16 @@ def test_argv_resumes_an_existing_session_instead_of_pinning_one():
 # --- the child's environment ------------------------------------------------
 
 
+def child_env(base, extra, root=None):
+    """The env a driven child gets, when the daemon's own env is ``base``."""
+    return resolve_env(agent_command(["claude"], None, extra, root, base).env, base)
+
+
 def test_env_drops_the_markers_that_suppress_a_transcript():
     # An inherited CLAUDE_CODE_CHILD_SESSION can stop the child writing a
     # transcript, which is the one thing a resume depends on.
     base = {"PATH": "/bin", "CLAUDECODE": "1", "CLAUDE_CODE_CHILD_SESSION": "1"}
-    env = build_agent_env(base, None)
+    env = child_env(base, None)
     assert "CLAUDECODE" not in env
     assert "CLAUDE_CODE_CHILD_SESSION" not in env
     assert env["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] == "1"
@@ -396,13 +402,13 @@ def test_env_drops_the_markers_that_suppress_a_transcript():
 def test_env_leaves_the_caller_the_last_word():
     # The socket contract has no allowlist: a client may set anything, including
     # the vars the scrub removes.
-    env = build_agent_env({"PATH": "/bin"}, {"MAEL_TASK_ID": "t1", "CLAUDECODE": "1"})
+    env = child_env({"PATH": "/bin"}, {"MAEL_TASK_ID": "t1", "CLAUDECODE": "1"})
     assert env["MAEL_TASK_ID"] == "t1"
     assert env["CLAUDECODE"] == "1"
 
 
 def test_env_marks_driven_children_for_the_daemon():
-    env = build_agent_env({"PATH": "/bin"}, {"MAEL_HARNESS_TYPE": "cli"})
+    env = child_env({"PATH": "/bin"}, {"MAEL_HARNESS_TYPE": "cli"})
     assert env["MAEL_HARNESS_TYPE"] == "daemon"
 
 
@@ -415,7 +421,7 @@ def test_env_drops_the_daemons_cmux_pane():
         "CMUX_WORKSPACE_ID": "ws-1",
         "CMUX_SURFACE_ID": "sf-1",
     }
-    env = build_agent_env(base, None)
+    env = child_env(base, None)
     cmux = {k: v for k, v in env.items() if k.startswith("CMUX_")}
     # The socket says where cmux listens, not which pane the daemon is in.
     assert cmux == {
@@ -427,14 +433,14 @@ def test_env_drops_the_daemons_cmux_pane():
 def test_env_drops_the_inherited_virtualenv():
     # The daemon is started as a service from `_main`, so its own VIRTUAL_ENV
     # names `_main`'s venv — the wrong one for an agent in any other worktree.
-    env = build_agent_env({"PATH": "/bin", "VIRTUAL_ENV": "/p/_main/.venv"}, None)
+    env = child_env({"PATH": "/bin", "VIRTUAL_ENV": "/p/_main/.venv"}, None)
     assert "VIRTUAL_ENV" not in env
     assert env["PATH"] == "/bin"
 
 
 def test_env_lets_a_client_set_the_virtualenv_outright():
     # The socket contract has no allowlist, and the scrub does not add one.
-    env = build_agent_env(
+    env = child_env(
         {"VIRTUAL_ENV": "/p/_main/.venv"}, {"VIRTUAL_ENV": "/p/alpha/.venv"}
     )
     assert env["VIRTUAL_ENV"] == "/p/alpha/.venv"
@@ -442,7 +448,7 @@ def test_env_lets_a_client_set_the_virtualenv_outright():
 
 def test_env_does_not_mutate_the_base():
     base = {"CLAUDECODE": "1"}
-    build_agent_env(base, None)
+    child_env(base, None)
     assert base == {"CLAUDECODE": "1"}
 
 

@@ -72,7 +72,6 @@ from mael_agent.harness_model import (
     resolve_execute_model,
     resolve_model_reference,
 )
-from mael_common import shell
 from mael_common.audit_log import AuditLog
 from mael_common.claude_paths import has_claude_transcript
 from mael_common.image import MAX_BYTES, image_extension, is_image
@@ -83,6 +82,8 @@ from mael_common.process_table import (
     list_claude_processes,
     session_id_in,
 )
+from mael_common.shell import run as shell
+from mael_common.shell.command import Command, RawShell
 from mael_common.util import now_iso
 
 from . import __version__
@@ -105,10 +106,10 @@ from .agent_model import (
     AgentState,
     DaemonIdentity,
     SubagentState,
+    agent_command,
     apply_event,
     build_agent_argv,
     build_agent_detail,
-    build_agent_env,
     build_agent_row,
     build_daemon_identity,
     build_plan_handover_prompt,
@@ -339,8 +340,7 @@ async def _run_shell(command: str, cwd: str) -> tuple[str, str]:
     """
     try:
         result = await shell.run_cmd_async(
-            shell.RawShell(command),
-            cwd=Path(cwd) if cwd else None,
+            Command(RawShell(command), cwd=Path(cwd) if cwd else None),
             check=False,
             quiet=True,
             timeout=SHELL_TIMEOUT_SECS,
@@ -936,7 +936,7 @@ class AgentDaemon:
         """Spawn an agent in ``cwd`` and return its id.
 
         ``env`` is merged over the daemon's own environment, scrubbed by
-        :func:`~mael_daemon.agent_model.build_agent_env`. A task launch passes
+        :func:`~mael_daemon.agent_model.agent_command`. A task launch passes
         ``MAEL_TASK_ID`` and its siblings this way; without them the agent's
         skills cannot name the task they run for.
 
@@ -1021,20 +1021,14 @@ class AgentDaemon:
         # text lands on this stream too, so lines run long. Hence the same
         # STREAM_LIMIT the daemon's sockets use.
         #
-        # Its own session, so the child leads a process group of its own. One
-        # `killpg` then ends the child and everything it spawned — hooks, MCP
-        # servers, tool shells — where `proc.kill()` reached the child alone.
-        # It also keeps a foreground `serve`'s Ctrl-C off the children: the
-        # daemon's SIGINT handler runs the orderly shutdown instead.
-        proc = await asyncio.create_subprocess_exec(
-            *argv,
+        # spawn_async gives the child its own session: a foreground `serve`'s
+        # Ctrl-C stays off the children, and the daemon's SIGINT handler stops them.
+        proc = await shell.spawn_async(
+            agent_command(argv, Path(cwd), env, self.paths.root, os.environ),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
             limit=STREAM_LIMIT,
-            cwd=cwd,
-            env=build_agent_env(dict(os.environ), env, self.paths.root),
-            start_new_session=True,
         )
         agent = Agent(
             agent_id,

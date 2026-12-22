@@ -16,6 +16,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from mael_common.shell.command import Command
+from mael_common.shell.env import Env
+from mael_common.shell.run import run_cmd
 from mael_domain.release_bundle.layout import ManifestError, current_manifest
 from mael_domain.release_bundle.update_job import (
     UpdateRecord,
@@ -63,9 +66,7 @@ def link_jig(package: Path, echo: Echo) -> None:
         ["run", "build"],
         ["link", "--global"],
     ):
-        result = subprocess.run(
-            [pnpm, *step], cwd=package, capture_output=True, text=True
-        )
+        result = run_cmd(Command([pnpm, *step], cwd=package), quiet=True, check=False)
         if result.returncode != 0:
             echo(result.stderr or result.stdout)
             echo(
@@ -141,17 +142,13 @@ def update_job_spec(
     mael = current.resolve() / "venv" / "bin" / "mael"
     return HostService(
         name=UPDATE_JOB,
-        argv=(
-            str(mael),
-            "self",
-            "update",
-            "--as-job",
-            *(["--tag", tag] if tag else []),
+        command=Command(
+            [str(mael), "self", "update", "--as-job", *(["--tag", tag] if tag else [])],
+            cwd=prod.maelstrom,
+            env=Env(set=production_env(prod, inherited_path)),
         ),
-        env=production_env(prod, inherited_path),
         oneshot=True,
         plist=prod.install_root / UPDATE_PLIST,
-        cwd=prod.maelstrom,
         log=prod.update_log,
     )
 
@@ -216,8 +213,14 @@ def run_as_job(
 
         def run(argv, **_kwargs) -> subprocess.CompletedProcess:
             out.flush()
-            return subprocess.run(
-                argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT
+            return run_cmd(
+                Command(argv),
+                quiet=True,
+                check=False,
+                stream=True,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
             )
 
         try:
