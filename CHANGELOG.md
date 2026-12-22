@@ -178,6 +178,15 @@ release while that section is empty, and retitles it to the version it is releas
 
 - **A `$ …` command echo and the shell audit log show env names, not values.** A command with
   an env shows `GH_TOKEN=*** gh …`, and `ps` shows its argv only.
+- **Plans compare the smallest diff with the simplest end state, and debt goes to a tidy list.**
+  A plan that changes code reads `codebase-design` first, states both options and its choice, and
+  gets a design review from a fresh subagent before you see it. Each project keeps its
+  architectural debt in `docs/tidy.md`, not in tasks: a change tidies the entries in its path,
+  and `/code-review` writes the refactors it defers there. `/tidy` replaces `/review-codebase`:
+  it re-checks the list and proposes one to three units of work, and `/tidy sweep [path]` does
+  the old code sweep. The new minnstack skill `language-style` holds shared Python, TypeScript,
+  Rust and PHP rules. A project keeps only its own rules, in `docs/review/`. See
+  [The tidy list](docs/guide/planning.md#the-tidy-list).
 - **A dev env stops when its worktree loses its last live card.** Off desk, a Dismiss, or a move
   to done or cancelled can remove it. The environment of `_main` is never stopped this way. Run
   `mael env start` to use the services again. See
@@ -436,8 +445,8 @@ release while that section is empty, and retitles it to the version it is releas
   `/code-review` rules, ranks the hotspots in one report, and makes a task for each row you
   choose. A script splits the code into sections, one or more for each package, and a check
   confirms that every file is in a section. Its state is on disk, so it continues after a
-  compaction. See
-  [Reviewing existing code](docs/guide/planning.md#reviewing-existing-code).
+  compaction. `/tidy` has since replaced it: see
+  [The tidy list](docs/guide/planning.md#the-tidy-list).
 - **Sharper test rules for review and testing.** Test each contract once, at the layer that
   owns it. Do not write mirror tests that copy the code's shape. Keep E2E tests to critical paths
   and to interactions between components that are not trivial.

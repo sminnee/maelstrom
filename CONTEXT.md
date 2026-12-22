@@ -2081,6 +2081,22 @@ using maelstrom: maelstrom runs without minnstack, but minnstack requires maelst
 installs it globally. A **Core plugin** skill that names a minnstack skill works without it.
 _Avoid_: optional skills
 
+**Tidy list**:
+A project's record of architectural debt: `docs/tidy.md`, with one section for each subsystem.
+It is not a backlog. A change tidies the entries in its own path, and `/tidy` proposes units of
+work from the rest.
+_Avoid_: tech-debt backlog, refactor tasks
+
+**Tidy entry**:
+One line of the **Tidy list**: code that breaks a named rule, and its simpler shape. The change
+that fixes it deletes it.
+_Avoid_: debt item, refactor ticket
+
+**Language guide**:
+A minnstack `language-style` file of style rules for one language, such as `python.md`. A project
+adds to it and overrides it in `docs/review/<language>.md`, and the project rule wins.
+_Avoid_: review guide (for a language), style skill
+
 ## Site
 
 How a reader meets maelstrom before an install. See [`docs/design/site.md`](docs/design/site.md).
