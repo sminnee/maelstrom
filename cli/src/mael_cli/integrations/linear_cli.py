@@ -9,6 +9,8 @@ from typing import Any
 import click
 
 from mael_agent.harness_model import TRANSPORT_DAEMON
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_domain.context import resolve_project
 from mael_domain.integrations import linear
 
@@ -238,17 +240,19 @@ def cmd_read_task(issue_id):
     for sentry_id in sentry_issue_ids:
         click.echo(f"## Sentry Issue {sentry_id}\n")
         try:
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "mael_cli.cli",
-                    "sentry",
-                    "get-issue",
-                    sentry_id,
-                ],
-                capture_output=True,
-                text=True,
+            result = run_cmd(
+                Command(
+                    [
+                        sys.executable,
+                        "-m",
+                        "mael_cli.cli",
+                        "sentry",
+                        "get-issue",
+                        sentry_id,
+                    ]
+                ),
+                quiet=True,
+                check=False,
                 timeout=30,
             )
             if result.returncode == 0:

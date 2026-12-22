@@ -96,37 +96,33 @@ class TestSubprocessCmuxClient:
         mock_result = MagicMock()
         mock_result.stdout = "OK ws-123\n"
         client = SubprocessCmuxClient("/usr/bin/cmux", "/tmp/cmux.sock")
-        with patch("subprocess.run", return_value=mock_result) as mock_run:
+        with patch(
+            "mael_domain.cmux.client.run_cmd", return_value=mock_result
+        ) as mock_run:
             result = client.run("new-workspace", "--command", "claude")
         assert result.raw == "OK ws-123"
         assert result.text == "ws-123"
-        mock_run.assert_called_once_with(
-            [
-                "/usr/bin/cmux",
-                "--socket",
-                "/tmp/cmux.sock",
-                "new-workspace",
-                "--command",
-                "claude",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=COMMAND_TIMEOUT_SECONDS,
-        )
+        assert mock_run.call_args.args[0].argv == [
+            "/usr/bin/cmux",
+            "--socket",
+            "/tmp/cmux.sock",
+            "new-workspace",
+            "--command",
+            "claude",
+        ]
 
     def test_strips_stdout(self):
         mock_result = MagicMock()
         mock_result.stdout = "OK\n"
         client = SubprocessCmuxClient("/usr/bin/cmux", "/tmp/cmux.sock")
-        with patch("subprocess.run", return_value=mock_result):
+        with patch("mael_domain.cmux.client.run_cmd", return_value=mock_result):
             assert client.run("rename-workspace", "foo").raw == "OK"
 
     def test_preserves_non_ok_output(self):
         mock_result = MagicMock()
         mock_result.stdout = "ERR something went wrong\n"
         client = SubprocessCmuxClient("/usr/bin/cmux", "/tmp/cmux.sock")
-        with patch("subprocess.run", return_value=mock_result):
+        with patch("mael_domain.cmux.client.run_cmd", return_value=mock_result):
             result = client.run("bad-command")
         assert result.raw == "ERR something went wrong"
         assert result.ok is False
@@ -149,12 +145,12 @@ class TestSubprocessCmuxClient:
 
     def test_none_on_any_os_error(self):
         client = SubprocessCmuxClient("/usr/bin/cmux", "/tmp/cmux.sock")
-        with patch("subprocess.run", side_effect=PermissionError):
+        with patch("mael_domain.cmux.client.run_cmd", side_effect=PermissionError):
             assert client.run("list-panes").raw is None
 
     def test_none_on_file_not_found(self):
         client = SubprocessCmuxClient("/usr/bin/cmux", "/tmp/cmux.sock")
-        with patch("subprocess.run", side_effect=FileNotFoundError):
+        with patch("mael_domain.cmux.client.run_cmd", side_effect=FileNotFoundError):
             assert client.run("status").raw is None
 
 
@@ -196,7 +192,8 @@ def _ping_reply(raw):
     degrades to ``CmuxResult(None)``. Any string models a live daemon's reply.
     """
 
-    def fake_run(cmd, *args, **kwargs):
+    def fake_run(command, *args, **kwargs):
+        cmd = command.argv
         if raw is None:
             raise subprocess.CalledProcessError(1, cmd)
         return subprocess.CompletedProcess(cmd, 0, stdout=raw, stderr="")
@@ -218,11 +215,11 @@ class TestCurrentClient:
                 "mael_domain.cmux.client._find_cmux_cli",
                 return_value="/usr/bin/cmux",
             ),
-            patch("subprocess.run", run),
+            patch("mael_domain.cmux.client.run_cmd", run),
         ):
             assert isinstance(current_client(), SubprocessCmuxClient)
             default = resolve_socket_path()
-        assert run.call_args_list[0].args[0][2] == default
+        assert run.call_args_list[0].args[0].argv[2] == default
 
     def test_none_when_no_binary(self):
         with (
@@ -241,7 +238,7 @@ class TestCurrentClient:
                 "mael_domain.cmux.client._find_cmux_cli",
                 return_value="/usr/bin/cmux",
             ),
-            patch("subprocess.run", side_effect=_ping_reply(None)),
+            patch("mael_domain.cmux.client.run_cmd", side_effect=_ping_reply(None)),
         ):
             assert current_client() is None
 
@@ -252,7 +249,7 @@ class TestCurrentClient:
                 "mael_domain.cmux.client._find_cmux_cli",
                 return_value="/usr/bin/cmux",
             ),
-            patch("subprocess.run", side_effect=_ping_reply("OK")),
+            patch("mael_domain.cmux.client.run_cmd", side_effect=_ping_reply("OK")),
         ):
             client = current_client()
             assert isinstance(client, SubprocessCmuxClient)

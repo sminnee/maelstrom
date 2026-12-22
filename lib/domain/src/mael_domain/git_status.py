@@ -8,7 +8,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from mael_common.shell import run_cmd, run_cmd_async
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd, run_cmd_async
 
 from .worktree_model import MAELSTROM_MANAGED_FILES
 
@@ -58,14 +59,16 @@ def read_dirty_files(path: Path) -> list[DirtyFile]:
     """
     if not path.is_dir():
         return []
-    return _parse(run_cmd(_STATUS, cwd=path, quiet=True, check=False))
+    return _parse(run_cmd(Command(_STATUS, cwd=path), quiet=True, check=False))
 
 
 async def read_dirty_files_async(path: Path) -> list[DirtyFile]:
     """:func:`read_dirty_files`, without blocking the calling thread."""
     if not path.is_dir():
         return []
-    return _parse(await run_cmd_async(_STATUS, cwd=path, quiet=True, check=False))
+    return _parse(
+        await run_cmd_async(Command(_STATUS, cwd=path), quiet=True, check=False)
+    )
 
 
 def _parse(result: subprocess.CompletedProcess) -> list[DirtyFile]:

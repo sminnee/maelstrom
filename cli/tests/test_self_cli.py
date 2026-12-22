@@ -41,11 +41,11 @@ def host(tmp_path, monkeypatch):
     )
     calls: list[str] = []
 
-    def run(cmd, **_):
-        calls.append(" ".join(map(str, cmd)))
-        return subprocess.CompletedProcess(cmd, 0, "", "")
+    def run(command, **_):
+        calls.append(" ".join(map(str, command.argv)))
+        return subprocess.CompletedProcess(command.argv, 0, "", "")
 
-    monkeypatch.setattr("mael_cli.self.self_cli.subprocess.run", run)
+    monkeypatch.setattr("mael_cli.self.self_cli.run_cmd", run)
     return sup, calls, tmp_path
 
 

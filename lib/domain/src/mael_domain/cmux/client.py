@@ -27,6 +27,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
+
 # cmux's socket path since 0.64, which moved it out of /tmp. Used when ``CMUX_SOCKET_PATH`` is unset or
 # empty, so a caller outside a cmux-spawned shell (a launchd tick, a session
 # that didn't inherit the var) can still reach a running cmux instead of
@@ -125,7 +128,7 @@ class SubprocessCmuxClient:
     """The real :class:`CmuxClient`: shells out to the cmux binary.
 
     Was the free functions ``cmux_cmd`` + ``_find_cmux_cli``. Holds the binary
-    path and socket so ``run`` is a thin ``subprocess.run`` wrapper.
+    path and socket so ``run`` is a thin ``run_cmd`` wrapper.
     """
 
     def __init__(self, cli_path: str, socket_path: str) -> None:
@@ -141,13 +144,7 @@ class SubprocessCmuxClient:
         """
         cmd = [self._cli_path, "--socket", self._socket_path, *args]
         try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=COMMAND_TIMEOUT_SECONDS,
-            )
+            result = run_cmd(Command(cmd), quiet=True, timeout=COMMAND_TIMEOUT_SECONDS)
             return CmuxResult(result.stdout.strip())
         # OSError covers a missing or unrunnable binary. The orchestrator's world
         # read calls this on every poll, so no failure may escape as an exception.

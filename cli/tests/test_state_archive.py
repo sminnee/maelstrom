@@ -20,12 +20,13 @@ from self_cli_support import FakeSupervisor
 from mael_cli.self.host_service import Applied, HostService
 from mael_cli.self.production import Production
 from mael_cli.self.state_archive import ArchiveError, Import, export_state
+from mael_common.shell.command import Command
 from mael_domain.state_db.migrate import LADDERS, migrate_state_db
 from mael_domain.state_db.migrations.spine import SPINE
 
 NOW = datetime(2026, 11, 6, 9, 30, 15, tzinfo=UTC)
 UNITS = [
-    HostService(name=n, argv=("x",), env={}, cwd=Path("/"), log=Path("/l"))
+    HostService(name=n, command=Command(["x"], cwd=Path("/")), log=Path("/l"))
     for n in ("orchestrator", "agent-daemon", "schedule")
 ]
 STOP_START = [

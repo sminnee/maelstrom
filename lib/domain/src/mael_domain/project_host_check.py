@@ -10,20 +10,19 @@ See ``host_checks:`` in ``docs/reference/configuration.md``.
 
 import hashlib
 import json
-import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
-from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import kill_process_group, spawn
 from mael_common.util import atomic_write_json, harden_path
 
 from . import context
@@ -264,22 +263,19 @@ def run_bounded(argv: list[str], cwd: Path) -> subprocess.CompletedProcess:
     started stops too, and exits 124. A missing command exits 127.
     """
     try:
-        proc = subprocess.Popen(
-            argv,
-            cwd=cwd,
+        proc = spawn(
+            Command(argv, cwd=cwd),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            start_new_session=True,
         )
     except (FileNotFoundError, NotADirectoryError) as exc:
         return subprocess.CompletedProcess(argv, 127, str(exc), "")
     try:
         output, _ = proc.communicate(timeout=CHECK_TIMEOUT)
     except subprocess.TimeoutExpired:
-        with suppress(ProcessLookupError):
-            os.killpg(proc.pid, signal.SIGKILL)
+        kill_process_group(proc)
         proc.communicate()
         return subprocess.CompletedProcess(
             argv, 124, f"timed out after {CHECK_TIMEOUT:g}s", ""

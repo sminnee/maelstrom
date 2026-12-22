@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import click
 
-from mael_common.shell import exec_cmd
+from mael_common.shell.run import replace_process
 from mael_domain.context import resolve_context
 from mael_domain.scripts import ScriptError, find_script, prepare_script
 from mael_domain.worktree_model import get_worktree_folder_name
@@ -48,7 +48,7 @@ def run(name: str, args: tuple[str, ...], **target: str | None) -> None:
     if prepared is None:
         sys.exit(_run_on_server(ctx.project, ctx.worktree, name, args))
     try:
-        exec_cmd(prepared, quiet=True)
+        replace_process(prepared, quiet=True)
     except OSError as exc:
         raise click.ClickException(f"Cannot run {name}: {exc}") from exc
 

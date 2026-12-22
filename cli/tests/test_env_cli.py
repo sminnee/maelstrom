@@ -21,7 +21,7 @@ from mael_domain.env import (
     VersionChange,
 )
 from mael_domain.env_store import InMemoryEnvStore
-from mael_domain.install_status import install_argv
+from mael_domain.install_status import install_command
 from mael_domain.worktree_model import CopyBackResult
 
 
@@ -255,7 +255,7 @@ class TestEnvStatus:
         """A failed install shows, with its log, even with no services up."""
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         mock_ctx.return_value = MagicMock(project="proj", worktree="bravo")
-        subprocess.run(install_argv("proj", "bravo", "exit 1"), check=True)
+        subprocess.run(install_command("proj", "bravo", "exit 1").argv, check=True)
 
         result = CliRunner().invoke(cli, ["env", "status"])
 

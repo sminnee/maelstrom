@@ -6,7 +6,8 @@ from pathlib import Path
 
 import click
 
-from mael_common.shell import run_cmd
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_domain.config import load_config_or_default
 from mael_domain.context import resolve_context
 from mael_domain.git_status import read_dirty_files
@@ -92,7 +93,7 @@ def get_diff_stat_summary(path: Path) -> tuple[int, int, int] | None:
     """
     # Diff of staged + unstaged against HEAD
     result = run_cmd(
-        ["git", "diff", "--stat", "HEAD"], cwd=path, quiet=True, check=False
+        Command(["git", "diff", "--stat", "HEAD"], cwd=path), quiet=True, check=False
     )
     if result.returncode != 0 or not result.stdout.strip():
         return None
@@ -127,7 +128,9 @@ def get_diff_stat_summary(path: Path) -> tuple[int, int, int] | None:
 def get_recent_commits(path: Path, count: int = 5) -> list[dict[str, str]]:
     """Get recent commits as list of {hash, message} dicts."""
     result = run_cmd(
-        ["git", "log", "--oneline", f"-{count}"], cwd=path, quiet=True, check=False
+        Command(["git", "log", "--oneline", f"-{count}"], cwd=path),
+        quiet=True,
+        check=False,
     )
     if result.returncode != 0 or not result.stdout.strip():
         return []

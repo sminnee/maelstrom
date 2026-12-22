@@ -757,7 +757,8 @@ class TestCheckChecksReadable:
     ):
         from mael_cli import project_check
 
-        def _run_cmd(cmd, cwd=None, quiet=False, check=True, **kwargs):
+        def _run_cmd(command, quiet=False, check=True, **kwargs):
+            cmd = command.argv
             if cmd[:2] == ["git", "remote"]:
                 return subprocess.CompletedProcess(cmd, 0, stdout=remote, stderr="")
             if raises is not None:

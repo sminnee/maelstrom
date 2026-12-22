@@ -378,7 +378,8 @@ class TestTheProductionCallSites:
         (repo / ".git").mkdir(parents=True)
         held: list[bool] = []
 
-        def fake_cmd(args, **kwargs):
+        def fake_cmd(command, **kwargs):
+            args = command.argv
             if args[:2] == ["git", "fetch"]:
                 # A peer cannot take the repo scope while the fetch runs.
                 held.append(_repo_scope_is_taken(repo))

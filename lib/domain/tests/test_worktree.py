@@ -850,7 +850,7 @@ class TestCommitsAheadBatch:
         out = SimpleNamespace(returncode=0, stdout="", stderr="")
         with patch("mael_domain.worktree.run_cmd", return_value=out) as run:
             assert _commits_ahead_batch(Path("/p"), ["", "aaa"]) == {"aaa": 0}
-        assert "" not in run.call_args[0][0]
+        assert "" not in run.call_args[0][0].argv
 
     def test_only_empty_shas_makes_no_call(self):
         with patch("mael_domain.worktree.run_cmd") as run:

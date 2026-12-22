@@ -13,6 +13,8 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_domain.env import ServiceVersionError, service_versions
 from mael_domain.release_bundle.layout import (
     BUNDLE_DIR,
@@ -130,7 +132,7 @@ def default_tag(commit: str, stamp: str | None) -> str:
 
 def _run(cmd: list[str], cwd: Path) -> None:
     try:
-        subprocess.run(cmd, cwd=cwd, check=True)
+        run_cmd(Command(cmd, cwd=cwd), quiet=True, stream=True)
     except FileNotFoundError as exc:
         raise BuildError(f"{cmd[0]} is not on PATH") from exc
     except subprocess.CalledProcessError as exc:
@@ -138,9 +140,7 @@ def _run(cmd: list[str], cwd: Path) -> None:
 
 
 def _output(cmd: list[str], cwd: Path) -> str:
-    return subprocess.run(
-        cmd, cwd=cwd, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    return run_cmd(Command(cmd, cwd=cwd), quiet=True).stdout.strip()
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -8,7 +8,8 @@ from pathlib import Path
 
 import yaml
 
-from mael_common.shell import run_cmd
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_common.util import harden_path
 from mael_domain.config import CONFIG_FILENAME
 from mael_domain.github import run_states_argv
@@ -78,8 +79,7 @@ class ProjectCheckResult:
 def _git_config(project_path: Path, key: str) -> str:
     """Read one git config value, or "" when the key is unset."""
     result = run_cmd(
-        ["git", "config", "--get", key],
-        cwd=project_path,
+        Command(["git", "config", "--get", key], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -89,8 +89,7 @@ def _git_config(project_path: Path, key: str) -> str:
 def _git_config_all(project_path: Path, key: str) -> list[str]:
     """Read every value of a multi-valued git config key."""
     result = run_cmd(
-        ["git", "config", "--get-all", key],
-        cwd=project_path,
+        Command(["git", "config", "--get-all", key], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -109,8 +108,10 @@ def _default_branch(project_path: Path) -> str:
     repairs would otherwise report a project on ``develop`` as broken.
     """
     result = run_cmd(
-        ["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-        cwd=project_path,
+        Command(
+            ["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+            cwd=project_path,
+        ),
         quiet=True,
         check=False,
     )
@@ -186,8 +187,7 @@ def _check_local_main_sync(project_path: Path) -> CheckResult:
 def _check_origin_remote(project_path: Path) -> CheckResult:
     """Check that the origin remote exists."""
     result = run_cmd(
-        ["git", "remote", "get-url", "origin"],
-        cwd=project_path,
+        Command(["git", "remote", "get-url", "origin"], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -216,8 +216,7 @@ def _check_checks_readable(project_path: Path) -> CheckResult:
     confident advice about a thing nobody looked at.
     """
     remote = run_cmd(
-        ["git", "remote", "get-url", "origin"],
-        cwd=project_path,
+        Command(["git", "remote", "get-url", "origin"], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -227,8 +226,7 @@ def _check_checks_readable(project_path: Path) -> CheckResult:
         return CheckResult(CheckStatus.OK, "not a GitHub repo — no checks to read")
     try:
         result = run_cmd(
-            run_states_argv(),
-            cwd=project_path,
+            Command(run_states_argv(), cwd=project_path),
             quiet=True,
             check=False,
             timeout=CHECKS_READ_TIMEOUT_SECS,
@@ -269,8 +267,7 @@ def _check_origin_main(project_path: Path) -> CheckResult:
     """Check that the remote default branch exists locally."""
     branch = _default_branch(project_path)
     result = run_cmd(
-        ["git", "rev-parse", "--verify", f"origin/{branch}"],
-        cwd=project_path,
+        Command(["git", "rev-parse", "--verify", f"origin/{branch}"], cwd=project_path),
         quiet=True,
         check=False,
     )
@@ -372,8 +369,7 @@ def _check_stale_worktrees(project_path: Path) -> CheckResult:
     """Check for stale worktree entries and prune them."""
     # Check if there are any stale entries
     result = run_cmd(
-        ["git", "worktree", "list", "--porcelain"],
-        cwd=project_path,
+        Command(["git", "worktree", "list", "--porcelain"], cwd=project_path),
         quiet=True,
         check=False,
     )

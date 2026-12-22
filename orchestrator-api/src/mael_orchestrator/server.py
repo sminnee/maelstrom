@@ -40,7 +40,8 @@ from mael_agent.host_ids import PARENT_KEY_ENV, PARENT_URL_ENV, IdSpace, owner_o
 from mael_common.audit_log import AuditLog
 from mael_common.image import MAX_BYTES, is_image
 from mael_common.process_table import ProcessTableUnavailable
-from mael_common.shell import run_cmd_async
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd_async
 from mael_common.util import now_iso
 from mael_domain import comms as comms_model
 from mael_domain import sarif, session_discovery, task_documents
@@ -403,7 +404,10 @@ async def _start_update_job() -> subprocess.CompletedProcess:
     """``mael self update --detach``, from the venv this server runs in."""
     mael = Path(sys.executable).parent / "mael"
     return await run_cmd_async(
-        [str(mael), "self", "update", "--detach"], check=False, quiet=True, timeout=60
+        Command([str(mael), "self", "update", "--detach"]),
+        check=False,
+        quiet=True,
+        timeout=60,
     )
 
 

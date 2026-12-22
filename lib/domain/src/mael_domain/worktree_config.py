@@ -18,7 +18,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from mael_common.shell import run_cmd
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 
 from .git_status import read_dirty_files
 from .project_host_check import UnmetEntry, check_project_host
@@ -294,8 +295,7 @@ def _dirty_paths(worktree_path: Path) -> set[str]:
 def _current_branch(worktree_path: Path) -> str | None:
     """The checked-out branch, or None for a detached HEAD or an unreadable repo."""
     result = run_cmd(
-        ["git", "symbolic-ref", "-q", "--short", "HEAD"],
-        cwd=worktree_path,
+        Command(["git", "symbolic-ref", "-q", "--short", "HEAD"], cwd=worktree_path),
         quiet=True,
         check=False,
     )
@@ -325,7 +325,7 @@ def _commit(worktree_path: Path, changed: set[str]) -> bool:
             ["add", "--", *paths],
             ["commit", "--no-verify", "-m", CONFIG_COMMIT_MESSAGE, "--", *paths],
         ):
-            run_cmd(["git", *args], cwd=worktree_path, quiet=True)
+            run_cmd(Command(["git", *args], cwd=worktree_path), quiet=True)
     except subprocess.CalledProcessError as e:
         print(
             f"Warning: Could not commit maelstrom config: {e.stderr or e}",

@@ -22,7 +22,8 @@ from typing import Any
 
 from aiohttp import web
 
-from mael_common.shell import Command, process_of
+from mael_common.shell.command import Command
+from mael_common.shell.run import spawn_async
 from mael_domain.scripts import ScriptError, prepare_script
 from mael_domain.secrets import SecretError, SecretVault, StoreLocked
 
@@ -148,25 +149,18 @@ async def _running(
         ScriptError: The process does not start.
     """
     lines: _Lines = asyncio.Queue(_WAITING_LINES)
-    argv, cwd, env = process_of(command)
+    program = command.argv[0]
     with _pipe() as (out, out_end), _pipe() as (err, err_end):
         try:
-            process = await subprocess.create_subprocess_exec(
-                *argv,
-                cwd=cwd,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=out_end,
-                stderr=err_end,
-                # Its own group, so a stop reaches each process it started.
-                start_new_session=True,
+            process = await spawn_async(
+                command, stdin=subprocess.DEVNULL, stdout=out_end, stderr=err_end
             )
         except OSError as exc:
-            raise ScriptError(f"Cannot start {argv[0]}: {exc}") from exc
+            raise ScriptError(f"Cannot start {program}: {exc}") from exc
         except ValueError as exc:
             # Not its text: the bad character can be in a secret.
             raise ScriptError(
-                f"Cannot start {argv[0]}: an argument, a .env value or a "
+                f"Cannot start {program}: an argument, a .env value or a "
                 "secret has a character that a process cannot take, such as NUL."
             ) from exc
         finally:

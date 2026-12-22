@@ -110,10 +110,10 @@ class TestCompleted:
 
     async def test_the_read_names_the_workflow_branch_and_completed_runs(self):
         _, gh = await _completed(_answer(0, '{"workflow_runs": []}'))
-        assert gh.call_args.args[0] == [
+        assert gh.call_args.args[0].argv == [
             "gh",
             "api",
             "repos/:owner/:repo/actions/workflows/nightly.yml/runs"
             "?branch=release&status=completed&per_page=10",
         ]
-        assert gh.call_args.kwargs["cwd"] == Path("/projects/p/_main")
+        assert gh.call_args.args[0].cwd == Path("/projects/p/_main")

@@ -27,7 +27,8 @@ class TestLeftoverWakeCleanup:
         """Record pmset reads/cancels; ``state['repeating']`` sets what is set."""
         state = {"repeating": "", "cancelled": False}
 
-        def fake_run(args, **kwargs):
+        def fake_run(command, **kwargs):
+            args = command.argv
             if args[:1] == ["pmset"]:
                 return subprocess.CompletedProcess(args, 0, state["repeating"], "")
             if args[:4] == ["sudo", "pmset", "repeat", "cancel"]:
@@ -35,7 +36,7 @@ class TestLeftoverWakeCleanup:
                 return subprocess.CompletedProcess(args, 0, "", "")
             raise AssertionError(f"unexpected subprocess call: {args}")
 
-        monkeypatch.setattr(sl.subprocess, "run", fake_run)
+        monkeypatch.setattr(sl, "run_cmd", fake_run)
         return state
 
     def test_clears_a_leftover_wake(self, darwin, pmset):

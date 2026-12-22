@@ -9,7 +9,6 @@ import os
 import shutil
 import socket
 import sqlite3
-import subprocess
 import sys
 import zipfile
 from datetime import datetime
@@ -17,6 +16,8 @@ from pathlib import Path
 
 import click
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_common.util import get_maelstrom_dir
 from mael_domain.context import (
     GLOBAL_CONFIG_FILENAME,
@@ -113,7 +114,7 @@ def cmd_setup(changed: str, source: Path | None) -> None:
 def _run_interactive(argv) -> int:
     """Run ``argv`` on the user's terminal. 127 when it is not installed."""
     try:
-        return subprocess.run(argv, check=False).returncode
+        return run_cmd(Command(argv), quiet=True, stream=True, check=False).returncode
     except FileNotFoundError:
         click.echo(f"  ✗ {argv[0]} is not installed.")
         return 127
@@ -214,7 +215,11 @@ def cmd_update(
         with update_lock(prod.install_root) as locked:
             if not locked:
                 raise UpdateError("An update job is running. See `mael self status`.")
-            code = install(subprocess.run)
+            code = install(
+                lambda argv: run_cmd(
+                    Command(argv), quiet=True, stream=True, check=False
+                )
+            )
     except (UpdateError, SubmitError) as exc:
         raise click.ClickException(str(exc)) from exc
     if code != 0:

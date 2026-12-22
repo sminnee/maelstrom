@@ -35,4 +35,4 @@ class FakeSupervisor:
         return f"log of {spec.name}"
 
     def submit(self, spec):
-        self.calls.append(f"submit {spec.name} {' '.join(spec.argv)}")
+        self.calls.append(f"submit {spec.name} {' '.join(spec.command.argv)}")

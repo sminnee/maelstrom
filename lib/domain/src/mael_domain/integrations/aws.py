@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-from mael_common.shell import kill_process_group, run_cmd_async
+from mael_common.shell.command import Command
+from mael_common.shell.run import kill_process_group, run_cmd_async, spawn_async
 
 from ..config import AwsProfile
 from .errors import IntegrationError
@@ -410,7 +411,7 @@ async def run_check(argv: list[str]) -> tuple[int, str]:
             A check with no answer says nothing of the token.
     """
     try:
-        result = await run_cmd_async(argv, quiet=True, check=False, timeout=60)
+        result = await run_cmd_async(Command(argv), quiet=True, check=False, timeout=60)
     except subprocess.TimeoutExpired as e:
         raise AwsLoginError(f"{' '.join(argv)} gave no answer in 60 s") from e
     except FileNotFoundError as e:
@@ -445,12 +446,11 @@ async def spawn_process(argv: list[str]) -> LoginProcess:
     The AWS CLI prints the code at once when its stdout is a pipe, so no pty.
     """
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *argv,
+        proc = await spawn_async(
+            Command(argv),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
-            start_new_session=True,
         )
     except FileNotFoundError as e:
         raise AwsLoginError("the AWS CLI (aws) is not on PATH") from e

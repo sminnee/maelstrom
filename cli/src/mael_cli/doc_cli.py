@@ -7,13 +7,14 @@ and ``docs/adr/0001-task-documents.md``. A task argument defaults to
 
 import os
 import re
-import subprocess
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 import click
 
+from mael_common.shell.command import Command
+from mael_common.shell.run import run_cmd
 from mael_domain.context import resolve_project
 from mael_domain.task_documents import PLAN_NAME, ROLES, TaskDocumentError, parse_ref
 
@@ -89,11 +90,9 @@ def _task_path(project: str, task_id: str) -> str:
 
 def _default_name(path: Path) -> str:
     """``path`` relative to its worktree root, or its basename outside one."""
-    found = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        cwd=path.parent,
-        capture_output=True,
-        text=True,
+    found = run_cmd(
+        Command(["git", "rev-parse", "--show-toplevel"], cwd=path.parent),
+        quiet=True,
         check=False,
     )
     if found.returncode == 0:
