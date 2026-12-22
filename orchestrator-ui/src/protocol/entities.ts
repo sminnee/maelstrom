@@ -73,6 +73,41 @@ export interface Project {
   warnings: string[];
   /** The project's task skills, in config order. */
   taskSkills: TaskSkill[];
+  /** The web URL of the project's repo, from `remote.origin.url`; `null` with none. */
+  repoUrl: string | null;
+  /** The **Project link** list: `links:` of the project's `.maelstrom.yaml`, in config order. */
+  links: ProjectLink[];
+}
+
+/** A **Project link**: one `links:` entry of the project's `.maelstrom.yaml`. */
+export interface ProjectLink {
+  label: string;
+  url: string;
+}
+
+/** One doc of a **Doc section**: a repo-relative path and the title the tree shows. */
+export interface ProjectDoc {
+  path: string;
+  title: string;
+}
+
+/** One **Doc section**: `tree` shows folders, `flat` one list of titles. */
+export interface DocSection {
+  label: string;
+  layout: 'tree' | 'flat';
+  docs: ProjectDoc[];
+}
+
+/** `GET /api/projects/{id}/docs`: the **Project docs** of `_main` at HEAD. */
+export interface ProjectDocs {
+  sections: DocSection[];
+}
+
+/** `GET /api/projects/{id}/docs/file`: one file of `_main` at HEAD. `text` is `null` for a binary file, and when `truncated`. */
+export interface ProjectDocFile {
+  path: string;
+  text: string | null;
+  truncated: boolean;
 }
 
 /** How close a pull request is to merging. Decided in Python — see **PR state** in `CONTEXT.md`. */

@@ -27,6 +27,7 @@ import type {
   CommUpdate,
   CodeTarget,
   DeskEntry,
+  DocSection,
   FileDiff,
   FileExcerpt,
   FileGroup,
@@ -47,7 +48,7 @@ import { ownerOf } from '../protocol/ids';
 import type { Transcript, TranscriptItem } from '../protocol/transcript';
 import { FakeEventSource } from './fakeEventSource';
 import { FakeSocket } from './fakeSocket';
-import { makeWorktree } from './fixtures';
+import { makeProject, makeWorktree } from './fixtures';
 import {
   operationNumber,
   retryOperation,
@@ -157,6 +158,11 @@ export interface FakeWorld {
   operationFaults: Record<string, FakeFault>;
   /** The **Secret store**. Absent is an open store with no Secret: see `secretStoreOf`. */
   secretStore?: FakeSecretStore;
+  /**
+   * Each project's **Project docs**: its Doc sections and the text of each file of its `_main`,
+   * by path. Beside `changes` for the same reason. A project with no entry has no docs.
+   */
+  projectDocs?: Record<string, { sections: DocSection[]; files: Record<string, string> }>;
 }
 
 /** The fake's **Secret store**, values and passphrase in the clear: a test reads them. */
@@ -756,6 +762,18 @@ function read(path: string, server: FakeServer): Reply {
     return kinds ? ok({ kinds }) : error(404, 'unknown_id', 'This device has no subscription');
   }
   if (pathname === '/api/worktrees') return ok({ worktrees: Object.values(world.worktrees) });
+  const docs = /^\/api\/projects\/([^/]+)\/docs(\/file)?$/.exec(pathname);
+  if (docs) {
+    const project = decodeURIComponent(docs[1]!);
+    if (!world.projects[project]) return notFound(`project ${project}`);
+    const entry = world.projectDocs?.[project] ?? { sections: [], files: {} };
+    if (!docs[2]) return ok({ sections: entry.sections });
+    const path = params.get('path') ?? '';
+    const text = entry.files[path];
+    return text === undefined
+      ? notFound(`file ${path} on main`)
+      : ok({ path, text, truncated: false });
+  }
   if (pathname === '/api/operations') {
     const limit = Number(params.get('limit') ?? 0);
     // By start, then number, as the server sorts.
@@ -1931,7 +1949,7 @@ function command(
           lines: [`Cloned ${gitUrl}.`],
           run: () => {
             server.change({ kind: 'project', ids: [name] }, (w) => {
-              w.projects[name] = { id: name, name, hasLinear: false, warnings: [], taskSkills: [] };
+              w.projects[name] = makeProject({ id: name, name });
             });
             // A clone makes the main checkout, as `mael project add` does.
             const mainId = `${name}-_main`;

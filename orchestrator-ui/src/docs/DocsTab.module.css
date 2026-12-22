@@ -1,0 +1,136 @@
+/* The Docs tab: a bar, then the tree beside the doc. */
+.docs {
+  container: docs / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+  padding: var(--u-half) var(--u-2);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-small);
+  color: var(--slate);
+}
+.bar > :first-child {
+  flex: none;
+}
+.path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cols {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.treePane {
+  flex: none;
+  width: 16rem;
+  max-width: 40%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--hairline);
+  padding: var(--u-2);
+  scrollbar-width: thin;
+}
+/* A narrow panel: the tree takes the whole width while it is open. */
+@container docs (max-width: 36rem) {
+  .treePane {
+    width: 100%;
+    max-width: none;
+    border-right: none;
+  }
+  .docs[data-tree] .body {
+    display: none;
+  }
+}
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-2);
+  font-size: var(--text-small);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-half);
+}
+.sectionLabel {
+  margin: 0;
+}
+.treeList {
+  margin: 0;
+  padding: 0 0 0 var(--u);
+  list-style: none;
+}
+.section > .treeList {
+  padding-left: 0;
+}
+.folder {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+  color: var(--slate);
+}
+.folder::-webkit-details-marker {
+  display: none;
+}
+/* A folder's fold mark: ▸ closed, ▾ open. */
+.folder::before {
+  content: '▸';
+  display: inline-block;
+  width: var(--u-2);
+}
+details[open] > .folder::before {
+  content: '▾';
+}
+.docLink {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: calc(var(--u) / 4) var(--u-half);
+  border-radius: var(--radius-chip);
+  color: var(--ink);
+  text-decoration: none;
+}
+.docLink:hover {
+  background: var(--ground);
+}
+.docLink[aria-current='page'] {
+  font-weight: 700;
+  background: var(--ground);
+}
+.body {
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--u) * 4.5) calc(var(--u) * 6) 0;
+  scrollbar-width: thin;
+}
+@container (max-width: 30rem) {
+  .body {
+    padding-inline: var(--u-2);
+  }
+}
+.column {
+  max-width: 78ch;
+  margin-inline: auto;
+  padding-bottom: 50vh;
+}
+.note {
+  margin: 0;
+  color: var(--slate);
+}
+.empty {
+  padding: var(--u-3);
+  color: var(--slate);
+}

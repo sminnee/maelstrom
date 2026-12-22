@@ -58,6 +58,8 @@ function openTab(world: WorldView, tab: ScreenTab): NodeTab {
       return screenTab(tab, 'Session', 'session');
     case 'changes':
       return screenTab(tab, 'Changes', 'changes');
+    case 'docs':
+      return screenTab(tab, 'Docs', 'file');
     case 'foreman':
       return screenTab(tab, 'Chat', 'comment');
   }

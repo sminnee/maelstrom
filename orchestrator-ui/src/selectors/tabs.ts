@@ -198,6 +198,18 @@ export const devEnvTab = (worktreeId: WorktreeId, service: string): TabOf<'deven
   service,
 });
 
+/**
+ * The **Docs tab** of a project, on one doc. There is one per project: a move to another doc
+ * replaces the doc it shows. `path` `''` is the first doc of the first section.
+ */
+export const docsTab = (project: ProjectId, path = '', fragment?: string): TabOf<'docs'> => ({
+  key: `docs:${project}`,
+  kind: 'docs',
+  project,
+  path,
+  ...(fragment && { fragment }),
+});
+
 /** The **Foreman tab**. */
 export const foremanTab: TabOf<'foreman'> = { key: 'foreman', kind: 'foreman' };
 
@@ -272,6 +284,15 @@ export function tabAttribution(world: WorldView, tab: PanelTab): TabAttribution 
         label: tab.service,
         title: world.worktrees[tab.worktreeId]?.branch ?? '',
       };
+    case 'docs':
+      return {
+        kind: 'worktree',
+        id: mainWorktree(world, tab.project)?.id ?? '',
+        agentId: null,
+        // The world holds one `_main` row: the other projects' Docs tabs have no chip.
+        label: world.projects[tab.project]?.name ?? tab.project,
+        title: 'Docs',
+      };
     case 'foreman':
       return {
         kind: 'task',
@@ -302,6 +323,7 @@ function taskForTab(world: WorldView, tab: PanelTab): TaskRow | undefined {
     }
     case 'changes':
     case 'devenv':
+    case 'docs':
     case 'foreman':
       return undefined;
   }
@@ -350,6 +372,7 @@ function agentForTab(world: WorldView, tab: PanelTab): Agent | undefined {
       return foremanOf(world.agents);
     case 'changes':
     case 'devenv':
+    case 'docs':
       return undefined;
   }
 }
@@ -367,12 +390,17 @@ export function tabNodeId(world: WorldView, tab: PanelTab): string | undefined {
   return agent?.id;
 }
 
+/** A project's `_main`, when the world holds it. */
+const mainWorktree = (world: WorldView, project: ProjectId): Worktree | undefined =>
+  Object.values(world.worktrees).find((w) => w.project === project && w.nato === '_main');
+
 /**
- * The worktree a tab belongs to: a changes or dev env tab's own, else the one
- * its agent runs in. `undefined` when the world cannot place it.
+ * The worktree a tab belongs to: a changes or dev env tab's own, a Docs tab's project's `_main`,
+ * else the one its agent runs in. `undefined` when the world cannot place it.
  */
 export function worktreeForTab(world: WorldView, tab: PanelTab): Worktree | undefined {
   if (tab.kind === 'changes' || tab.kind === 'devenv') return world.worktrees[tab.worktreeId];
+  if (tab.kind === 'docs') return mainWorktree(world, tab.project);
   return world.worktrees[agentForTab(world, tab)?.worktreeId ?? ''];
 }
 
@@ -389,7 +417,11 @@ function placeTab(
   if (tab.kind === 'foreman') return { key: 'none:', worktree: null, project: '' };
   const worktree = worktreeForTab(world, tab) ?? null;
   const project =
-    worktree?.project || agentForTab(world, tab)?.project || taskForTab(world, tab)?.project || '';
+    worktree?.project ||
+    (tab.kind === 'docs' ? tab.project : '') ||
+    agentForTab(world, tab)?.project ||
+    taskForTab(world, tab)?.project ||
+    '';
   return { key: worktree?.id ?? `none:${project}`, worktree, project };
 }
 
@@ -498,6 +530,7 @@ export function nodeTabKeys(world: WorldView, tabs: PanelTab[], node: TabNode): 
       }
       case 'changes':
       case 'devenv':
+      case 'docs':
       case 'foreman':
         return false;
     }

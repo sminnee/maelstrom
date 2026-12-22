@@ -3,6 +3,7 @@ import {
   changesTab,
   closeTabs,
   devEnvTab,
+  docsTab,
   documentTab,
   focusedTaskId,
   foremanTab,
@@ -272,6 +273,14 @@ describe('groupTabs', () => {
     expect(worktreeForTab(world, documentTab('own-first'))?.id).toBe('northwind-bravo');
     // A changes tab is its worktree's own, with no agent between.
     expect(groupKeyOf(world, changesTab('acme-alpha'))).toBe('acme-alpha');
+  });
+
+  // Each project's `_main` has the id `_main`, so the world holds one: acme's has no row.
+  it("places a Docs tab in its project's _main, else in its project", () => {
+    const world = worldWith({ projects, worktrees, agents, tasks, documents });
+    expect(groupKeyOf(world, docsTab('northwind'))).toBe('_main');
+    expect(groupKeyOf(world, docsTab('acme'))).toBe('none:acme');
+    expect(tabAttribution(world, docsTab('acme'))).toMatchObject({ id: '', label: 'zenith' });
   });
 
   // Two bravos, one merged from cobalt: the label names the owner, the key stays the id.
