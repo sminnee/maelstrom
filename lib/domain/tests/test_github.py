@@ -149,7 +149,8 @@ class TestCreateProjectRepo:
     def _fake_run_cmd(url="https://github.com/me/proj", seen=None):
         """Stand in for run_cmd: record every call, answer `gh repo view`."""
 
-        def _run(cmd, cwd=None, quiet=False, check=True, **kwargs):
+        def _run(command, quiet=False, check=True, **kwargs):
+            cmd, cwd = command.argv, command.cwd
             if seen is not None:
                 seen.append((cmd, cwd))
             return subprocess.CompletedProcess(cmd, 0, stdout=f"{url}\n", stderr="")
@@ -180,7 +181,8 @@ class TestCreateProjectRepo:
     def test_stub_files_exist_when_the_commit_runs(self):
         written = {}
 
-        def _run(cmd, cwd=None, quiet=False, check=True, **kwargs):
+        def _run(command, quiet=False, check=True, **kwargs):
+            cmd, cwd = command.argv, command.cwd
             if cmd[:2] == ["git", "add"]:
                 assert cwd is not None
                 # rglob, not iterdir: a stub may sit in a subdirectory.
@@ -246,7 +248,8 @@ class TestCreateProjectRepo:
         ``git_protocol`` is set to.
         """
 
-        def _run(cmd, cwd=None, quiet=False, check=True, **kwargs):
+        def _run(command, quiet=False, check=True, **kwargs):
+            cmd = command.argv
             if cmd[:3] == ["gh", "repo", "view"]:
                 out = "https://github.com/me/proj\n"
             else:
@@ -339,7 +342,8 @@ class TestCreatePrRunsThePrePushCheck:
         announced: list[str] = []
         real_run_cmd = github.run_cmd
 
-        def fake_run_cmd(cmd, *args, **kwargs):
+        def fake_run_cmd(command, *args, **kwargs):
+            cmd = command.argv
             calls.append(list(cmd))
             if cmd[:3] == ["gh", "pr", "view"]:
                 return subprocess.CompletedProcess(cmd, 1, "", "no pull requests")
@@ -347,7 +351,7 @@ class TestCreatePrRunsThePrePushCheck:
                 return subprocess.CompletedProcess(
                     cmd, 0, "https://github.com/o/r/pull/1", ""
                 )
-            return real_run_cmd(cmd, *args, **kwargs)
+            return real_run_cmd(command, *args, **kwargs)
 
         error = None
         with (
@@ -541,7 +545,7 @@ def _ok(stdout):
 
 def _query_of(call):
     """The GraphQL document a ``run_cmd_async`` call carries."""
-    argv = call[0][0]
+    argv = call[0][0].argv
     return argv[argv.index("-f") + 1]
 
 
@@ -569,14 +573,14 @@ class TestFindOpenPr:
         empty = json.dumps({"number": None, "commits": 0, "url": None})
         with patch("mael_domain.github.run_cmd_async", return_value=_ok(empty)) as run:
             await find_open_pr(Path("."), "feat/a", token="ghp_orch")
-        assert run.call_args.kwargs["env"] == {"GH_TOKEN": "ghp_orch"}
+        assert run.call_args.args[0].env.secret == {"GH_TOKEN": "ghp_orch"}
 
 
 class TestClosePr:
     def test_it_closes_the_pr_with_the_comment(self):
         with patch("mael_domain.github.run_cmd") as run:
             close_pr(Path("."), 42, "Trashed: branch moved to trash/feat/a")
-        assert run.call_args.args[0] == [
+        assert run.call_args.args[0].argv == [
             "gh",
             "pr",
             "close",
@@ -595,7 +599,7 @@ class TestClosePr:
         """Trash closes the PR from the orchestrator, in any project."""
         with patch("mael_domain.github.run_cmd") as run:
             close_pr(Path("."), 42, "Trashed", token="ghp_orch")
-        assert run.call_args.kwargs["env"] == {"GH_TOKEN": "ghp_orch"}
+        assert run.call_args.args[0].env.secret == {"GH_TOKEN": "ghp_orch"}
 
 
 class TestMergePr:
@@ -604,7 +608,7 @@ class TestMergePr:
         caller read the pull request as ready."""
         with patch("mael_domain.github.run_cmd") as run:
             merge_pr(42, cwd=Path("."), head_oid="deadbee")
-        assert run.call_args.args[0] == [
+        assert run.call_args.args[0].argv == [
             "gh",
             "pr",
             "merge",
@@ -613,12 +617,12 @@ class TestMergePr:
             "--match-head-commit",
             "deadbee",
         ]
-        assert run.call_args.kwargs.get("env") is None
+        assert run.call_args.args[0].env.secret == {}
 
     def test_a_token_reaches_gh_as_its_own_login(self):
         with patch("mael_domain.github.run_cmd") as run:
             merge_pr(42, cwd=Path("."), head_oid="deadbee", token="ghp_merge")
-        assert run.call_args.kwargs["env"] == {"GH_TOKEN": "ghp_merge"}
+        assert run.call_args.args[0].env.secret == {"GH_TOKEN": "ghp_merge"}
 
     def test_a_refusal_carries_what_github_said(self):
         refused = subprocess.CalledProcessError(
@@ -642,7 +646,7 @@ class TestSetAutoMerge:
         """GitHub merges when the PR is ready, but not a head pushed since."""
         with patch("mael_domain.github.run_cmd") as run:
             set_auto_merge(42, cwd=Path("."), head_oid="deadbee", on=True)
-        assert run.call_args.args[0] == [
+        assert run.call_args.args[0].argv == [
             "gh",
             "pr",
             "merge",
@@ -656,12 +660,18 @@ class TestSetAutoMerge:
     def test_turning_it_off_disables_the_request(self):
         with patch("mael_domain.github.run_cmd") as run:
             set_auto_merge(42, cwd=Path("."), head_oid="deadbee", on=False)
-        assert run.call_args.args[0] == ["gh", "pr", "merge", "42", "--disable-auto"]
+        assert run.call_args.args[0].argv == [
+            "gh",
+            "pr",
+            "merge",
+            "42",
+            "--disable-auto",
+        ]
 
     def test_a_token_reaches_gh_as_its_own_login(self):
         with patch("mael_domain.github.run_cmd") as run:
             set_auto_merge(42, cwd=Path("."), head_oid="d", on=True, token="ghp_o")
-        assert run.call_args.kwargs["env"] == {"GH_TOKEN": "ghp_o"}
+        assert run.call_args.args[0].env.secret == {"GH_TOKEN": "ghp_o"}
 
     def test_a_refusal_carries_what_github_said(self):
         refused = subprocess.CalledProcessError(
@@ -1013,7 +1023,8 @@ class TestCreatePrUsesThePrDraft:
         bodies: dict[str, str] = {}
         sync_result = SyncResult(success=True, branch=branch, message="ok")
 
-        def fake_run_cmd(cmd, *args, **kwargs):
+        def fake_run_cmd(command, *args, **kwargs):
+            cmd = command.argv
             calls.append(list(cmd))
             if cmd[:4] == ["gh", "pr", "edit", "7"]:
                 bodies["edit"] = (tmp_path / cmd[-1]).read_text()

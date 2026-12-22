@@ -18,16 +18,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from mael_common.shell.command import Command, with_secrets
 
-def token_env(token: str | None) -> dict[str, str] | None:
-    """The subprocess ``env`` that gives ``gh`` and ``git`` push ``token``.
+
+def with_token(cmd: Command, token: str | None) -> Command:
+    """``cmd`` with ``token`` as its ``GH_TOKEN`` secret, for ``gh`` and ``git`` push.
 
     ``gh`` reads ``GH_TOKEN`` before ``GITHUB_TOKEN``. ``git push`` reads it
     only through ``gh auth git-credential`` (``gh auth setup-git``); an SSH
     remote or another credential helper ignores it. ``None`` leaves the command
     on the agent token.
     """
-    return {"GH_TOKEN": token} if token else None
+    return with_secrets(cmd, {"GH_TOKEN": token}) if token else cmd
 
 
 # Where the PR body is drafted, relative to the worktree. A fixed path rather
