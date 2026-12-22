@@ -13,10 +13,19 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from string import Template
-from subprocess import DEVNULL, STDOUT, Popen
+from subprocess import DEVNULL, STDOUT
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from mael_common.util import now_iso, sanitise_child_env
+from mael_common.shell.command import (
+    Command,
+    RawShell,
+    describe,
+    with_env,
+    with_secrets,
+)
+from mael_common.shell.env import Env, resolve_env, with_values
+from mael_common.shell.run import run_cmd, spawn
+from mael_common.util import STRIPPED_CHILD_ENV, now_iso
 
 from . import context
 from .config import (
@@ -65,12 +74,13 @@ class ResolvedService:
     map into this so ``_spawn_services`` consumes a single shape. ``engine`` and
     ``container_name`` are set only for container services; ``host_var`` only for
     apple-container services that receive a polled VM IP. ``env`` holds
-    per-service overrides (from a structured service's ``env:``) merged into the
-    spawn env dict at start time.
+    per-service overrides (from a structured service's ``env:``), set on the
+    service's ``Command`` at start time.
     """
 
     name: str
-    command: str
+    command: RawShell
+    """What runs: the user's text. A start gives it the folder and the env."""
     shared: bool = False
     optional: bool = False
     engine: str | None = None
@@ -232,13 +242,13 @@ def _resolve_service_def(svc: ServiceDef, project: str) -> ResolvedService:
 
     Container services get the synthesised ``run`` boilerplate and their
     container name; command services get ``cd <dir> && <command>``. A service's
-    ``env:`` overrides ride along in ``env`` for the spawn env dict.
+    ``env:`` overrides ride along in ``env``.
     """
     if svc.is_container:
         cname = container_name(project, svc.name)
         return ResolvedService(
             name=svc.name,
-            command=build_container_run(svc, cname),
+            command=RawShell(build_container_run(svc, cname)),
             shared=svc.shared,
             optional=svc.optional,
             engine=svc.engine,
@@ -249,7 +259,7 @@ def _resolve_service_def(svc: ServiceDef, project: str) -> ResolvedService:
         )
     return ResolvedService(
         name=svc.name,
-        command=build_command_service(svc),
+        command=RawShell(build_command_service(svc)),
         shared=svc.shared,
         optional=svc.optional,
         env=dict(svc.env),
@@ -309,14 +319,14 @@ def get_services(
         return [
             ResolvedService(
                 name=e.name,
-                command=e.command,
+                command=RawShell(e.command),
                 shared=is_shared_service(e.name),
             )
             for e in parse_procfile(procfile)
         ]
 
     if config.start_cmd:
-        return [ResolvedService(name="app", command=config.start_cmd)]
+        return [ResolvedService(name="app", command=RawShell(config.start_cmd))]
 
     raise RuntimeError(
         f"No Procfile found in {worktree_path} and no start_cmd configured"
@@ -471,21 +481,21 @@ def _signed_feedback_url(url: str, service: str) -> str:
 SERVER_ROOT_ENV = ("MAEL_NOTEBOOK_ROOT", "MAEL_AGENT_ROOT", "MAEL_PRODUCTION")
 
 
-def build_service_env(
+def service_env(
     worktree_path: Path, *, withheld: Iterable[str] = (), server: bool = False
-) -> dict[str, str]:
-    """Build the environment dict for a spawned service or script.
+) -> Env:
+    """The environment of a spawned service or script.
 
-    Starts with the current process environment, minus the variables no child
-    should inherit, adds ``MAEL_FEEDBACK_URL`` with the worktree's ``path``, and
-    overlays the worktree's .env file. The overlay runs last, so the .env wins
-    over both: it can restore a stripped variable, and an empty
-    ``MAEL_FEEDBACK_URL`` switches **Live feedback** off.
+    The inherited environment, minus the variables no child should inherit,
+    with ``MAEL_FEEDBACK_URL`` set to name the worktree's ``path``, and the
+    worktree's .env file set over both. The .env wins: it can restore a
+    stripped variable, and an empty ``MAEL_FEEDBACK_URL`` switches **Live
+    feedback** off.
 
     ``withheld`` names the project's Declared secrets: none is in the result,
     from the ``.env`` or the process. The caller adds the values that the
-    Service or Script declares. ``server`` drops :data:`SERVER_ROOT_ENV` from
-    the process before the ``.env`` overlay, so only the ``.env`` can name them.
+    Service or Script declares. ``server`` removes :data:`SERVER_ROOT_ENV` from
+    the inherited environment, so only the ``.env`` can name them.
 
     The dev variables go in beneath the ``.env``, so a ``.env`` written before
     one of them existed still expands ``${DEV_SCHEME}`` in a service's ``env:``.
@@ -493,24 +503,23 @@ def build_service_env(
     while ``dev_https:`` was off says ``http``, and a server that read the
     filled-in paths would serve TLS to clients that dial plain HTTP.
     """
-    env = sanitise_child_env(os.environ)
-    if server:
-        for key in SERVER_ROOT_ENV:
-            env.pop(key, None)
-    env.update(dev_env_vars())
     # The URL names a worktree and a service, so an inherited one names
     # another's: a `mael env start` run from inside a service would pass it on.
-    env.pop("MAEL_FEEDBACK_URL", None)
+    unset = {*STRIPPED_CHILD_ENV, "MAEL_FEEDBACK_URL"}
+    if server:
+        unset.update(SERVER_ROOT_ENV)
+    values = dev_env_vars()
     feedback_url = live_feedback_url()
     if feedback_url:
-        env["MAEL_FEEDBACK_URL"] = _with_query(feedback_url, path=str(worktree_path))
-    env.update(read_env_file(worktree_path))
-    if env.get("DEV_SCHEME") != "https":
-        for key in TLS_ENV_VARS:
-            env.pop(key, None)
-    for key in withheld:
-        env.pop(key, None)
-    return env
+        values["MAEL_FEEDBACK_URL"] = _with_query(feedback_url, path=str(worktree_path))
+    values.update(read_env_file(worktree_path))
+    removed = set(withheld)
+    if values["DEV_SCHEME"] != "https":
+        removed.update(TLS_ENV_VARS)
+    return Env(
+        set={k: v for k, v in values.items() if k not in removed},
+        unset=frozenset(unset | removed),
+    )
 
 
 class ServerStartsSecrets(RuntimeError):
@@ -656,11 +665,9 @@ def service_versions(worktree_path: Path, names: list[str]) -> dict[str, str]:
             empty answer would read as "no service has a SHA bucket".
     """
     try:
-        result = subprocess.run(
-            ["tangier", "changemap", "sha", "--all"],
-            cwd=worktree_path,
-            capture_output=True,
-            text=True,
+        result = run_cmd(
+            Command(["tangier", "changemap", "sha", "--all"], cwd=worktree_path),
+            quiet=True,
             check=False,
             timeout=TANGIER_SHA_TIMEOUT,
         )
@@ -734,7 +741,7 @@ def _roll_over_if_large(log_file: Path) -> None:
 def _spawn_services(
     services: list[ResolvedService],
     cwd: Path,
-    env: dict[str, str],
+    env: Env,
     log_dir: Path,
     now: str,
     versions: dict[str, str] | None = None,
@@ -746,8 +753,8 @@ def _spawn_services(
 
     Each service is started via ``sh -c`` in a new session, with
     stdout/stderr redirected to a log file. A service's own ``env`` overrides are
-    merged onto the base ``env`` for its spawn only (not mutating the caller's),
-    with the service's name added to a non-empty ``MAEL_FEEDBACK_URL``.
+    set over the base ``env`` for its spawn only, with the service's name added
+    to a non-empty ``MAEL_FEEDBACK_URL``. Its secrets beat both.
     ``${VAR}`` references in those overrides are expanded against the base env, so
     a value like ``PGHOST: ${DB_HOST}`` resolves to the dynamic host var that
     phase 1 injected (unknown vars are left intact, matching shell behaviour).
@@ -756,22 +763,24 @@ def _spawn_services(
     service_states = []
 
     for svc in services:
+        command = Command(svc.command, cwd=cwd, env=env)
         # The URL is the live feedback client's identity, so it names the
         # service: the client dials it as it is.
-        svc_env = dict(env)
-        if env.get("MAEL_FEEDBACK_URL"):
-            svc_env["MAEL_FEEDBACK_URL"] = _signed_feedback_url(
-                env["MAEL_FEEDBACK_URL"], svc.name
+        feedback_url = env.set.get("MAEL_FEEDBACK_URL")
+        if feedback_url:
+            command = with_env(
+                command,
+                {"MAEL_FEEDBACK_URL": _signed_feedback_url(feedback_url, svc.name)},
             )
         if svc.env:
             # The secrets too, so ``URL: x://u:${PASSWORD}@h`` composes one.
-            scope = {**env, **svc.secret_values}
-            expanded = {
-                k: Template(v).safe_substitute(scope) for k, v in svc.env.items()
-            }
-            svc_env = {**svc_env, **expanded}
-        # After the env: merge, so a Service's env: cannot override a secret.
-        svc_env.update(svc.secret_values)
+            scope = {**resolve_env(env, os.environ), **svc.secret_values}
+            command = with_env(
+                command,
+                {k: Template(v).safe_substitute(scope) for k, v in svc.env.items()},
+            )
+        # A secret beats every value, so a Service's env: cannot override one.
+        command = with_secrets(command, svc.secret_values)
         log_file = log_dir / f"{svc.name}.log"
         _roll_over_if_large(log_file)
         # Appended, not truncated: a service is usually restarted right after
@@ -780,20 +789,12 @@ def _spawn_services(
         log_fh = open(log_file, "a")  # noqa: SIM115
         log_fh.write(f"\n=== Service started: {now} ===\n")
         log_fh.flush()
-        proc = Popen(
-            ["sh", "-c", svc.command],
-            cwd=cwd,
-            env=svc_env,
-            stdin=DEVNULL,
-            stdout=log_fh,
-            stderr=STDOUT,
-            start_new_session=True,
-        )
+        proc = spawn(command, stdin=DEVNULL, stdout=log_fh, stderr=STDOUT)
         log_fh.close()
         service_states.append(
             ServiceState(
                 name=svc.name,
-                command=svc.command,
+                command=describe(Command(svc.command)),
                 pid=proc.pid,
                 log_file=str(log_file),
                 started_at=now,
@@ -811,26 +812,18 @@ ContainerRunner = Callable[[list[str]], str]
 
 def _default_container_runner(argv: list[str]) -> str:
     """Run a container CLI command and return its stdout (for IP discovery)."""
-    result = subprocess.run(
-        argv,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout
+    return run_cmd(Command(argv), quiet=True).stdout
 
 
-def _inject_host_vars(
+def _discover_host_vars(
     services: list[ResolvedService],
-    env: dict[str, str],
     runner: ContainerRunner,
 ) -> dict[str, str]:
-    """Discover apple-container VM IPs and set them in ``env`` in place.
+    """Discover apple-container VM IPs, as ``{host_var: ip}``.
 
     For each apple-container service carrying a ``host_var`` and a
-    ``container_name``, poll ``container inspect`` for the VM IP and set
-    ``env[host_var]`` so sibling command services resolve ``${host_var}`` to the
-    live address. Returns the ``{host_var: ip}`` map discovered (for persistence).
+    ``container_name``, poll ``container inspect`` for the VM IP, so sibling
+    command services resolve ``${host_var}`` to the live address.
 
     Raises:
         TimeoutError: If a container never reports an address (start aborts).
@@ -840,16 +833,14 @@ def _inject_host_vars(
         if svc.engine != "apple-container" or not svc.host_var:
             continue
         assert svc.container_name is not None
-        ip = discover_container_ip(svc.container_name, runner)
-        env[svc.host_var] = ip
-        discovered[svc.host_var] = ip
+        discovered[svc.host_var] = discover_container_ip(svc.container_name, runner)
     return discovered
 
 
 def _spawn_phased(
     services: list[ResolvedService],
     cwd: Path,
-    env: dict[str, str],
+    env: Env,
     log_dir: Path,
     now: str,
     runner: ContainerRunner,
@@ -857,16 +848,18 @@ def _spawn_phased(
 ) -> tuple[list[ServiceState], dict[str, str]]:
     """Spawn ``services`` container-first, injecting host vars before commands.
 
-    Phase 1 spawns container services and discovers any apple-container VM IPs
-    into ``env``; phase 2 spawns command services with that augmented ``env``.
+    Phase 1 spawns container services and discovers any apple-container VM IPs;
+    phase 2 spawns command services with them set in ``env``.
     Returns (all service states in original order, discovered host_vars).
     """
     containers = [s for s in services if s.engine is not None]
     commands = [s for s in services if s.engine is None]
 
     container_states = _spawn_services(containers, cwd, env, log_dir, now, versions)
-    host_vars = _inject_host_vars(containers, env, runner)
-    command_states = _spawn_services(commands, cwd, env, log_dir, now, versions)
+    host_vars = _discover_host_vars(containers, runner)
+    command_states = _spawn_services(
+        commands, cwd, with_values(env, host_vars), log_dir, now, versions
+    )
 
     # Re-order states to match input order for deterministic state files.
     by_name = {s.name: s for s in container_states + command_states}
@@ -880,11 +873,13 @@ def _start_or_subscribe_shared(
     worktree: str,
     worktree_path: Path,
     shared_services: list[ResolvedService],
-    env: dict[str, str],
+    env: Env,
     now: str,
     runner: ContainerRunner,
-) -> None:
+) -> dict[str, str]:
     """Start the requested shared services the record does not hold, and subscribe.
+
+    Returns the host vars of the shared services, for the local ones to see.
 
     Three cases: no record, so start everything requested; a record holding every
     requested service, so only subscribe; or a record holding some of them, so
@@ -895,11 +890,11 @@ def _start_or_subscribe_shared(
     shared services one at a time writes a subset to begin with.
 
     On subscribe, host vars already discovered by the first starter are read back
-    from ``SharedEnvState.host_vars`` into ``env`` (rather than re-inspecting), so
-    a later starter's command services still resolve ``${host_var}``.
+    from ``SharedEnvState.host_vars`` (rather than re-inspecting), so a later
+    starter's command services still resolve ``${host_var}``.
     """
     if not shared_services:
-        return
+        return {}
 
     cleanup_stale_shared(store, project)
     shared_state = load_shared_state(store, project)
@@ -926,11 +921,11 @@ def _start_or_subscribe_shared(
                 host_vars=host_vars,
             ),
         )
-        return
+        return host_vars
 
     # Recorded vars first, so a service started below resolves a running
     # sibling's ${host_var} rather than an empty string.
-    env.update(shared_state.host_vars)
+    env = with_values(env, shared_state.host_vars)
 
     # Liveness decides, not the record: a service whose process died is missing
     # even though its entry survives, so the next start brings it back.
@@ -958,6 +953,7 @@ def _start_or_subscribe_shared(
 
     if changed:
         save_shared_state(store, shared_state)
+    return shared_state.host_vars
 
 
 def _subscribe(shared_state: SharedEnvState, worktree: str) -> bool:
@@ -1093,15 +1089,15 @@ def start_env(
     if _should_install(skip_install, services, project, worktree):
         run_install_cmd(worktree_path, (project, worktree))
 
-    env = build_service_env(
+    env = service_env(
         worktree_path,
         withheld=load_config_or_default(worktree_path).declared_secrets(),
         server=secrets is not None,
     )
     now = now_iso()
 
-    # Handle shared services (populates env with any shared host vars)
-    _start_or_subscribe_shared(
+    # Handle shared services (gives their host vars to the local ones)
+    shared_host_vars = _start_or_subscribe_shared(
         store,
         project,
         worktree,
@@ -1124,7 +1120,7 @@ def start_env(
     service_states, _ = _spawn_phased(
         local_services,
         worktree_path,
-        env,
+        with_values(env, shared_host_vars),
         log_dir,
         now,
         runner,
@@ -1178,13 +1174,7 @@ def _cleanup_container(svc: ServiceState) -> None:
         return
     argv = [engine.binary, *engine.rm_force, svc.container_name]
     try:
-        subprocess.run(
-            argv,
-            stdout=DEVNULL,
-            stderr=DEVNULL,
-            check=False,
-            timeout=10,
-        )
+        run_cmd(Command(argv), quiet=True, check=False, timeout=10)
     except (OSError, subprocess.SubprocessError):
         pass
 

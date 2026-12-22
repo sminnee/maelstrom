@@ -1,8 +1,8 @@
 """Command synthesis for structured ``services:`` definitions.
 
 Pure model code (repo convention: ``docs/dev/architecture-patterns.md``). The
-builders here turn a :class:`~mael_domain.config.ServiceDef` into the shell string
-fed to the existing ``Popen(["sh", "-c", cmd])`` path — build-command is kept
+builders here turn a :class:`~mael_domain.config.ServiceDef` into the shell text
+that ``env.py`` runs as a :class:`~mael_common.shell.command.RawShell` — build-command is kept
 separate from spawn (``[[feedback_separate_build_from_execute]]``).
 
 The one I/O-touching function, :func:`discover_container_ip`, reaches its
@@ -59,7 +59,7 @@ def build_command_service(svc: ServiceDef) -> str:
     """Build the shell string for a command (non-container) service.
 
     ``cd <dir> && <command>`` (dir optional). ``env:`` entries are *not* inlined
-    here — they are merged into the spawn env dict by the caller.
+    here — the caller sets them on the service's ``Command``.
     """
     assert svc.command is not None  # validated at parse time
     if svc.dir:

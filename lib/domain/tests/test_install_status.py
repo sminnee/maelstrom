@@ -8,7 +8,7 @@ import pytest
 
 from mael_domain import install_status
 from mael_domain.install_status import (
-    install_argv,
+    install_command,
     install_log_path,
     mark_running,
     names_from_path,
@@ -28,7 +28,9 @@ def status_file() -> Path:
 
 
 def test_an_exit_in_the_command_still_records_its_code():
-    subprocess.run(install_argv("proj", "bravo", "echo hi; exit 3"), check=False)
+    subprocess.run(
+        install_command("proj", "bravo", "echo hi; exit 3").argv, check=False
+    )
 
     status = read_install_status("proj", "bravo")
     assert status is not None and status.code == 3
@@ -36,7 +38,7 @@ def test_an_exit_in_the_command_still_records_its_code():
 
 def test_tee_sends_the_output_to_the_log_and_stdout():
     result = subprocess.run(
-        install_argv("proj", "bravo", "echo hi; echo oops >&2", tee=True),
+        install_command("proj", "bravo", "echo hi; echo oops >&2", tee=True).argv,
         capture_output=True,
         text=True,
         check=False,

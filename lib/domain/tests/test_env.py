@@ -10,6 +10,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import pytest
 
+from mael_common.shell.command import RawShell
+from mael_common.shell.env import Env, resolve_env
 from mael_domain.config import ServiceDef
 from mael_domain.dev_cert import DevCertError
 from mael_domain.env import (
@@ -29,7 +31,6 @@ from mael_domain.env import (
     VersionChange,
     WorktreeService,
     _spawn_services,
-    build_service_env,
     changed_services,
     cleanup_stale_env,
     cleanup_stale_shared,
@@ -52,6 +53,7 @@ from mael_domain.env import (
     restart_services,
     save_env_state,
     save_shared_state,
+    service_env,
     service_versions,
     start_env,
     stop_all_envs,
@@ -61,7 +63,7 @@ from mael_domain.env import (
     tail_log_file,
 )
 from mael_domain.env_store import InMemoryEnvStore, JsonEnvStore
-from mael_domain.install_status import install_argv, mark_running
+from mael_domain.install_status import install_command, mark_running
 from mael_domain.live_feedback_key import verify
 from mael_domain.notebook_root import NOTEBOOK_ROOT_ENV
 from mael_domain.secrets import MissingSecrets
@@ -154,14 +156,16 @@ class TestGetServices:
         mock_config.return_value = MagicMock(services=[], start_cmd="")
         (tmp_path / "Procfile").write_text("web: python app.py\n")
         result = get_services(tmp_path)
-        assert result == [ResolvedService(name="web", command="python app.py")]
+        assert result == [
+            ResolvedService(name="web", command=RawShell("python app.py"))
+        ]
 
     @patch("mael_domain.env.load_config_or_default")
     def test_fallback_to_start_cmd(self, mock_config, tmp_path):
         """Fall back to start_cmd as single 'app' service."""
         mock_config.return_value = MagicMock(services=[], start_cmd="npm start")
         result = get_services(tmp_path)
-        assert result == [ResolvedService(name="app", command="npm start")]
+        assert result == [ResolvedService(name="app", command=RawShell("npm start"))]
 
     @patch("mael_domain.env.load_config_or_default")
     def test_neither_available(self, mock_config, tmp_path):
@@ -176,7 +180,7 @@ class TestGetServices:
         (tmp_path / "Procfile").write_text("web: gunicorn app\n")
         mock_config.return_value = MagicMock(services=[], start_cmd="npm start")
         result = get_services(tmp_path)
-        assert result == [ResolvedService(name="web", command="gunicorn app")]
+        assert result == [ResolvedService(name="web", command=RawShell("gunicorn app"))]
 
     @patch("mael_domain.env.load_config_or_default")
     def test_structured_services_take_precedence(self, mock_config, tmp_path):
@@ -186,7 +190,9 @@ class TestGetServices:
             services=[ServiceDef(name="frontend", command="node server.ts")],
         )
         result = get_services(tmp_path, "proj")
-        assert result == [ResolvedService(name="frontend", command="node server.ts")]
+        assert result == [
+            ResolvedService(name="frontend", command=RawShell("node server.ts"))
+        ]
 
     @patch("mael_domain.env.load_config_or_default")
     def test_procfile_shared_suffix_marks_shared(self, mock_config, tmp_path):
@@ -194,10 +200,12 @@ class TestGetServices:
         mock_config.return_value = MagicMock(services=[], start_cmd="")
         (tmp_path / "Procfile").write_text("web: python app.py\ndb-shared: postgres\n")
         result = get_services(tmp_path)
-        assert result[0] == ResolvedService(name="web", command="python app.py")
+        assert result[0] == ResolvedService(
+            name="web", command=RawShell("python app.py")
+        )
         assert result[1] == ResolvedService(
             name="db-shared",
-            command="postgres",
+            command=RawShell("postgres"),
             shared=True,
         )
 
@@ -224,7 +232,7 @@ class TestGetServices:
         assert svc.engine == "apple-container"
         assert svc.container_name == "proj-db"
         assert svc.host_var == "DB_HOST"
-        assert "container run --rm --name proj-db" in svc.command
+        assert "container run --rm --name proj-db" in svc.command.text
 
 
 class TestGetServicesSelection:
@@ -359,7 +367,7 @@ class TestEnvStateRoundTrip:
 def home(_home, monkeypatch):
     """A home whose projects directory is the default, ``~/Projects``.
 
-    ``build_service_env`` reads the notebook's ``orchestrator_url:``, so every
+    ``service_env`` reads the notebook's ``orchestrator_url:``, so every
     test of it pins the notebook root: the developer's real one would leak in.
     """
     monkeypatch.delenv("MAEL_FEEDBACK_URL", raising=False)
@@ -367,16 +375,21 @@ def home(_home, monkeypatch):
     return _home
 
 
+def _service_env(worktree: Path) -> dict[str, str]:
+    """The environment a service in ``worktree`` gets, over ``os.environ``."""
+    return resolve_env(service_env(worktree), os.environ)
+
+
 @pytest.mark.usefixtures("home")
 class TestBuildServiceEnv:
-    """Tests for build_service_env function."""
+    """Tests for service_env."""
 
     @patch("mael_domain.env.read_env_file")
     def test_merges_env_file(self, mock_read, monkeypatch):
         """os.environ is overlaid with .env vars."""
         monkeypatch.setenv("EXISTING", "original")
         mock_read.return_value = {"NEW_VAR": "from_env", "EXISTING": "overridden"}
-        env = build_service_env(Path("/some/worktree"))
+        env = _service_env(Path("/some/worktree"))
         assert env["NEW_VAR"] == "from_env"
         assert env["EXISTING"] == "overridden"
 
@@ -385,7 +398,7 @@ class TestBuildServiceEnv:
         """Works when .env has no variables."""
         monkeypatch.setenv("PATH", "/usr/bin")
         mock_read.return_value = {}
-        env = build_service_env(Path("/some/worktree"))
+        env = _service_env(Path("/some/worktree"))
         assert env["PATH"] == "/usr/bin"
 
     @patch("mael_domain.env.read_env_file")
@@ -394,17 +407,24 @@ class TestBuildServiceEnv:
         monkeypatch.setenv("VIRTUAL_ENV", "/p/_main/.venv")
         monkeypatch.setenv("PATH", "/p/_main/.venv/bin:/usr/bin")
         mock_read.return_value = {}
-        env = build_service_env(Path("/some/worktree"))
+        env = _service_env(Path("/some/worktree"))
         assert "VIRTUAL_ENV" not in env
         # PATH is untouched, so the service resolves the same binaries.
         assert env["PATH"] == "/p/_main/.venv/bin:/usr/bin"
+
+    @patch("mael_domain.env.read_env_file")
+    def test_a_service_does_not_get_the_parent_key(self, mock_read, monkeypatch):
+        """A dev service runs project code: it must not open the parent's tasks."""
+        monkeypatch.setenv("MAEL_PARENT_KEY", "secret")
+        mock_read.return_value = {}
+        assert "MAEL_PARENT_KEY" not in _service_env(Path("/some/worktree"))
 
     @patch("mael_domain.env.read_env_file")
     def test_a_worktree_may_name_its_own_virtualenv(self, mock_read, monkeypatch):
         """The .env overlay still wins, so a deliberate value survives."""
         monkeypatch.setenv("VIRTUAL_ENV", "/p/_main/.venv")
         mock_read.return_value = {"VIRTUAL_ENV": "/p/alpha/.venv"}
-        env = build_service_env(Path("/some/worktree"))
+        env = _service_env(Path("/some/worktree"))
         assert env["VIRTUAL_ENV"] == "/p/alpha/.venv"
 
     @staticmethod
@@ -415,7 +435,7 @@ class TestBuildServiceEnv:
             "dev_host: desk.tailnet.ts.net\ndev_https: true\n"
         )
         (worktree / ".env").write_text(env_text)
-        env = build_service_env(worktree)
+        env = _service_env(worktree)
         return {k: v for k, v in env.items() if k.startswith("DEV_")}
 
     def test_a_env_older_than_the_dev_variables_still_gets_them(self, tmp_path, _home):
@@ -471,7 +491,7 @@ class TestFeedbackUrl:
         (notebook / "config.yaml").write_text(f"orchestrator_url: {orchestrator_url}\n")
         alpha = self.worktree(home, "ORCHESTRATOR_PORT=3460\n")
 
-        url = build_service_env(alpha)["MAEL_FEEDBACK_URL"]
+        url = _service_env(alpha)["MAEL_FEEDBACK_URL"]
         assert url == f"{feedback_url}?{urlencode({'path': str(alpha)})}"
 
     def test_the_worktree_env_overrides_it(self, home, notebook):
@@ -480,7 +500,7 @@ class TestFeedbackUrl:
         )
         alpha = self.worktree(home, "MAEL_FEEDBACK_URL=\n")
 
-        assert build_service_env(alpha)["MAEL_FEEDBACK_URL"] == ""
+        assert _service_env(alpha)["MAEL_FEEDBACK_URL"] == ""
 
     def test_is_absent_when_no_orchestrator_url_is_set(
         self, home, notebook, monkeypatch
@@ -491,7 +511,7 @@ class TestFeedbackUrl:
         )
         alpha = self.worktree(home, "")
 
-        assert "MAEL_FEEDBACK_URL" not in build_service_env(alpha)
+        assert "MAEL_FEEDBACK_URL" not in _service_env(alpha)
 
 
 class TestIsServiceAlive:
@@ -538,11 +558,13 @@ class TestStartEnvDevCert:
             (_home / ".maelstrom" / "config.yaml").write_text(config_text)
             with (
                 patch("mael_domain.env.save_env_state"),
-                patch("mael_domain.env.Popen", popen),
-                patch("mael_domain.env.build_service_env", return_value={}),
+                patch("mael_domain.env.spawn", popen),
+                patch("mael_domain.env.service_env", return_value=Env()),
                 patch(
                     "mael_domain.env.get_services",
-                    return_value=[ResolvedService(name="web", command="vite")],
+                    return_value=[
+                        ResolvedService(name="web", command=RawShell("vite"))
+                    ],
                 ),
                 patch("mael_domain.env.get_env_status", return_value=None),
                 patch("mael_domain.env._get_log_dir", return_value=tmp_path / "logs"),
@@ -581,8 +603,8 @@ class TestStartEnv:
     """Tests for start_env function."""
 
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env")
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env")
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -603,10 +625,10 @@ class TestStartEnv:
         """Each service is spawned with correct args."""
         mock_log_dir.return_value = tmp_path / "logs"
         mock_services.return_value = [
-            ResolvedService(name="web", command="python app.py"),
-            ResolvedService(name="worker", command="celery worker"),
+            ResolvedService(name="web", command=RawShell("python app.py")),
+            ResolvedService(name="worker", command=RawShell("celery worker")),
         ]
-        mock_env.return_value = {"PATH": "/usr/bin"}
+        mock_env.return_value = Env(set={"PATH": "/usr/bin"})
         mock_proc = MagicMock()
         mock_proc.pid = 42
         mock_popen.return_value = mock_proc
@@ -622,9 +644,8 @@ class TestStartEnv:
 
         # Verify Popen call args
         first_call = mock_popen.call_args_list[0]
-        assert first_call[0][0] == ["sh", "-c", "python app.py"]
-        assert first_call[1]["cwd"] == wt_path
-        assert first_call[1]["start_new_session"] is True
+        assert first_call[0][0].argv == ["sh", "-c", "python app.py", "sh"]
+        assert first_call[0][0].cwd == wt_path
 
     @pytest.mark.parametrize(
         ("last_install", "skip_install", "services", "installs"),
@@ -642,8 +663,8 @@ class TestStartEnv:
         ],
     )
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -667,13 +688,17 @@ class TestStartEnv:
     ):
         """Whether a start runs install_cmd, by the last install's status."""
         mock_log_dir.return_value = tmp_path / "logs"
-        mock_services.return_value = [ResolvedService(name="app", command="echo hi")]
+        mock_services.return_value = [
+            ResolvedService(name="app", command=RawShell("echo hi"))
+        ]
         mock_popen.return_value = MagicMock(pid=1)
         if last_install == "killed":
             # A running install whose shell is gone, as after a reboot.
             mark_running("proj", "bravo", 999999999)
         elif last_install is not None:
-            subprocess.run(install_argv("proj", "bravo", last_install), check=True)
+            subprocess.run(
+                install_command("proj", "bravo", last_install).argv, check=True
+            )
 
         start_env(
             InMemoryEnvStore(),
@@ -689,8 +714,8 @@ class TestStartEnv:
 
     @patch("mael_domain.env.save_env_state")
     @patch("mael_domain.env.load_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env._get_log_dir")
     @patch("mael_domain.env.get_services")
@@ -712,7 +737,7 @@ class TestStartEnv:
         """A start leaves a running service alone rather than refusing."""
         mock_log_dir.return_value = tmp_path / "logs"
         mock_services.return_value = [
-            ResolvedService(name="web", command="python app.py")
+            ResolvedService(name="web", command=RawShell("python app.py"))
         ]
         mock_status.return_value = [
             ServiceStatus(
@@ -749,8 +774,8 @@ class TestStartEnv:
         assert [(s.name, s.pid) for s in state.services] == [("web", 123)]
 
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -770,7 +795,9 @@ class TestStartEnv:
     ):
         """State is saved after spawning."""
         mock_log_dir.return_value = tmp_path / "logs"
-        mock_services.return_value = [ResolvedService(name="app", command="echo hi")]
+        mock_services.return_value = [
+            ResolvedService(name="app", command=RawShell("echo hi"))
+        ]
         mock_popen.return_value = MagicMock(pid=99)
 
         store = InMemoryEnvStore()
@@ -780,8 +807,8 @@ class TestStartEnv:
         assert state.worktree == "bravo"
 
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -802,7 +829,9 @@ class TestStartEnv:
         """Log directory is created before spawning."""
         log_dir = tmp_path / "logs" / "proj" / "bravo"
         mock_log_dir.return_value = log_dir
-        mock_services.return_value = [ResolvedService(name="app", command="echo hi")]
+        mock_services.return_value = [
+            ResolvedService(name="app", command=RawShell("echo hi"))
+        ]
         mock_popen.return_value = MagicMock(pid=1)
 
         store = InMemoryEnvStore()
@@ -810,8 +839,8 @@ class TestStartEnv:
         assert log_dir.exists()
 
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.cleanup_stale_env")
@@ -829,7 +858,9 @@ class TestStartEnv:
     ):
         """Stale env is cleaned up before checking for running services."""
         mock_log_dir.return_value = tmp_path / "logs"
-        mock_services.return_value = [ResolvedService(name="app", command="echo hi")]
+        mock_services.return_value = [
+            ResolvedService(name="app", command=RawShell("echo hi"))
+        ]
         mock_popen.return_value = MagicMock(pid=1)
 
         store = InMemoryEnvStore()
@@ -841,9 +872,9 @@ class TestStartEnvNamedServices:
     """Tests for the `services=` selection in start_env."""
 
     ALL = [
-        ResolvedService(name="web", command="python app.py"),
-        ResolvedService(name="ladle", command="ladle serve", optional=True),
-        ResolvedService(name="db", command="postgres", shared=True),
+        ResolvedService(name="web", command=RawShell("python app.py")),
+        ResolvedService(name="ladle", command=RawShell("ladle serve"), optional=True),
+        ResolvedService(name="db", command=RawShell("postgres"), shared=True),
     ]
 
     def _services(self, worktree_path, project="", *, names=None):
@@ -854,8 +885,8 @@ class TestStartEnvNamedServices:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -892,13 +923,13 @@ class TestStartEnvNamedServices:
         )
 
         assert [s.name for s in state.services] == ["ladle"]
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert "python app.py" not in commands
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status")
@@ -948,8 +979,8 @@ class TestStartEnvNamedServices:
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
     @patch("mael_domain.env.load_env_state", return_value=None)
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.load_shared_state", return_value=None)
     @patch("mael_domain.env.cleanup_stale_shared")
     @patch("mael_domain.env._get_shared_log_dir")
@@ -998,12 +1029,12 @@ class TestStartEnvNamedServices:
             services=["ladle"],
         )
 
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert "ladle serve" not in commands
 
     @patch("mael_domain.env.save_shared_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -1062,8 +1093,8 @@ class TestStartEnvNamedServices:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -1119,13 +1150,13 @@ class TestStartEnvNamedServices:
 
         saved = mock_shared_save.call_args[0][1]
         assert saved.subscribers == ["alpha", "bravo"]
-        spawn_env = mock_popen.call_args[1]["env"]
+        spawn_env = resolve_env(mock_popen.call_args[0][0].env, {})
         assert spawn_env["DB_HOST"] == "10.0.0.5"
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2048,8 +2079,8 @@ class TestStartEnvShared:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2078,8 +2109,10 @@ class TestStartEnvShared:
         mock_log_dir.return_value = tmp_path / "logs"
         mock_shared_log_dir.return_value = tmp_path / "shared_logs"
         mock_services.return_value = [
-            ResolvedService(name="web", command="python app.py"),
-            ResolvedService(name="db-shared", command="postgres", shared=True),
+            ResolvedService(name="web", command=RawShell("python app.py")),
+            ResolvedService(
+                name="db-shared", command=RawShell("postgres"), shared=True
+            ),
         ]
         mock_proc = MagicMock()
         mock_proc.pid = 42
@@ -2101,8 +2134,8 @@ class TestStartEnvShared:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2128,8 +2161,10 @@ class TestStartEnvShared:
         """Second worktree subscribes to existing shared services."""
         mock_log_dir.return_value = tmp_path / "logs"
         mock_services.return_value = [
-            ResolvedService(name="web", command="python app.py"),
-            ResolvedService(name="db-shared", command="postgres", shared=True),
+            ResolvedService(name="web", command=RawShell("python app.py")),
+            ResolvedService(
+                name="db-shared", command=RawShell("postgres"), shared=True
+            ),
         ]
         # Shared services already running with alpha as subscriber
         existing_shared = SharedEnvState(
@@ -2187,9 +2222,9 @@ class TestStartEnvSharedGapFill:
     """
 
     ALL = [
-        ResolvedService(name="web", command="python app.py"),
-        ResolvedService(name="db", command="postgres", shared=True),
-        ResolvedService(name="redis", command="redis-server", shared=True),
+        ResolvedService(name="web", command=RawShell("python app.py")),
+        ResolvedService(name="db", command=RawShell("postgres"), shared=True),
+        ResolvedService(name="redis", command=RawShell("redis-server"), shared=True),
     ]
 
     @pytest.fixture(autouse=True)
@@ -2221,8 +2256,8 @@ class TestStartEnvSharedGapFill:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2257,7 +2292,7 @@ class TestStartEnvSharedGapFill:
         store = InMemoryEnvStore()
         start_env(store, "proj", "bravo", Path("/project/bravo"), services=["redis"])
 
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert commands == ["redis-server"]
 
         saved = mock_shared_save.call_args[0][1]
@@ -2266,8 +2301,8 @@ class TestStartEnvSharedGapFill:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2302,7 +2337,7 @@ class TestStartEnvSharedGapFill:
         store = InMemoryEnvStore()
         start_env(store, "proj", "bravo", Path("/project/bravo"))
 
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert "postgres" not in commands
         assert set(commands) == {"python app.py", "redis-server"}
 
@@ -2311,8 +2346,8 @@ class TestStartEnvSharedGapFill:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2361,8 +2396,8 @@ class TestStartEnvSharedGapFill:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2399,13 +2434,13 @@ class TestStartEnvSharedGapFill:
         store = InMemoryEnvStore()
         start_env(store, "proj", "bravo", Path("/project/bravo"))
 
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert commands == ["python app.py"]
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2440,13 +2475,13 @@ class TestStartEnvSharedGapFill:
         store = InMemoryEnvStore()
         start_env(store, "proj", "bravo", Path("/project/bravo"), services=["redis"])
 
-        spawn_env = mock_popen.call_args[1]["env"]
+        spawn_env = resolve_env(mock_popen.call_args[0][0].env, {})
         assert spawn_env["DB_HOST"] == "10.0.0.5"
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2487,7 +2522,7 @@ class TestStartEnvSharedGapFill:
         ):
             start_env(store, "proj", "bravo", Path("/project/bravo"), services=["db"])
 
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert commands == ["postgres"]
 
         saved = mock_shared_save.call_args[0][1]
@@ -2498,8 +2533,8 @@ class TestStartEnvSharedGapFill:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2542,8 +2577,8 @@ class TestStartEnvSharedGapFill:
     @patch("mael_domain.env.load_env_state")
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status")
@@ -2607,15 +2642,15 @@ class TestStartEnvSharedGapFill:
         store = InMemoryEnvStore()
         state = start_env(store, "proj", "bravo", Path("/project/bravo"))
 
-        commands = [c[0][0][2] for c in mock_popen.call_args_list]
+        commands = [c[0][0].argv[2] for c in mock_popen.call_args_list]
         assert commands == ["redis-server"]
         # The running local service is untouched, and keeps its own pid.
         assert [(s.name, s.pid) for s in state.services] == [("web", 111)]
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2662,8 +2697,8 @@ class TestTwoPhaseStartWithIpInjection:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2694,7 +2729,7 @@ class TestTwoPhaseStartWithIpInjection:
         mock_services.return_value = [
             ResolvedService(
                 name="db",
-                command="container run ... postgres",
+                command=RawShell("container run ... postgres"),
                 shared=True,
                 engine="apple-container",
                 container_name="proj-db",
@@ -2702,7 +2737,7 @@ class TestTwoPhaseStartWithIpInjection:
             ),
             ResolvedService(
                 name="app",
-                command="serve",
+                command=RawShell("serve"),
                 env={"PGHOST": "${DB_HOST}"},
             ),
         ]
@@ -2717,11 +2752,11 @@ class TestTwoPhaseStartWithIpInjection:
 
         # The command service was spawned with DB_HOST in its env.
         app_call = next(
-            c for c in mock_popen.call_args_list if c[0][0] == ["sh", "-c", "serve"]
+            c for c in mock_popen.call_args_list if c[0][0].run.text == "serve"
         )
-        assert app_call[1]["env"]["DB_HOST"] == "192.168.64.4"
+        assert resolve_env(app_call[0][0].env, {})["DB_HOST"] == "192.168.64.4"
         # The service's own env: ${DB_HOST} is expanded to the injected IP.
-        assert app_call[1]["env"]["PGHOST"] == "192.168.64.4"
+        assert resolve_env(app_call[0][0].env, {})["PGHOST"] == "192.168.64.4"
 
         # host_vars persisted on the shared state.
         shared_state = mock_shared_save.call_args[0][1]
@@ -2729,8 +2764,8 @@ class TestTwoPhaseStartWithIpInjection:
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2758,7 +2793,7 @@ class TestTwoPhaseStartWithIpInjection:
         mock_services.return_value = [
             ResolvedService(
                 name="db",
-                command="container run ... postgres",
+                command=RawShell("container run ... postgres"),
                 shared=True,
                 engine="apple-container",
                 container_name="proj-db",
@@ -2766,7 +2801,7 @@ class TestTwoPhaseStartWithIpInjection:
             ),
             ResolvedService(
                 name="app",
-                command="serve",
+                command=RawShell("serve"),
                 env={"PGHOST": "${DB_HOST}"},
             ),
         ]
@@ -2802,14 +2837,14 @@ class TestTwoPhaseStartWithIpInjection:
         # Only the local command service is spawned, with the reused IP.
         assert mock_popen.call_count == 1
         app_call = mock_popen.call_args_list[0]
-        assert app_call[1]["env"]["DB_HOST"] == "192.168.64.4"
+        assert resolve_env(app_call[0][0].env, {})["DB_HOST"] == "192.168.64.4"
         # The reused host var is expanded into the command service's env: too.
-        assert app_call[1]["env"]["PGHOST"] == "192.168.64.4"
+        assert resolve_env(app_call[0][0].env, {})["PGHOST"] == "192.168.64.4"
 
     @patch("mael_domain.env.save_shared_state")
     @patch("mael_domain.env.save_env_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -2840,7 +2875,7 @@ class TestTwoPhaseStartWithIpInjection:
         mock_services.return_value = [
             ResolvedService(
                 name="db",
-                command="container run ... postgres",
+                command=RawShell("container run ... postgres"),
                 shared=True,
                 engine="apple-container",
                 container_name="proj-db",
@@ -2865,7 +2900,7 @@ class TestTwoPhaseStartWithIpInjection:
 class TestContainerCleanupOnStop:
     """Engine-aware best-effort container cleanup after killpg."""
 
-    @patch("mael_domain.env.subprocess.run")
+    @patch("mael_domain.env.run_cmd")
     @patch("mael_domain.env.is_service_alive", return_value=False)
     @patch("os.killpg")
     def test_docker_service_force_removed(
@@ -2888,10 +2923,10 @@ class TestContainerCleanupOnStop:
             container_name="proj-db",
         )
         _stop_services([svc])
-        argv = mock_run.call_args[0][0]
+        argv = mock_run.call_args[0][0].argv
         assert argv == ["docker", "rm", "-f", "proj-db"]
 
-    @patch("mael_domain.env.subprocess.run")
+    @patch("mael_domain.env.run_cmd")
     @patch("mael_domain.env.is_service_alive", return_value=False)
     @patch("os.killpg")
     def test_apple_container_deleted(
@@ -2914,10 +2949,10 @@ class TestContainerCleanupOnStop:
             container_name="proj-db",
         )
         _stop_services([svc])
-        argv = mock_run.call_args[0][0]
+        argv = mock_run.call_args[0][0].argv
         assert argv == ["container", "delete", "--force", "proj-db"]
 
-    @patch("mael_domain.env.subprocess.run")
+    @patch("mael_domain.env.run_cmd")
     @patch("mael_domain.env.is_service_alive", return_value=False)
     @patch("os.killpg")
     def test_command_service_not_cleaned(
@@ -3092,7 +3127,7 @@ class TestStopEnvNamedServices:
         mock_killpg.assert_not_called()
         mock_save.assert_not_called()
 
-    @patch("mael_domain.env.subprocess.run")
+    @patch("mael_domain.env.run_cmd")
     @patch("mael_domain.env._unsubscribe_shared", return_value=[])
     @patch("mael_domain.env.save_env_state")
     @patch("mael_domain.env.remove_env_state")
@@ -3119,7 +3154,7 @@ class TestStopEnvNamedServices:
         store = InMemoryEnvStore()
         stop_env(store, "proj", "bravo", services=["ladle"])
 
-        argv = mock_run.call_args[0][0]
+        argv = mock_run.call_args[0][0].argv
         assert "proj-ladle" in argv
 
     def _saved(self, tmp_path, yaml: str) -> InMemoryEnvStore:
@@ -3642,8 +3677,8 @@ class TestStartEnvSharedOnlySelection:
     """Naming only a shared service must not write an empty local state."""
 
     @patch("mael_domain.env.save_shared_state")
-    @patch("mael_domain.env.Popen")
-    @patch("mael_domain.env.build_service_env", return_value={})
+    @patch("mael_domain.env.spawn")
+    @patch("mael_domain.env.service_env", return_value=Env())
     @patch("mael_domain.env.get_services")
     @patch("mael_domain.env.run_install_cmd")
     @patch("mael_domain.env.get_env_status", return_value=None)
@@ -3669,8 +3704,8 @@ class TestStartEnvSharedOnlySelection:
     ):
         """A start naming only a shared service leaves no local state file."""
         all_svcs = [
-            ResolvedService(name="web", command="python app.py"),
-            ResolvedService(name="db", command="postgres", shared=True),
+            ResolvedService(name="web", command=RawShell("python app.py")),
+            ResolvedService(name="db", command=RawShell("postgres"), shared=True),
         ]
 
         def services(worktree_path, project="", *, names=None):
@@ -3752,12 +3787,12 @@ class TestServiceSecrets:
         """The env of each spawn, by command."""
         envs: dict[str, dict[str, str]] = {}
 
-        def popen(argv, **kwargs):
-            envs[argv[-1]] = kwargs["env"]
+        def popen(cmd, **kwargs):
+            envs[cmd.run.text] = resolve_env(cmd.env, os.environ)
             return MagicMock(pid=4242)
 
         with (
-            patch("mael_domain.env.Popen", popen),
+            patch("mael_domain.env.spawn", popen),
             patch("mael_domain.env._get_log_dir", return_value=tmp_path / "logs"),
             patch(
                 "mael_domain.env._get_shared_log_dir", return_value=tmp_path / "shared"
@@ -3973,22 +4008,22 @@ class TestServiceEnvExpands:
         monkeypatch.setenv("HOME", "/home/tester")
         spawned = []
 
-        def fake_popen(argv, **kwargs):
-            spawned.append(kwargs["env"])
+        def fake_popen(cmd, **kwargs):
+            spawned.append(resolve_env(cmd.env, {}))
             proc = MagicMock()
             proc.pid = 4242
             return proc
 
         svc = ResolvedService(
             name="cache",
-            command="run-cache --dir ${CACHE_DIR}",
+            command=RawShell("run-cache --dir ${CACHE_DIR}"),
             env={"CACHE_DIR": "${HOME}/.cache/p-${WORKTREE}"},
         )
-        with patch("mael_domain.env.Popen", fake_popen):
+        with patch("mael_domain.env.spawn", fake_popen):
             _spawn_services(
                 [svc],
                 tmp_path,
-                {"HOME": "/home/tester", "WORKTREE": "delta"},
+                Env(set={"HOME": "/home/tester", "WORKTREE": "delta"}),
                 tmp_path / "logs",
                 "2026-09-05T00:00:00+00:00",
             )
@@ -4012,21 +4047,21 @@ class TestServiceEnvExpands:
         """The URL is the client's identity, and carries a ``sig`` that verifies."""
         spawned = []
 
-        def fake_popen(argv, **kwargs):
-            spawned.append(kwargs["env"])
+        def fake_popen(cmd, **kwargs):
+            spawned.append(resolve_env(cmd.env, {}))
             proc = MagicMock()
             proc.pid = 4242
             return proc
 
         services = [
-            ResolvedService(name="web", command="serve", env={}),
-            ResolvedService(name="ladle", command="serve", env={"X": "1"}),
+            ResolvedService(name="web", command=RawShell("serve"), env={}),
+            ResolvedService(name="ladle", command=RawShell("serve"), env={"X": "1"}),
         ]
-        with patch("mael_domain.env.Popen", fake_popen):
+        with patch("mael_domain.env.spawn", fake_popen):
             _spawn_services(
                 services,
                 tmp_path,
-                {"MAEL_FEEDBACK_URL": base},
+                Env(set={"MAEL_FEEDBACK_URL": base}),
                 tmp_path / "logs",
                 "2026-10-13T00:00:00+00:00",
             )
@@ -4052,15 +4087,17 @@ class TestServiceEnvExpands:
         monkeypatch.delenv("MAEL_NOTEBOOK_ROOT")
         spawned = []
 
-        def fake_popen(argv, **kwargs):
-            spawned.append(kwargs["env"])
+        def fake_popen(cmd, **kwargs):
+            spawned.append(resolve_env(cmd.env, {}))
             return MagicMock(pid=4242)
 
-        with patch("mael_domain.env.Popen", fake_popen):
+        with patch("mael_domain.env.spawn", fake_popen):
             _spawn_services(
-                [ResolvedService(name="web", command="serve", env={})],
+                [ResolvedService(name="web", command=RawShell("serve"), env={})],
                 tmp_path,
-                {"MAEL_FEEDBACK_URL": "ws://o:2770/api/live-feedback?path=%2Fp"},
+                Env(
+                    set={"MAEL_FEEDBACK_URL": "ws://o:2770/api/live-feedback?path=%2Fp"}
+                ),
                 tmp_path / "logs",
                 "2026-10-13T00:00:00+00:00",
             )
@@ -4088,14 +4125,14 @@ class TestServiceLogsSurviveARestart:
         big = logs / "web.log"
         big.write_text("x" * (MAX_LOG_BYTES + 1))
 
-        def fake_popen(argv, **kwargs):
+        def fake_popen(cmd, **kwargs):
             proc = MagicMock()
             proc.pid = 4242
             return proc
 
-        svc = ResolvedService(name="web", command="serve", env={})
-        with patch("mael_domain.env.Popen", fake_popen):
-            _spawn_services([svc], tmp_path, {}, logs, "2026-09-07T00:00:00+00:00")
+        svc = ResolvedService(name="web", command=RawShell("serve"), env={})
+        with patch("mael_domain.env.spawn", fake_popen):
+            _spawn_services([svc], tmp_path, Env(), logs, "2026-09-07T00:00:00+00:00")
 
         assert big.stat().st_size < MAX_LOG_BYTES
         assert (logs / "web.log.1").stat().st_size > MAX_LOG_BYTES
@@ -4105,14 +4142,14 @@ class TestServiceLogsSurviveARestart:
         logs.mkdir()
         (logs / "web.log").write_text("=== an earlier run ===\nthe crash\n")
 
-        def fake_popen(argv, **kwargs):
+        def fake_popen(cmd, **kwargs):
             proc = MagicMock()
             proc.pid = 4242
             return proc
 
-        svc = ResolvedService(name="web", command="serve", env={})
-        with patch("mael_domain.env.Popen", fake_popen):
-            _spawn_services([svc], tmp_path, {}, logs, "2026-09-07T00:00:00+00:00")
+        svc = ResolvedService(name="web", command=RawShell("serve"), env={})
+        with patch("mael_domain.env.spawn", fake_popen):
+            _spawn_services([svc], tmp_path, Env(), logs, "2026-09-07T00:00:00+00:00")
 
         text = (logs / "web.log").read_text()
         assert "the crash" in text, "the previous run's log was truncated"
@@ -4293,7 +4330,7 @@ class TestStartEnvRecordsServiceVersions:
         store = InMemoryEnvStore()
         pids = itertools.count(500)
         with (
-            patch("mael_domain.env.Popen", lambda *a, **k: MagicMock(pid=next(pids))),
+            patch("mael_domain.env.spawn", lambda *a, **k: MagicMock(pid=next(pids))),
             patch("mael_domain.env._get_log_dir", return_value=tmp_path / "logs"),
         ):
             start_env(store, "proj", "bravo", worktree, skip_install=True)

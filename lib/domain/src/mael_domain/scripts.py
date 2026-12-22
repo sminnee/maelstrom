@@ -6,16 +6,18 @@ script that declares no secret, and the orchestrator server starts the others.
 
 import json
 import subprocess
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import assert_never
 
 import yaml
 
-from mael_common.shell import Command, Exact
+from mael_common.shell.command import Command, RawShell, with_secrets
+from mael_common.shell.env import Env
+from mael_common.shell.run import run_cmd
 
 from .config import MaelstromConfig, ScriptDef, ScriptType, load_config_or_default
-from .env import build_service_env
+from .env import service_env
 from .secrets import SecretResolver
 
 #: How long pnpm may take to name a package's folder. Under the Orchestrator
@@ -24,7 +26,7 @@ LOOKUP_SECS = 20.0
 
 #: Gives the folder of each workspace package that a name matches, for a
 #: worktree and the environment to look in.
-PackageFolders = Callable[[Path, str, Mapping[str, str]], list[Path]]
+PackageFolders = Callable[[Path, str, Env], list[Path]]
 
 
 class ScriptError(Exception):
@@ -57,19 +59,15 @@ def find_script(worktree_path: Path, name: str) -> tuple[MaelstromConfig, Script
     return config, script
 
 
-def pnpm_package_folders(
-    worktree_path: Path, package: str, env: Mapping[str, str]
-) -> list[Path]:
+def pnpm_package_folders(worktree_path: Path, package: str, env: Env) -> list[Path]:
     """The folder of each pnpm workspace package that ``package`` matches."""
     argv = ["pnpm", f"--filter={package}", "list", "--json", "--depth", "-1"]
     try:
-        found = subprocess.run(
-            argv,
-            cwd=worktree_path,
-            env=dict(env),
+        found = run_cmd(
+            Command(argv, cwd=worktree_path, env=env),
+            quiet=True,
+            check=False,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
             timeout=LOOKUP_SECS,
         )
         if found.returncode != 0:
@@ -94,11 +92,10 @@ def prepare_script(
 ) -> Command:
     """The process that runs the worktree's script ``name`` with ``args``.
 
-    Its env is :class:`~mael_common.shell.Exact`: the whole environment, which
-    can hold secrets.
+    Its env is the service env, with the script's Declared secrets.
 
     ``secrets`` gives the values of the script's Declared secrets. ``server``
-    is as in :func:`~mael_domain.env.build_service_env`. It blocks: it reads
+    is as in :func:`~mael_domain.env.service_env`. It blocks: it reads
     files, and can run pnpm.
 
     Raises:
@@ -106,27 +103,26 @@ def prepare_script(
         SecretError: The store is locked, or a secret has no value.
     """
     config, script = find_script(worktree_path, name)
-    env = build_service_env(
-        worktree_path, withheld=config.declared_secrets(), server=server
-    )
-    argv, cwd = _command(script, args, worktree_path, env, package_folders)
-    if script.secrets:
-        if secrets is None:
-            raise ScriptError(
-                f"Script {name} declares secrets, so the orchestrator server starts it."
-            )
-        env.update(secrets(script.secrets, project))
-    return Command(argv, Exact(env), cwd)
+    env = service_env(worktree_path, withheld=config.declared_secrets(), server=server)
+    run, cwd = _command(script, args, worktree_path, env, package_folders)
+    command = Command(run, cwd=cwd, env=env)
+    if not script.secrets:
+        return command
+    if secrets is None:
+        raise ScriptError(
+            f"Script {name} declares secrets, so the orchestrator server starts it."
+        )
+    return with_secrets(command, secrets(script.secrets, project))
 
 
 def _command(
     script: ScriptDef,
     args: Sequence[str],
     worktree_path: Path,
-    env: Mapping[str, str],
+    env: Env,
     package_folders: PackageFolders,
-) -> tuple[list[str], Path]:
-    """The words of the command, and the folder it runs in.
+) -> tuple[list[str] | RawShell, Path]:
+    """What runs, and the folder it runs in.
 
     ``env`` is the environment without the script's secrets: a package lookup
     needs none.
@@ -134,10 +130,9 @@ def _command(
     match script.type:
         case ScriptType.SHELL:
             # The arguments follow the last word of ``cmd:``, as npm puts them.
-            # The shell reads them as "$@", so it never parses their text. Without
-            # arguments nothing follows: a word after ``done`` or ``fi`` is an error.
-            command = script.cmd.rstrip() + (' "$@"' if args else "")
-            return ["sh", "-c", command, script.name, *args], worktree_path
+            return RawShell(
+                script.cmd.rstrip(), tuple(args), script.name
+            ), worktree_path
         case ScriptType.UV:
             package = ["--package", script.package] if script.package else []
             return ["uv", "run", *package, script.name, *args], worktree_path

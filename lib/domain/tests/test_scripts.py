@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from mael_common.shell import Command, Exact, run_cmd
+from mael_common.shell.command import Command
+from mael_common.shell.env import Env, resolve_env
+from mael_common.shell.run import run_cmd
 from mael_domain.scripts import (
     ScriptError,
     UnknownScript,
@@ -60,9 +62,8 @@ def prepare(worktree, name, args=(), *, found=(Path("/pkg/api"),), **kw):
 
 
 def env_of(command: Command) -> dict[str, str]:
-    """A script's whole environment."""
-    assert isinstance(command.env, Exact)
-    return command.env.vars
+    """A script's whole environment, as the process gets it."""
+    return resolve_env(command.env, os.environ)
 
 
 def test_a_shell_script_gets_each_argument_unchanged(worktree):
@@ -114,6 +115,7 @@ def test_a_package_lookup_gets_no_secret(worktree):
     asked = []
 
     def folders(path, package, env):
+        env = resolve_env(env, os.environ)
         asked.append((path, package, env["REGION"], "API_KEY" in env))
         return [Path("/pkg/api")]
 
@@ -127,12 +129,12 @@ def test_a_package_lookup_gets_no_secret(worktree):
     assert asked == [(worktree, "@northwind/api", "eu", False)]
 
 
-def stub_pnpm(folder, body: str) -> dict[str, str]:
+def stub_pnpm(folder, body: str) -> Env:
     """An environment whose ``pnpm`` is the shell script ``body``."""
     pnpm = folder / "pnpm"
     pnpm.write_text(f"#!/bin/sh\n{body}\n")
     pnpm.chmod(0o755)
-    return {"PATH": f"{folder}{os.pathsep}{os.defpath}"}
+    return Env(set={"PATH": f"{folder}{os.pathsep}{os.defpath}"})
 
 
 def test_a_package_lookup_reads_the_folders_that_pnpm_lists(tmp_path):

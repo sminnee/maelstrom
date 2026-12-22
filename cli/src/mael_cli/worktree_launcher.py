@@ -9,12 +9,10 @@ documented in ``docs/dev/architecture-patterns.md`` (storage / model / CLI); it 
 carved into its own file so the launch logic stays separate from the flat
 ``mael`` command handlers, not because it is a fourth architectural layer.
 
-Commands are modelled as a closed ``ShellExpr`` algebra (see ``shell.py``); env
-attaches per-``Command`` so it lands on the right pipe segment structurally, and
-``shell.py`` owns both the executable argv (``to_argv``) and the human-readable
-form (``describe``).
+A launch is a ``Command`` (see ``mael_common.shell``). ``mael_common.shell`` owns
+both its executable argv (``normalise``) and its human-readable form (``describe``).
 
-Import direction: this module imports ``run_cmd`` from the ``shell`` leaf;
+Import direction: this module imports the executors from the ``shell`` leaf;
 ``worktree`` must never import this module (nothing in it calls the launcher).
 """
 
@@ -36,13 +34,9 @@ from mael_agent.harness_model import (
     is_driven_agent,
     resolve_model_reference,
 )
-from mael_common.shell import (
-    Command,
-    Pipeline,
-    ShellExpr,
-    command_substitution,
-    run_cmd,
-)
+from mael_common.shell.command import Command, Pipeline, command_substitution, with_cwd
+from mael_common.shell.env import Env
+from mael_common.shell.run import run_cmd, spawn
 from mael_domain import install_status
 from mael_domain.config import load_config_or_default
 from mael_domain.shared_dir import agent_prompt_file, core_plugin_dir
@@ -62,19 +56,17 @@ def start_install_async(worktree_path: Path) -> Path | None:
     if not install_cmd or rebase_in_progress(worktree_path):
         return None
     names = install_status.names_from_path(worktree_path)
-    argv = install_status.install_argv(*names, install_cmd)
+    command = install_status.install_command(*names, install_cmd)
     # Until its shell writes its own pid, this process holds the install, so a
     # start right after this does not read the last install's result.
     install_status.mark_running(*names, os.getpid())
     log = install_status.install_log_path(*names)
     with log.open("wb") as out:
-        subprocess.Popen(
-            argv,
-            cwd=worktree_path,
+        spawn(
+            with_cwd(command, worktree_path),
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
         )
     return log
 
@@ -164,8 +156,8 @@ async def launch_add_in_worktree(
     if no_agent:
         if not terminal:
             return True
-        result = subprocess.run([os.environ.get("SHELL", "/bin/sh")], cwd=worktree_path)
-        return result.returncode == 0
+        shell = Command([os.environ.get("SHELL", "/bin/sh")], cwd=worktree_path)
+        return run_cmd(shell, quiet=True, stream=True, check=False).returncode == 0
     if harness == TRANSPORT_DAEMON:
         agent_id = await start_agent_in_worktree(
             worktree_path, model=model, execute_model=execute_model, prompt=prompt
@@ -173,11 +165,11 @@ async def launch_add_in_worktree(
         if agent_id:
             _announce_started(agent_id)
         return agent_id is not None
-    result = subprocess.run(
+    agent = Command(
         build_harness_command(model=model, plugin_dir=core_plugin_dir(), prompt=prompt),
         cwd=worktree_path,
     )
-    return result.returncode == 0
+    return run_cmd(agent, quiet=True, stream=True, check=False).returncode == 0
 
 
 def open_worktree(worktree_path: Path, command: str) -> None:
@@ -191,7 +183,7 @@ def open_worktree(worktree_path: Path, command: str) -> None:
         RuntimeError: If the command fails to execute.
     """
     try:
-        run_cmd([command, str(worktree_path)])
+        run_cmd(Command([command, str(worktree_path)]))
     except FileNotFoundError:
         raise RuntimeError(f"Command not found: {command}")
     except subprocess.CalledProcessError as e:
@@ -291,13 +283,13 @@ def build_task_launch_line(
     harness: str | None = None,
     plugin_dir: Path | None = None,
     prompt: str | None = None,
-) -> ShellExpr:
+) -> Command:
     """Build a task prompt command for the CLI selected by its model.
 
     ``prompt`` replaces ``mael task prompt``'s output, for a launch that
-    composes its own first turn.
+    composes its own first turn. ``env`` is on the whole process.
     """
-    command_env = dict(env or {})
+    command_env = Env(set=dict(env or {}))
     if prompt is not None:
         return Command(
             build_harness_command(
@@ -324,10 +316,11 @@ def build_task_launch_line(
         harness or resolve_model_reference(model, permission_mode or "normal").harness
     )
     if selected == HARNESS_CLAUDE:
-        return Pipeline([Command(prompt_argv), Command(harness_argv, env=command_env)])
-    prompt = command_substitution(prompt_argv)
-    harness_argv.append(prompt)
-    return Command(harness_argv, env=command_env)
+        stages = [Command(prompt_argv), Command(harness_argv)]
+    else:
+        # A one-stage pipeline: the command substitution needs a shell.
+        stages = [Command([*harness_argv, command_substitution(prompt_argv)])]
+    return Command(Pipeline(stages), env=command_env)
 
 
 async def launch_agent_in_worktree(

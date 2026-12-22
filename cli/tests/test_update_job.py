@@ -69,19 +69,19 @@ class Recorder:
 def test_the_job_runs_the_resolved_release_not_current(prod, spec):
     release = (prod.install_root / "releases" / "v1").resolve()
 
-    assert spec.argv == (
+    assert spec.command.argv == [
         str(release / "venv" / "bin" / "mael"),
         "self",
         "update",
         "--as-job",
-    )
-    assert spec.env["MAEL_PRODUCTION"] == "1"
+    ]
+    assert spec.command.env.set["MAEL_PRODUCTION"] == "1"
 
 
 def test_a_tag_reaches_the_job(prod):
     spec = update_job_spec(prod, "/usr/bin", tag="v0.1.0")
 
-    assert spec.argv[-2:] == ("--tag", "v0.1.0")
+    assert spec.command.argv[-2:] == ["--tag", "v0.1.0"]
 
 
 def test_no_release_installed_refuses(tmp_path):
@@ -146,7 +146,7 @@ def test_systemd_runs_a_transient_unit_that_collects_itself(prod, spec):
     assert f"--property=WorkingDirectory={prod.maelstrom}" in systemd_run
     assert f"--property=StandardOutput=append:{prod.update_log}" in systemd_run
     tail = systemd_run[systemd_run.index("--") + 1 :]
-    assert tail == list(spec.argv)
+    assert tail == spec.command.argv
 
 
 def test_systemd_reports_a_refused_unit(prod, spec):

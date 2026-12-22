@@ -23,7 +23,7 @@ from mael_cli import env_cli, task_cli, worktree_launcher
 from mael_cli.cli import cli
 from mael_cli.integrations.linear_cli import cmd_plan
 from mael_cli.orchestrator_client import PARENT_URL_ENV, OrchestratorRefused
-from mael_common.shell import describe
+from mael_common.shell.command import describe
 from mael_domain import task as model
 from mael_domain.context import GlobalConfig
 from mael_domain.env import EnvRefresh
@@ -96,7 +96,7 @@ def launch(monkeypatch, tmp_path):
     """Stub the launch collaborators of ``_run_task``.
 
     Returns a namespace with the mocked ``setup`` and ``session`` (the daemon
-    launcher) callables, plus ``exec`` (the ``--cli`` ``exec_cmd`` peer), and
+    launcher) callables, plus ``exec`` (the ``--cli`` ``replace_process`` peer), and
     the worktree path the fake setup returns.
     """
     project_path = tmp_path / "proj"
@@ -114,13 +114,13 @@ def launch(monkeypatch, tmp_path):
     # that exercise the failure path override ``session.return_value = False``.
     # `AsyncMock`: the launcher is awaited now, and it records calls the same way.
     session = AsyncMock(return_value=True)
-    exec_cmd = MagicMock()
+    replace_process = MagicMock()
     install = MagicMock()
     refresh = MagicMock(return_value=EnvRefresh(CopyBackResult(), changed=True))
     monkeypatch.setattr(task_cli, "setup_worktree_for_branch", setup)
     monkeypatch.setattr(env_cli, "refresh_env", refresh)
     monkeypatch.setattr(task_cli, "launch_agent_in_worktree", session)
-    monkeypatch.setattr(task_cli, "exec_cmd", exec_cmd)
+    monkeypatch.setattr(task_cli, "replace_process", replace_process)
     monkeypatch.setattr(task_cli, "start_install_async", install)
     # No live session for the task by default — the duplicate-launch pre-check
     # would otherwise sweep live claude processes. Patch the sweep to empty so
@@ -129,7 +129,7 @@ def launch(monkeypatch, tmp_path):
     return SimpleNamespace(
         setup=setup,
         session=session,
-        exec=exec_cmd,
+        exec=replace_process,
         install=install,
         refresh=refresh,
         wt_path=wt_path,
@@ -208,7 +208,7 @@ class TestRun:
         # coverage: a model set on the task must reach that argv as well.
         calls = []
         monkeypatch.setattr(
-            task_cli, "exec_cmd", lambda cmd, **kw: calls.append(describe(cmd))
+            task_cli, "replace_process", lambda cmd, **kw: calls.append(describe(cmd))
         )
         t = await model.create(store, project="p", title="Plan it", model="opus")
         result = runner.invoke(task_cli.task, ["run", t.id, "--cli"])
@@ -246,7 +246,7 @@ class TestRun:
     ):
         calls = []
         monkeypatch.setattr(
-            task_cli, "exec_cmd", lambda cmd, **kw: calls.append(describe(cmd))
+            task_cli, "replace_process", lambda cmd, **kw: calls.append(describe(cmd))
         )
         launch.setup.return_value = _conflicted_setup(launch.wt_path)
         t = await model.create(store, project="p", title="Plan it", mode="plan")
@@ -613,24 +613,21 @@ class TestRunCli:
         assert (await model.load(store, "p", t.id)).status == model.STATUS_IN_PROGRESS
 
         # Replace-execs the launch pipeline in the worktree with task env. The
-        # env rides on the ``claude`` Command (right of the pipe) so the
-        # interactive session inherits it — a front prefix would only reach
-        # ``mael task prompt``.
+        # env is on the whole process, so the interactive session inherits it.
         launch.exec.assert_called_once()
         # The run stored a new Claude session on the task before the exec.
         stored = (await model.load(store, "p", t.id)).sessions
         assert [s.harness for s in stored] == ["claude"]
         sid = stored[0].id
-        assert describe(launch.exec.call_args.args[0]) == (
+        command = launch.exec.call_args.args[0]
+        assert describe(command) == (
+            "MAEL_TASK_ID=*** MAEL_TASK_PARENT=*** MAEL_TASK_PROJECT=*** "
             f"mael task prompt {t.id} --project p "
-            f"| MAEL_TASK_ID={t.id} MAEL_TASK_PARENT={t.id} "
-            "MAEL_TASK_PROJECT=p "
-            "claude --permission-mode plan --model opus "
+            "| claude --permission-mode plan --model opus "
             f"--plugin-dir /core --session-id {sid}"
         )
-        kwargs = launch.exec.call_args.kwargs
-        assert kwargs["cwd"] == launch.wt_path
-        assert kwargs["env"]["MAEL_TASK_ID"] == t.id
+        assert command.cwd == launch.wt_path
+        assert command.env.set["MAEL_TASK_ID"] == t.id
         assert f"Running {t.id} on {t.branch}" in result.output
 
     async def test_resumes_from_the_worktrees_transcript(
@@ -682,8 +679,8 @@ class TestRunCli:
         assert result.exit_code == 0, result.output
         launch.session.assert_not_called()
         assert (await model.load(store, "p", a.id)).status == model.STATUS_IN_PROGRESS
-        assert launch.exec.call_args.kwargs["cwd"] == launch.wt_path
-        assert launch.exec.call_args.kwargs["env"]["MAEL_TASK_ID"] == a.id
+        assert launch.exec.call_args.args[0].cwd == launch.wt_path
+        assert launch.exec.call_args.args[0].env.set["MAEL_TASK_ID"] == a.id
 
     @pytest.mark.parametrize("command", ["run", "next"])
     async def test_a_driven_agent_refuses_cli(
@@ -743,7 +740,7 @@ class TestAddRunCli:
         # The server only creates it: the launch runs in this shell.
         assert "launch" not in server.post.call_args.args[1]
         launch.session.assert_not_called()
-        assert launch.exec.call_args.kwargs["cwd"] == launch.wt_path
+        assert launch.exec.call_args.args[0].cwd == launch.wt_path
         assert "--session-id" in describe(launch.exec.call_args.args[0])
 
     @pytest.mark.parametrize(

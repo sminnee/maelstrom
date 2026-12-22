@@ -25,7 +25,8 @@ from mael_agent.harness_model import (
 )
 from mael_common.claude_paths import has_claude_transcript
 from mael_common.cli_async import AsyncGroup
-from mael_common.shell import exec_cmd
+from mael_common.shell.command import with_cwd
+from mael_common.shell.run import replace_process
 from mael_common.util import read_content_file
 from mael_domain import session_discovery, task_actions
 from mael_domain import task as model  # noqa: F401  (module, used as `model.*`)
@@ -272,7 +273,7 @@ async def _run_task(
     its attach command; if the start fails the task goes back to TODO, so it
     never lingers in-progress without a session and the next run retries.
     ``--cli`` runs the harness in this shell, in the worktree, via
-    ``exec_cmd`` — an ``execvp`` that never returns — so every write MUST
+    ``replace_process``, which never returns, so every write MUST
     complete before it. A process with no terminal (``has_terminal``) is
     refused.
 
@@ -405,22 +406,19 @@ async def _run_task(
                 err=True,
             )
         start_install_async(result.path)
-        exec_cmd(
-            build_task_launch_line(
-                project,
-                task.id,
-                perm,
-                env=session_env,
-                session_id=session_id,
-                resume=resume,
-                model=plan.model,
-                harness=ref.harness,
-                plugin_dir=core_plugin_dir(),
-                prompt=prompt if conflict is not None else None,
-            ),
-            cwd=result.path,
+        launch = build_task_launch_line(
+            project,
+            task.id,
+            perm,
             env=session_env,
+            session_id=session_id,
+            resume=resume,
+            model=plan.model,
+            harness=ref.harness,
+            plugin_dir=core_plugin_dir(),
+            prompt=prompt if conflict is not None else None,
         )
+        replace_process(with_cwd(launch, result.path))
         return
 
     started = await launch_agent_in_worktree(
