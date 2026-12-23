@@ -3,11 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStatus } from '../api/auth';
 import { ApiError } from '../api/http';
 import { keys } from '../api/keys';
+import { FinishPasskeyUnlock } from '../secrets/FinishPasskeyUnlock';
 import { SignIn } from './SignIn';
 
 /**
  * Draws `children` only for a signed-in browser, else the **Sign-in** screen.
  * Nothing under it mounts before then, so no stream opens without a sign-in.
+ * A signed-in browser whose passkey has a **Secret grant** also gets the card
+ * that finishes it, on each screen.
  *
  * A refusal of any query for want of a sign-in reads the status again: a
  * sign-in can end while the app is open, as a revoke on the host does.
@@ -38,5 +41,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return status.isError || unread ? <>{children}</> : null;
   }
   if (status.data.state !== 'signed_in') return <SignIn status={status.data} />;
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <FinishPasskeyUnlock />
+    </>
+  );
 }

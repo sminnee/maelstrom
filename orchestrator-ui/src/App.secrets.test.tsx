@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { startAuthentication } from '@simplewebauthn/browser';
+import type * as WebAuthn from '@simplewebauthn/browser';
 import { FAKE_PASSPHRASE, secretStoreOf, type FakeServer } from './fake/fakeServer';
 import { makeAttention } from './fake/fixtures';
 import type { UnlockStart } from './protocol/attention';
@@ -12,7 +13,8 @@ import { renderApp } from './test/renderApp';
 
 // The browser half of a Reveal: the authenticator. The server half is proven against a
 // software authenticator in test_orchestrator_secrets.py.
-vi.mock('@simplewebauthn/browser', () => ({
+vi.mock('@simplewebauthn/browser', async (original) => ({
+  ...(await original<typeof WebAuthn>()),
   browserSupportsWebAuthn: vi.fn(() => true),
   startRegistration: vi.fn(async () => ({ id: 'cred1' })),
   startAuthentication: vi.fn(async () => ({ id: 'cred1' })),
@@ -117,6 +119,7 @@ describe('the Unlock prompt', () => {
     );
     expect(posted(server, '/api/worktrees/northwind-alpha/env')).toEqual([]);
     expect(screen.getByTestId('unlock-prompt')).toBeInTheDocument();
+    expect(within(prompt).queryByRole('button', { name: /Unlock with passkey/ })).toBeNull();
   });
 
   it('creates a store that does not exist, and refuses two passphrases that differ', async () => {
@@ -241,6 +244,79 @@ describe('the Secrets tab', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('passkey unlock', () => {
+  const SALT = Uint8Array.from({ length: 32 }, (_, i) => i);
+  /** A credential whose authenticator gave the PRF output 1, 2, 3. */
+  const withPrf = () =>
+    vi.mocked(startAuthentication).mockResolvedValueOnce({
+      id: 'cred1',
+      clientExtensionResults: { prf: { results: { first: new Uint8Array([1, 2, 3]).buffer } } },
+    } as unknown as Awaited<ReturnType<typeof startAuthentication>>);
+
+  it('finishes a Secret grant with one touch, and the card goes', async () => {
+    const user = userEvent.setup();
+    const { server, queryClient } = await renderApp();
+    secretStoreOf(server.world).thisPasskey = 'granted';
+    await act(() => queryClient.invalidateQueries({ queryKey: keys.secrets.all() }));
+    withPrf();
+
+    const card = await screen.findByTestId('finish-passkey-unlock');
+    expect(card).toHaveTextContent('Touch your passkey to let it unlock the Secret store.');
+    await user.click(within(card).getByRole('button', { name: 'Touch passkey' }));
+
+    await waitFor(() => expect(screen.queryByTestId('finish-passkey-unlock')).toBeNull());
+    expect(startAuthentication).toHaveBeenLastCalledWith({
+      optionsJSON: expect.objectContaining({
+        extensions: { prf: { eval: { first: SALT.buffer } } },
+      }),
+    });
+    expect(posted(server, '/api/secret-store/passkey/finish')[0]!.body).toEqual({
+      credential: { id: 'cred1', clientExtensionResults: {} },
+      prf: 'AQID',
+    });
+  });
+
+  it('unlocks with one touch and sends the waiting starts', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: '/needs' });
+    raiseUnlock(server);
+    secretStoreOf(server.world).passkeyUnlock = true;
+    withPrf();
+
+    const prompt = await screen.findByTestId('unlock-prompt');
+    await user.click(
+      await within(prompt).findByRole('button', { name: 'Unlock with passkey and start' }),
+    );
+
+    await waitFor(() =>
+      expect(posted(server, '/api/worktrees/northwind-alpha/env')).toEqual([
+        expect.objectContaining({ body: { action: 'start' } }),
+      ]),
+    );
+    expect(posted(server, '/api/secret-store/passkey/unlock')[0]!.body).toMatchObject({
+      prf: 'AQID',
+    });
+  });
+
+  it('says that a passkey with no PRF output cannot unlock, and sends nothing', async () => {
+    const user = userEvent.setup();
+    const { server } = await renderApp({ url: '/needs' });
+    raiseUnlock(server);
+    secretStoreOf(server.world).passkeyUnlock = true;
+
+    const prompt = await screen.findByTestId('unlock-prompt');
+    await user.click(
+      await within(prompt).findByRole('button', { name: 'Unlock with passkey and start' }),
+    );
+
+    expect(await within(prompt).findByRole('alert')).toHaveTextContent(
+      'This passkey cannot unlock the Secret store. Use the passphrase.',
+    );
+    expect(posted(server, '/api/secret-store/passkey/unlock')).toEqual([]);
+    expect(posted(server, '/api/worktrees/northwind-alpha/env')).toEqual([]);
   });
 });
 

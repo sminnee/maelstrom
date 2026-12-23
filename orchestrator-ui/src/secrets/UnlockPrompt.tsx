@@ -45,7 +45,11 @@ export function UnlockPrompt({ prompt }: { prompt: UnlockDetail }) {
         </>
       )}
       {store.data && (
-        <UnlockForm exists={store.data.exists} start={starts.length > 0 ? startAll : undefined} />
+        <UnlockForm
+          exists={store.data.exists}
+          passkeyUnlock={store.data.passkeyUnlock}
+          start={starts.length > 0 ? startAll : undefined}
+        />
       )}
     </div>
   );

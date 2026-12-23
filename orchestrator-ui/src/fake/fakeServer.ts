@@ -169,8 +169,20 @@ export interface FakeWorld {
 export interface FakeSecretStore {
   exists: boolean;
   locked: boolean;
+  /** Whether any passkey can unlock the store, and what it holds for this browser's passkey. */
+  passkeyUnlock: boolean;
+  thisPasskey: 'granted' | 'unlocks' | null;
   passphrase: string;
   secrets: { name: string; project: string | null; setAt: string; value: string }[];
+}
+
+/** The PRF salt of the fake's store, base64url: the bytes 0 to 31. */
+export const FAKE_PRF_SALT = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+
+/** The state `GET /api/secret-store` answers with. */
+function secretStoreState(store: FakeSecretStore) {
+  const { exists, locked, passkeyUnlock, thisPasskey } = store;
+  return { exists, locked, passkeyUnlock, thisPasskey };
 }
 
 /** The passphrase of the store the fake starts with. */
@@ -181,6 +193,8 @@ export function secretStoreOf(world: FakeWorld): FakeSecretStore {
   return (world.secretStore ??= {
     exists: true,
     locked: false,
+    passkeyUnlock: false,
+    thisPasskey: null,
     passphrase: FAKE_PASSPHRASE,
     secrets: [],
   });
@@ -940,8 +954,7 @@ function read(path: string, server: FakeServer): Reply {
   if (pathname === '/api/client') return ok(world.client);
   if (pathname === '/api/auth/status') return ok(world.auth);
   if (pathname === '/api/secret-store') {
-    const store = secretStoreOf(world);
-    return ok({ exists: store.exists, locked: store.locked });
+    return ok(secretStoreState(secretStoreOf(world)));
   }
   if (pathname === '/api/secrets') {
     const store = secretStoreOf(world);
@@ -1065,6 +1078,19 @@ function secretCommand(
       'secret_store_locked',
       'The Secret store is locked. Unlock it with `mael secret unlock`.',
     );
+  // An unlock, by passphrase or by passkey, clears each open Unlock prompt.
+  const unlocked = () => {
+    store.locked = false;
+    const open = Object.values(server.world.attention).filter(
+      (a) => a.kind === 'secret_unlock' && a.clearedAt === null,
+    );
+    if (open.length) {
+      server.change({ kind: 'attention', ids: open.map((a) => a.id) }, (w) => {
+        for (const a of open) w.attention[a.id] = { ...a, clearedAt: new Date().toISOString() };
+      });
+    }
+    return ok(secretStoreState(store));
+  };
   if (method === 'POST' && pathname === '/api/secret-store/unlock') {
     const passphrase = typeof b.passphrase === 'string' ? b.passphrase : '';
     if (!passphrase) return error(400, 'invalid', 'A passphrase must not be empty.');
@@ -1077,16 +1103,29 @@ function secretCommand(
     } else if (passphrase !== store.passphrase) {
       return error(403, 'wrong_passphrase', 'That passphrase does not open the Secret store.');
     }
-    store.locked = false;
-    const open = Object.values(server.world.attention).filter(
-      (a) => a.kind === 'secret_unlock' && a.clearedAt === null,
-    );
-    if (open.length) {
-      server.change({ kind: 'attention', ids: open.map((a) => a.id) }, (w) => {
-        for (const a of open) w.attention[a.id] = { ...a, clearedAt: new Date().toISOString() };
+    return unlocked();
+  }
+  const passkey = pathname.match(/^\/api\/secret-store\/passkey\/(finish|unlock)(\/options)?$/);
+  if (method === 'POST' && passkey) {
+    const [, step, options] = passkey;
+    if (options) {
+      return ok({
+        challenge: `fake-${step}`,
+        rpId: 'localhost',
+        extensions: { prf: { eval: { first: FAKE_PRF_SALT } } },
       });
     }
-    return ok({ exists: true, locked: false });
+    if (typeof b.prf !== 'string') {
+      return error(
+        400,
+        'invalid',
+        'This passkey cannot unlock the Secret store. Use the passphrase.',
+      );
+    }
+    if (step === 'unlock') return unlocked();
+    store.passkeyUnlock = true;
+    store.thisPasskey = 'unlocks';
+    return ok(secretStoreState(store));
   }
   const m = pathname.match(/^\/api\/secrets\/([^/]+)(\/reveal(\/options)?)?$/);
   if (!m) return null;

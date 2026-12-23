@@ -9,9 +9,18 @@ import styles from './Secrets.module.css';
  * The passphrase of the **Secret store**. With no store yet it creates one, and asks for the
  * passphrase twice. The passphrase stays in this component's state: no cache, URL or store
  * holds it. `start` sends the Unlock prompt's waiting starts after the unlock: the button then
- * says "Unlock and start".
+ * says "Unlock and start". With `passkeyUnlock`, a passkey that can unlock the store does it in
+ * one touch, and the passphrase field stays.
  */
-export function UnlockForm({ exists, start }: { exists: boolean; start?: () => void }) {
+export function UnlockForm({
+  exists,
+  passkeyUnlock = false,
+  start,
+}: {
+  exists: boolean;
+  passkeyUnlock?: boolean;
+  start?: () => void;
+}) {
   const actions = useSecretActions();
   const [passphrase, setPassphrase] = useState('');
   const [again, setAgain] = useState('');
@@ -29,6 +38,17 @@ export function UnlockForm({ exists, start }: { exists: boolean; start?: () => v
     }
     setPassphrase('');
     setAgain('');
+    start?.();
+  };
+
+  const runPasskey = async () => {
+    setError(null);
+    try {
+      await actions.unlockWithPasskey();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return;
+    }
     start?.();
   };
 
@@ -79,6 +99,12 @@ export function UnlockForm({ exists, start }: { exists: boolean; start?: () => v
         </p>
       )}
       <div className={styles.acts}>
+        {exists && passkeyUnlock && (
+          <AppButton onClick={runPasskey}>
+            Unlock with passkey
+            {start && ' and start'}
+          </AppButton>
+        )}
         <AppButton type="submit" variant="ink" icon={actionIcon('start')} disabled={!ready}>
           {exists ? 'Unlock' : 'Create'}
           {start && ' and start'}

@@ -5,6 +5,7 @@ import { ApiProvider } from '../api/ApiProvider';
 import { createFakeServer, emptyFakeWorld, type FakeSecretStore } from '../fake/fakeServer';
 import { makeProject, makeWorktree } from '../fake/fixtures';
 import type { UnlockDetail } from '../protocol/attention';
+import { FinishPasskeyUnlock } from './FinishPasskeyUnlock';
 import { SecretsTab } from './SecretsTab';
 import { UnlockPrompt } from './UnlockPrompt';
 
@@ -60,6 +61,8 @@ function Board({
   world.secretStore = {
     exists: true,
     locked: false,
+    passkeyUnlock: false,
+    thisPasskey: null,
     passphrase: 'p',
     secrets: SECRETS,
     ...store,
@@ -86,6 +89,27 @@ export const UnlockPromptWide: Story = () => (
 export const UnlockPromptNarrow: Story = () => (
   <Board store={{ locked: true }} width={390}>
     <UnlockPrompt prompt={PROMPT} />
+  </Board>
+);
+
+/** A passkey can unlock the store: Unlock with passkey beside the passphrase. */
+export const UnlockPromptPasskey: Story = () => (
+  <Board store={{ locked: true, passkeyUnlock: true, thisPasskey: 'unlocks' }} width={560}>
+    <UnlockPrompt prompt={PROMPT} />
+  </Board>
+);
+
+/** On a phone, with passkey unlock. */
+export const UnlockPromptPasskeyNarrow: Story = () => (
+  <Board store={{ locked: true, passkeyUnlock: true, thisPasskey: 'unlocks' }} width={390}>
+    <UnlockPrompt prompt={PROMPT} />
+  </Board>
+);
+
+/** The card that finishes this browser's Secret grant, at the foot of the screen. */
+export const FinishPasskeyUnlockCard: Story = () => (
+  <Board store={{ thisPasskey: 'granted' }} width={560}>
+    <FinishPasskeyUnlock />
   </Board>
 );
 
