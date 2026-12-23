@@ -101,7 +101,10 @@ Nothing under the gate mounts before then, so no stream opens without a **Sign-i
 creates a **Passkey** or signs in with one, through `@simplewebauthn/browser`. A **Pending
 passkey** shows its `mael auth verify` command, and the status is read every `PENDING_POLL_MS`
 until the host verifies it. Any query refused with 401, or with `passkey_pending`, reads the
-status again, so a revoke on the host closes the app. Sign out is in the **About box**.
+status again, so a revoke on the host closes the app. Sign out is in the **About box**. A
+signed-in passkey with an unfinished **Secret grant** also gets `secrets/FinishPasskeyUnlock.tsx`,
+a card on each screen. Its button runs the Passkey prompt, because Safari opens one only on a
+user gesture.
 
 **Reads are REST.** `api/http.ts` is the client: every failure is an `ApiError` with a code —
 the server's, or `transport` and `timeout` for a request that got no answer. A caller's abort
@@ -1100,6 +1103,10 @@ leaves when the server clears the item. The stage tools treat a prompt as they t
 - **An Unlock prompt** (`secrets/UnlockPrompt.tsx`) lists each waiting start and draws
   `UnlockForm`. "Unlock and start" unlocks, then sends each start again through
   `useEnvWorktree`. With no store, the form asks for the passphrase twice and creates the store.
+  When this passkey can unlock (`passkeyUnlock`), the form also shows "Unlock with passkey". It
+  runs a Passkey prompt with the PRF salt and posts the PRF output. `api/secrets.ts` decodes the
+  salt to bytes and encodes the output again, because `startAuthentication` passes extensions on
+  unchanged.
 
 A prompt with no owner agent has no node. `freePrompts` selects them, and `useWaits` adds them to
 `count`, so the attention tag and the foot bar count them. Needs you draws them in their own

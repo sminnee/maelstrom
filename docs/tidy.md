@@ -49,6 +49,7 @@ deletes it. `/tidy` re-checks the list and proposes units of work.
 ## Orchestrator server
 
 - Rollout of [ADR 0009](adr/0009-the-database-is-not-hidden-behind-a-store.md) — `auth/store.py` and `push/store.py` open.
+- `orchestrator-api/src/mael_orchestrator/auth.py` `VAULT`, `UNLOCKING`, `ON_UNLOCK`, `_grant_secrets` and `_grant` — the passkey sign-in module holds the Secret store's unlock lock, its unlock callback and the Secret grant route, so auth depends on secrets (`codebase-design`: locality). Simpler: `secret_routes.py` owns the vault keys and registers `/api/auth/passkeys/{id}/grant`, and `_verify` and `_revoke` call a Secret store hook that `add_secret_routes` installs. (seen 2026-12-23)
 
 ## Operations and console
 
@@ -57,3 +58,4 @@ deletes it. `/tidy` re-checks the list and proposes units of work.
 ## UI shell
 
 - `orchestrator-ui/src/selectors/graph.ts` `isLive` — a predicate on an agent's state sits in the largest selector module, and some modules, such as `tabs.ts`, `usage.ts` and `AboutBox.tsx`, import `graph.ts` only for it (`codebase-design`: locality). Simpler: put it beside the `Agent` type in `protocol/`. (seen 2026-12-22)
+- `orchestrator-ui/src/push/subscribe.ts` `fromBase64Url` — a hand-written base64url decoder, where `@simplewebauthn/browser` exports `base64URLStringToBuffer` (`codebase-design`: reinvention). Simpler: import the library helper, as `api/secrets.ts` does. (seen 2026-12-23)

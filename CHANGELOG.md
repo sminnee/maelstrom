@@ -39,6 +39,12 @@ release while that section is empty, and retitles it to the version it is releas
 
 ### Added
 
+- **A passkey can unlock the Secret store with one touch.** Run `mael auth verify <code>
+  --secrets`, or `mael auth grant <id>` for a passkey that is verified already. Each asks for the
+  passphrase. Then touch the passkey when the UI asks. After each server restart, click
+  **Unlock with passkey** in place of typing the passphrase. `mael auth list` shows a SECRETS
+  column.
+
 - **The UI unlocks the Secret store.** A start on a locked store raises an **Unlock prompt** in
   Needs you, in the attention tag and as a push. **Unlock and start** unlocks the store and
   runs each waiting start. The prompt creates the store when there is none.
