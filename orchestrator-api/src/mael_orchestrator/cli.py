@@ -58,7 +58,7 @@ from mael_domain.orchestrator_data import SqliteOrchestratorDataStore
 from mael_domain.pr_ledger_store import SqlitePrLedgerStore
 from mael_domain.push.store import PushDeviceStore, SqlitePushDeviceStore
 from mael_domain.release_bundle.layout import installed_web_root
-from mael_domain.secret_store import FileSecretStore, secrets_dir
+from mael_domain.secret_store import secrets_dir
 from mael_domain.secrets import SecretResolver, SecretVault, StoreLocked
 from mael_domain.session_logs import SessionLogArchive
 from mael_domain.ssh_target import SshTarget
@@ -766,7 +766,7 @@ def run_server(
             ) as worktree_executor,
         ):
             # One vault: an unlock through the app reaches each env start.
-            vault = SecretVault(FileSecretStore(secrets_dir()))
+            vault = SecretVault(secrets_dir())
             orchestrator = build_orchestrator(
                 executor=executor,
                 worktree_executor=worktree_executor,

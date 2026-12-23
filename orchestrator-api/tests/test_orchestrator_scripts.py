@@ -15,7 +15,6 @@ from test_orchestrator_auth import Server, served
 from test_orchestrator_server import HOST_KEY, PROJECT, Harness, run
 
 from mael_common.audit_log import AuditLog
-from mael_domain.secret_store import InMemorySecretStore
 from mael_domain.secrets import Kdf, SecretVault
 from mael_orchestrator.routes import build_app, serving
 from mael_orchestrator.script_routes import ScriptTiming
@@ -63,7 +62,7 @@ class ScriptHarness(Harness):
             self.orch,
             self.party,
             web_root=web_root,
-            vault=SecretVault(InMemorySecretStore(), kdf=Kdf(n=2, r=1, p=1)),
+            vault=SecretVault(self.worktree.parent / "secrets", kdf=Kdf(n=2, r=1, p=1)),
             script_timing=ScriptTiming(ping_secs=0.1, grace_secs=GRACE_SECS),
         )
 

@@ -43,7 +43,7 @@ from mael_domain.protocol import (
     task_row,
 )
 from mael_domain.push.store import PUSH_FORMS, PUSH_KINDS, PushDevice
-from mael_domain.secret_store import FileSecretStore, secrets_dir
+from mael_domain.secret_store import secrets_dir
 from mael_domain.secrets import SecretVault
 from mael_domain.session_logs import BadSessionPack
 from mael_domain.system_info import system_reply
@@ -176,7 +176,7 @@ def build_app(
     app.on_cleanup.append(on_cleanup)
     add_auth_routes(app)
     if vault is None:
-        vault = SecretVault(FileSecretStore(secrets_dir()))
+        vault = SecretVault(secrets_dir())
     add_secret_routes(app, vault, on_unlock=orch.secret_store_unlocked)
     add_script_routes(app, orch, vault, script_timing)
     app.router.add_get("/api/projects", _projects)

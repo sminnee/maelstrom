@@ -1,7 +1,7 @@
 # The database is not hidden behind a store
 
 Status: accepted, 2026-12-22
-Rollout: partial, 2 of 18
+Rollout: partial, 3 of 18
 
 Maelstrom's state is part of the application, not a detail to hide. Domain code reads and writes
 it through plain functions that take the handle or the path. It has no store class with an
@@ -50,7 +50,7 @@ Done for a component means: its module defines no `Protocol` or abstract base wi
 - [ ] `D/comm_store.py` — `InMemoryCommStore`, `InMemoryCommUpdateStore`
 - [ ] `D/desk_store.py` — `InMemoryDeskStore`
 - [ ] `D/env_store.py` — `EnvStore`, `InMemoryEnvStore`
-- [ ] `D/secret_store.py` — `SecretStore`, `InMemorySecretStore`
+- [x] `D/secret_store.py` — `SecretStore`, `InMemorySecretStore`
 - [ ] `D/landing_store.py` — `InMemoryPullRequestStore`, `InMemoryTaskStepStore`
 - [ ] `D/pr_ledger_store.py` — `InMemoryPrLedgerStore`
 - [ ] `D/merge_request_store.py` — `InMemoryMergeRequestStore`, `InMemoryBuildStore`

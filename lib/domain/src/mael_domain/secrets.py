@@ -12,6 +12,7 @@ import re
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from cryptography.exceptions import InvalidTag
@@ -20,7 +21,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from mael_common.util import now_iso
 
-from .secret_store import SecretStore
+from .secret_store import document_keys, read_document, write_document
 
 #: The command that unlocks the store. Each refusal of a locked store names it.
 UNLOCK_COMMAND = "mael secret unlock"
@@ -201,21 +202,27 @@ class SecretVault:
 
     def __init__(
         self,
-        store: SecretStore,
+        directory: Path,
         *,
         kdf: Kdf = Kdf(),
         clock: Callable[[], str] = now_iso,
     ) -> None:
-        self._store = store
+        self._directory = directory
         self._kdf = kdf
         self._clock = clock
         self._key: bytes | None = None
         self._mutex = threading.Lock()
 
+    def _read(self, key: str) -> dict[str, Any] | None:
+        return read_document(self._directory, key)
+
+    def _write(self, key: str, value: dict[str, Any]) -> None:
+        write_document(self._directory, key, value)
+
     @property
     def exists(self) -> bool:
         """Whether the store has a passphrase yet."""
-        return self._store.read(_HEADER_KEY) is not None
+        return self._read(_HEADER_KEY) is not None
 
     @property
     def locked(self) -> bool:
@@ -238,7 +245,7 @@ class SecretVault:
         if not passphrase:
             raise BadSecret("A passphrase must not be empty.")
         with self._mutex:
-            document = self._store.read(_HEADER_KEY)
+            document = self._read(_HEADER_KEY)
             if create:
                 if document is not None:
                     raise StoreExists()
@@ -269,7 +276,7 @@ class SecretVault:
             os.urandom(_KEY_BYTES),
         )
         wrapping = _derive(passphrase, salt, self._kdf)
-        self._store.write(
+        self._write(
             _HEADER_KEY,
             {
                 "version": _VERSION,
@@ -293,14 +300,14 @@ class SecretVault:
         return AESGCM(self._key)
 
     def _sealed(self, key: str) -> dict[str, Any]:
-        document = self._store.read(key)
+        document = self._read(key)
         return document["secrets"] if document else {}
 
     def _scope_keys(self) -> list[str]:
         """The store keys that are a scope. A stray file in the folder is none."""
         return [
             key
-            for key in self._store.keys()
+            for key in document_keys(self._directory)
             if key == _GLOBAL_KEY
             or (
                 key.startswith(_PROJECTS_PREFIX)
@@ -330,7 +337,7 @@ class SecretVault:
                 "value": _b64(cipher.encrypt(nonce, plain, _aad(key, name))),
                 "set_at": self._clock(),
             }
-            self._store.write(key, {"version": _VERSION, "secrets": sealed})
+            self._write(key, {"version": _VERSION, "secrets": sealed})
             return SecretInfo(name, project, sealed[name]["set_at"])
 
     def list(self) -> list[SecretInfo]:
@@ -351,7 +358,7 @@ class SecretVault:
             if name not in sealed:
                 raise UnknownSecret(name, project)
             del sealed[name]
-            self._store.write(key, {"version": _VERSION, "secrets": sealed})
+            self._write(key, {"version": _VERSION, "secrets": sealed})
 
     def resolve(self, names: Iterable[str], project: str | None) -> dict[str, str]:
         """The value of each of ``names`` for ``project``.

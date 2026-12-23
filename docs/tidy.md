@@ -24,10 +24,6 @@ deletes it. `/tidy` re-checks the list and proposes units of work.
 - Rollout of [ADR 0009](adr/0009-the-database-is-not-hidden-behind-a-store.md) — `env_store.py` open.
 - `lib/domain/src/mael_domain/env.py` `_unsubscribe_shared` — one subscriber set covers all shared services of a project, so they start and stop together (`codebase-design`: data first). Simpler: subscribers for each shared service, so each stops when its own last user goes. (seen 2026-12-22)
 
-## Secrets
-
-- Rollout of [ADR 0009](adr/0009-the-database-is-not-hidden-behind-a-store.md) — `secret_store.py` open.
-
 ## Comms
 
 - Rollout of [ADR 0009](adr/0009-the-database-is-not-hidden-behind-a-store.md) — `comm_store.py` open.

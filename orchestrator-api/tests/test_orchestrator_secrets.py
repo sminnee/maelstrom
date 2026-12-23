@@ -9,7 +9,6 @@ from test_orchestrator_server import HOST_KEY, Harness, operated, run
 from test_orchestrator_server import NOW as NOW_SERVER
 
 from mael_common.audit_log import AuditLog
-from mael_domain.secret_store import InMemorySecretStore
 from mael_domain.secrets import Kdf, SecretVault
 from mael_orchestrator.routes import build_app, serving
 from mael_orchestrator.sources import EnvNeedsUnlock
@@ -22,18 +21,23 @@ NOW = "2026-11-28T09:00:00+00:00"
 
 
 class SecretHarness(Harness):
-    """A harness whose app has a cheap vault over a store in memory."""
+    """A harness whose app has a cheap vault over the Secret store in ``secrets``.
+
+    Each app is a server start: a new vault, locked, on the same folder.
+    """
+
+    def __init__(self, store, secrets, **over):
+        super().__init__(store, **over)
+        self.secrets = secrets
 
     def app(self, web_root=None):
-        vault = SecretVault(
-            InMemorySecretStore(), kdf=Kdf(n=2, r=1, p=1), clock=lambda: NOW
-        )
+        vault = SecretVault(self.secrets, kdf=Kdf(n=2, r=1, p=1), clock=lambda: NOW)
         return build_app(self.orch, self.party, web_root=web_root, vault=vault)
 
 
 @pytest.fixture
-def harness(store):
-    return SecretHarness(store)
+def harness(store, tmp_path):
+    return SecretHarness(store, tmp_path / "secrets")
 
 
 async def unlock(host, **over):
@@ -339,7 +343,7 @@ def test_the_audit_record_of_a_reveal_names_the_secret_and_holds_no_value(
     store, tmp_path
 ):
     audit = tmp_path / "audit.jsonl"
-    harness = SecretHarness(store, audit=AuditLog(audit))
+    harness = SecretHarness(store, tmp_path / "secrets", audit=AuditLog(audit))
 
     async def steps(server, browser, device):
         return await reveal(browser, device, server.url)

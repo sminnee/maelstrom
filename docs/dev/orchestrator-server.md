@@ -41,7 +41,7 @@ carries and nothing maps between a dataclass and the wire.
 | `audit.py` | adapter | `audit_note`: a handler adds a field to its request's **Audit record** |
 | `secret_routes.py` | adapter | The **Secret store** routes. See "The Secret store" |
 | `script_routes.py` | adapter | The route that runs a **Script** and streams its output. See "The script route" |
-| `mael_domain/secrets.py`, `mael_domain/secret_store.py` | pure, storage | `SecretVault`: the Secrets, the lock and the cipher. `SecretStore` and its two backends keep the sealed documents |
+| `mael_domain/secrets.py`, `mael_domain/secret_store.py` | pure, storage | `SecretVault`: the Secrets, the lock and the cipher. `secret_store.py` reads and writes the sealed documents in the store's folder |
 | `mael_domain/auth/` | pure, storage | The **Passkey**, **API key** and **Sign-in** records, `AuthStore` and its two backends, and the key files |
 | `routes.py` | adapter | `build_app`: the aiohttp app that puts an `Orchestrator` on the network — every route, the error mapping — and `serving` / `serve_app` to run it |
 | `cli.py` | CLI | `mael-orchestrator serve`, the composition root `build_orchestrator`, and the logging the server runs under |

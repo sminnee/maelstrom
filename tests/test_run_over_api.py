@@ -13,7 +13,6 @@ from click.testing import CliRunner
 from served_orchestrator import PROJECT, point_config_at
 
 from mael_cli.run_cli import run
-from mael_domain.secret_store import InMemorySecretStore
 from mael_domain.secrets import Kdf, SecretVault
 from mael_orchestrator.sources import InMemoryWorktreeSource
 from mael_orchestrator.world_build import worktree_entity
@@ -46,8 +45,8 @@ def worktree(home) -> Path:
 
 
 @pytest.fixture
-def vault() -> SecretVault:
-    vault = SecretVault(InMemorySecretStore(), kdf=Kdf(n=2, r=1, p=1))
+def vault(tmp_path) -> SecretVault:
+    vault = SecretVault(tmp_path / "secrets", kdf=Kdf(n=2, r=1, p=1))
     vault.unlock(PASSPHRASE, create=True)
     return vault
 

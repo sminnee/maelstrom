@@ -4,7 +4,7 @@ import stat
 
 import pytest
 
-from mael_domain.secret_store import FileSecretStore, InMemorySecretStore
+from mael_domain.secret_store import read_document, write_document
 from mael_domain.secrets import (
     UNLOCK_COMMAND,
     BadSecret,
@@ -28,13 +28,14 @@ CHEAP = Kdf(n=2, r=1, p=1)
 
 
 def vault_over(store) -> SecretVault:
-    """A new vault, as a server start makes one: locked."""
+    """A new vault on the folder ``store``, as a server start makes one: locked."""
     return SecretVault(store, kdf=CHEAP, clock=lambda: NOW)
 
 
 @pytest.fixture
-def store():
-    return InMemorySecretStore()
+def store(tmp_path):
+    """The folder of a new store."""
+    return tmp_path / "secrets"
 
 
 @pytest.fixture
@@ -49,7 +50,7 @@ def vault(store) -> SecretVault:
 
 
 def test_no_file_holds_a_value_or_the_passphrase(tmp_path):
-    vault = vault_over(FileSecretStore(tmp_path / "secrets"))
+    vault = vault_over(tmp_path / "secrets")
     vault.unlock(PASSPHRASE, create=True)
     vault.set("API_KEY", "canary-global")
     vault.set("API_KEY", "canary-project", "northwind")
@@ -63,7 +64,7 @@ def test_no_file_holds_a_value_or_the_passphrase(tmp_path):
 
 
 def test_each_file_of_the_store_is_private_to_the_user(tmp_path):
-    vault = vault_over(FileSecretStore(tmp_path / "secrets"))
+    vault = vault_over(tmp_path / "secrets")
     vault.unlock(PASSPHRASE, create=True)
     vault.set("API_KEY", "canary", "northwind")
 
@@ -144,8 +145,10 @@ def test_a_create_does_not_replace_a_store_that_exists(store, vault):
 def test_a_create_refuses_sealed_values_that_a_lost_header_left(store, vault):
     """A new store key would open none of them, and `list` would still show them."""
     vault.set("API_KEY", "value", "northwind")
-    orphans = InMemorySecretStore()
-    orphans.write("projects/northwind", store.read("projects/northwind"))
+    orphans = store.parent / "orphans"
+    write_document(
+        orphans, "projects/northwind", read_document(store, "projects/northwind")
+    )
 
     with pytest.raises(DamagedStore):
         vault_over(orphans).unlock(PASSPHRASE, create=True)
@@ -164,9 +167,9 @@ def test_a_create_refuses_sealed_values_that_a_lost_header_left(store, vault):
     ids=["version", "cost", "no-salt", "not-base64"],
 )
 def test_a_header_this_build_cannot_read_is_a_refusal(store, vault, damage):
-    header = store.read("store")
+    header = read_document(store, "store")
     damage(header)
-    store.write("store", header)
+    write_document(store, "store", header)
 
     with pytest.raises(DamagedStore):
         vault_over(store).unlock(PASSPHRASE)
@@ -219,8 +222,8 @@ def test_list_shows_the_name_scope_and_date_on_a_locked_store(store, vault):
 
 def test_list_reads_past_a_file_that_is_no_scope(store, vault):
     vault.set("API_KEY", "a")
-    store.write("backup", {"note": "left by hand"})
-    store.write("projects/a/b", {"secrets": {}})
+    write_document(store, "backup", {"note": "left by hand"})
+    write_document(store, "projects/a/b", {"secrets": {}})
 
     assert vault.list() == [SecretInfo("API_KEY", None, NOW)]
 
@@ -280,8 +283,8 @@ def test_a_sealed_value_opens_only_at_its_scope_and_name(
 ):
     """A writer of the files cannot move a value to where a Service reads it."""
     vault.set("API_KEY", "value", "northwind")
-    sealed = store.read("projects/northwind")["secrets"]["API_KEY"]
-    store.write(to_scope, {"version": 1, "secrets": {to_name: sealed}})
+    sealed = read_document(store, "projects/northwind")["secrets"]["API_KEY"]
+    write_document(store, to_scope, {"version": 1, "secrets": {to_name: sealed}})
 
     with pytest.raises(DamagedSecret):
         vault.resolve([to_name], project)
