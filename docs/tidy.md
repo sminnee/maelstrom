@@ -53,10 +53,14 @@ deletes it. `/tidy` re-checks the list and proposes units of work.
 ## Orchestrator server
 
 - Rollout of [ADR 0009](adr/0009-the-database-is-not-hidden-behind-a-store.md) — `auth/store.py` and `push/store.py` open.
+- `orchestrator-api/src/mael_orchestrator/server.py` `_pr_watches` — sync and env tells go into a set named for PR watches, and each caller repeats the `create_task`, `add`, `add_done_callback(discard)` triple; `_task_tells` is a second set for the same job (`codebase-design`: one name per concept, reinvention). Simpler: one `_background` set, and one helper that spawns and registers a tell. (seen 2026-12-23)
+- `orchestrator-api/src/mael_orchestrator/server.py` `_not_stored_reason`, `_worktree_plan`, and `remote_hosts.py` — `str(exc) or type(exc).__name__` is written inline three times (`codebase-design`: reinvention). Simpler: one `exc_words(exc)` helper. (seen 2026-12-23)
 
 ## Operations and console
 
 - Rollout of [ADR 0009](adr/0009-the-database-is-not-hidden-behind-a-store.md) — `operation_store.py` open.
+- `orchestrator-api/src/mael_orchestrator/server.py` `_worktree_plan` — an `elif kind == …` ladder whose branches each define closures (`sync_run`, `shelve_refresh`, `unlocking_run`, `tell_env`) over the shared locals (`codebase-design`: one function per responsibility). Simpler: one plan builder for each Operation kind, such as `_env_plan(command, row)`, and `_worktree_plan` only looks up and dispatches. (seen 2026-12-23)
+- `lib/domain/src/mael_domain/external_event.py` and `orchestrator-api/src/mael_orchestrator/validate.py` `ENV_ACTIONS` — the env action (`start`, `stop`, `restart`) and the event types are module string constants, and `_ENV_DONE[action]` raises `KeyError` on any other value (`language-style`: a closed set of labels is a `StrEnum`). Simpler: an `EnvAction` StrEnum that validation, the server and `env_event` share. (seen 2026-12-23)
 
 ## UI shell
 

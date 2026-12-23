@@ -231,6 +231,12 @@ the env state asks for: Stop when every core service runs, Start when some or no
 adds Stop when the env is partial, then Restart, then a Start or Stop for each optional service.
 A whole stop or restart also stops the optional services, and a whole start leaves them down.
 
+When a start, stop or restart from the orchestrator ends, each live agent in the worktree hears
+an `env.started`, `env.stopped`, `env.restarted` or `env.failed` event. The agent whose own
+`mael env` command asked for it hears nothing. So an agent does not call a dev server that you
+stopped. A `mael env stop` in a shell, and a start or restart in a project that declares no
+secret, run in the shell and tell no agent.
+
 Each running web-facing service gets a link. One link reads "Dev env". More than one read
 "Dev env: web · ladle", one link per service. Only a [web-facing](#ports) port gets a link, so name an
 optional catalogue's port `LADLE_APP`, not `LADLE`.
