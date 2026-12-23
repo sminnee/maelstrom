@@ -1,11 +1,9 @@
 """``mael secret``: the **Secret store** of the orchestrator server.
 
 Each command is a client of the server, which alone opens the store. No
-command prints a value, and none takes one as an argument: an argument shows
-in the process table and in the shell history.
+command prints a value. A value comes from ``hidden_input``.
 """
 
-import sys
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -16,6 +14,7 @@ from mael_domain.config_edit import declare_secret
 from mael_domain.context import resolve_context, resolve_project
 from mael_domain.worktree import read_env_file, remove_env_keys
 
+from .hidden_input import read_hidden
 from .orchestrator_client import OrchestratorClient
 from .table_cli import draw_table
 
@@ -23,13 +22,6 @@ from .table_cli import draw_table
 @click.group("secret")
 def secret() -> None:
     """Manage the secrets that services and scripts use."""
-
-
-def _read_hidden(label: str, *, confirm: bool = False) -> str:
-    """One secret text: all of piped stdin less one final newline, else a hidden prompt."""
-    if sys.stdin.isatty():
-        return click.prompt(label, hide_input=True, confirmation_prompt=confirm)
-    return sys.stdin.read().removesuffix("\n").removesuffix("\r")
 
 
 def _scope(project: str | None, is_global: bool) -> str | None:
@@ -60,7 +52,7 @@ def secret_unlock() -> None:
     client = OrchestratorClient.from_config()
     create = not client.get("/api/secret-store")["exists"]
     label = "New passphrase for the Secret store" if create else "Passphrase"
-    passphrase = _read_hidden(label, confirm=create)
+    passphrase = read_hidden(label, confirm=create)
     client.post(
         "/api/secret-store/unlock", {"passphrase": passphrase, "create": create}
     )
@@ -77,7 +69,7 @@ def secret_set(name: str, project: str | None, is_global: bool) -> None:
     A second `set` replaces the value.
     """
     scope = _scope(project, is_global)
-    value = _read_hidden(f"Value of {name}")
+    value = read_hidden(f"Value of {name}")
     OrchestratorClient.from_config().put(
         f"/api/secrets/{quote(name, safe='')}", {"value": value, "project": scope}
     )
