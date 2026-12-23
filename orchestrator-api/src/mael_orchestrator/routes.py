@@ -361,6 +361,8 @@ def _web_handler(root: Path) -> Handler:
                 raise web.HTTPNotFound()
             found = index
         response = web.FileResponse(found)
+        # aiohttp sends a `.br` or `.gz` sibling when the browser accepts it.
+        response.headers["Vary"] = "Accept-Encoding"
         # A file without a hash in its name, the index above all, can change
         # with a release, so a browser must revalidate it.
         response.headers["Cache-Control"] = (

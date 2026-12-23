@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -62,6 +64,40 @@ const noRawCustomMedia: Plugin = {
   },
 };
 
+// Writes a `.br` and a `.gz` beside each text file of the build, public files
+// included, for the server to send. See docs/dev/orchestrator-server.md, "The built UI".
+const COMPRESSED_EXTENSIONS = new Set(['.js', '.css', '.html', '.svg', '.json', '.webmanifest']);
+const COMPRESS_MIN_BYTES = 1024;
+function compressDir(dir: string): void {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    const stat = statSync(path);
+    if (stat.isDirectory()) {
+      compressDir(path);
+    } else if (COMPRESSED_EXTENSIONS.has(extname(name)) && stat.size >= COMPRESS_MIN_BYTES) {
+      const source = readFileSync(path);
+      writeFileSync(`${path}.gz`, gzipSync(source, { level: 9 }));
+      writeFileSync(
+        `${path}.br`,
+        brotliCompressSync(source, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }),
+      );
+    }
+  }
+}
+function compressBuild(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'mael-compress-build',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      compressDir(outDir);
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   if (command === 'serve') {
     process.env.VITE_ORCHESTRATOR_PORT = new URL(orchestratorUrl).port;
@@ -73,6 +109,7 @@ export default defineConfig(({ command }) => {
       // The jig (CONTEXT.md), on the dev server and Ladle.
       maelJig(),
       noRawCustomMedia,
+      compressBuild(),
     ],
     css: {
       postcss: {
