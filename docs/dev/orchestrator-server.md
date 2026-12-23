@@ -39,6 +39,7 @@ carries and nothing maps between a dataclass and the wire.
 | `auth.py` | adapter | `AuthParty`, the auth middleware, and the passkey routes. See "Authentication" |
 | `errors.py` | adapter | `error_response`, the one error shape, and `read_body`. `routes.py`, `auth.py`, `secret_routes.py` and `script_routes.py` use them |
 | `audit.py` | adapter | `audit_note`: a handler adds a field to its request's **Audit record** |
+| `compression.py` | adapter | `compress_json`: the middleware that compresses each large JSON reply. See "Compression" |
 | `secret_routes.py` | adapter | The **Secret store** routes. See "The Secret store" |
 | `script_routes.py` | adapter | The route that runs a **Script** and streams its output. See "The script route" |
 | `mael_domain/secrets.py`, `mael_domain/secret_store.py` | pure, storage | `SecretVault`: the Secrets, the lock and the cipher. `SecretStore` and its two backends keep the sealed documents |
@@ -72,6 +73,28 @@ either, the server reads the manifest beside its own venv, `sys.prefix`, and ser
 release's `web` component. A worktree's `.venv` has no manifest, so a worktree serves the API
 alone, and its Vite dev server serves the UI. See
 [the ADR](../adr/0002-host-install.md).
+
+## Compression
+
+The `compress_json` middleware, in `compression.py`, compresses each JSON reply of 1 KiB or more
+when the request's `Accept-Encoding` names `deflate` or `gzip`. It is the outermost middleware,
+so it also sees the JSON errors. A smaller body gains less than the coding costs.
+
+- aiohttp picks the coding. It picks `deflate` when the client offers both, as browsers do. The
+  size is the same as `gzip`.
+- aiohttp compresses a body above 4 KiB in its thread pool, so a large list does not hold the
+  event loop.
+- Each JSON reply of 1 KiB or more carries `Vary: Accept-Encoding`, also when the client
+  accepts no coding.
+
+The middleware skips these replies:
+
+| Reply | Why |
+|---|---|
+| The event stream and the sockets | They are prepared before the handler returns. A coder would buffer each notice |
+| A forwarded reply from a **Remote host** | `RemoteHost.forward` prepares it |
+| A file, and a reply with a `Content-Encoding` already | The body is not plain JSON bytes |
+| A text reply, such as task markdown | Only JSON is in scope |
 
 ## Authentication
 
@@ -2256,8 +2279,8 @@ desk ladder's import rung rewrites those to `task:` ids as it reads `desk.json`.
 ## Reading the world
 
 The world is served over REST, from memory, once the first source reads have finished. Every
-route is under `/api` and answers JSON. A task id is two path segments, because the wire id is
-`<project>/<notebookId>`.
+route is under `/api` and answers JSON, compressed when large (see "Compression"). A task id is
+two path segments, because the wire id is `<project>/<notebookId>`.
 
 The two task reads, and a task status move, first re-read the tasks when the Task tracker moved. Some
 `mael task` commands still write the Task tracker directly, and the next command must see that write
@@ -2267,18 +2290,18 @@ without waiting for the poll.
 |---|---|
 | `GET /api/projects` | `{projects: [Project]}` |
 | `GET /api/projects/{id}/docs` | `ProjectDocs`: `{sections: [{label, layout, docs: [{path, title}]}]}`, the **Doc sections** of the project's `_main` at HEAD. Read from git on each request. A config that does not load gives no sections. A project the world lacks, or one with no `_main` folder, is `unknown_id` |
-| `GET /api/projects/{id}/docs/file?path=` | `{path, text, truncated}`: one file of `_main` at HEAD, whole. `text` is `null` for a binary file, and when `truncated`. A path HEAD lacks is `unknown_id`; a path out of the repo is `invalid`. Compressed |
+| `GET /api/projects/{id}/docs/file?path=` | `{path, text, truncated}`: one file of `_main` at HEAD, whole. `text` is `null` for a binary file, and when `truncated`. A path HEAD lacks is `unknown_id`; a path out of the repo is `invalid` |
 | `GET /api/projects/{id}/docs/raw?path=` | One file of `_main` at HEAD, as its bytes, with the sandbox headers of `/api/worktrees/{id}/raw`: an image a doc draws |
 | `GET /api/linear/issues?project=` | `{issues: [{id, title, status}]}` — the project's current Linear cycle. Refused unless the project sets `linear.team_id` |
 | `GET /api/worktrees?max_age=` | `{projects: [Project], worktrees: [Worktree]}`. With `max_age` (seconds), the route first reads every branch on disk, unless such a read finished within `max_age`. A poll's desk-only read does not count. `mael list` uses it. A `max_age` that is not a finite, non-negative number is `invalid`. `prStale` is true when the PR fields are the last known state. `appUrl` and `appRunning` are the first web port and a port probe on it. A worktree's `env` is `{state, services}`: its env state, and its per-worktree services as `{name, optional, running, url}` — declared ones in config order, or for a Procfile project its tracked services and a synthetic `app`. `running` reads the tracked pid, not a port probe |
 | `GET /api/worktrees/{id}/changes` | `WorktreeChanges`: `{dirtyFiles: [{path, status}], commits: [BranchCommit]}`. Read from git on each request. See "A worktree's changes" |
-| `GET /api/worktrees/{id}/diff?rev=` | `{rev, groups: [FileGroup], files: [FileDiff]}`: the diff one rev names, as files, hunks and numbered lines, each hunk with its new-side `range`, with the files sorted into **Diff groups**. A file is `navigable` when a **Language server** reads it. Compressed |
-| `GET /api/worktrees/{id}/tree?rev=` | `FileList`: `{rev, paths}`, every file path on the rev's new side, sorted. The working tree lists untracked files and drops ignored ones. Compressed |
-| `GET /api/worktrees/{id}/excerpt?rev=&path=&start=&end=` | `FileExcerpt`: `{rev, path, navigable, total, truncated, span}`, lines of one file on the rev's new side, every line `context`. No range is the whole file. The range is clipped to the file and to 5000 lines. A path the rev lacks is `unknown_id`; a range that is not a number is `invalid`. Compressed |
+| `GET /api/worktrees/{id}/diff?rev=` | `{rev, groups: [FileGroup], files: [FileDiff]}`: the diff one rev names, as files, hunks and numbered lines, each hunk with its new-side `range`, with the files sorted into **Diff groups**. A file is `navigable` when a **Language server** reads it |
+| `GET /api/worktrees/{id}/tree?rev=` | `FileList`: `{rev, paths}`, every file path on the rev's new side, sorted. The working tree lists untracked files and drops ignored ones |
+| `GET /api/worktrees/{id}/excerpt?rev=&path=&start=&end=` | `FileExcerpt`: `{rev, path, navigable, total, truncated, span}`, lines of one file on the rev's new side, every line `context`. No range is the whole file. The range is clipped to the file and to 5000 lines. A path the rev lacks is `unknown_id`; a range that is not a number is `invalid` |
 | `GET /api/worktrees/{id}/definition?rev=&path=&line=&character=` | `Definition`: `{rev, targets, references, moreReferences?, reason}`, where the name at 1-based `line` and UTF-16 `character` of `path` is defined. Each target is a `CodeTarget` `{path, range, inRev, anchor?, symbol?}`: `range` is its **Fragment**, else a window round it. For a click on the definition, `references` lists the uses in the rev, at most 100; else it is `null`. The worktree's **Language server** answers, through the **Rev overlay**. `reason` is `ok`, `no_server` (no server reads the file), `no_definition` or `no_references`. A target `path` is relative to the worktree, or absolute outside it. A path the rev lacks is `unknown_id`; a bad line or path is `invalid`. A server that does not start, crashes or times out is `language_server_failed` (502), with its stderr tail. See [code-navigation.md](code-navigation.md), "The language server" |
-| `GET /api/worktrees/{id}/file?rev=&path=&oldPath=` | `FileVersions`: `{rev, path, old, new, truncated}`, one file whole on each side of a rev, for the **Rendered view**. Compressed |
+| `GET /api/worktrees/{id}/file?rev=&path=&oldPath=` | `FileVersions`: `{rev, path, old, new, truncated}`, one file whole on each side of a rev, for the **Rendered view** |
 | `GET /api/worktrees/{id}/raw?rev=&path=&side=&oldPath=` | One side, `old` or `new`, of one file of a rev, as its bytes, with a `Content-Type` from the path. The reply is a sandbox (`Content-Security-Policy: sandbox`, `nosniff`), so an SVG opened on its own runs no script. A missing side is `unknown_id`; a side over 20 MB is `invalid` |
-| `GET /api/tasks` | `{tasks: [TaskRow], version}`. A row is a task without `content` and `log`. The `ETag` changes with every task change; `If-None-Match` answers 304. Compressed |
+| `GET /api/tasks` | `{tasks: [TaskRow], version}`. A row is a task without `content` and `log`. The `ETag` changes with every task change; `If-None-Match` answers 304 |
 | `GET /api/tasks/search?q=` | `{tasks: [TaskRow]}`: the tasks, in every project, whose title or content holds `q`, ignoring case. A blank `q` is `invalid`. The rows carry no content, so the search runs on the server |
 | `GET /api/tasks/{project}/{id}` | `TaskDetail`: the whole `Task`, prose included, plus `displayContent`. See "Attachments" |
 | `GET /api/tasks/next?project=` | `{taskId}`: the wire id of the next task to work on in the project, or `null`. `branch` names the branch whose task comes first, and `strict=1` takes no task of another branch. `parent` keeps to the children of one task. `mael task next` prints it |

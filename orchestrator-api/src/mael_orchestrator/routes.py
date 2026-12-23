@@ -66,6 +66,7 @@ from mael_domain.worktree_model import MAIN_WORKTREE_FOLDER
 from .audit import AUDIT_NOTE, audit_note
 from .auth import AUTH, AuthParty, add_auth_routes, auth_middleware, origin_allowed
 from .clients import client_is_local
+from .compression import compress_json
 from .errors import BadBody, error_response, read_body
 from .hubs import Lagging
 from .lsp_client import LspError
@@ -141,10 +142,18 @@ def build_app(
     ``vault`` is the **Secret store**: by default a new, locked vault over the
     notebook root's files.
     """
-    # The audit first, so it records the refusals and forwards of the rest.
+    # Compression outermost, so it also sees the JSON errors.
+    # The audit next, so it records the refusals and forwards of the rest.
     # Auth before the forward, so this server admits each request it forwards.
     app = web.Application(
-        middlewares=[_audit, _json_errors, auth_middleware, _same_origin, _host_owned]
+        middlewares=[
+            compress_json,
+            _audit,
+            _json_errors,
+            auth_middleware,
+            _same_origin,
+            _host_owned,
+        ]
     )
     app[ORCH] = orch
     app[AUTH] = auth
@@ -642,11 +651,9 @@ async def _project_doc_file(request: web.Request) -> web.Response:
         return _git_failed(exc)
     if head is None:
         return error_response("unknown_id", f"No file {file} on main")
-    response = web.json_response(
+    return web.json_response(
         {"path": file, "text": head.text, "truncated": head.truncated}
     )
-    response.enable_compression()
-    return response
 
 
 async def _project_doc_raw(request: web.Request) -> web.Response:
@@ -704,13 +711,11 @@ async def _worktree_diff(request: web.Request) -> web.Response:
         return _git_failed(exc)
     config_groups = await asyncio.to_thread(read_diff_groups, path)
     groups = group_files([f["path"] for f in files], config_groups)
-    # A branch diff runs to megabytes, so it is dumped off the loop and compressed.
+    # A branch diff runs to megabytes, so it is dumped off the loop.
     body = await asyncio.to_thread(
         _dumps_by_item, {"rev": rev, "groups": groups}, "files", files
     )
-    response = web.json_response(text=body)
-    response.enable_compression()
-    return response
+    return web.json_response(text=body)
 
 
 async def _worktree_file(request: web.Request) -> web.Response:
@@ -734,9 +739,7 @@ async def _worktree_file(request: web.Request) -> web.Response:
         return error_response("unknown_id", f"No rev {rev} on this branch")
     except (OSError, subprocess.CalledProcessError) as exc:
         return _git_failed(exc)
-    response = web.json_response(versions)
-    response.enable_compression()
-    return response
+    return web.json_response(versions)
 
 
 async def _worktree_tree(request: web.Request) -> web.Response:
@@ -755,9 +758,7 @@ async def _worktree_tree(request: web.Request) -> web.Response:
         return error_response("unknown_id", f"No rev {rev} on this branch")
     except (OSError, subprocess.CalledProcessError) as exc:
         return _git_failed(exc)
-    response = web.json_response(files)
-    response.enable_compression()
-    return response
+    return web.json_response(files)
 
 
 async def _worktree_excerpt(request: web.Request) -> web.Response:
@@ -790,9 +791,7 @@ async def _worktree_excerpt(request: web.Request) -> web.Response:
         return error_response("unknown_id", f"No file {file} at {rev}")
     except (OSError, subprocess.CalledProcessError) as exc:
         return _git_failed(exc)
-    response = web.json_response(excerpt)
-    response.enable_compression()
-    return response
+    return web.json_response(excerpt)
 
 
 async def _worktree_definition(request: web.Request) -> web.Response:
@@ -895,11 +894,9 @@ async def _tasks(request: web.Request) -> web.Response:
     if request.headers.get("If-None-Match") == etag:
         return web.Response(status=304, headers={"ETag": etag})
     rows = [task_row(task) for task in orch.world["tasks"].values()]
-    response = web.json_response(
+    return web.json_response(
         {"tasks": rows, "version": orch.task_version}, headers={"ETag": etag}
     )
-    response.enable_compression()
-    return response
 
 
 async def _search_tasks(request: web.Request) -> web.Response:
