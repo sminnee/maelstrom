@@ -4224,6 +4224,11 @@ class TestSummariseEnv:
             WorktreeService("ladle", True, False, "http://localhost:4212"),
         ]
 
+    def test_shared_services_are_listed_by_name_in_config_order(self):
+        """A named start or stop of a shared service checks against these names."""
+        summary = summarise_env(self.DECLARED, {}, [], None)
+        assert summary.shared_services == ["db"]
+
     def test_a_legacy_project_lists_its_tracked_services_and_a_synthetic_app(self):
         """A Procfile project keeps its one Dev env link on an `app` service."""
         summary = summarise_env(

@@ -248,6 +248,9 @@ def test_a_worktree_row_carries_its_env_from_its_own_config(
         "    optional: true\n"
         "    command: run ladle\n"
         "    ports: [LADLE_APP]\n"
+        "  db:\n"
+        "    shared: true\n"
+        "    command: run db\n"
     )
     save_env_state(
         JsonEnvStore(),
@@ -281,6 +284,7 @@ def test_a_worktree_row_carries_its_env_from_its_own_config(
             },
         ],
         "secrets": [{"name": "API_KEY", "services": ["worker"], "optional": False}],
+        "sharedServices": ["db"],
     }
 
 

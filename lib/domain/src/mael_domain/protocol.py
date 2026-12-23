@@ -100,7 +100,7 @@ class DeclaredSecretRow(TypedDict):
 
 
 class WorktreeEnv(TypedDict):
-    """The worktree's env state, its per-worktree services, and its Declared secrets.
+    """The worktree's env state, its services, and its Declared secrets.
 
     ``services`` is the declared ones in config order, or for a Procfile project
     its tracked services and a synthetic ``app``.
@@ -110,6 +110,9 @@ class WorktreeEnv(TypedDict):
     services: list[WorktreeServiceRow]
     #: Absent from a Remote host on an older release.
     secrets: NotRequired[list[DeclaredSecretRow]]
+    #: The name of each **Shared service**, in config order. Absent from a Remote
+    #: host on an older release.
+    sharedServices: NotRequired[list[str]]
 
 
 class LiveFeedbackParam(TypedDict):

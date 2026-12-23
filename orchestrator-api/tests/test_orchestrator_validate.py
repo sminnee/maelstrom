@@ -1570,7 +1570,27 @@ class TestEnv:
             {"name": "web", "optional": False, "running": True, "url": ""},
             {"name": "ladle", "optional": True, "running": False, "url": ""},
         ],
+        "sharedServices": ["db"],
     }
+
+    @pytest.mark.parametrize("action", ["start", "stop", "restart"])
+    def test_a_shared_service_is_allowed(self, action):
+        """A shared service is not in the env's services, but the config declares it."""
+        world = world_with(worktrees=[make_worktree(env=self.LADLE_ENV)])
+        cmd = worktree_cmd(
+            "worktree.env", "northwind-alpha", action=action, service="db"
+        )
+        assert validate_command(world, cmd) is None
+
+    @pytest.mark.parametrize(("service", "allowed"), [("web", True), ("db", False)])
+    def test_an_env_from_an_older_host_checks_only_its_services(self, service, allowed):
+        """An older Remote host sends no sharedServices."""
+        env = {k: v for k, v in self.LADLE_ENV.items() if k != "sharedServices"}
+        world = world_with(worktrees=[make_worktree(env=env)])
+        cmd = worktree_cmd(
+            "worktree.env", "northwind-alpha", action="start", service=service
+        )
+        assert (validate_command(world, cmd) is None) is allowed
 
     def test_starting_an_optional_service_is_allowed(self):
         world = world_with(worktrees=[make_worktree(env=self.LADLE_ENV)])

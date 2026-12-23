@@ -2491,7 +2491,11 @@ function command(
     }
     const named = str('service');
     const env: WorktreeEnv = worktree.env ?? { state: 'stopped', services: [] };
-    if (named !== undefined && !env.services.some((s) => s.name === named)) {
+    if (
+      named !== undefined &&
+      !env.services.some((s) => s.name === named) &&
+      !(env.sharedServices ?? []).includes(named)
+    ) {
       return error(400, 'invalid', `${id} has no service ${named}`);
     }
     if (b.install !== undefined && b.install !== null && typeof b.install !== 'boolean') {

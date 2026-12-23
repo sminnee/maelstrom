@@ -733,7 +733,11 @@ def _worktree_error(
         if service is not None:
             if not isinstance(service, str):
                 return _err("invalid", "A service is named by a string")
-            declared = {s["name"] for s in worktree["env"]["services"]}
+            env = worktree["env"]
+            # An older Remote host sends no sharedServices.
+            declared = {s["name"] for s in env["services"]} | set(
+                env.get("sharedServices", [])
+            )
             if service not in declared:
                 return _err("invalid", f"{worktree_id} has no service {service}")
         if not isinstance(cmd.get("install"), bool | None):

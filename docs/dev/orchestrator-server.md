@@ -2106,7 +2106,9 @@ the rebase stays in progress, the operation ends done, and `_sync_outcome` tells
 agent `sync.failed`, or starts a free agent. A refused push blocks the operation. `env`
 takes an action, and `restart` is `stop` then `start` rather than a third code path. `env` also
 takes an optional `service`, which names one service to start, stop or restart alone. The
-validator refuses a `service` that is not in the worktree's `env.services`. An optional
+validator refuses a `service` that is not in the worktree's `env.services` or
+`env.sharedServices`. The second list holds only the name of each **Shared service**, which
+`env.services` leaves out. An optional
 `install`, `true` or `false`, forces the install step on or off; without it, the start decides.
 
 `serve` builds one `SecretVault` and gives it to the app and to `build_orchestrator`, so an

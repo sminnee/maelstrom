@@ -171,11 +171,16 @@ class DeclaredSecret:
 
 @dataclass(frozen=True)
 class EnvSummary:
-    """The env state of a worktree, its per-worktree services, and its Declared secrets."""
+    """The env state of a worktree, its services, and its Declared secrets.
+
+    ``services`` holds the per-worktree services only. ``shared_services`` holds the
+    names of the shared services, in config order.
+    """
 
     state: EnvStateName
     services: list[WorktreeService]
     secrets: list[DeclaredSecret] = field(default_factory=list)
+    shared_services: list[str] = field(default_factory=list)
 
 
 # --- Helpers ---
@@ -1703,7 +1708,12 @@ def summarise_env(
     if not declared and "app" in urls:
         services.append(WorktreeService("app", False, state != "stopped", urls["app"]))
 
-    return EnvSummary(state, services, declared_secrets(declared))
+    return EnvSummary(
+        state,
+        services,
+        declared_secrets(declared),
+        [svc.name for svc in declared if svc.shared],
+    )
 
 
 def declared_secrets(declared: list[ServiceDef]) -> list[DeclaredSecret]:
