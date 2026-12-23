@@ -32,6 +32,8 @@ STATUS_FOR_CODE = {
     "upstream_failed": 502,
     "secret_store_locked": 409,
     "wrong_passphrase": 403,
+    "wrong_passkey": 403,
+    "no_grant": 409,
 }
 
 

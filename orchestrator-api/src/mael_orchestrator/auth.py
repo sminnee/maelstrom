@@ -3,6 +3,7 @@
 See ``docs/dev/orchestrator-server.md``, "Authentication".
 """
 
+import asyncio
 import hashlib
 import json
 import time
@@ -41,6 +42,12 @@ from mael_domain.auth.model import (
     sign_in_expiry,
 )
 from mael_domain.auth.store import AuthStore
+from mael_domain.secrets import (
+    PasskeyUnlocks,
+    SecretError,
+    SecretVault,
+    WrongPassphrase,
+)
 
 from .errors import BadBody, error_response, read_body
 
@@ -131,6 +138,14 @@ class AuthParty:
 
 
 AUTH = web.AppKey("auth", AuthParty)
+#: The server's one vault. The passkey admin routes grant and forget passkeys
+#: in it, and the secret routes use it.
+VAULT = web.AppKey("vault", SecretVault)
+#: One unlock at a time: each takes scrypt's memory and a worker thread, and a
+#: caller that guesses must not fill the pool the rest of the server uses.
+UNLOCKING = web.AppKey("unlocking", asyncio.Lock)
+#: Called after each unlock or create: it clears the **Unlock prompt**.
+ON_UNLOCK: web.AppKey[Callable[[], None]] = web.AppKey("on_unlock")
 
 
 def rp_id(request: web.Request) -> str:
@@ -167,7 +182,7 @@ def _is_websocket(request: web.Request) -> bool:
     return request.headers.get(hdrs.UPGRADE, "").lower() == "websocket"
 
 
-async def _signed_in(request: web.Request) -> tuple[SignIn, Passkey] | None:
+async def signed_in_passkey(request: web.Request) -> tuple[SignIn, Passkey] | None:
     """The request's sign-in and its passkey, when its cookie names a live one."""
     token = request.cookies.get(cookie_name(request))
     if not token:
@@ -223,7 +238,7 @@ async def auth_middleware(request: web.Request, handler: Handler) -> web.StreamR
         return error_response("forbidden", "This origin may not use the sign-in")
     if path in _OPEN_PATHS:
         return await handler(request)
-    found = await _signed_in(request)
+    found = await signed_in_passkey(request)
     if found is None:
         return error_response("auth_required", "Sign in with a passkey")
     if path.startswith(_HOST_ONLY_PREFIXES):
@@ -236,7 +251,15 @@ async def auth_middleware(request: web.Request, handler: Handler) -> web.StreamR
 # -- routes --
 
 
-def add_auth_routes(app: web.Application) -> None:
+def add_auth_routes(
+    app: web.Application,
+    vault: SecretVault,
+    on_unlock: Callable[[], None] = lambda: None,
+) -> None:
+    """Add the passkey routes, and install the vault they and the secret routes share."""
+    app[VAULT] = vault
+    app[ON_UNLOCK] = on_unlock
+    app[UNLOCKING] = asyncio.Lock()
     app.router.add_get("/api/auth/status", _status)
     app.router.add_post("/api/auth/register/options", _register_options)
     app.router.add_post("/api/auth/register", _register)
@@ -246,6 +269,7 @@ def add_auth_routes(app: web.Application) -> None:
     app.router.add_get("/api/auth/passkeys", _passkeys)
     app.router.add_post("/api/auth/verify", _verify)
     app.router.add_delete("/api/auth/passkeys/{id}", _revoke)
+    app.router.add_post("/api/auth/passkeys/{id}/grant", _grant)
 
 
 def _status_body(passkey: Passkey | None) -> dict[str, Any]:
@@ -257,7 +281,7 @@ def _status_body(passkey: Passkey | None) -> dict[str, Any]:
 
 
 async def _status(request: web.Request) -> web.Response:
-    found = await _signed_in(request)
+    found = await signed_in_passkey(request)
     return web.json_response(_status_body(found[1] if found else None))
 
 
@@ -300,7 +324,10 @@ async def _register_options(request: web.Request) -> web.Response:
         ],
     )
     party.issue(options.challenge)
-    return web.json_response(json.loads(options_to_json(options)))
+    body = json.loads(options_to_json(options))
+    # Ask for PRF, so the passkey can get a Secret grant later.
+    body["extensions"] = {**body.get("extensions", {}), "prf": {}}
+    return web.json_response(body)
 
 
 async def _register(request: web.Request) -> web.Response:
@@ -340,17 +367,33 @@ async def _register(request: web.Request) -> web.Response:
 
 
 def assertion_options(
-    request: web.Request, *, purpose: str = "", require_user_verification: bool = False
+    request: web.Request,
+    *,
+    purpose: str = "",
+    require_user_verification: bool = False,
+    extensions: dict[str, Any] | None = None,
+    allow_credentials: list[str] | None = None,
 ) -> web.Response:
-    """The options of a passkey assertion, with a challenge issued for ``purpose``."""
+    """The options of a passkey assertion, with a challenge issued for ``purpose``.
+
+    ``extensions`` go to the browser as they are. ``allow_credentials`` limits
+    the passkeys the browser offers to those ids.
+    """
     options = generate_authentication_options(
         rp_id=rp_id(request),
         user_verification=UserVerificationRequirement.REQUIRED
         if require_user_verification
         else UserVerificationRequirement.PREFERRED,
+        allow_credentials=[
+            PublicKeyCredentialDescriptor(id=base64url_to_bytes(id))
+            for id in allow_credentials or []
+        ],
     )
     request.app[AUTH].issue(options.challenge, purpose)
-    return web.json_response(json.loads(options_to_json(options)))
+    body = json.loads(options_to_json(options))
+    if extensions:
+        body["extensions"] = extensions
+    return web.json_response(body)
 
 
 class AssertionRefused(Exception):
@@ -452,12 +495,31 @@ async def _logout(request: web.Request) -> web.Response:
     return response
 
 
-def _passkey_row(passkey: Passkey) -> dict[str, Any]:
+async def passkey_unlocks(vault: SecretVault) -> PasskeyUnlocks | None:
+    """What the Secret store holds for the passkeys, or ``None`` on a damaged header.
+
+    A damaged header hides passkey unlock, and the passphrase unlock reports
+    the damage.
+    """
+    try:
+        return await asyncio.to_thread(vault.passkey_unlocks)
+    except SecretError:
+        return None
+
+
+async def _passkey_row(passkey: Passkey, request: web.Request) -> dict[str, Any]:
+    """A passkey, and what the Secret store holds for it: ``secrets``."""
+    unlocks = await passkey_unlocks(request.app[VAULT])
+    return _row_with(passkey, unlocks)
+
+
+def _row_with(passkey: Passkey, unlocks: PasskeyUnlocks | None) -> dict[str, Any]:
     row = {
         "id": passkey.id,
         "label": passkey.label,
         "state": passkey.state,
         "created": passkey.created,
+        "secrets": unlocks.state(passkey.id) if unlocks else None,
     }
     if passkey.state == "pending":
         row["code"] = passkey.verify_code
@@ -466,10 +528,37 @@ def _passkey_row(passkey: Passkey) -> dict[str, Any]:
 
 async def _passkeys(request: web.Request) -> web.Response:
     passkeys = await request.app[AUTH].store.list_passkeys()
-    return web.json_response({"passkeys": [_passkey_row(p) for p in passkeys]})
+    unlocks = await passkey_unlocks(request.app[VAULT])
+    return web.json_response({"passkeys": [_row_with(p, unlocks) for p in passkeys]})
+
+
+async def _grant_secrets(
+    request: web.Request, passphrase: object, passkey: Passkey
+) -> web.Response | None:
+    """Grant ``passkey`` Secret store unlock with ``passphrase``: the refusal, or ``None``.
+
+    The grant unlocks the store, so it clears the **Unlock prompt**.
+    """
+    if not isinstance(passphrase, str):
+        return error_response("invalid", "passphrase must be a string")
+    try:
+        async with request.app[UNLOCKING]:
+            await asyncio.to_thread(
+                request.app[VAULT].grant_passkey, passphrase, passkey.id
+            )
+    except WrongPassphrase as exc:
+        return error_response("wrong_passphrase", str(exc))
+    except SecretError as exc:
+        return error_response("invalid", str(exc))
+    request.app[ON_UNLOCK]()
+    return None
 
 
 async def _verify(request: web.Request) -> web.Response:
+    """Admit the pending passkey with ``code``. A ``passphrase`` grants it too.
+
+    The grant comes first, so a wrong passphrase leaves the passkey pending.
+    """
     store = request.app[AUTH].store
     try:
         body = await read_body(request)
@@ -478,17 +567,42 @@ async def _verify(request: web.Request) -> web.Response:
     code = normalise_code(str(body.get("code", "")))
     for passkey in await store.list_passkeys():
         if passkey.state == "pending" and passkey.verify_code == code:
+            if "passphrase" in body and (
+                refused := await _grant_secrets(request, body["passphrase"], passkey)
+            ):
+                return refused
             passkey.state = "verified"
             passkey.verify_code = ""
             await store.save_passkey(passkey)
-            return web.json_response(_passkey_row(passkey))
+            return web.json_response(await _passkey_row(passkey, request))
     return error_response("unknown_id", f"No pending passkey has code {code}")
 
 
+async def _grant(request: web.Request) -> web.Response:
+    """Grant a verified passkey Secret store unlock, with the passphrase."""
+    id = request.match_info["id"]
+    try:
+        body = await read_body(request)
+    except BadBody as exc:
+        return error_response("invalid", str(exc))
+    passkey = await request.app[AUTH].store.read_passkey(id)
+    if passkey is None:
+        return error_response("unknown_id", f"No passkey {id}")
+    if passkey.state != "verified":
+        return error_response(
+            "passkey_pending", "Verify the passkey first: run `mael auth verify`"
+        )
+    if refused := await _grant_secrets(request, body.get("passphrase"), passkey):
+        return refused
+    return web.json_response(await _passkey_row(passkey, request))
+
+
 async def _revoke(request: web.Request) -> web.Response:
+    """Revoke a passkey, and delete its Secret grant and its copy of the store key."""
     store = request.app[AUTH].store
     id = request.match_info["id"]
     if await store.read_passkey(id) is None:
         return error_response("unknown_id", f"No passkey {id}")
+    await asyncio.to_thread(request.app[VAULT].forget_passkey, id)
     await store.delete_passkey(id)
     return web.json_response({"id": id})

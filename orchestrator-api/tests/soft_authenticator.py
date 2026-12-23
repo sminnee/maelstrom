@@ -7,6 +7,7 @@ browser.
 
 import base64
 import hashlib
+import hmac
 import json
 import secrets
 
@@ -34,6 +35,8 @@ class SoftAuthenticator:
         self.credential_id = secrets.token_bytes(16)
         self.sign_count = 0
         self.user_handle = ""
+        #: The hidden key of the PRF extension (CTAP's ``hmac-secret``).
+        self.prf_key = secrets.token_bytes(32)
 
     @property
     def id(self) -> str:
@@ -91,6 +94,18 @@ class SoftAuthenticator:
             },
             "clientExtensionResults": {},
         }
+
+    def prf(self, options: dict) -> str:
+        """The PRF output the browser gives for ``options``' salt, base64url.
+
+        The browser hashes the salt with the ``"WebAuthn PRF\\0"`` prefix
+        before the authenticator's HMAC.
+        """
+        salt = base64.urlsafe_b64decode(
+            options["extensions"]["prf"]["eval"]["first"] + "=="
+        )
+        hashed = hashlib.sha256(b"WebAuthn PRF\0" + salt).digest()
+        return b64url(hmac.new(self.prf_key, hashed, hashlib.sha256).digest())
 
     def sign(
         self,

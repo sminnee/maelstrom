@@ -174,10 +174,10 @@ def build_app(
     app.on_startup.append(on_startup)
     app.on_shutdown.append(on_shutdown)
     app.on_cleanup.append(on_cleanup)
-    add_auth_routes(app)
     if vault is None:
         vault = SecretVault(secrets_dir())
-    add_secret_routes(app, vault, on_unlock=orch.secret_store_unlocked)
+    add_auth_routes(app, vault, on_unlock=orch.secret_store_unlocked)
+    add_secret_routes(app)
     add_script_routes(app, orch, vault, script_timing)
     app.router.add_get("/api/projects", _projects)
     app.router.add_get("/api/projects/{id}/docs", _project_docs)
