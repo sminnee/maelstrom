@@ -1474,16 +1474,22 @@ class Orchestrator:
             if not agents:
                 continue
             tell = asyncio.create_task(
-                self._task_tell([a["id"] for a in agents], event)
+                self._tell_once([a["id"] for a in agents], event, key)
             )
             self._task_tells.add(tell)
             tell.add_done_callback(self._task_tells.discard)
 
-    async def _task_tell(self, agent_ids: list[str], event: ExternalEvent) -> None:
+    async def _tell_once(
+        self, agent_ids: list[str], event: ExternalEvent, about: str
+    ) -> None:
+        """Tell ``event`` once, about the task or worktree ``about``.
+
+        A refusal is logged; the news is not sent again.
+        """
         try:
             await self._tell_logged(agent_ids, event)
         except Exception:  # noqa: BLE001 — nothing awaits this task
-            log.exception("the %s tell failed for %s", event.type, event.attrs["task"])
+            log.exception("the %s tell failed for %s", event.type, about)
 
     def _stop_language_servers(self, events: list[ServerEvent]) -> None:
         """Stop the servers of each worktree ``events`` close or remove."""
