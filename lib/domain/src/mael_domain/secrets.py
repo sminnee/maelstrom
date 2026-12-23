@@ -1,8 +1,9 @@
 """The **Secret store** model: Secrets, their scopes, and the lock.
 
-A :class:`SecretVault` holds the unlocked store key, in memory only. See
-``docs/dev/orchestrator-server.md``, "The Secret store", for the cipher and
-the files.
+A :class:`SecretVault` holds the unlocked store key, in memory only. The
+passphrase opens it, and so does each passkey with a finished **Secret
+grant**. See ``docs/dev/orchestrator-server.md``, "The
+Secret store", for the cipher and the files.
 """
 
 import base64
@@ -11,12 +12,14 @@ import os
 import re
 import threading
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from mael_common.util import now_iso
@@ -34,6 +37,14 @@ _KEY_BYTES = 32
 _NONCE_BYTES = 12
 #: What the wrapped store key is bound to.
 _HEADER_AAD = b"mael-secret-store-key-v1"
+#: The HKDF info of a passkey's wrapping key, and the prefix of its copy's AAD.
+_PASSKEY_INFO = b"mael-secret-store-passkey-v1"
+#: The size of a WebAuthn PRF output, and of the store's PRF salt.
+PRF_BYTES = 32
+
+#: What the store holds for a passkey: a grant that waits for its first touch,
+#: or a copy of the store key that the passkey opens.
+PasskeyState = Literal["granted", "unlocks"]
 
 #: A Secret's name is the environment variable that carries it.
 SECRET_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -76,6 +87,18 @@ class StoreExists(SecretError):
 class WrongPassphrase(SecretError):
     def __init__(self) -> None:
         super().__init__("That passphrase does not open the Secret store.")
+
+
+class WrongPasskey(SecretError):
+    def __init__(self) -> None:
+        super().__init__("That passkey does not open the Secret store.")
+
+
+class NoGrant(SecretError):
+    def __init__(self) -> None:
+        super().__init__(
+            "This passkey has no Secret grant. Run `mael auth grant` on the host."
+        )
 
 
 class UnknownSecret(SecretError):
@@ -166,14 +189,41 @@ def _derive(passphrase: str, salt: bytes, kdf: Kdf) -> bytes:
     return scrypt.derive(_encode(passphrase, "The passphrase"))
 
 
+def _passkey_wrapping(prf: bytes) -> bytes:
+    """The key that wraps a passkey's copy of the store key, from its PRF output."""
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(), length=_KEY_BYTES, salt=None, info=_PASSKEY_INFO
+    )
+    return hkdf.derive(prf)
+
+
+def _passkey_aad(credential_id: str) -> bytes:
+    """What a passkey's copy is bound to: a copy moved to another id does not open."""
+    return _PASSKEY_INFO + b"\0" + credential_id.encode()
+
+
+@dataclass(frozen=True)
+class _Wrap:
+    """One wrapped copy of the store key."""
+
+    nonce: bytes
+    wrapped: bytes
+
+
 @dataclass(frozen=True)
 class _Header:
-    """The store's header, read and checked."""
+    """The store's header, read and checked.
+
+    ``prf_salt`` and ``passkeys`` are absent from a store that no passkey has
+    a grant on. An older build ignores them.
+    """
 
     kdf: Kdf
     salt: bytes
     nonce: bytes
     wrapped: bytes
+    prf_salt: bytes | None = None
+    passkeys: dict[str, _Wrap] = field(default_factory=dict)
 
     @classmethod
     def parse(cls, document: dict[str, Any]) -> "_Header":
@@ -184,17 +234,43 @@ class _Header:
                     f"and this build reads version {_VERSION}."
                 )
             kdf = Kdf(**{k: int(document["kdf"][k]) for k in ("n", "r", "p")})
+            passkeys = document.get("passkeys") or {}
             header = cls(
                 kdf,
                 _raw(document["kdf"]["salt"]),
                 _raw(document["key"]["nonce"]),
                 _raw(document["key"]["wrapped"]),
+                _raw(passkeys["salt"]) if "salt" in passkeys else None,
+                {
+                    str(id): _Wrap(_raw(wrap["nonce"]), _raw(wrap["wrapped"]))
+                    for id, wrap in (passkeys.get("wraps") or {}).items()
+                },
             )
-        except (KeyError, TypeError, ValueError, binascii.Error):
+        except (AttributeError, KeyError, TypeError, ValueError, binascii.Error):
             raise DamagedStore("The header of the Secret store is damaged.") from None
         if not (2 <= kdf.n <= _MAX_N and 1 <= kdf.r <= _MAX_R and 1 <= kdf.p <= _MAX_P):
             raise DamagedStore("The header of the Secret store asks for a bad cost.")
         return header
+
+
+@dataclass(frozen=True)
+class PasskeyUnlocks:
+    """What the store holds for the passkeys.
+
+    ``salt`` is the PRF salt, ``None`` before the first grant. ``copies`` is
+    each credential id with a copy of the store key, sorted. ``grants`` is
+    each credential id with a grant that waits for its first touch.
+    """
+
+    salt: bytes | None
+    copies: tuple[str, ...]
+    grants: frozenset[str]
+
+    def state(self, credential_id: str) -> PasskeyState | None:
+        """A grant wins over a copy: the passkey still has to finish it."""
+        if credential_id in self.grants:
+            return "granted"
+        return "unlocks" if credential_id in self.copies else None
 
 
 class SecretVault:
@@ -211,6 +287,8 @@ class SecretVault:
         self._kdf = kdf
         self._clock = clock
         self._key: bytes | None = None
+        #: The credential ids with a grant that waits for its first touch.
+        self._grants: set[str] = set()
         self._mutex = threading.Lock()
 
     def _read(self, key: str) -> dict[str, Any] | None:
@@ -268,6 +346,110 @@ class SecretVault:
             raise WrongPassphrase() from None
         with self._mutex:
             self._key = key
+
+    def grant_passkey(self, passphrase: str, credential_id: str) -> None:
+        """Unlock the store with ``passphrase``, and grant the passkey ``credential_id``.
+
+        The grant lives in memory only, until :meth:`finish_grant`. It makes
+        the store's PRF salt, when the store has none.
+
+        Raises:
+            WrongPassphrase: The passphrase does not open the store. Nothing
+                is granted.
+        """
+        self.unlock(passphrase)
+        with self._mutex:
+            document = self._header_document()
+            passkeys = document.setdefault("passkeys", {})
+            if "salt" not in passkeys:
+                passkeys["salt"] = _b64(os.urandom(PRF_BYTES))
+                self._write(_HEADER_KEY, document)
+            self._grants.add(credential_id)
+
+    def finish_grant(self, credential_id: str, prf: bytes) -> None:
+        """Store a copy of the store key that ``prf`` wraps, for ``credential_id``.
+
+        ``prf`` is the passkey's PRF output on the store's PRF salt. It replaces a
+        copy the passkey had. The grant ends.
+
+        Raises:
+            NoGrant: The passkey has no grant in this vault.
+        """
+        with self._mutex:
+            if credential_id not in self._grants or self._key is None:
+                raise NoGrant()
+            document = self._header_document()
+            nonce = os.urandom(_NONCE_BYTES)
+            wrapped = AESGCM(_passkey_wrapping(prf)).encrypt(
+                nonce, self._key, _passkey_aad(credential_id)
+            )
+            passkeys = document.setdefault("passkeys", {})
+            passkeys.setdefault("wraps", {})[credential_id] = {
+                "nonce": _b64(nonce),
+                "wrapped": _b64(wrapped),
+            }
+            self._write(_HEADER_KEY, document)
+            self._grants.discard(credential_id)
+
+    def unlock_with_passkey(self, credential_id: str, prf: bytes) -> None:
+        """Unlock the store with the copy of the key that ``credential_id``'s ``prf`` opens.
+
+        Raises:
+            StoreMissing: There is no store.
+            WrongPasskey: The passkey has no copy, or ``prf`` does not open
+                it. The lock state does not change.
+        """
+        with self._mutex:
+            document = self._read(_HEADER_KEY)
+            if document is None:
+                raise StoreMissing()
+            wrap = _Header.parse(document).passkeys.get(credential_id)
+        if wrap is None:
+            raise WrongPasskey()
+        try:
+            key = AESGCM(_passkey_wrapping(prf)).decrypt(
+                wrap.nonce, wrap.wrapped, _passkey_aad(credential_id)
+            )
+        except InvalidTag:
+            raise WrongPasskey() from None
+        with self._mutex:
+            self._key = key
+
+    def forget_passkey(self, credential_id: str) -> None:
+        """Drop the grant of ``credential_id`` and delete its copy of the key.
+
+        Works on a locked store. An unknown id does nothing.
+        """
+        with self._mutex:
+            self._grants.discard(credential_id)
+            document = self._read(_HEADER_KEY)
+            wraps = (document or {}).get("passkeys", {}).get("wraps", {})
+            if document is not None and credential_id in wraps:
+                del wraps[credential_id]
+                self._write(_HEADER_KEY, document)
+
+    def passkey_unlocks(self) -> "PasskeyUnlocks":
+        """What the store holds for the passkeys, from one read of the header.
+
+        Works on a locked store. Raises :class:`DamagedStore` on a header that
+        this build cannot read.
+        """
+        with self._mutex:
+            document = self._read(_HEADER_KEY)
+            header = _Header.parse(document) if document else None
+            return PasskeyUnlocks(
+                header.prf_salt if header else None,
+                tuple(sorted(header.passkeys)) if header else (),
+                frozenset(self._grants),
+            )
+
+    def _header_document(self) -> dict[str, Any]:
+        """The header, read again under the mutex, so a rewrite loses no parallel change."""
+        document = self._read(_HEADER_KEY)
+        if document is None:
+            raise StoreMissing()
+        _Header.parse(document)
+        return document
 
     def _create(self, passphrase: str) -> bytes:
         salt, nonce, key = (
