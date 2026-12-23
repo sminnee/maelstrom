@@ -8,6 +8,7 @@ replies.
 
 import asyncio
 import functools
+import gzip
 import ipaddress
 import json
 import os
@@ -15486,6 +15487,9 @@ def web_root(tmp_path):
     (root / "index.html").write_text("<div id=root></div>")
     (root / "manifest.webmanifest").write_text("{}")
     (root / "assets" / "x.js").write_text("console.log(1)")
+    # The build's compressed siblings. The client can decode gzip, not brotli.
+    (root / "assets" / "x.js.gz").write_bytes(gzip.compress(b"console.log(1)"))
+    (root / "assets" / "x.js.br").write_bytes(b"brotli bytes")
     (tmp_path / "secret.txt").write_text("outside the web root")
     return root
 
@@ -15516,6 +15520,26 @@ def test_the_ui_and_its_deep_links_are_served_beside_the_api(harness, web_root):
     assert (asset.status, asset.body) == (200, "console.log(1)")
     assert projects.status == 200
     assert isinstance(projects.body, dict)
+    # A file can go out as its compressed sibling, so a cache keys on the coding.
+    assert [r.headers["Vary"] for r in (index, deep, by_name, manifest, asset)] == [
+        "Accept-Encoding"
+    ] * 5
+
+
+def test_an_asset_goes_out_as_its_compressed_sibling(harness, web_root):
+    """The build writes the siblings; aiohttp sends one when the browser accepts it."""
+
+    async def scenario():
+        async with harness.client(web_root) as api:
+            async with api.session.get(
+                "/assets/x.js",
+                headers={"Accept-Encoding": "br, gzip"},
+                auto_decompress=False,
+            ) as response:
+                return response.headers, await response.read()
+
+    headers, body = run(scenario())
+    assert (headers.get("Content-Encoding"), body) == ("br", b"brotli bytes")
 
 
 def test_an_unknown_api_path_stays_a_json_404(harness, web_root):

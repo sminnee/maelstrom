@@ -64,6 +64,12 @@ one GET route after every `/api` route. For each path it answers in this order:
    chunks, and `index.html` in place of a module breaks the load.
 4. Any other path gets `index.html`, with `Cache-Control: no-cache`.
 
+`vite build` writes a `.br` and a `.gz` file beside each text file of 1 KiB or more, public files
+included. The `mael-compress-build` plugin in `orchestrator-ui/vite.config.ts` does this.
+`FileResponse` sends the `.br` sibling when `Accept-Encoding` names `br`, else the `.gz` sibling
+when it names `gzip`, else the plain file. Each file carries `Vary: Accept-Encoding`, so a cache
+keeps one copy for each coding.
+
 The router keeps the app path in history, so a reload asks the server for `/desk/...`. A task
 id can end in `.1`, so a suffix does not mark an asset: only a file that exists is one. The path
 is resolved before the containment check, so `..` cannot leave `web_root`.
