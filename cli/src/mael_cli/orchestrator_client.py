@@ -472,7 +472,8 @@ def run_env_on_server(
             server's refusal.
     """
     client = client or OrchestratorClient.from_config()
-    body: dict[str, Any] = {"action": action}
+    # The calling agent's session, so the server does not tell it of its own request.
+    body: dict[str, Any] = {"action": action, **calling_session()}
     if service is not None:
         body["service"] = service
     if install is not None:

@@ -4977,14 +4977,19 @@ class Orchestrator:
         await self.refresh_worktrees()
         await self._sync_outcome(worktree_id, report, SYNC_BY_MERGE, pr=pr)
 
-    def _live_agents_in(self, worktree_id: str) -> list[str]:
+    def _live_agents_in(
+        self, worktree_id: str, *, sender: str | None = None
+    ) -> list[str]:
         """The live top-level agents of a worktree, which a sync or env outcome goes to.
 
-        A stopping agent is not one.
+        A stopping agent is not one. ``sender`` is the session of the agent
+        that asked for the work: it is not told of its own request.
         """
         agents = []
         for agent in agents_in_worktree(self.world, worktree_id):
             queue = self._queues.get(agent["id"])
+            if sender and agent["session"] == sender:
+                continue
             if agent["id"] in self._stopping or (
                 queue is not None and any(isinstance(s, Stop) for s in queue.steps)
             ):
@@ -6572,7 +6577,9 @@ class Orchestrator:
                     failing=failing,
                     error=error,
                 )
-                agents = self._live_agents_in(worktree_id)
+                agents = self._live_agents_in(
+                    worktree_id, sender=command.get("session")
+                )
                 if not agents:
                     return
                 told = asyncio.create_task(self._tell_once(agents, event, nato))

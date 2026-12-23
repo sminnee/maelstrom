@@ -12441,6 +12441,27 @@ def test_starting_an_environment_passes_the_action_and_refreshes_the_world(harne
     )
 
 
+def test_an_env_operation_does_not_tell_the_agent_that_asked_for_it(harness):
+    asker, other = str(uuid.uuid4()), str(uuid.uuid4())
+    harness.daemon.rows["ag1"] = agent_row("ag1", session=asker)
+    harness.daemon.rows["ag2"] = agent_row("ag2", session=other)
+    harness.worktrees.env = lambda *_, **__: None
+
+    async def scenario():
+        async with harness.client() as api:
+            await operated(
+                api,
+                "/api/worktrees/northwind-alpha/env",
+                {"action": "stop", "service": "ladle", "session": asker},
+            )
+            await wait_until(lambda: env_events(harness, "ag2"))
+
+    run(scenario())
+    assert env_events(harness, "ag1") == []
+    [event] = env_events(harness, "ag2")
+    assert (event.type, event.attrs["service"]) == ("env.stopped", "ladle")
+
+
 @pytest.mark.parametrize(
     ("refusal", "state"),
     [

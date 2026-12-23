@@ -738,6 +738,7 @@ def _worktree_error(
                 return _err("invalid", f"{worktree_id} has no service {service}")
         if not isinstance(cmd.get("install"), bool | None):
             return _err("invalid", "install is true or false")
+        return _sender_error(cmd)
 
     return None
 
@@ -1446,7 +1447,7 @@ def _start_spec_refusal(cmd: dict[str, Any]) -> dict[str, str] | None:
 
 
 def _sender_error(cmd: dict[str, Any]) -> dict[str, str] | None:
-    """A task write's optional ``session``: the session that sent it, a UUID."""
+    """A write's optional ``session``: the session that sent it, a UUID."""
     if "session" in cmd and not _is_uuid(cmd["session"]):
         return _err("invalid", "session is a session id: a UUID")
     return None

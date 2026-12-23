@@ -1556,6 +1556,13 @@ class TestEnv:
         assert code(error) == "invalid"
         assert "closed" in error["message"]
 
+    def test_a_session_that_is_no_session_id_is_refused(self):
+        world = world_with(worktrees=[make_worktree()])
+        cmd = worktree_cmd(
+            "worktree.env", "northwind-alpha", action="start", session="me"
+        )
+        assert code(validate_command(world, cmd)) == "invalid"
+
     def test_an_unknown_action_is_refused(self):
         world = world_with(worktrees=[make_worktree()])
         error = validate_command(

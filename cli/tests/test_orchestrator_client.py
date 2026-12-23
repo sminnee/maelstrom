@@ -359,8 +359,10 @@ class ScriptedOperation:
         self.state = state
         self.steps = steps or []
         self.seen = 0
+        self.posted: list[dict] = []
 
     def post(self, path, body):
+        self.posted.append(body)
         return {"operationId": "op-1"}
 
     def get(self, path):
@@ -391,6 +393,27 @@ def test_each_log_line_of_the_env_operation_is_echoed_once():
         poll=0,
     )
     assert lines == ["line 0", "line 1", "line 2"]
+
+
+_SESSION = "6f1c2b6e-1d3a-4c5e-9f00-0a1b2c3d4e5f"
+
+
+@pytest.mark.parametrize(
+    ("session", "expected"),
+    [(_SESSION, _SESSION), ("", None)],
+    ids=["agent", "user"],
+)
+def test_an_env_request_names_the_calling_agent_s_session(
+    monkeypatch, session, expected
+):
+    """So the server does not tell that agent of its own request."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", session)
+    client = ScriptedOperation(polls=0)
+    run_env_on_server(
+        "proj", "alpha", "start", echo=lambda _: None, client=client, poll=0
+    )
+    [body] = client.posted
+    assert body.get("session") == expected
 
 
 def test_an_env_operation_that_runs_too_long_is_refused():
