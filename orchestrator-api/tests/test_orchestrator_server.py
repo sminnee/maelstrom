@@ -15418,6 +15418,63 @@ def test_a_comm_written_elsewhere_reaches_the_world_on_the_poll(harness):
     assert [c["title"] for c in listed["comms"]] == ["From the CLI"]
 
 
+# -- compression --
+
+
+def _seed_a_large_task_list(harness) -> None:
+    """Enough tasks that ``/api/tasks`` passes ``COMPRESS_MIN_BYTES``."""
+    for n in range(1, 31):
+        harness.add_task(f"t{n}", title=f"Export the orders, part {n}")
+
+
+def test_a_large_json_response_is_compressed(harness):
+    _seed_a_large_task_list(harness)
+
+    async def scenario():
+        async with harness.client() as api:
+            # aiohttp's client offers `gzip, deflate` and decodes the body.
+            return (
+                await api.get("/api/tasks"),
+                await api.get("/api/tasks", **{"Accept-Encoding": "identity"}),
+            )
+
+    coded, raw = run(scenario())
+    # aiohttp picks the coding; this pins only that the middleware turned it on.
+    assert coded.headers["Content-Encoding"] in {"deflate", "gzip"}
+    assert "Content-Encoding" not in raw.headers
+    for reply in (coded, raw):
+        assert reply.headers["Vary"] == "Accept-Encoding"
+        assert len(reply.body["tasks"]) == 30
+
+
+def test_a_small_json_response_is_not_compressed(harness):
+    async def scenario():
+        async with harness.client() as api:
+            return await api.get("/api/projects"), await api.get("/api/nope")
+
+    for reply in run(scenario()):
+        assert "Content-Encoding" not in reply.headers
+        assert "Vary" not in reply.headers
+
+
+def test_a_large_reply_that_is_not_json_is_not_compressed(harness, tmp_path):
+    """A raw file goes out as its bytes, so a range or a sniff sees the file."""
+    _point_alpha_at_a_repo(harness, tmp_path)
+    (tmp_path / "big.svg").write_bytes(b"<svg>" + b" " * 2048 + b"</svg>")
+
+    async def scenario():
+        async with harness.client() as api:
+            async with api.session.get(
+                "/api/worktrees/northwind-alpha/raw"
+                "?rev=uncommitted&path=big.svg&side=new"
+            ) as response:
+                return response.status, response.headers
+
+    status, headers = run(scenario())
+    assert status == 200
+    assert "Content-Encoding" not in headers
+
+
 # -- the built UI --
 
 
