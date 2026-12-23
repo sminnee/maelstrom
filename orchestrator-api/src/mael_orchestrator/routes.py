@@ -1610,7 +1610,7 @@ async def _rename_task(request: web.Request) -> web.StreamResponse:
 
 
 def _sender(body: dict[str, Any]) -> dict[str, Any]:
-    """The ``session`` that sent a task write, so its agent is not told the edit."""
+    """The ``session`` that sent a write, so its agent is not told of its own write."""
     return {"session": body["session"]} if body.get("session") else {}
 
 
@@ -1919,6 +1919,7 @@ async def _env_worktree(request: web.Request) -> web.StreamResponse:
             "action": body.get("action", "start"),
             "service": body.get("service"),
             "install": body.get("install"),
+            **_sender(body),
         },
         status=202,
     )

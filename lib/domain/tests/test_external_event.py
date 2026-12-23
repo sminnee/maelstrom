@@ -21,6 +21,7 @@ from mael_domain.external_event import (
     ExternalEvent,
     PrLedger,
     build_event,
+    env_event,
     gate_event,
     ledger_without,
     merge_event,
@@ -662,3 +663,55 @@ class TestSyncEvent:
             },
             body,
         )
+
+
+class TestEnvEvent:
+    """What a worktree's agents hear when an env Operation ends."""
+
+    @pytest.mark.parametrize(
+        "action, type_",
+        [
+            ("start", "env.started"),
+            ("stop", "env.stopped"),
+            ("restart", "env.restarted"),
+        ],
+    )
+    def test_a_done_operation_is_its_action_s_event(self, action, type_):
+        event = env_event(
+            "alpha", action, None, done="Done it", failing="Could not do it"
+        )
+        assert (event.source, event.type, event.attrs) == (
+            ORCHESTRATOR,
+            type_,
+            {"worktree": "alpha", "action": action},
+        )
+        assert event.body.startswith("Done it. ")
+
+    def test_a_named_service_is_an_attribute(self):
+        event = env_event("alpha", "start", "ladle", done="d", failing="f")
+        assert event.attrs == {
+            "worktree": "alpha",
+            "action": "start",
+            "service": "ladle",
+        }
+
+    def test_a_stop_says_to_start_again_only_when_the_work_needs_it(self):
+        event = env_event("alpha", "stop", None, done="Stopped x", failing="f")
+        assert "only when your work needs it" in event.body
+
+    def test_a_start_needs_no_action(self):
+        event = env_event("alpha", "start", None, done="Started x", failing="f")
+        assert event.body.endswith("No action needed.")
+
+    def test_a_failure_carries_the_error(self):
+        event = env_event(
+            "alpha",
+            "start",
+            None,
+            done="Started x",
+            failing="Could not start x",
+            error="port taken",
+        )
+        assert event.type == "env.failed"
+        assert event.body.startswith("Could not start x.")
+        assert event.body.endswith("port taken")

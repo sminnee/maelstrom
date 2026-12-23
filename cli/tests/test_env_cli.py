@@ -1290,6 +1290,8 @@ class TestEnvOnTheServer:
     @pytest.fixture
     def ctx(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        # An agent shell's session would ride on each posted body.
+        monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
         ctx = _mock_ctx_with_path(tmp_path)
         (ctx.worktree_path / ".maelstrom.yaml").write_text(
             "services:\n  a:\n    command: run-a\n    secrets: [TOKEN]\n"

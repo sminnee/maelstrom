@@ -10177,14 +10177,19 @@ def merged_syncs(harness, conflict: str | None = None) -> list[tuple]:
     return calls
 
 
-def sync_events(harness, agent_id: str = "ag1") -> list:
+def told_events(harness, prefix: str, agent_id: str = "ag1") -> list:
+    """The External events of one family, ``prefix``, that ``agent_id`` heard."""
     return [
         event
         for c in said(harness)
         if c["id"] == agent_id
         and (event := parse_external_event(c["text"]))
-        and event.type.startswith("sync.")
+        and event.type.startswith(prefix)
     ]
+
+
+def sync_events(harness, agent_id: str = "ag1") -> list:
+    return told_events(harness, "sync.", agent_id)
 
 
 def started_prompts(harness) -> list[str]:
@@ -12395,7 +12400,12 @@ def test_the_diff_and_file_routes_refuse_a_sha_outside_the_branch(
     assert (reply.status, reply.body["error"]["code"]) == (404, "unknown_id")
 
 
+def env_events(harness, agent_id: str = "ag1") -> list:
+    return told_events(harness, "env.", agent_id)
+
+
 def test_starting_an_environment_passes_the_action_and_refreshes_the_world(harness):
+    harness.daemon.rows["ag1"] = agent_row()
     acted: list[tuple[str, str, str | None]] = []
 
     def env(
@@ -12414,6 +12424,7 @@ def test_starting_an_environment_passes_the_action_and_refreshes_the_world(harne
             op = await operated(
                 api, "/api/worktrees/northwind-alpha/env", {"action": "start"}
             )
+            await wait_until(lambda: env_events(harness))
             return op, await api.get_json("/api/worktrees")
 
     op, worktrees = run(scenario())
@@ -12424,6 +12435,78 @@ def test_starting_an_environment_passes_the_action_and_refreshes_the_world(harne
     )
     assert acted == [("alpha", "start", None)]
     assert worktrees["worktrees"][0]["env"]["state"] == "running"
+    [event] = env_events(harness)
+    assert (event.type, event.attrs) == (
+        "env.started",
+        {"worktree": "alpha", "action": "start"},
+    )
+
+
+def test_an_env_operation_does_not_tell_the_agent_that_asked_for_it(harness):
+    asker, other = str(uuid.uuid4()), str(uuid.uuid4())
+    harness.daemon.rows["ag1"] = agent_row("ag1", session=asker)
+    harness.daemon.rows["ag2"] = agent_row("ag2", session=other)
+    harness.worktrees.env = lambda *_, **__: None
+
+    async def scenario():
+        async with harness.client() as api:
+            await operated(
+                api,
+                "/api/worktrees/northwind-alpha/env",
+                {"action": "stop", "service": "ladle", "session": asker},
+            )
+            await wait_until(lambda: env_events(harness, "ag2"))
+
+    run(scenario())
+    assert env_events(harness, "ag1") == []
+    [event] = env_events(harness, "ag2")
+    assert (event.type, event.attrs["service"]) == ("env.stopped", "ladle")
+
+
+@pytest.mark.parametrize(
+    ("refusal", "state"),
+    [
+        (RuntimeError("port 3470 is taken"), "failed"),
+        (CloseBlocked("Missing secrets: API_KEY."), "refused"),
+    ],
+    ids=["error", "missing-secrets"],
+)
+def test_a_failed_env_operation_tells_the_agent_the_error(harness, refusal, state):
+    harness.daemon.rows["ag1"] = agent_row()
+    _refusing_env(harness, refusal)
+
+    async def scenario():
+        async with harness.client() as api:
+            op = await operated(
+                api, "/api/worktrees/northwind-alpha/env", {"action": "start"}
+            )
+            await wait_until(lambda: env_events(harness))
+            return op
+
+    op = run(scenario())
+    assert op["state"] == state
+    [event] = env_events(harness)
+    assert event.type == "env.failed"
+    assert str(refusal) in event.body
+
+
+def test_an_env_start_refused_for_a_locked_store_tells_no_agent(harness):
+    harness.daemon.rows["ag1"] = agent_row()
+    _refusing_env(harness, EnvNeedsUnlock("The Secret store is locked."))
+
+    async def scenario():
+        async with harness.client() as api:
+            env = "/api/worktrees/northwind-alpha/env"
+            op = await operated(api, env, {"action": "start"})
+            # A later stop's tell is the sync point: a start tell would land first.
+            harness.worktrees.env = lambda *_, **__: None
+            await operated(api, env, {"action": "stop"})
+            await wait_until(lambda: env_events(harness))
+            return op
+
+    op = run(scenario())
+    assert op["state"] == "refused"
+    assert [event.type for event in env_events(harness)] == ["env.stopped"]
 
 
 def _refusing_env(harness, refusal):

@@ -393,6 +393,7 @@ tag says the turn is from outside, the attributes are its facts, and the body is
 | `orchestrator` | `task.updated`, `task.queued` | A task edit |
 | `orchestrator` | `document.not_stored` | A delegated agent's presentation the parent did not store |
 | `orchestrator` | `sync.succeeded`, `sync.failed` | A **Merged sync**, the UI's Sync, or an open that left a conflict |
+| `orchestrator` | `env.started`, `env.stopped`, `env.restarted`, `env.failed` | An env Operation |
 
 **One delivery path.** `Orchestrator._tell` renders the event and sends it as a `say` to each
 agent in turn, and answers who took it and who refused. `_tell_worktree` wraps it for the
@@ -2108,6 +2109,10 @@ takes an action, and `restart` is `stop` then `start` rather than a third code p
 takes an optional `service`, which names one service to start, stop or restart alone. The
 validator refuses a `service` that is not in the worktree's `env.services`. An optional
 `install`, `true` or `false`, forces the install step on or off; without it, the start decides.
+When an env Operation ends done or failed, each live top-level agent in the worktree hears an
+`env.*` event. The agent whose `session` sent the request does not: it saw its own command's
+output. An Operation refused for a locked Secret vault tells nobody, because the user unlocks it.
+An env event is news only at that moment, so a refused tell is logged and not sent again.
 
 `serve` builds one `SecretVault` and gives it to the app and to `build_orchestrator`, so an
 unlock reaches each env start. The env start, and a launch's `.env` refresh, take its `resolve`
