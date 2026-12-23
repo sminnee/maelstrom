@@ -715,19 +715,21 @@ Give each page a one-line `description:` in YAML frontmatter. `mael wiki list` p
 
 ## Auth
 
-Admit, list and revoke the **Passkeys** that sign in to the orchestrator UI. Each command calls
+Admit, grant, list and revoke the **Passkeys** that sign in to the orchestrator UI. Each command calls
 the orchestrator server with the **Host key**, which the server writes to
 `<notebook root>/auth/host.key` at start. See
 [orchestrator-server.md](../dev/orchestrator-server.md), "Authentication".
 
 | Command | Description |
 |---|---|
-| `mael auth verify CODE` | Admit the **Pending passkey** whose sign-up screen shows `CODE`. Case and dashes do not matter. |
-| `mael auth list` | Print each passkey with its id, state, verify code (pending only), label and creation time. |
-| `mael auth revoke ID` | Remove the passkey `ID` and end each of its sign-ins. |
+| `mael auth verify CODE [--secrets]` | Admit the **Pending passkey** whose sign-up screen shows `CODE`. Case and dashes do not matter. `--secrets` also gives it a **Secret grant**: it asks for the store's passphrase, or reads it from piped stdin. A wrong passphrase leaves the passkey pending. It also unlocks the Secret store. |
+| `mael auth grant ID` | Give the verified passkey `ID` a **Secret grant**. It asks for the passphrase, or reads it from piped stdin. One touch in that passkey's browser finishes the grant. It also unlocks the Secret store. |
+| `mael auth list` | Print each passkey with its id, state, verify code (pending only), label, SECRETS and creation time. SECRETS is `granted` while the grant waits for a touch, and `unlocks` after it. |
+| `mael auth revoke ID` | Remove the passkey `ID`, end each of its sign-ins, and delete its Secret grant. |
 
 ```bash
 mael auth verify K7QF-2M9D    # the code the browser shows
+mael auth grant 3q2-7wEXr…    # let a verified passkey unlock the Secret store
 mael auth list                # every passkey
 mael auth revoke 3q2-7wEXr…   # an id from the list
 ```

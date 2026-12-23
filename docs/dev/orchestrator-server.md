@@ -42,7 +42,7 @@ carries and nothing maps between a dataclass and the wire.
 | `compression.py` | adapter | `compress_json`: the middleware that compresses each large JSON reply. See "Compression" |
 | `secret_routes.py` | adapter | The **Secret store** routes. See "The Secret store" |
 | `script_routes.py` | adapter | The route that runs a **Script** and streams its output. See "The script route" |
-| `mael_domain/secrets.py`, `mael_domain/secret_store.py` | pure, storage | `SecretVault`: the Secrets, the lock and the cipher. `SecretStore` and its two backends keep the sealed documents |
+| `mael_domain/secrets.py`, `mael_domain/secret_store.py` | pure, storage | `SecretVault`: the Secrets, the lock and the cipher. `secret_store.py` reads and writes the sealed documents in the store's folder |
 | `mael_domain/auth/` | pure, storage | The **Passkey**, **API key** and **Sign-in** records, `AuthStore` and its two backends, and the key files |
 | `routes.py` | adapter | `build_app`: the aiohttp app that puts an `Orchestrator` on the network — every route, the error mapping — and `serving` / `serve_app` to run it |
 | `cli.py` | CLI | `mael-orchestrator serve`, the composition root `build_orchestrator`, and the logging the server runs under |
@@ -123,7 +123,7 @@ the scheme.
 
 **Scopes.** `scope_permits` in `mael_domain.auth.model` decides what each key opens. The
 **Host key** opens each route, and only it opens the passkey admin routes, `/api/auth/passkeys`
-and `/api/auth/verify`. A **Delegate key** opens only the routes of a delegated agent's `mael` commands: see "Auth" in
+(with `/api/auth/passkeys/{id}/grant`) and `/api/auth/verify`. A **Delegate key** opens only the routes of a delegated agent's `mael` commands: see "Auth" in
 [remote-hosts.md](remote-hosts.md#auth). A key
 in the query is not a credential: a key in a URL reaches logs.
 
@@ -136,7 +136,8 @@ the server rotates it. Each file is mode 0600, in a directory of mode 0700. The 
 **A passkey is pending until the host verifies it.** `POST /api/auth/register` stores the
 passkey as pending, with a **Verify code**, and sets the cookie at once. The browser polls
 `GET /api/auth/status`, which reads `pending` with the code. `mael auth verify <code>` calls
-`POST /api/auth/verify`, and the next poll reads `signed_in`. A sign-in with a known passkey sets
+`POST /api/auth/verify`, and the next poll reads `signed_in`. A `passphrase` in the verify body
+also gives the passkey a **Secret grant**: see "Passkey unlock" under "The Secret store". A sign-in with a known passkey sets
 the cookie and updates its sign count. A sign-in lasts 30 days. A revoked passkey deletes its
 sign-ins.
 
@@ -181,8 +182,13 @@ in memory, and writes it to no file. A new vault is locked, so each server start
 
 | Route | Body | Returns |
 |---|---|---|
-| `GET /api/secret-store` | | `{exists, locked}` |
-| `POST /api/secret-store/unlock` | `{passphrase, create?}` | `{exists, locked}`. `create` makes the store and sets its passphrase. Without it, a server with no store refuses. Each unlock clears the **Unlock prompt** |
+| `GET /api/secret-store` | | `{exists, locked, passkeyUnlock, thisPasskey}`. `passkeyUnlock` says whether any passkey can unlock. `thisPasskey` is `granted`, `unlocks` or `null` for the signed-in passkey |
+| `POST /api/secret-store/unlock` | `{passphrase, create?}` | The state, as `GET` gives it. `create` makes the store and sets its passphrase. Without it, a server with no store refuses. Each unlock clears the **Unlock prompt** |
+| `POST /api/secret-store/passkey/finish/options` | | Assertion options for the signed-in passkey, with the PRF salt. `no_grant` when it has no **Secret grant** |
+| `POST /api/secret-store/passkey/finish` | `{credential, prf}` | The state. Stores the passkey's copy of the store key |
+| `POST /api/secret-store/passkey/unlock/options` | | Assertion options limited to the passkeys that can unlock, with the PRF salt. `invalid` when none can |
+| `POST /api/secret-store/passkey/unlock` | `{credential, prf}` | The state. Clears the **Unlock prompt** |
+| `POST /api/auth/passkeys/{id}/grant` | `{passphrase}` | The passkey row. Host key only. Gives a verified passkey a **Secret grant** |
 | `GET /api/secrets` | | `{locked, secrets: [{name, project, setAt}]}`. `project` is `null` for the global scope. Works on a locked store |
 | `PUT /api/secrets/{name}` | `{value, project?}` | `{name, project, setAt}` |
 | `DELETE /api/secrets/{name}?project=` | | `{}` |
@@ -199,6 +205,29 @@ does not answer for a project. The **Audit record** names the Secret by its rout
 holds no value. A **Delegate key** opens none of these routes: `scope_permits` lists what it
 opens, and they are not in the list.
 
+**Passkey unlock.** A passkey with a **Secret grant** unlocks the store with one touch. The flow
+has three steps:
+
+1. The host grants on the CLI: `mael auth verify <code> --secrets`, or `mael auth grant <id>`.
+   Each sends the passphrase. `SecretVault.grant_passkey` unlocks the store with it, and keeps
+   the grant in memory. The first grant makes the store's PRF salt.
+2. The browser finishes with one touch. The finish options carry the salt in
+   `extensions.prf.eval.first`. The authenticator gives `HMAC(hidden credential key, salt)`, 32
+   bytes. The browser sends them as `prf`, and `finish_grant` stores a copy of the store key that
+   HKDF of those bytes wraps.
+3. After each restart, the browser unlocks with one touch on the same salt:
+   `unlock_with_passkey` opens that copy.
+
+The grant waits in memory because the finish needs the store key, and a restart drops both.
+After a restart between steps 1 and 2, the host grants again. Nothing on disk can add a grant.
+ADR 0007 says why a grant needs the passphrase.
+
+The four browser routes refuse an `Authorization` header as `forbidden`, as a Reveal does. Each
+needs a verified passkey, with user verification, on a challenge issued for that route:
+`secret-store:finish` or `secret-store:unlock`. The PRF output is not signed: the signature
+proves the passkey, and the PRF output opens the copy. A revoke deletes the passkey's grant and
+copy.
+
 **The Unlock prompt.** `env_runner` in `cli.py` notes a `StoreLocked` from the resolver, and
 raises `EnvNeedsUnlock` in place of `CloseBlocked`. The `worktree.env` operation then raises the
 one **Unlock prompt**, or adds the start to the open one. The raise runs on the loop and checks
@@ -209,15 +238,21 @@ locked store. See "Server prompts".
 | Refusal | Status | When |
 |---|---|---|
 | `secret_store_locked` | 409 | A set or a remove on a locked store. The message names `mael secret unlock` |
-| `wrong_passphrase` | 403 | The passphrase does not open the store |
-| `forbidden` | 403 | A reveal request with an API key |
-| `auth_required` | 401 | A reveal assertion that does not verify, or has no user verification |
-| `passkey_pending` | 403 | A reveal signed by a passkey that the host has not verified |
-| `unknown_id` | 404 | A remove of a Secret that the scope does not hold |
-| `invalid` | 400 | A bad name, an empty value, an unlock with no store, a create over a store, or a header that this build cannot read |
+| `wrong_passphrase` | 403 | The passphrase does not open the store, on an unlock, a verify or a grant |
+| `wrong_passkey` | 403 | A passkey unlock whose passkey has no copy, or whose PRF output does not open it |
+| `no_grant` | 409 | A finish by a passkey with no **Secret grant** in this server's memory |
+| `forbidden` | 403 | A reveal or passkey-unlock request with an API key |
+| `auth_required` | 401 | A reveal or passkey-unlock assertion that does not verify, or has no user verification |
+| `passkey_pending` | 403 | A reveal or passkey-unlock assertion signed by a passkey that the host has not verified, or a grant of a pending passkey |
+| `unknown_id` | 404 | A remove of a Secret that the scope does not hold, or a grant of an unknown passkey |
+| `invalid` | 400 | A bad name, an empty value, an unlock with no store, a create over a store, a header that this build cannot read, or a passkey body with no `prf` |
 
 **The files.** `store.json` holds the scrypt salt and cost, and the store key wrapped by the key
-that scrypt makes from the passphrase. `global.json` and `projects/<project>.json` hold the
+that scrypt makes from the passphrase. Under `passkeys`, it holds the PRF salt and one wrapped
+copy of the store key for each passkey that can unlock. The wrapping key is
+`HKDF-SHA256(prf, info="mael-secret-store-passkey-v1")`, and the copy's associated data holds the
+credential id, so a copy moved to another id does not open. No file holds a PRF output. The
+header version stays 1: an older build ignores `passkeys`. `global.json` and `projects/<project>.json` hold the
 sealed values of one scope each, with each name and set date in plaintext. AES-256-GCM seals a
 value with its scope and name as associated data. A sealed value that someone moves to another
 name does not open. Each file is mode 0600, in a directory of mode 0700. A write goes to a
@@ -3049,7 +3084,9 @@ The world is validated before the host is asked.
 | `auth_required` | No credential, an unknown key, or no live **Sign-in**. 401. See "Authentication" |
 | `passkey_pending` | The sign-in names a **Pending passkey**. 403 |
 | `secret_store_locked` | A write to the locked **Secret store**, or a **Script** that needs a value from it. 409. See "The Secret store" |
-| `wrong_passphrase` | An unlock that does not open the **Secret store**. 403 |
+| `wrong_passphrase` | A passphrase that does not open the **Secret store**, on an unlock, a verify or a grant. 403 |
+| `wrong_passkey` | A **Passkey unlock** whose passkey has no copy of the store key, or whose PRF output does not open it. 403 |
+| `no_grant` | A finish by a passkey with no **Secret grant** in this server's memory. 409. See "The Secret store" |
 | `invalid` | Anything else: an empty reason, a task that is not actionable, an out-of-scope command, or a driving command on a subagent (`X.1 is a subagent of X; drive X`) |
 
 `wrong_wait_kind` reads the kind off the request the reply names, never off the agent's state —

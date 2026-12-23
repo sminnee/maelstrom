@@ -1,10 +1,11 @@
 """The Secret store's contract, at the model: ``mael_domain.secrets``."""
 
+import base64
 import stat
 
 import pytest
 
-from mael_domain.secret_store import FileSecretStore, InMemorySecretStore
+from mael_domain.secret_store import read_document, write_document
 from mael_domain.secrets import (
     UNLOCK_COMMAND,
     BadSecret,
@@ -12,12 +13,15 @@ from mael_domain.secrets import (
     DamagedStore,
     Kdf,
     MissingSecrets,
+    NoGrant,
+    PasskeyUnlocks,
     SecretInfo,
     SecretVault,
     StoreExists,
     StoreLocked,
     StoreMissing,
     UnknownSecret,
+    WrongPasskey,
     WrongPassphrase,
 )
 
@@ -25,16 +29,20 @@ PASSPHRASE = "correct horse battery"
 NOW = "2026-11-28T09:00:00+00:00"
 #: The cheapest scrypt the cipher takes: these tests do not test its cost.
 CHEAP = Kdf(n=2, r=1, p=1)
+#: A passkey's credential id, and the PRF output its authenticator gives.
+PASSKEY = "cred-one"
+PRF = bytes(range(32))
 
 
 def vault_over(store) -> SecretVault:
-    """A new vault, as a server start makes one: locked."""
+    """A new vault on the folder ``store``, as a server start makes one: locked."""
     return SecretVault(store, kdf=CHEAP, clock=lambda: NOW)
 
 
 @pytest.fixture
-def store():
-    return InMemorySecretStore()
+def store(tmp_path):
+    """The folder of a new store."""
+    return tmp_path / "secrets"
 
 
 @pytest.fixture
@@ -48,11 +56,13 @@ def vault(store) -> SecretVault:
 # -- the files --
 
 
-def test_no_file_holds_a_value_or_the_passphrase(tmp_path):
-    vault = vault_over(FileSecretStore(tmp_path / "secrets"))
+def test_no_file_holds_a_value_the_passphrase_or_a_prf_output(tmp_path):
+    vault = vault_over(tmp_path / "secrets")
     vault.unlock(PASSPHRASE, create=True)
     vault.set("API_KEY", "canary-global")
     vault.set("API_KEY", "canary-project", "northwind")
+    vault.grant_passkey(PASSPHRASE, PASSKEY)
+    vault.finish_grant(PASSKEY, PRF)
 
     files = [p for p in (tmp_path / "secrets").rglob("*") if p.is_file()]
     written = b"".join(p.read_bytes() for p in files)
@@ -60,10 +70,12 @@ def test_no_file_holds_a_value_or_the_passphrase(tmp_path):
     assert len(files) == 3
     for plain in (b"canary-global", b"canary-project", PASSPHRASE.encode()):
         assert plain not in written
+    for prf in (PRF, base64.b64encode(PRF), base64.urlsafe_b64encode(PRF)):
+        assert prf not in written
 
 
 def test_each_file_of_the_store_is_private_to_the_user(tmp_path):
-    vault = vault_over(FileSecretStore(tmp_path / "secrets"))
+    vault = vault_over(tmp_path / "secrets")
     vault.unlock(PASSPHRASE, create=True)
     vault.set("API_KEY", "canary", "northwind")
 
@@ -144,8 +156,10 @@ def test_a_create_does_not_replace_a_store_that_exists(store, vault):
 def test_a_create_refuses_sealed_values_that_a_lost_header_left(store, vault):
     """A new store key would open none of them, and `list` would still show them."""
     vault.set("API_KEY", "value", "northwind")
-    orphans = InMemorySecretStore()
-    orphans.write("projects/northwind", store.read("projects/northwind"))
+    orphans = store.parent / "orphans"
+    write_document(
+        orphans, "projects/northwind", read_document(store, "projects/northwind")
+    )
 
     with pytest.raises(DamagedStore):
         vault_over(orphans).unlock(PASSPHRASE, create=True)
@@ -160,21 +174,146 @@ def test_a_create_refuses_sealed_values_that_a_lost_header_left(store, vault):
         lambda h: h["kdf"].update(n=2**30),
         lambda h: h["kdf"].pop("salt"),
         lambda h: h["key"].update(wrapped="not base64!"),
+        lambda h: h.update(passkeys="x"),
+        lambda h: h.update(passkeys={"wraps": ["x"]}),
+        lambda h: h.update(
+            passkeys={"wraps": {PASSKEY: {"nonce": "not base64!", "wrapped": ""}}}
+        ),
     ],
-    ids=["version", "cost", "no-salt", "not-base64"],
+    ids=[
+        "version",
+        "cost",
+        "no-salt",
+        "not-base64",
+        "passkeys-not-a-map",
+        "wraps-not-a-map",
+        "wrap-not-base64",
+    ],
 )
 def test_a_header_this_build_cannot_read_is_a_refusal(store, vault, damage):
-    header = store.read("store")
+    header = read_document(store, "store")
     damage(header)
-    store.write("store", header)
+    write_document(store, "store", header)
+    later = vault_over(store)
 
     with pytest.raises(DamagedStore):
-        vault_over(store).unlock(PASSPHRASE)
+        later.unlock(PASSPHRASE)
+    with pytest.raises(DamagedStore):
+        later.passkey_unlocks()
 
 
 def test_an_empty_passphrase_is_refused(store):
     with pytest.raises(BadSecret):
         vault_over(store).unlock("", create=True)
+
+
+# -- passkey unlock --
+
+
+def granted(vault, credential_id=PASSKEY, prf=PRF) -> None:
+    """Grant ``credential_id`` with the passphrase, and finish with its first touch."""
+    vault.grant_passkey(PASSPHRASE, credential_id)
+    vault.finish_grant(credential_id, prf)
+
+
+def test_a_finished_grant_lets_the_passkey_unlock_after_a_restart(store, vault):
+    vault.set("API_KEY", "value")
+    granted(vault)
+    later = vault_over(store)
+
+    later.unlock_with_passkey(PASSKEY, PRF)
+
+    assert later.resolve(["API_KEY"], None) == {"API_KEY": "value"}
+    assert later.passkey_unlocks().state(PASSKEY) == "unlocks"
+
+
+def test_a_regranted_passkey_still_unlocks_until_it_finishes_again(store, vault):
+    """The new copy replaces the old one only at the finish."""
+    granted(vault)
+    vault.grant_passkey(PASSPHRASE, PASSKEY)
+
+    unlocks = vault.passkey_unlocks()
+    assert (unlocks.state(PASSKEY), unlocks.copies) == ("granted", (PASSKEY,))
+    vault_over(store).unlock_with_passkey(PASSKEY, PRF)
+
+    vault.finish_grant(PASSKEY, bytes(32))
+    with pytest.raises(WrongPasskey):
+        vault_over(store).unlock_with_passkey(PASSKEY, PRF)
+    vault_over(store).unlock_with_passkey(PASSKEY, bytes(32))
+
+
+@pytest.mark.parametrize(
+    ("credential_id", "prf"),
+    [(PASSKEY, bytes(32)), ("cred-two", PRF)],
+    ids=["another-prf", "another-credential"],
+)
+def test_a_copy_opens_only_for_its_own_passkey_and_prf(
+    store, vault, credential_id, prf
+):
+    granted(vault)
+    later = vault_over(store)
+
+    with pytest.raises(WrongPasskey):
+        later.unlock_with_passkey(credential_id, prf)
+
+    assert later.locked is True
+
+
+def test_a_copy_moved_to_another_passkey_does_not_open(store, vault):
+    """A writer of `store.json` cannot give its own passkey another's copy."""
+    granted(vault)
+    header = read_document(store, "store")
+    wraps = header["passkeys"]["wraps"]
+    wraps["cred-two"] = wraps[PASSKEY]
+    write_document(store, "store", header)
+
+    with pytest.raises(WrongPasskey):
+        vault_over(store).unlock_with_passkey("cred-two", PRF)
+
+
+def test_a_grant_with_a_wrong_passphrase_grants_nothing(store, vault):
+    with pytest.raises(WrongPassphrase):
+        vault.grant_passkey("correct horse batterx", PASSKEY)
+
+    assert vault.passkey_unlocks().state(PASSKEY) is None
+    with pytest.raises(NoGrant):
+        vault.finish_grant(PASSKEY, PRF)
+
+
+def test_a_grant_lives_in_memory_only(store, vault):
+    vault.grant_passkey(PASSPHRASE, PASSKEY)
+    later = vault_over(store)
+    later.unlock(PASSPHRASE)
+
+    assert vault.passkey_unlocks().state(PASSKEY) == "granted"
+    assert later.passkey_unlocks().state(PASSKEY) is None
+    with pytest.raises(NoGrant):
+        later.finish_grant(PASSKEY, PRF)
+
+
+def test_a_forgotten_passkey_no_longer_unlocks_and_the_passphrase_still_does(
+    store, vault
+):
+    granted(vault)
+    later = vault_over(store)
+
+    later.forget_passkey(PASSKEY)
+
+    with pytest.raises(WrongPasskey):
+        later.unlock_with_passkey(PASSKEY, PRF)
+    later.unlock(PASSPHRASE)
+    assert (later.locked, later.passkey_unlocks().copies) == (False, ())
+
+
+def test_a_header_with_no_passkeys_still_unlocks(store, vault):
+    """A store made before passkey unlock has no `passkeys` key in its header."""
+    header = read_document(store, "store")
+    assert "passkeys" not in header
+    later = vault_over(store)
+
+    later.unlock(PASSPHRASE)
+
+    assert later.passkey_unlocks() == PasskeyUnlocks(None, (), frozenset())
 
 
 # -- set, list, remove --
@@ -219,8 +358,8 @@ def test_list_shows_the_name_scope_and_date_on_a_locked_store(store, vault):
 
 def test_list_reads_past_a_file_that_is_no_scope(store, vault):
     vault.set("API_KEY", "a")
-    store.write("backup", {"note": "left by hand"})
-    store.write("projects/a/b", {"secrets": {}})
+    write_document(store, "backup", {"note": "left by hand"})
+    write_document(store, "projects/a/b", {"secrets": {}})
 
     assert vault.list() == [SecretInfo("API_KEY", None, NOW)]
 
@@ -280,8 +419,8 @@ def test_a_sealed_value_opens_only_at_its_scope_and_name(
 ):
     """A writer of the files cannot move a value to where a Service reads it."""
     vault.set("API_KEY", "value", "northwind")
-    sealed = store.read("projects/northwind")["secrets"]["API_KEY"]
-    store.write(to_scope, {"version": 1, "secrets": {to_name: sealed}})
+    sealed = read_document(store, "projects/northwind")["secrets"]["API_KEY"]
+    write_document(store, to_scope, {"version": 1, "secrets": {to_name: sealed}})
 
     with pytest.raises(DamagedSecret):
         vault.resolve([to_name], project)

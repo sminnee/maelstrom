@@ -454,6 +454,23 @@ nothing.
 The Project dialog's **Secrets** tab lists the project's and the global Secrets. It sets,
 replaces and removes them. A worktree names its **Missing secrets**, with a link to the tab.
 
+**Passkey unlock** opens the store with one touch of a passkey, in place of the passphrase.
+Give a passkey a **Secret grant** on the host, with the store's passphrase:
+
+```bash
+mael auth verify K7QF-2M9D --secrets   # admit a new passkey, and grant it
+mael auth grant <id>                   # grant a passkey that is verified already
+```
+
+The browser of that passkey then shows a card: "Touch your passkey to let it unlock the Secret
+store". Click **Touch passkey** and touch the device. From then on, the Unlock prompt and the
+Secrets tab show **Unlock with passkey** beside the passphrase field. The grant waits in the
+server's memory until that touch: after a restart before it, run `mael auth grant <id>` again.
+
+A device with no PRF support shows "This passkey cannot unlock the Secret store. Use the
+passphrase." A security key registered on an older server may lack PRF: register it again.
+`mael auth list` shows `granted` or `unlocks` under SECRETS. `mael auth revoke` ends the grant and the passkey's unlock.
+
 **Reveal** shows one value, after a passkey prompt for that one Secret. The device must check
 you by touch, face or PIN. The value hides after 30 seconds.
 

@@ -12,7 +12,7 @@ from served_orchestrator import PROJECT
 from mael_cli.attention_cli import attention
 from mael_cli.env_cli import env as env_group
 from mael_cli.secret_cli import secret
-from mael_domain.secret_store import FileSecretStore, secrets_dir
+from mael_domain.secret_store import secrets_dir
 from mael_domain.secrets import SecretVault
 from mael_orchestrator.cli import env_runner
 from mael_orchestrator.sources import InMemoryWorktreeSource
@@ -107,7 +107,7 @@ def served_env(start_server, home):
         "  b:\n"
         '    command: echo "${TOKEN:-none}" > got-b\n'
     )
-    vault = SecretVault(FileSecretStore(secrets_dir()))
+    vault = SecretVault(secrets_dir())
     source = InMemoryWorktreeSource(
         worktrees=[worktree_entity(PROJECT, {"name": "alpha", "path": str(worktree)})],
         env=env_runner(vault, project_path.parent),

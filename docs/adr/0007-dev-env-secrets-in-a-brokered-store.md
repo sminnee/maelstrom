@@ -29,7 +29,7 @@ one place to rotate. It must not make dev work slower.
 | Who spawns | The server starts each environment that declares secrets. A value then never passes through a process that an agent started. An environment with no declared secrets still starts from the CLI. A Script follows the same rule. |
 | What a Script request carries | The Script's name and its arguments, never a command or a variable. A caller that sets `PATH` could capture the secret. |
 | Values are write-only | No CLI command and no API route returns a value. An agent holds the CLI's Host key, so such a route gives each value to each agent. The UI reveals a value only after a Passkey sign-in. |
-| Unlock | A passphrase, once per server start. The server writes the unlocked key to no file. A restart locks the store again. Running Services keep their values: a locked store stops only a new start. |
+| Unlock | A passphrase, or one touch of a passkey with a **Secret grant**, once per server start. The host grants a passkey on the CLI, with the passphrase. Each such passkey's PRF output wraps its own copy of the store key. The server writes the unlocked key to no file. A restart locks the store again. Running Services keep their values: a locked store stops only a new start. |
 | Server memory | The server marks its process not dumpable. A process of the same user then cannot read `/proc/<pid>/mem` or attach a debugger. Linux only. |
 | Names are not secret | `mael secret list` works on a locked store. An agent can see which names a Service needs and which are missing. |
 | Scopes | A Secret has a project scope or the global scope. A project value wins over a global one. A worktree has no scope of its own. |
@@ -63,6 +63,9 @@ store is unlocked. It cannot read one.
 An agent can also **Reveal** a value. It holds the Host key, so it can register a software
 passkey and admit it with `mael auth verify`. This is no worse than a change to a Service that
 prints the value. Each reveal is in the audit log, and `mael auth list` shows each passkey.
+
+That software passkey gets no **Secret grant**: a grant needs the passphrase, and the Host key
+alone cannot give one. So after a restart, an agent cannot unlock the store.
 
 `mael self setup` writes two deny rules, Read and Edit below the store's folder, to Claude Code's
 user settings. What they stop depends on Claude Code's sandbox:

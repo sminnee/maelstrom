@@ -39,7 +39,7 @@ export function SecretsTab({ project }: { project: ProjectId }) {
       {locked && (
         <section className={styles.prompt} aria-label="Unlock the Secret store">
           <div className={`eyebrow ${styles.head}`}>Secret store · locked</div>
-          <UnlockForm exists={store.data.exists} />
+          <UnlockForm exists={store.data.exists} passkeyUnlock={store.data.passkeyUnlock} />
         </section>
       )}
       {missing.length > 0 && (

@@ -637,7 +637,7 @@ _Avoid_: Backend, API server
 **Passkey**:
 A WebAuthn credential on one device that signs a browser in to one orchestrator server. A
 server has one implicit user, and each passkey is one device of that user. It is pending or
-verified.
+verified. A verified passkey can also have a **Secret grant**.
 _Avoid_: Account, login, user
 
 **Pending passkey**:
@@ -852,7 +852,7 @@ _Avoid_: Credential (alone), env secret
 **Secret store**:
 The one encrypted copy of each **Secret** on a host, under `<notebook root>/secrets/`. Only the
 orchestrator server opens it. It is locked at each server start, until `mael secret unlock` gives
-its passphrase.
+its passphrase, or a **Passkey unlock** opens it.
 _Avoid_: Keyring, secrets file
 
 **Declared secret**:
@@ -871,10 +871,23 @@ _Avoid_: Unset secret
 **Unlock prompt**:
 The one `secret_unlock` **Server prompt** of the server, with no owner agent. An environment start
 that the locked **Secret store** refuses raises it, or adds the start to the open one: one
-passphrase answers every start. The user types the passphrase in it, and "Unlock and start" sends
-each waiting start again. Any unlock clears it, and starts nothing by itself. With no store yet,
+passphrase answers every start. The user types the passphrase in it and clicks "Unlock and
+start", or makes a **Passkey unlock** with "Unlock with passkey and start". Each sends every
+waiting start again. Any unlock clears it, and starts nothing by itself. With no store yet,
 it creates one.
 _Avoid_: Lock prompt, passphrase prompt
+
+**Secret grant**:
+The host's permission for one **Passkey** to unlock the **Secret store**. `mael auth verify <code>
+--secrets` or `mael auth grant <id>` gives it, with the passphrase. It waits in the server's memory
+until the passkey's first touch in the browser finishes it. A restart before that drops it. A
+revoke ends it.
+_Avoid_: Passkey permission, secrets access
+
+**Passkey unlock**:
+Unlocking the **Secret store** with one touch of a **Passkey** whose **Secret grant** is finished.
+A passkey whose device has no PRF support cannot do it, and the passphrase still works.
+_Avoid_: Biometric unlock, touch unlock
 
 **Reveal**:
 Showing one **Secret**'s value in the UI, after a Passkey prompt for that one Secret. The device

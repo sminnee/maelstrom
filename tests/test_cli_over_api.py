@@ -30,6 +30,7 @@ from mael_cli.orchestrator_client import OrchestratorClient
 from mael_domain import task as model
 from mael_domain.agent_store import InMemoryMilestoneStore
 from mael_domain.github_model import PushedPr
+from mael_domain.secrets import Kdf, SecretVault
 from mael_domain.task_table import InMemoryTaskTable
 from mael_orchestrator.sources import InMemoryWorktreeSource
 from mael_orchestrator.world_build import project_entity, worktree_entity
@@ -1090,6 +1091,48 @@ def test_auth_admits_lists_and_revokes_a_passkey(start_server):
     assert "No pending passkey has code K7QF-2M9D" in again.output
     assert revoked.output == "Revoked cred1.\n"
     assert asyncio.run(served.auth.list_passkeys()) == []
+
+
+def test_auth_verify_with_secrets_sends_the_passphrase_and_list_shows_the_grant(
+    start_server, tmp_path
+):
+    vault = SecretVault(tmp_path / "secrets", kdf=Kdf(n=2, r=1, p=1))
+    vault.unlock("correct horse battery", create=True)
+    served = start_server(vault=vault)
+    asyncio.run(served.auth.save_passkey(make_passkey()))
+    runner = CliRunner()
+
+    verified = runner.invoke(
+        cli,
+        ["auth", "verify", "K7QF-2M9D", "--secrets"],
+        input="correct horse battery\n",
+    )
+    listed = runner.invoke(cli, ["auth", "list"])
+
+    assert verified.exit_code == 0, verified.output
+    assert "unlock the Secret store after one touch" in verified.output
+    header, _, row = listed.output.splitlines()
+    assert row[header.index("SECRETS") :].startswith("granted")
+
+
+def test_auth_grant_sends_the_passphrase_and_shows_a_wrong_one(start_server, tmp_path):
+    vault = SecretVault(tmp_path / "secrets", kdf=Kdf(n=2, r=1, p=1))
+    vault.unlock("correct horse battery", create=True)
+    served = start_server(vault=vault)
+    asyncio.run(
+        served.auth.save_passkey(make_passkey(state="verified", verify_code=""))
+    )
+    runner = CliRunner()
+
+    wrong = runner.invoke(cli, ["auth", "grant", "cred1"], input="wrong\n")
+    granted = runner.invoke(
+        cli, ["auth", "grant", "cred1"], input="correct horse battery\n"
+    )
+
+    assert wrong.exit_code == 1
+    assert "passphrase" in wrong.output
+    assert granted.exit_code == 0, granted.output
+    assert "unlock the Secret store after one touch" in granted.output
 
 
 # --- mael task log, next, get-status, current and prompt ----------------------

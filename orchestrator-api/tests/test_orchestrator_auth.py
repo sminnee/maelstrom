@@ -209,11 +209,13 @@ def test_a_new_passkey_waits_for_the_host_to_verify_its_code(harness):
             server.client() as browser,
             server.client(HOST_KEY) as host,
         ):
+            register_options = (await browser.post("/api/auth/register/options")).body
             signed_up = await sign_up(browser, device, server.url)
             before = await browser.get("/api/tasks")
             listed = (await host.get("/api/auth/passkeys")).body["passkeys"]
             verified = await host.post("/api/auth/verify", {"code": signed_up["code"]})
             return (
+                register_options,
                 signed_up,
                 before,
                 listed,
@@ -222,11 +224,14 @@ def test_a_new_passkey_waits_for_the_host_to_verify_its_code(harness):
                 (await browser.get("/api/tasks")).status,
             )
 
-    signed_up, before, listed, verified, status, after = run(scenario())
+    register_options, signed_up, before, listed, verified, status, after = run(
+        scenario()
+    )
+    assert register_options["extensions"]["prf"] == {}
     assert signed_up["state"] == "pending"
     assert (before.status, before.body["error"]["code"]) == (403, "passkey_pending")
-    assert [(p["id"], p["state"], p["code"]) for p in listed] == [
-        (device.id, "pending", signed_up["code"])
+    assert [(p["id"], p["state"], p["code"], p["secrets"]) for p in listed] == [
+        (device.id, "pending", signed_up["code"], None)
     ]
     assert verified == 200
     assert status == {"state": "signed_in", "label": "Laptop"}

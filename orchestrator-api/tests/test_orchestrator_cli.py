@@ -701,12 +701,11 @@ def test_the_vault_reaches_each_env_start_as_the_resolver(tmp_path, monkeypatch)
     """One vault: an unlock through the app reaches the start, with its install."""
     from unittest.mock import AsyncMock, MagicMock
 
-    from mael_domain.secret_store import FileSecretStore
     from mael_domain.secrets import Kdf, SecretVault
     from mael_domain.worktree_steps import SequenceResult
 
     monkeypatch.setenv("MAEL_AGENT_ROOT", str(tmp_path / "root"))
-    vault = SecretVault(FileSecretStore(tmp_path / "secrets"), kdf=Kdf(n=2, r=1, p=1))
+    vault = SecretVault(tmp_path / "secrets", kdf=Kdf(n=2, r=1, p=1))
     vault.unlock("correct horse battery", create=True)
     vault.set("API_KEY", "value")
     run_env = AsyncMock(return_value=SequenceResult(messages=[]))
@@ -740,12 +739,11 @@ def test_the_vault_reaches_each_env_start_as_the_resolver(tmp_path, monkeypatch)
 
 def test_the_vault_reaches_the_env_refresh_of_an_opened_worktree(tmp_path, monkeypatch):
     """A reused worktree's ``.env`` rebuild resolves from the app's one vault."""
-    from mael_domain.secret_store import FileSecretStore
     from mael_domain.secrets import SecretVault
     from mael_domain.worktree import WorktreeSetup
 
     monkeypatch.setenv("MAEL_AGENT_ROOT", str(tmp_path / "root"))
-    vault = SecretVault(FileSecretStore(tmp_path / "secrets"))
+    vault = SecretVault(tmp_path / "secrets")
     setup = WorktreeSetup(path=tmp_path / "p-alpha", name="alpha", action="reused")
     with (
         patch(
