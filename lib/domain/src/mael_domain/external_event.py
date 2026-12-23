@@ -55,6 +55,13 @@ TASK_QUEUED = "task.queued"
 DOCUMENT_NOT_STORED = "document.not_stored"
 SYNC_SUCCEEDED = "sync.succeeded"
 SYNC_FAILED = "sync.failed"
+ENV_STARTED = "env.started"
+ENV_STOPPED = "env.stopped"
+ENV_RESTARTED = "env.restarted"
+ENV_FAILED = "env.failed"
+
+#: The event type of a done environment Operation, by its action.
+_ENV_DONE = {"start": ENV_STARTED, "stop": ENV_STOPPED, "restart": ENV_RESTARTED}
 
 #: What started a sync: a PR merge (a **Merged sync**), the user's Sync, or
 #: the open before a launch.
@@ -276,6 +283,44 @@ def sync_event(
         "progress in this worktree. Run /resolve-rebase-conflicts to finish it. "
         f"Git said:\n\n{conflict}",
     )
+
+
+def env_event(
+    worktree: str,
+    action: str,
+    service: str | None,
+    *,
+    done: str,
+    failing: str,
+    error: str | None = None,
+) -> ExternalEvent:
+    """How a ``worktree.env`` Operation ended, as one ``env.*`` event.
+
+    The type is ``env.started``, ``env.stopped``, ``env.restarted`` or
+    ``env.failed``. ``done`` and ``failing`` are the Operation's own words,
+    such as "Stopped the environment of alpha", so the event and the console
+    say the same.
+    ``error`` is the failure's message; it makes the event ``env.failed``.
+    """
+    attrs = {"worktree": worktree, "action": action}
+    if service:
+        attrs["service"] = service
+    if error is not None:
+        return ExternalEvent(
+            ORCHESTRATOR,
+            ENV_FAILED,
+            attrs,
+            f"{failing}. Someone else asked for this action, so do not retry it "
+            f"unless your work needs it. The error:\n\n{error}",
+        )
+    if action == "stop":
+        tail = (
+            "Someone else stopped it. Start it again with `mael env start` only "
+            "when your work needs it."
+        )
+    else:
+        tail = "Someone else asked for this action. No action needed."
+    return ExternalEvent(ORCHESTRATOR, _ENV_DONE[action], attrs, f"{done}. {tail}")
 
 
 def gate_failure_lines(job: dict[str, Any]) -> list[str]:

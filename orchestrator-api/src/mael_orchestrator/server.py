@@ -89,6 +89,7 @@ from mael_domain.external_event import (
     SYNC_BY_USER,
     TASK_UPDATED,
     ExternalEvent,
+    env_event,
     gate_event,
     ledger_without,
     pr_events,
@@ -4976,8 +4977,11 @@ class Orchestrator:
         await self.refresh_worktrees()
         await self._sync_outcome(worktree_id, report, SYNC_BY_MERGE, pr=pr)
 
-    def _sync_agents(self, worktree_id: str) -> list[str]:
-        """The live top-level agents a sync outcome goes to. A stopping agent is not one."""
+    def _live_agents_in(self, worktree_id: str) -> list[str]:
+        """The live top-level agents of a worktree, which a sync or env outcome goes to.
+
+        A stopping agent is not one.
+        """
         agents = []
         for agent in agents_in_worktree(self.world, worktree_id):
             queue = self._queues.get(agent["id"])
@@ -5011,7 +5015,7 @@ class Orchestrator:
             conflict=report.conflict,
             pr=pr,
         )
-        agents = self._sync_agents(worktree_id)
+        agents = self._live_agents_in(worktree_id)
         if agents and await self._tell_logged(agents, event):
             return
         if report.conflict is None or row is None:
@@ -6548,6 +6552,7 @@ class Orchestrator:
             doing, done = _ENV_WORDS[command["action"]]
             if command.get("reason") == "desk":
                 doing, done = (f"Desk stop: {w.lower()}" for w in (doing, done))
+            failing = f"Could not {command['action']} {subject}"
             env_run = work(command["action"], service, install=command.get("install"))
             start: UnlockStart = {
                 "worktreeId": worktree_id,
@@ -6557,12 +6562,34 @@ class Orchestrator:
                 "service": service,
             }
 
+            def tell_env(error: str | None = None) -> None:
+                # Off the operation, as a sync's tell: it must not hold the lock.
+                event = env_event(
+                    nato,
+                    command["action"],
+                    service,
+                    done=f"{done} {subject}",
+                    failing=failing,
+                    error=error,
+                )
+                agents = self._live_agents_in(worktree_id)
+                if not agents:
+                    return
+                told = asyncio.create_task(self._tell_once(agents, event, nato))
+                self._pr_watches.add(told)
+                told.add_done_callback(self._pr_watches.discard)
+
             async def unlocking_run(hook: StepHook) -> None:
                 try:
                     await env_run(hook)
                 except EnvNeedsUnlock:
+                    # The user unlocks the vault; the agent has nothing to do.
                     self._raise_unlock(start)
                     raise
+                except Exception as exc:
+                    tell_env(str(exc) or type(exc).__name__)
+                    raise
+                tell_env()
 
             run = unlocking_run
         return OperationPlan(
