@@ -134,6 +134,8 @@ export interface WorktreeEnv {
   services: WorktreeService[];
   /** Each **Declared secret**. Absent from a Remote host on an older release. */
   secrets?: DeclaredSecret[];
+  /** The name of each **Shared service**. Absent from a Remote host on an older release. */
+  sharedServices?: string[];
 }
 
 /** One **Declared secret** of a worktree, and the services that need it. */

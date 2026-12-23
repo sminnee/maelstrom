@@ -36,6 +36,7 @@ postMerge  # unused variable (lib/domain/src/mael_domain/protocol.py Task): the 
 prState  # unused variable (lib/domain/src/mael_domain/protocol.py:45)
 prDraft  # unused variable (lib/domain/src/mael_domain/protocol.py:46)
 prMergedAt  # unused variable (lib/domain/src/mael_domain/protocol.py:83)
+sharedServices  # unused variable (lib/domain/src/mael_domain/protocol.py WorktreeEnv)
 prMatch  # unused variable (lib/domain/src/mael_domain/protocol.py:86)
 jobId  # unused variable (lib/domain/src/mael_domain/protocol.py: WorktreeGate)
 prStale  # unused variable (lib/domain/src/mael_domain/protocol.py:90)
