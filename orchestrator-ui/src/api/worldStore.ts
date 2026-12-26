@@ -10,15 +10,15 @@ import {
 import { useState, useSyncExternalStore } from 'react';
 import { timed } from '../perf/marks';
 import { byId, type WorldView } from '../selectors/world';
-import { agentsQuery } from './agents';
+import { agentsList, agentsQuery } from './agents';
 import { useApi } from './ApiProvider';
 import { attentionQuery } from './attention';
 import { deskQuery } from './desk';
-import { documentsQuery } from './documents';
+import { documentsList, documentsQuery } from './documents';
 import type { ApiClient } from './http';
 import { operationsQuery } from './operations';
 import { projectsQuery } from './projects';
-import { tasksQuery } from './tasks';
+import { tasksList, tasksQuery } from './tasks';
 import { worktreesQuery } from './worktrees';
 
 /**
@@ -29,11 +29,11 @@ import { worktreesQuery } from './worktrees';
 export const WORLD_LISTS = [
   { table: 'projects', query: projectsQuery, field: 'projects', required: true },
   { table: 'worktrees', query: worktreesQuery, field: 'worktrees', required: true },
-  { table: 'tasks', query: tasksQuery, field: 'tasks', required: true },
-  { table: 'agents', query: agentsQuery, field: 'agents', required: true },
+  { table: 'tasks', query: tasksQuery, field: tasksList.field, required: true },
+  { table: 'agents', query: agentsQuery, field: agentsList.field, required: true },
   { table: 'attention', query: attentionQuery, field: 'attention', required: true },
   { table: 'desk', query: deskQuery, field: 'desk', required: true },
-  { table: 'documents', query: documentsQuery, field: 'documents', required: false },
+  { table: 'documents', query: documentsQuery, field: documentsList.field, required: false },
   { table: 'operations', query: operationsQuery, field: 'operations', required: false },
 ] as const satisfies readonly {
   table: keyof WorldView;

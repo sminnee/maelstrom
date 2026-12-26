@@ -5,17 +5,21 @@ import type { DocumentRow } from '../selectors/world';
 import { useApi } from './ApiProvider';
 import type { ApiClient } from './http';
 import { keys } from './keys';
+import { listQuery } from './listSource';
 
 export interface DocumentsBody {
   documents: DocumentRow[];
 }
 
-/** The options of the documents list. */
-export const documentsQuery = (api: ApiClient) => ({
+/** The documents list: its key, its route and its row field. */
+export const documentsList = {
   queryKey: keys.documents.list(),
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api.get<DocumentsBody>('/api/documents', { signal }),
-});
+  path: '/api/documents',
+  field: 'documents',
+};
+
+/** The options of the documents list. */
+export const documentsQuery = (api: ApiClient) => listQuery<DocumentsBody>(documentsList, api);
 
 export function useDocuments() {
   const api = useApi();

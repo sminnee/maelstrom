@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Comm } from '../protocol/entities';
 import { useApi } from './ApiProvider';
+import type { ApiClient } from './http';
 import { keys } from './keys';
+import { listQuery } from './listSource';
 
 export interface CommsBody {
   comms: Comm[];
@@ -22,13 +24,16 @@ export interface CommEdit {
   closed?: boolean;
 }
 
+/** The comms list: its key, its route and its row field. */
+export const commsList = { queryKey: keys.comms.list(), path: '/api/comms', field: 'comms' };
+
+/** The options of the comms list. */
+export const commsQuery = (api: ApiClient) => listQuery<CommsBody>(commsList, api);
+
 /** Every comm, open and closed. The view filters in memory. */
 export function useComms() {
   const api = useApi();
-  return useQuery({
-    queryKey: keys.comms.list(),
-    queryFn: ({ signal }) => api.get<CommsBody>('/api/comms', { signal }),
-  });
+  return useQuery(commsQuery(api));
 }
 
 /** Every comm by its id, from the one comms query, so each card that draws a chip shares it. */

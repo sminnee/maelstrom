@@ -4,6 +4,7 @@ import type { OperationId, TaskId } from '../protocol/ids';
 import { useApi } from './ApiProvider';
 import { SLOW_CALL_TIMEOUT_MS, type ApiClient } from './http';
 import { keys } from './keys';
+import { listQuery } from './listSource';
 import { useStartOperation, type OperationStarted } from './operations';
 import type { InferredTask, TaskCreate, TaskEdit, TaskRow } from './types';
 
@@ -12,11 +13,11 @@ export interface TasksBody {
   version: string | null;
 }
 
+/** The tasks list: its key, its route and its row field. */
+export const tasksList = { queryKey: keys.tasks.list(), path: '/api/tasks', field: 'tasks' };
+
 /** The options of the tasks list. */
-export const tasksQuery = (api: ApiClient) => ({
-  queryKey: keys.tasks.list(),
-  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TasksBody>('/api/tasks', { signal }),
-});
+export const tasksQuery = (api: ApiClient) => listQuery<TasksBody>(tasksList, api);
 
 /** Every task in every project, as slim rows. The views filter in memory. */
 export function useTasks() {

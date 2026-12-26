@@ -5,6 +5,7 @@ import type { PermissionRequestItem, PlanReviewItem, QuestionItem } from '../pro
 import { useApi } from './ApiProvider';
 import type { ApiClient } from './http';
 import { keys } from './keys';
+import { listQuery } from './listSource';
 import { useStartOperation, type OperationStarted } from './operations';
 import type { AgentStart } from './types';
 
@@ -20,11 +21,11 @@ export interface AgentDetail extends Agent {
   pendingRequests: PendingRequest[];
 }
 
+/** The agents list: its key, its route and its row field. */
+export const agentsList = { queryKey: keys.agents.list(), path: '/api/agents', field: 'agents' };
+
 /** The options of the agents list. */
-export const agentsQuery = (api: ApiClient) => ({
-  queryKey: keys.agents.list(),
-  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AgentsBody>('/api/agents', { signal }),
-});
+export const agentsQuery = (api: ApiClient) => listQuery<AgentsBody>(agentsList, api);
 
 export function useAgents() {
   const api = useApi();
