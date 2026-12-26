@@ -1304,6 +1304,8 @@ describe('selection', () => {
 
     await waitFor(() => expect(selected()).toEqual([]));
     expect(patches(server, before)).toEqual([['/api/tasks/NORT-9.1', { comms: ['c2'] }]]);
+    // The change notice brings the linked task's row.
+    await waitFor(() => expect(nodeEl('NORT-9.1')).toHaveTextContent('Night Owl'));
 
     shiftClick('NORT-12');
     shiftClick('NORT-9.1');

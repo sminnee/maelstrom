@@ -48,7 +48,7 @@ export function useDocument(documentId: DocumentId | null, version?: number) {
   });
 }
 
-/** Every document command changes the document and its list row. */
+/** Every document command changes the document. Its change notice brings the list row. */
 function useDocumentMutation<V extends { documentId: DocumentId }, R = unknown>(
   send: (api: ReturnType<typeof useApi>, vars: V) => Promise<R>,
 ) {
@@ -57,7 +57,6 @@ function useDocumentMutation<V extends { documentId: DocumentId }, R = unknown>(
   return useMutation({
     mutationFn: (vars: V) => send(api, vars),
     onSuccess: (_result, vars) => {
-      void queryClient.invalidateQueries({ queryKey: keys.documents.list() });
       void queryClient.invalidateQueries({ queryKey: keys.documents.detail(vars.documentId) });
     },
   });

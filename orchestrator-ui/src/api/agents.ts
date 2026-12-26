@@ -42,7 +42,10 @@ export function useAgent(agentId: AgentId | null) {
   });
 }
 
-/** Every agent command changes the agent, its list row and the attention it raised. */
+/**
+ * Every agent command changes the agent and the attention it raised. Its
+ * change notice brings the list row.
+ */
 function useAgentMutation<V extends { agentId: AgentId }>(
   send: (api: ReturnType<typeof useApi>, vars: V) => Promise<unknown>,
 ) {
@@ -51,7 +54,6 @@ function useAgentMutation<V extends { agentId: AgentId }>(
   return useMutation({
     mutationFn: (vars: V) => send(api, vars),
     onSuccess: (_result, vars) => {
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
       void queryClient.invalidateQueries({ queryKey: keys.agents.detail(vars.agentId) });
       void queryClient.invalidateQueries({ queryKey: keys.attention() });
     },
@@ -182,7 +184,6 @@ export function useStartForeman() {
     mutationFn: () => api.post<OperationStarted | { agentId: AgentId }>('/api/foreman', {}),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.operations.list() });
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
     },
   });
 }
@@ -198,7 +199,6 @@ export function useStartAgent() {
     mutationFn: (vars: AgentStart) => api.post<OperationStarted>('/api/agents', vars),
     onSuccess: () => {
       // A new agent: no detail entry yet, and no attention it could have cleared.
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
       void queryClient.invalidateQueries({ queryKey: keys.desk() });
     },
   });

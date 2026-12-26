@@ -196,8 +196,9 @@ mark, deferred flag or handlers change, so `SessionTab` builds its handlers once
 **Commands are mutations.** One hook per command in `api/` — `useApprove`, `useLaunch`,
 `useSetStatus`, `usePutOnDesk`, … — over one POST, PATCH or DELETE. Its `mutateAsync` resolves
 with the result, or rejects with an `ApiError` carrying the code. On success the hook
-invalidates the keys the command touched; the change notice invalidates them again a moment
-later, so the screen is right while the stream reconnects too. `useCreateWorktreeTerminal` is
+invalidates the keys the command touched, except the agents, tasks, documents and comms lists:
+the command's change notice brings the changed row, and each reconnect starts with a `reset`.
+`useCreateWorktreeTerminal` is
 the exception: it writes its reply into the cached worktree, so its control turns into a link
 before the notice arrives. `useSetAutoMerge` waits for the new state: the server answers once its
 world holds it, and the hook awaits the worktrees refetch, so the switch spins until it reads the

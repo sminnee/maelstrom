@@ -119,8 +119,8 @@ type Case = [
 // suits: a reply is judged by the request it names, not the agent's state.
 const AG = { agentId: 'ag1', requestId: 'r1' };
 const AG_PERMISSION = { agentId: 'ag1', requestId: 'r2' };
-const agentKeys = [keys.agents.list(), keys.agents.detail('ag1'), keys.attention()];
-const taskKeys = [keys.tasks.list(), keys.tasks.detail('northwind/NORT-7')];
+const agentKeys = [keys.agents.detail('ag1'), keys.attention()];
+const taskKeys = [keys.tasks.detail('northwind/NORT-7')];
 
 describe('the mutation hooks', () => {
   it.each<Case>([
@@ -170,7 +170,7 @@ describe('the mutation hooks', () => {
       { agentId: 'ag3' },
       'POST /api/agents/ag3/interrupt',
       {},
-      [keys.agents.list(), keys.agents.detail('ag3'), keys.attention()],
+      [keys.agents.detail('ag3'), keys.attention()],
     ],
     // ag1 waits: the daemon interrupts a waiting agent too, denying its open
     // asks first, so the fake accepts this and the *button* is what refuses it.
@@ -212,7 +212,7 @@ describe('the mutation hooks', () => {
       { taskId: 'northwind/NORT-7' },
       'POST /api/tasks/northwind/NORT-7/launch',
       {},
-      [...taskKeys, keys.agents.list(), keys.desk()],
+      [...taskKeys, keys.desk()],
     ],
     [
       'useSetStatus',
@@ -236,7 +236,7 @@ describe('the mutation hooks', () => {
       { taskId: 'northwind/NORT-9', fields: { follows: ['northwind/NORT-7'] } },
       'PATCH /api/tasks/northwind/NORT-9',
       { follows: ['northwind/NORT-7'] },
-      [keys.tasks.list(), keys.tasks.detail('northwind/NORT-9')],
+      [keys.tasks.detail('northwind/NORT-9')],
     ],
     [
       'useDeleteTask',
@@ -244,9 +244,9 @@ describe('the mutation hooks', () => {
       { taskId: 'northwind/NORT-7' },
       'DELETE /api/tasks/northwind/NORT-7',
       undefined,
-      // The list and the desk are invalidated; the detail entry is dropped
+      // The desk is invalidated; the detail entry is dropped
       // instead, so it is asserted on its own below rather than here.
-      [keys.tasks.list(), keys.desk()],
+      [keys.desk()],
     ],
     [
       'useInferTask',
@@ -263,7 +263,7 @@ describe('the mutation hooks', () => {
       { project: 'northwind', title: 'T', content: 'c', branch: 'feat/t', mode: 'auto' },
       'POST /api/tasks',
       { project: 'northwind', title: 'T', content: 'c', branch: 'feat/t', mode: 'auto' },
-      [keys.tasks.list(), keys.desk()],
+      [keys.desk()],
     ],
     [
       'useCreateTask launching',
@@ -285,7 +285,7 @@ describe('the mutation hooks', () => {
         mode: 'auto',
         launch: true,
       },
-      [keys.tasks.list(), keys.desk(), keys.agents.list(), keys.attention()],
+      [keys.desk(), keys.attention()],
     ],
     [
       'useCreateLinearTask',
@@ -293,7 +293,7 @@ describe('the mutation hooks', () => {
       { project: 'northwind', issueId: 'ME-1' },
       'POST /api/linear/tasks',
       { project: 'northwind', issueId: 'ME-1' },
-      [keys.tasks.list(), keys.desk()],
+      [keys.desk()],
     ],
     [
       'useCreateLinearTask launching',
@@ -301,7 +301,7 @@ describe('the mutation hooks', () => {
       { project: 'northwind', issueId: 'ME-1', launch: true },
       'POST /api/linear/tasks',
       { project: 'northwind', issueId: 'ME-1', launch: true },
-      [keys.tasks.list(), keys.desk(), keys.agents.list(), keys.attention()],
+      [keys.desk(), keys.attention()],
     ],
     [
       'useStartAgent',
@@ -309,7 +309,7 @@ describe('the mutation hooks', () => {
       { project: 'northwind', branch: 'feat/orders', prompt: 'Read the logs', mode: 'normal' },
       'POST /api/agents',
       { project: 'northwind', branch: 'feat/orders', prompt: 'Read the logs', mode: 'normal' },
-      [keys.agents.list(), keys.desk()],
+      [keys.desk()],
     ],
     [
       'usePutOnDesk',
@@ -333,7 +333,7 @@ describe('the mutation hooks', () => {
       { documentId: 'd1', version: 1 },
       'POST /api/documents/d1/approve',
       { version: 1 },
-      [keys.documents.list(), keys.documents.detail('d1')],
+      [keys.documents.detail('d1')],
     ],
     [
       'useRequestChanges',
@@ -341,7 +341,7 @@ describe('the mutation hooks', () => {
       { documentId: 'd1', version: 1, summary: 'Tighten it' },
       'POST /api/documents/d1/request-changes',
       { version: 1, summary: 'Tighten it' },
-      [keys.documents.list(), keys.documents.detail('d1')],
+      [keys.documents.detail('d1')],
     ],
     [
       'usePostChangeComments',
@@ -349,7 +349,7 @@ describe('the mutation hooks', () => {
       { worktreeId: 'northwind-alpha', comments: [CHANGE_COMMENT] },
       'POST /api/worktrees/northwind-alpha/comments',
       { comments: [CHANGE_COMMENT] },
-      [keys.agents.list(), keys.attention()],
+      [keys.attention()],
     ],
   ])(
     '%s sends %s and invalidates what it touched',

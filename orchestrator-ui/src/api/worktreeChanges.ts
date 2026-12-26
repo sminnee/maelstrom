@@ -190,7 +190,8 @@ export interface PostedComments {
 
 /**
  * Post change comments: one message to each agent in the worktree. The message
- * is a user turn, so it moves what `useAgentMutation` moves.
+ * is a user turn, so it moves the attention. The change notices bring the
+ * agents' rows.
  */
 export function usePostChangeComments() {
   const api = useApi();
@@ -198,9 +199,6 @@ export function usePostChangeComments() {
   return useMutation({
     mutationFn: (vars: { worktreeId: WorktreeId; comments: ChangeComment[] }) =>
       api.post<PostedComments>(`${base(vars.worktreeId)}/comments`, { comments: vars.comments }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
-      void queryClient.invalidateQueries({ queryKey: keys.attention() });
-    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.attention() }),
   });
 }

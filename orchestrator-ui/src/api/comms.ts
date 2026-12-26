@@ -54,11 +54,9 @@ export function useComm(commId: string | null) {
 /** Write a new comm. It links to no task yet: a link is a task edit. */
 export function useCreateComm() {
   const api = useApi();
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: Omit<CommEdit, 'closed'> & { title: string }) =>
       api.post<{ id: string }>('/api/comms', vars),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.comms.list() }),
   });
 }
 
@@ -69,10 +67,8 @@ export function useUpdateComm() {
   return useMutation({
     mutationFn: (vars: { commId: string; fields: CommEdit }) =>
       api.patch(`/api/comms/${vars.commId}`, vars.fields),
-    onSuccess: (_result, vars) => {
-      void queryClient.invalidateQueries({ queryKey: keys.comms.list() });
-      void queryClient.invalidateQueries({ queryKey: keys.comms.detail(vars.commId) });
-    },
+    onSuccess: (_result, vars) =>
+      void queryClient.invalidateQueries({ queryKey: keys.comms.detail(vars.commId) }),
   });
 }
 
@@ -82,7 +78,7 @@ export function useDraftUpdates() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.post<{ ids: string[] }>('/api/comms/updates', {}),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.comms.all() }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.comms.details() }),
   });
 }
 
@@ -99,9 +95,7 @@ export function useUpdateCommUpdate() {
   return useMutation({
     mutationFn: (vars: { commId: string; updateId: string; fields: CommUpdateEdit }) =>
       api.patch(`/api/comms/${vars.commId}/updates/${vars.updateId}`, vars.fields),
-    onSuccess: (_result, vars) => {
-      void queryClient.invalidateQueries({ queryKey: keys.comms.list() });
-      void queryClient.invalidateQueries({ queryKey: keys.comms.detail(vars.commId) });
-    },
+    onSuccess: (_result, vars) =>
+      void queryClient.invalidateQueries({ queryKey: keys.comms.detail(vars.commId) }),
   });
 }
