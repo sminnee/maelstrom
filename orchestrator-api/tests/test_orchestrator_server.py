@@ -3709,7 +3709,6 @@ def test_the_task_list_ships_slim_rows_and_the_detail_holds_the_prose(harness):
 
     rows, detail, missing = run(scenario())
     assert rows.status == 200
-    assert rows.body["version"] == "1"
     [row] = rows.body["tasks"]
     assert row["id"] == "northwind/NORT-7"
     assert row["actionable"] is True
@@ -3719,6 +3718,82 @@ def test_the_task_list_ships_slim_rows_and_the_detail_holds_the_prose(harness):
     assert detail["log"] == []
     assert missing.status == 404
     assert missing.body["error"]["code"] == "unknown_id"
+
+
+async def _seed_tasks(harness, api) -> list[str]:
+    for task_id in ("t1", "t2", "t3"):
+        await harness.add_task_async(task_id)
+    return ["northwind/t1", "northwind/t2"]
+
+
+async def _seed_agents(harness, api) -> list[str]:
+    for agent_id in ("ag1", "ag2", "ag3"):
+        harness.daemon.rows[agent_id] = agent_row(agent_id)
+    await harness.orch.refresh_agents()
+    return ["ag1", "ag2"]
+
+
+async def _seed_documents(harness, api) -> list[str]:
+    for doc_id in ("d1", "d2", "d3"):
+        harness.orch.world["documents"][doc_id] = {"id": doc_id, "markdown": "Body."}
+    return ["d1", "d2"]
+
+
+async def _seed_comms(harness, api) -> list[str]:
+    for title in ("One", "Two", "Three"):
+        await api.post("/api/comms", {"title": title})
+    return ["c1", "c2"]
+
+
+LIST_ROUTES = [
+    ("/api/tasks", "tasks", _seed_tasks),
+    ("/api/agents", "agents", _seed_agents),
+    ("/api/documents", "documents", _seed_documents),
+    ("/api/comms", "comms", _seed_comms),
+]
+LIST_IDS = [field for _, field, _ in LIST_ROUTES]
+
+
+@pytest.mark.parametrize(("path", "field", "seed"), LIST_ROUTES, ids=LIST_IDS)
+def test_read_a_list_E1_a_read_with_ids_answers_only_those_rows(
+    harness, path, field, seed
+):
+    async def scenario():
+        async with harness.client() as api:
+            wanted = await seed(harness, api)
+            full = await api.get_json(path)
+            ids = ",".join(quote(i, safe="") for i in wanted)
+            return wanted, full, await api.get_json(f"{path}?ids={ids}")
+
+    wanted, full, some = run(scenario())
+    expected = [row for row in full[field] if row["id"] in wanted]
+    assert len(full[field]) > len(expected)
+    assert [row["id"] for row in expected] == wanted
+    assert some == {field: expected}
+
+
+@pytest.mark.parametrize(("path", "field", "seed"), LIST_ROUTES, ids=LIST_IDS)
+def test_read_a_list_E2_an_unknown_id_is_absent(harness, path, field, seed):
+    async def scenario():
+        async with harness.client() as api:
+            [known, *_] = await seed(harness, api)
+            return known, await api.get(f"{path}?ids={quote(known, safe='')},nope")
+
+    known, reply = run(scenario())
+    assert reply.status == 200
+    assert [row["id"] for row in reply.body[field]] == [known]
+
+
+@pytest.mark.parametrize("path", ["/api/tasks", "/api/comms"])
+def test_read_a_list_E3_a_read_with_ids_has_no_etag(harness, path):
+    async def scenario():
+        async with harness.client() as api:
+            etag = (await api.get(path)).headers["ETag"]
+            return await api.get(f"{path}?ids=x", **{"If-None-Match": etag})
+
+    reply = run(scenario())
+    assert reply.status == 200
+    assert "ETag" not in reply.headers
 
 
 def test_the_task_search_matches_title_or_content_in_every_project_ignoring_case(

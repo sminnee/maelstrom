@@ -10,7 +10,6 @@ import type { InferredTask, TaskCreate, TaskEdit, TaskRow } from './types';
 
 export interface TasksBody {
   tasks: TaskRow[];
-  version: string | null;
 }
 
 /** The tasks list: its key, its route and its row field. */

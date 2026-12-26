@@ -749,6 +749,22 @@ function mainCheckout(project: string, id: string, projectsDir: string): Worktre
 
 // -- reads --
 
+/**
+ * The rows of one list, or only those of `?ids=a,b`, as the server answers
+ * (read-a-list E1, E2). The raw query is split before each id is decoded.
+ */
+function listRows<T>(table: Record<string, T>, query: string): T[] {
+  const raw = query
+    .split('&')
+    .find((pair) => pair.startsWith('ids='))
+    ?.slice('ids='.length);
+  if (raw === undefined) return Object.values(table);
+  const ids = new Set(raw.split(',').filter(Boolean).map(decodeURIComponent));
+  return Object.entries(table)
+    .filter(([id]) => ids.has(id))
+    .map(([, row]) => row);
+}
+
 function read(path: string, server: FakeServer): Reply {
   const { world, transcripts } = server;
   const [pathname, query = ''] = path.split('?') as [string, string?];
@@ -856,8 +872,8 @@ function read(path: string, server: FakeServer): Reply {
     return ok({ rev, groups: entry.groups?.[rev] ?? other, files });
   }
   if (pathname === '/api/tasks') {
-    const tasks = Object.values(world.tasks).map((task) => omit(task, 'content', 'log'));
-    return ok({ tasks, version: 'fake' });
+    const tasks = listRows(world.tasks, query).map((task) => omit(task, 'content', 'log'));
+    return ok({ tasks });
   }
   // The wire id is `<project>/<notebookId>`, two segments; the seed world's
   // bare ids are one. Either way the rest of the path is the id.
@@ -880,7 +896,7 @@ function read(path: string, server: FakeServer): Reply {
     }
     return ok({ issues: world.linearIssues[project] ?? [] });
   }
-  if (pathname === '/api/agents') return ok({ agents: Object.values(world.agents) });
+  if (pathname === '/api/agents') return ok({ agents: listRows(world.agents, query) });
   m = pathname.match(/^\/api\/agents\/([^/]+)\/transcript$/);
   if (m) {
     const agentId = m[1]!;
@@ -913,7 +929,7 @@ function read(path: string, server: FakeServer): Reply {
     return ok({ attention: items });
   }
   if (pathname === '/api/documents') {
-    return ok({ documents: Object.values(world.documents).map((doc) => omit(doc, 'markdown')) });
+    return ok({ documents: listRows(world.documents, query).map((doc) => omit(doc, 'markdown')) });
   }
   m = pathname.match(/^\/api\/documents\/([^/]+)$/);
   if (m) {
@@ -922,7 +938,7 @@ function read(path: string, server: FakeServer): Reply {
     return documentDetail(world, doc, params.get('version'));
   }
   if (pathname === '/api/desk') return ok({ desk: Object.values(world.desk) });
-  if (pathname === '/api/comms') return ok({ comms: Object.values(world.comms) });
+  if (pathname === '/api/comms') return ok({ comms: listRows(world.comms, query) });
   m = pathname.match(/^\/api\/comms\/([^/]+)$/);
   if (m) {
     const comm = world.comms[m[1]!];

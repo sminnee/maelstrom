@@ -102,7 +102,7 @@ Method:
 Platform:
 
 - [ ] State database
-- [ ] Orchestrator server
+- [ ] Orchestrator server — the list read is done (task 7pca.2). The other queries and the commands are open
 - [ ] Operations and console
 - [ ] CLI
 - [ ] UI shell
