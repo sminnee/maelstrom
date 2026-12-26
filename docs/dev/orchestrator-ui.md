@@ -116,14 +116,24 @@ its task, the document tab its document, and a decision fetches the agent's deta
 carries the request it waits on.
 
 **Changes are notices.** `api/queryClient.ts` sets the cache so nothing goes stale on its own;
-`live/changeStream.ts` follows `GET /api/events` and invalidates what each notice names — the
-list and the detail of every id a `task`, `agent` or `document` notice carries, the one key for
-the rest — and a `reset` invalidates everything. TanStack refetches only the queries something
-is showing, so a reset costs one GET per list on screen. A notice invalidates with
-`cancelRefetch: false`, so a fetch in flight runs on and a storm of notices cannot restart it
-forever. That fetch clears the invalidation when it succeeds, so a notice that came during it
-would be lost. A key that was fetching therefore gets one follow-up refetch when the fetch
-settles. The connection state lives in the
+`live/changeStream.ts` follows `GET /api/events` and acts on what each notice names. A `reset`
+invalidates everything. TanStack refetches only the queries something is showing, so a reset
+costs one GET per list on screen.
+
+A `task`, `agent`, `document` or `comm` notice patches its list. It invalidates the detail of
+each id, and `live/rowPatch.ts`'s `refreshRows` reads only the named rows with
+`GET /api/<kind>s?ids=a,b`. It writes each row into the cached list in place, appends a new id,
+and removes a named id that the reply does not hold. An unchanged row keeps its object, so a
+reader re-renders only for the rows that changed. The notices of one 150 ms window make one row
+fetch per kind.
+
+`refreshRows` invalidates the whole list instead when a patch is not safe or not cheaper, and
+drops a patch that a newer list fetch overtakes. Its docstring lists the cases.
+
+Every other notice invalidates its key with `cancelRefetch: false`, so a fetch in flight runs
+on and a storm of notices cannot restart it forever. That fetch clears the invalidation when it
+succeeds, so a notice that came during it would be lost. A key that was fetching therefore gets
+one follow-up refetch when the fetch settles. The connection state lives in the
 store, and `shell/ConnectionBanner.tsx` shows "Connecting…" before any data. With data on
 screen, a drop shows no banner for 3 s, because a short reconnect is normal. The stream's
 `retry:` (orchestrator-server.md, "Change notices") keeps a return to the iOS app under that. From
@@ -545,8 +555,7 @@ section lists the comm's updates, newest first. A draft is a text area with Save
 sent. Mark sent sends unsaved content in the same call, so an edit is never lost. A sent update
 is read-only text with its sent time.
 
-The `comm` notice invalidates per id, as `task` does: `perId(keys.comms, …)` in
-`live/changeStream.ts`. `/scenario/comms` opens the fake mode on three comms over tasks at
+The `comm` notice patches the comms list per id, as `task` does: see "Changes are notices". `/scenario/comms` opens the fake mode on three comms over tasks at
 each landing step. `c1` holds one sent update, so it queues only the steps that update does not
 hold. The fake keeps no step rows: it reads a task's steps off its landing.
 

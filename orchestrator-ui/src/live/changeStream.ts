@@ -1,7 +1,9 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { ApiClient } from '../api/http';
 import { keys } from '../api/keys';
 import type { ChangeNotice } from '../api/types';
 import { marked } from '../perf/marks';
+import { refreshRows, type RowKind } from './rowPatch';
 
 /**
  * The part of an `EventSource` the stream uses, so a test can drive a fake
@@ -24,6 +26,8 @@ export type ConnectionState = 'connecting' | 'live' | 'reconnecting';
 export interface ChangeStreamOptions {
   url: string;
   queryClient: QueryClient;
+  /** Reads the rows a notice names. */
+  api: ApiClient;
   onStatus: (state: ConnectionState) => void;
   eventSourceFactory?: (url: string) => EventSourceLike;
   /** How long notices wait for company before the cache is invalidated. */
@@ -35,7 +39,10 @@ export interface ChangeStreamOptions {
 /** The longest wait between re-creations of a closed source. */
 const MAX_RECONNECT_MS = 30_000;
 
-/** The keys one change notice invalidates. An empty id list means the whole kind. */
+/**
+ * The keys one change notice invalidates. An empty id list means every key of
+ * the kind, except a list that `rowsFor` names: `refreshRows` keeps that list.
+ */
 export function invalidationsFor(notice: ChangeNotice): QueryKey[] {
   switch (notice.kind) {
     case 'project':
@@ -58,29 +65,43 @@ export function invalidationsFor(notice: ChangeNotice): QueryKey[] {
     case 'attention':
       return [keys.attention()];
     case 'task':
-      return perId(keys.tasks, notice.ids);
+      return details(keys.tasks, notice.ids);
     case 'agent':
-      return perId(keys.agents, notice.ids);
+      return details(keys.agents, notice.ids);
     case 'document':
-      return perId(keys.documents, notice.ids);
+      return details(keys.documents, notice.ids);
     case 'comm':
-      return perId(keys.comms, notice.ids);
+      return details(keys.comms, notice.ids);
     case 'operation':
       if (notice.ids.length === 0) return [keys.operations.all()];
       return [keys.operations.list(), ...notice.ids.map((id) => keys.operations.log(id))];
   }
 }
 
-function perId(
-  resource: { all: () => QueryKey; list: () => QueryKey; detail: (id: string) => QueryKey },
+function details(
+  resource: { details: () => QueryKey; detail: (id: string) => QueryKey },
   ids: string[],
 ): QueryKey[] {
-  if (ids.length === 0) return [resource.all()];
-  return [resource.list(), ...ids.map((id) => resource.detail(id))];
+  if (ids.length === 0) return [resource.details()];
+  return ids.map((id) => resource.detail(id));
+}
+
+/** The kind whose list one notice patches, and the ids it names. */
+export function rowsFor(notice: ChangeNotice): { kind: RowKind; ids: string[] } | null {
+  switch (notice.kind) {
+    case 'task':
+    case 'agent':
+    case 'document':
+    case 'comm':
+      return { kind: notice.kind, ids: notice.ids };
+    default:
+      return null;
+  }
 }
 
 /**
- * Follow the server's change notices and invalidate what they name.
+ * Follow the server's change notices and invalidate what they name. A notice
+ * of a kind with a list patches that list through `refreshRows`.
  *
  * Every connection opens with a `reset`, which invalidates everything: that
  * is the one answer to "what did I miss", on the first connect, after the
@@ -99,6 +120,8 @@ export function startChangeStream(opts: ChangeStreamOptions): () => void {
   const coalesceMs = opts.coalesceMs ?? 150;
   const reconnectMs = opts.reconnectMs ?? 1000;
   const pending = new Map<string, QueryKey>();
+  // The ids of each kind in this window. An empty set means the whole list.
+  const pendingRows = new Map<RowKind, Set<string>>();
   const followUps = new Map<string, QueryKey>();
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -122,14 +145,24 @@ export function startChangeStream(opts: ChangeStreamOptions): () => void {
   const flush = () => {
     flushTimer = null;
     const batch = [...pending];
+    const rows = [...pendingRows];
     pending.clear();
+    pendingRows.clear();
     marked('world.notice');
     for (const [id, queryKey] of batch) invalidate(id, queryKey);
+    for (const [kind, ids] of rows) void refreshRows(opts.queryClient, opts.api, kind, [...ids]);
   };
 
   const queue = (notice: ChangeNotice) => {
     for (const queryKey of invalidationsFor(notice))
       pending.set(JSON.stringify(queryKey), queryKey);
+    const rows = rowsFor(notice);
+    if (rows) {
+      const ids = pendingRows.get(rows.kind);
+      if (rows.ids.length === 0) pendingRows.set(rows.kind, new Set());
+      else if (!ids) pendingRows.set(rows.kind, new Set(rows.ids));
+      else if (ids.size > 0) for (const id of rows.ids) ids.add(id);
+    }
     if (!flushTimer) flushTimer = setTimeout(flush, coalesceMs);
   };
 

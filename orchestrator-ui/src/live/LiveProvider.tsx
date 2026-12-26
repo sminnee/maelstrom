@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useApi } from '../api/ApiProvider';
 import { useAppStore } from '../store/store';
 import { createAgentStreams } from './agentStreams';
 import { startChangeStream, type EventSourceLike } from './changeStream';
@@ -29,6 +30,7 @@ export function LiveProvider({
   children: ReactNode;
 }) {
   const queryClient = useQueryClient();
+  const api = useApi();
   const cancelDispose = useRef<(() => void) | null>(null);
   const setConnection = useAppStore((s) => s.setConnection);
   useEffect(
@@ -36,10 +38,11 @@ export function LiveProvider({
       startChangeStream({
         url,
         queryClient,
+        api,
         onStatus: setConnection,
         eventSourceFactory,
       }),
-    [url, queryClient, setConnection, eventSourceFactory],
+    [url, queryClient, api, setConnection, eventSourceFactory],
   );
   // A release only drops a refcount: the stream stays open for `graceMs` so a
   // view that comes straight back keeps it, which is what carries a transcript

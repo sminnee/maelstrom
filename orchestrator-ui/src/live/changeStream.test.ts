@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import type { ApiClient } from '../api/http';
 import { keys } from '../api/keys';
 import { FakeEventSource } from '../fake/fakeEventSource';
 import type { ChangeNotice } from '../api/types';
@@ -14,22 +15,18 @@ describe('invalidationsFor', () => {
     [{ kind: 'desk', ids: ['task:a'] }, [keys.desk()]],
     [{ kind: 'host', ids: ['agent-host'] }, [keys.host()]],
     [{ kind: 'attention', ids: ['at1'] }, [keys.attention()]],
-    [
-      { kind: 'task', ids: ['p/1', 'p/2'] },
-      [keys.tasks.list(), keys.tasks.detail('p/1'), keys.tasks.detail('p/2')],
-    ],
-    [{ kind: 'task', ids: [] }, [keys.tasks.all()]],
-    [{ kind: 'agent', ids: ['ag1'] }, [keys.agents.list(), keys.agents.detail('ag1')]],
-    [{ kind: 'document', ids: ['d1'] }, [keys.documents.list(), keys.documents.detail('d1')]],
+    [{ kind: 'task', ids: ['p/1', 'p/2'] }, [keys.tasks.detail('p/1'), keys.tasks.detail('p/2')]],
+    [{ kind: 'task', ids: [] }, [['tasks', 'detail']]],
+    [{ kind: 'agent', ids: ['ag1'] }, [keys.agents.detail('ag1')]],
+    [{ kind: 'document', ids: ['d1'] }, [keys.documents.detail('d1')]],
     [
       { kind: 'comm', ids: ['c1', 'c2'] },
       [
-        ['comms', 'list'],
         ['comms', 'detail', 'c1'],
         ['comms', 'detail', 'c2'],
       ],
     ],
-    [{ kind: 'comm', ids: [] }, [['comms']]],
+    [{ kind: 'comm', ids: [] }, [['comms', 'detail']]],
     [
       { kind: 'operation', ids: ['op1'] },
       [
@@ -48,6 +45,7 @@ describe('startChangeStream', () => {
   let queryClient: QueryClient;
   let invalidate: MockInstance<QueryClient['invalidateQueries']>;
   let states: ConnectionState[];
+  let gets: string[];
   let stop: () => void;
 
   beforeEach(() => {
@@ -56,9 +54,17 @@ describe('startChangeStream', () => {
     queryClient = new QueryClient();
     invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     states = [];
+    gets = [];
+    const api = {
+      get: (path: string) => {
+        gets.push(path);
+        return Promise.resolve({ tasks: [] });
+      },
+    } as unknown as ApiClient;
     stop = startChangeStream({
       url: '/api/events',
       queryClient,
+      api,
       onStatus: (s: ConnectionState) => states.push(s),
       eventSourceFactory: (url: string) => {
         const source = new FakeEventSource(url);
@@ -82,19 +88,56 @@ describe('startChangeStream', () => {
     expect(invalidate).toHaveBeenCalledWith();
   });
 
-  it('coalesces the change notices of one window into one invalidation per key', () => {
+  it('coalesces the change notices of one window into one invalidation per key and one row fetch', async () => {
+    queryClient.setQueryData(keys.tasks.list(), { tasks: [] });
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keys.tasks.list(),
+      queryFn: () => ({ tasks: [] }),
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
     sources[0]!.open('e1');
+    await vi.advanceTimersByTimeAsync(0);
     invalidate.mockClear();
+    gets.length = 0;
     sources[0]!.emit('change', { kind: 'task', ids: ['p/1'] });
     sources[0]!.emit('change', { kind: 'task', ids: ['p/1', 'p/2'] });
     expect(invalidate).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(150);
+    await vi.advanceTimersByTimeAsync(150);
     const keysCalled = invalidate.mock.calls.map((c) => (c[0] as { queryKey: unknown }).queryKey);
     expect(new Set(keysCalled)).toEqual(
-      new Set([keys.tasks.list(), keys.tasks.detail('p/1'), keys.tasks.detail('p/2')]),
+      new Set([keys.tasks.detail('p/1'), keys.tasks.detail('p/2')]),
     );
-    expect(keysCalled).toHaveLength(3);
+    expect(keysCalled).toHaveLength(2);
+    expect(gets).toEqual(['/api/tasks?ids=p%2F1,p%2F2']);
+    unsubscribe();
   });
+
+  it.each([
+    ['after', [['p/1'], []]],
+    ['before', [[], ['p/1']]],
+  ])(
+    'a notice of the whole kind %s a notice with ids reads the whole list',
+    async (_order, idLists) => {
+      queryClient.setQueryData(keys.tasks.list(), { tasks: [] });
+      const observer = new QueryObserver(queryClient, {
+        queryKey: keys.tasks.list(),
+        queryFn: () => ({ tasks: [] }),
+        staleTime: Infinity,
+      });
+      const unsubscribe = observer.subscribe(() => {});
+      sources[0]!.open('e1');
+      await vi.advanceTimersByTimeAsync(0);
+      invalidate.mockClear();
+      gets.length = 0;
+      for (const ids of idLists) sources[0]!.emit('change', { kind: 'task', ids });
+      await vi.advanceTimersByTimeAsync(150);
+      const keysCalled = invalidate.mock.calls.map((c) => (c[0] as { queryKey: unknown }).queryKey);
+      expect(keysCalled).toContainEqual(keys.tasks.list());
+      expect(gets).toEqual([]);
+      unsubscribe();
+    },
+  );
 
   it('a notice storm neither restarts a slow fetch nor loses the last notice', async () => {
     // Each fetch takes 200 ms and answers with the notices seen when it began.
