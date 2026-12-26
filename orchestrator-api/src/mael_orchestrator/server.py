@@ -1658,11 +1658,6 @@ class Orchestrator:
         return self.state.world
 
     @property
-    def task_version(self) -> str | None:
-        """The notebook version the task table was last read at."""
-        return None if self._task_version is _NEVER else self._task_version
-
-    @property
     def ready(self) -> asyncio.Event:
         """Set once the first source reads have finished."""
         return self._started

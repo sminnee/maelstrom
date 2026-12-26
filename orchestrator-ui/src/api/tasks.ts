@@ -4,19 +4,19 @@ import type { OperationId, TaskId } from '../protocol/ids';
 import { useApi } from './ApiProvider';
 import { SLOW_CALL_TIMEOUT_MS, type ApiClient } from './http';
 import { keys } from './keys';
+import { listQuery } from './listSource';
 import { useStartOperation, type OperationStarted } from './operations';
 import type { InferredTask, TaskCreate, TaskEdit, TaskRow } from './types';
 
 export interface TasksBody {
   tasks: TaskRow[];
-  version: string | null;
 }
 
+/** The tasks list: its key, its route and its row field. */
+export const tasksList = { queryKey: keys.tasks.list(), path: '/api/tasks', field: 'tasks' };
+
 /** The options of the tasks list. */
-export const tasksQuery = (api: ApiClient) => ({
-  queryKey: keys.tasks.list(),
-  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TasksBody>('/api/tasks', { signal }),
-});
+export const tasksQuery = (api: ApiClient) => listQuery<TasksBody>(tasksList, api);
 
 /** Every task in every project, as slim rows. The views filter in memory. */
 export function useTasks() {
@@ -37,8 +37,8 @@ export function useTask(taskId: TaskId | null) {
   });
 }
 
+/** A task command changes the task's detail. Its change notice brings the list row. */
 function invalidateTask(queryClient: ReturnType<typeof useQueryClient>, taskId: TaskId) {
-  void queryClient.invalidateQueries({ queryKey: keys.tasks.list() });
   void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(taskId) });
 }
 
@@ -59,7 +59,6 @@ export function useLaunch() {
       }),
     onSuccess: (_result, vars) => {
       invalidateTask(queryClient, vars.taskId);
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
       void queryClient.invalidateQueries({ queryKey: keys.desk() });
     },
   });
@@ -90,7 +89,7 @@ export function useUpdateTask() {
       api.patch(`/api/tasks/${vars.taskId}`, vars.fields),
     onSuccess: (_result, vars) => {
       invalidateTask(queryClient, vars.taskId);
-      if (vars.fields.comms) void queryClient.invalidateQueries({ queryKey: keys.comms.all() });
+      if (vars.fields.comms) void queryClient.invalidateQueries({ queryKey: keys.comms.details() });
     },
   });
 }
@@ -107,7 +106,6 @@ export function useDeleteTask() {
   return useMutation({
     mutationFn: (vars: { taskId: TaskId }) => api.delete(`/api/tasks/${vars.taskId}`),
     onSuccess: (_result, vars) => {
-      void queryClient.invalidateQueries({ queryKey: keys.tasks.list() });
       // Dropped, not invalidated: an invalidated entry refetches, and a read
       // of a task that is gone is a 404.
       queryClient.removeQueries({ queryKey: keys.tasks.detail(vars.taskId) });
@@ -142,12 +140,10 @@ export function useCreateTask() {
       api.post<{ taskId: TaskId; operationId?: OperationId }>('/api/tasks', vars),
     onSuccess: (_result, vars) => {
       // The task is new, so there is no detail entry to invalidate — only the
-      // list it joins and the desk it is filed on, both ways of saving it.
-      void queryClient.invalidateQueries({ queryKey: keys.tasks.list() });
+      // desk it is filed on, both ways of saving it. The notice brings the row.
       void queryClient.invalidateQueries({ queryKey: keys.desk() });
       if (!vars.launch) return;
       // The launched agent can be waiting on something already, as a launch's can.
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
       void queryClient.invalidateQueries({ queryKey: keys.attention() });
     },
   });

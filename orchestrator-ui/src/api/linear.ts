@@ -53,10 +53,9 @@ export function useCreateLinearTask() {
       } & Partial<PlanningFields>,
     ) => api.post<OperationStarted>('/api/linear/tasks', vars),
     onSuccess: (_result, vars) => {
-      void queryClient.invalidateQueries({ queryKey: keys.tasks.list() });
+      // The change notices bring the task's row and the agent's.
       void queryClient.invalidateQueries({ queryKey: keys.desk() });
       if (!vars.launch) return;
-      void queryClient.invalidateQueries({ queryKey: keys.agents.list() });
       void queryClient.invalidateQueries({ queryKey: keys.attention() });
     },
   });

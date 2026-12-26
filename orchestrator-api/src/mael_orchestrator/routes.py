@@ -19,6 +19,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from aiohttp import BodyPartReader, WSCloseCode, WSMsgType, web
 from yarl import URL
@@ -888,17 +889,38 @@ def _git_failed(exc: OSError | subprocess.CalledProcessError) -> web.Response:
 async def _tasks(request: web.Request) -> web.Response:
     """Every task in every project as a slim row; the ETag answers 304.
 
-    No server-side filter: the client holds every row and filters in memory,
-    and one list keeps one cache entry.
+    The client holds every row and filters in memory. The one filter is
+    ``?ids=``, which answers only the named rows, with no ETag.
     """
     orch = await _ready_with_tasks(request)
+    ids = _requested_ids(request)
+    if ids is not None:
+        rows = [task_row(t) for t in _pick(orch.world["tasks"], ids)]
+        return web.json_response({"tasks": rows})
     etag = f'"{orch.epoch}-{orch.task_revision}"'
     if request.headers.get("If-None-Match") == etag:
         return web.Response(status=304, headers={"ETag": etag})
     rows = [task_row(task) for task in orch.world["tasks"].values()]
-    return web.json_response(
-        {"tasks": rows, "version": orch.task_version}, headers={"ETag": etag}
-    )
+    return web.json_response({"tasks": rows}, headers={"ETag": etag})
+
+
+def _requested_ids(request: web.Request) -> set[str] | None:
+    """The ids of a list read's ``?ids=a,b``, or None when the read wants the whole list.
+
+    The raw query is split before each id is decoded, so an id may hold an encoded comma.
+    """
+    for pair in request.rel_url.raw_query_string.split("&"):
+        name, _, value = pair.partition("=")
+        if name == "ids":
+            return {unquote(part) for part in value.split(",") if part}
+    return None
+
+
+def _pick(table: dict[str, Any], ids: set[str] | None) -> list[Any]:
+    """The rows of ``table`` that ``ids`` names, or every row when ``ids`` is None."""
+    if ids is None:
+        return list(table.values())
+    return [row for row_id, row in table.items() if row_id in ids]
 
 
 async def _search_tasks(request: web.Request) -> web.Response:
@@ -1084,6 +1106,10 @@ async def _next_task(request: web.Request) -> web.Response:
 async def _comms(request: web.Request) -> web.Response:
     """Every comm, open and closed; the ETag answers 304, as for the tasks."""
     orch = await _ready(request)
+    ids = _requested_ids(request)
+    if ids is not None:
+        rows = _pick(orch.world["comms"], ids)
+        return web.json_response({"comms": rows})
     etag = f'"{orch.epoch}-{orch.comm_revision}"'
     if request.headers.get("If-None-Match") == etag:
         return web.Response(status=304, headers={"ETag": etag})
@@ -1158,7 +1184,8 @@ async def _write_wiki_page(request: web.Request) -> web.Response:
 
 async def _agents(request: web.Request) -> web.Response:
     orch = await _ready(request)
-    return web.json_response({"agents": list(orch.world["agents"].values())})
+    rows = _pick(orch.world["agents"], _requested_ids(request))
+    return web.json_response({"agents": rows})
 
 
 async def _agent(request: web.Request) -> web.Response:
@@ -1218,7 +1245,8 @@ async def _waiting(request: web.Request) -> web.Response:
 
 async def _documents(request: web.Request) -> web.Response:
     orch = await _ready(request)
-    rows = [document_row(doc) for doc in orch.world["documents"].values()]
+    documents = _pick(orch.world["documents"], _requested_ids(request))
+    rows = [document_row(d) for d in documents]
     return web.json_response({"documents": rows})
 
 

@@ -38,11 +38,14 @@ export const keys = {
     all: () => ['tasks'] as const,
     list: () => ['tasks', 'list'] as const,
     detail: (id: string) => ['tasks', 'detail', id] as const,
+    /** Every detail, and no list: a prefix of each `detail` key. */
+    details: () => ['tasks', 'detail'] as const,
   },
   agents: {
     all: () => ['agents'] as const,
     list: () => ['agents', 'list'] as const,
     detail: (id: string) => ['agents', 'detail', id] as const,
+    details: () => ['agents', 'detail'] as const,
   },
   /** Read straight from Linear, so keyed per project rather than off the world. */
   linear: {
@@ -69,6 +72,7 @@ export const keys = {
   documents: {
     all: () => ['documents'] as const,
     list: () => ['documents', 'list'] as const,
+    details: () => ['documents', 'detail'] as const,
     /** A version's key extends the document's, so invalidating the document hits each version. */
     detail: (id: string, version?: number) =>
       version === undefined
@@ -85,5 +89,6 @@ export const keys = {
     all: () => ['comms'] as const,
     list: () => ['comms', 'list'] as const,
     detail: (id: string) => ['comms', 'detail', id] as const,
+    details: () => ['comms', 'detail'] as const,
   },
 };

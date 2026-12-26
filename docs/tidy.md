@@ -61,3 +61,5 @@ deletes it. `/tidy` re-checks the list and proposes units of work.
 ## UI shell
 
 - `orchestrator-ui/src/selectors/graph.ts` `isLive` — a predicate on an agent's state sits in the largest selector module, and some modules, such as `tabs.ts`, `usage.ts` and `AboutBox.tsx`, import `graph.ts` only for it (`codebase-design`: locality). Simpler: put it beside the `Agent` type in `protocol/`. (seen 2026-12-22)
+- `orchestrator-ui/src/api/listSource.ts` `ListSource` — `field` is a plain string, so `live/rowPatch.ts` casts the reply rows and the cached rows, and `WORLD_LISTS` keeps its own query factory beside the source (`codebase-design`: one source of truth). Simpler: `ListSource<B>` tied to its body type, which the list query, `WORLD_LISTS` and `refreshRows` all read. (seen 2026-12-26)
+- `orchestrator-ui/src/live/changeStream.test.ts` `invalidationsFor` table — it restates the `switch` row by row, so a change to the mapping edits the test in step (`design-build-test`: mirror tests). Simpler: keep only the rows with logic (empty ids, `operation`), and let the `startChangeStream` tests carry the rest. (seen 2026-12-26)
